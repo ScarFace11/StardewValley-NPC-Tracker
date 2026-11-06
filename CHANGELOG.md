@@ -2,7 +2,7 @@
 
 All notable changes to this mod are documented in this file.
 
-## [1.2.0] — unreleased
+## [1.2.0] — 2026-11-06
 
 ### Added
 - Multiplayer route sync: the host builds routes once and sends a compressed snapshot to farmhands; farmhands no longer compute their own (potentially wrong) routes.
@@ -11,17 +11,24 @@ All notable changes to this mod are documented in this file.
 - Cross-platform support verified for Windows, Linux and macOS (UTF-8 sources, no platform-specific APIs).
 
 ### Changed
-- GitHub Actions CI: builds and runs tests on Windows/Linux/macOS; automatic release zip on version tags.
+- Display name is now **NPC Tracker** in the SMAPI console and mod lists; the unique ID (`ScarFace.NpcTrackerMod`) is unchanged, so existing installs and config keep working.
+- README rewritten for players: install, controls, compatibility, troubleshooting and configuration.
 - `TilePoint` replaces XNA `Point` in the data layer; XNA conversion happens only at the rendering boundary.
 - Route snapshots are GZip-compressed and cached per day on the host.
 - Snapshots are applied atomically and only accepted from the host player; schema version mismatch falls back to a local build.
 - NPC selection is preserved when a snapshot arrives mid-day.
-- Schedule key "bed" handling now uses the `DefaultMap` property.
+- Schedule key `bed` handling now uses the `DefaultMap` property.
+
+### Fixed
+- Global routes (all-day mode) are rebuilt after loading another save in the same game session — previously they could come from the previous save.
+- Modded NPCs now get all schedule variants in step mode.
+- Modded NPCs build `TimedDayPaths` from custom schedule data.
 
 ### Removed
 - Dead blacklist API (`Blacklist`/`Unblacklist`/`ApplyBlacklist`).
 - Unused `System.ValueTuple` package reference.
 - Stale `app.config` (.NET Framework artifact).
+- Unused `NpcPathStore.EmptyKeys` field.
 
 ## [1.1.0] — 2026-07-21
 

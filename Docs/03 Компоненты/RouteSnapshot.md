@@ -1,0 +1,93 @@
+---
+tags:
+  - npctracker/component
+  - npctracker/data
+  - npctracker/multiplayer
+type: component
+file: NpcTrackerMod/Core/RouteSnapshot.cs, NpcTrackerMod/Core/RouteSnapshot.IO.cs
+aliases:
+  - RouteSnapshot.cs
+  - Снимок маршрутов
+updated: 2026-11-06
+status: stable
+---
+
+# RouteSnapshot
+
+Сериализуемый DTO полного состояния маршрутов. Не зависит от XNA/SMAPI в «чистой» части (`RouteSnapshot.cs`), поэтому тестируется без игры.
+
+## Два файла — два слоя
+
+| Файл | Содержимое | В тестовом проекте? |
+| --- | --- | --- |
+| `RouteSnapshot.cs` | поля DTO + конверсии `HashSet ↔ List` | ✅ да |
+| `RouteSnapshot.IO.cs` | `Capture()` / `ApplyTo()` — работа с `NpcPathStore` и `NpcRegistry` | ❌ нет |
+
+> [!important] Не добавлять в `RouteSnapshot.cs` зависимости от игры
+> Этот файл включён в `NpcTrackerMod.Tests.csproj` через `Compile Include`. Любой `using StardewValley` сломает сборку тестов.
+
+## Поля
+
+| Поле | Тип | Назначение |
+| --- | --- | --- |
+| `Version` | `int` | версия формата, по умолчанию `CurrentVersion` |
+| `DayPaths` | `NPC → Loc → List<TilePoint>` | дневные маршруты |
+| `GlobalPaths` | `NPC → Loc → List<TilePoint>` | глобальные (только в полном снимке) |
+| `TimedDayPaths` | `NPC → Time → Loc → List<TilePoint>` | дневные по времени |
+| `VariantTimedPaths` | `NPC → Variant → Time → Loc → List<TilePoint>` | построенные варианты |
+| `ActiveScheduleKeys` | `NPC → string` | активные ключи |
+| `NpcVariantKeys` | `NPC → List<string>` | все доступные варианты |
+| `TotalNpcList` | `List<string>` | отслеживаемые NPC |
+
+`public const int CurrentVersion = 2;`
+
+## Capture
+
+```csharp
+RouteSnapshot.Capture(NpcPathStore store, NpcRegistry registry, bool includeGlobalPaths = true)
+```
+
+- `includeGlobalPaths: true` — полный снимок (подключение нового игрока).
+- `includeGlobalPaths: false` — ежедневная рассылка: глобальные пути **не** включаются, фарм-хэнд сохраняет старые.
+
+## ApplyTo
+
+```csharp
+snapshot.ApplyTo(NpcPathStore store, NpcRegistry registry)
+```
+
+Двухфазное применение, чтобы исключение не оставило хранилище в полупустом состоянии:
+
+1. **Фаза построения.** Все `List` конвертируются в `HashSet`; создаются новые словари. Хранилище не трогается.
+2. **Фаза замены.** `store.ClearDay()` (сохраняет `GlobalPaths`), затем подстановка новых словарей; `registry.SyncFromSnapshot(...)`.
+
+> [!note] Почему `ClearDay`, а не `ClearAll`
+> Со 2-го дня в снимке нет глобальных путей — если их стереть, режим «Global route» у фарм-хэнда станет пустым.
+
+Пользовательский выбор NPC при этом **сохраняется**: `SyncFromSnapshot` меняет только `TotalNpcList` и `NpcVariantKeys`, не трогая `SelectedNpcNames`/`CurrentNpcName`/`CurrentNpcList`.
+
+## Конверсии
+
+| Метод | Направление |
+| --- | --- |
+| `ToListMap`, `ToListPaths`, `ToListTimed`, `ToListTimedPaths`, `ToListVariantPaths` | `HashSet → List` для отправки |
+| `ToSetMap`, `ToSetPaths`, `ToSetTimedPaths`, `ToSetVariantPaths` | `List → HashSet` при приёме |
+
+`internal` — доступны тестам благодаря `InternalsVisibleTo`? Нет: тестовый проект компилирует сам файл, поэтому видит `internal` как часть той же сборки.
+
+## Правила изменения формата
+
+1. Проверить обратную совместимость и размер пакета (gzip).
+2. Поднять `CurrentVersion`.
+3. Обновить тесты сериализации (`RouteSnapshotTests`, `RouteSnapshotConversionTests`).
+4. Проверить `RouteSyncEnvelope.TryUnpack` (несовпадение → false → fallback).
+5. Проверить сценарий «фарм-хэнд со старой версией».
+
+Подробнее: [[Формат снимка маршрутов]].
+
+## Связанные заметки
+
+- [[RouteSync]]
+- [[RouteSyncEnvelope]]
+- [[NpcPathStore]]
+- [[Формат снимка маршрутов]]

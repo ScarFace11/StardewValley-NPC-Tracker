@@ -1,8 +1,8 @@
 {
-  "Name": "NpcTrackerMod",
+  "Name": "NPC Tracker",
   "Author": "ScarFace",
   "Version": "1.2.0",
-  "Description": "Tracking the path of the NPC",
+  "Description": "Visualise NPC schedules and routes on the world map: path tiles, live position, step-by-step day view and a tile inspector.",
   "UniqueID": "ScarFace.NpcTrackerMod",
   "EntryDll": "NpcTrackerMod.dll",
   "MinimumApiVersion": "4.0.0",

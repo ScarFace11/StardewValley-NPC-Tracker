@@ -59,6 +59,12 @@ namespace NpcTrackerMod.Scheduling
         /// <summary>
         /// Ищет активный ключ по переданному rawData — без повторного вызова игрового API.
         /// </summary>
+        private static readonly HashSet<string> SimpleDayKeys = new HashSet<string>
+        {
+            "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun",
+            "spring", "summer", "fall", "winter", "default", "Default", "rain"
+        };
+
         private static string GetActiveKeyCore(
             NPC npc, IMonitor monitor, Dictionary<string, string> rawData)
         {
@@ -85,8 +91,11 @@ namespace NpcTrackerMod.Scheduling
                 }
             }
 
-            // Фолбэк: первый ключ в словаре
-            string fallback = rawData.Keys.First();
+            // Фолбэк: предпочтение простых ключей (день недели, день месяца, сезон)
+            // перед специализированными (marriage_Mon, fall_6_8 и т.д.).
+            string fallback = rawData.Keys.FirstOrDefault(k => SimpleDayKeys.Contains(k))
+                           ?? rawData.Keys.FirstOrDefault(k => !k.Contains("_"))
+                           ?? rawData.Keys.First();
             monitor?.Log(
                 $"[ScheduleVariantResolver] {npc.Name}: ни один ключ-кандидат не найден, " +
                 $"используется '{fallback}'",

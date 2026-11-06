@@ -247,14 +247,22 @@ namespace NpcTrackerMod.Scheduling
             {
                 string rawValue = entry.Value?.ToString() ?? string.Empty;
 
-                // FromFile — ссылка на внешний файл; мы не можем его разрешить.
-                // Такие записи пропускаем с предупреждением.
-                if (rawValue.TrimStart().StartsWith("{{FromFile:", StringComparison.OrdinalIgnoreCase) ||
-                    rawValue.TrimStart().StartsWith("\"{{FromFile:", StringComparison.OrdinalIgnoreCase))
+                // Content Patcher tokens ({{Season}}, {{Day}}, {{i18n:…}}, {{FromFile:…}})
+                // не могут быть разрешены без движка CP — пропускаем ключ и значение.
+                if (entry.Key.Contains("{{"))
+                {
+                    _monitor.Log(
+                        $"[CustomScheduleLoader] {filePath ?? "?"} патч #{patchIdx}: " +
+                        $"ключ '{entry.Key}' содержит CP-токен — пропуск.",
+                        LogLevel.Debug);
+                    continue;
+                }
+
+                if (rawValue.Contains("{{"))
                 {
                     _monitor.Log(
                         $"[CustomScheduleLoader] {filePath ?? "?"} патч #{patchIdx} ключ '{entry.Key}': " +
-                        $"FromFile-ссылка не поддерживается — запись пропущена.",
+                        $"значение содержит CP-токен — пропуск.",
                         LogLevel.Debug);
                     continue;
                 }

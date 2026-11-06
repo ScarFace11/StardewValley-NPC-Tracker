@@ -1,0 +1,99 @@
+---
+tags:
+  - npctracker/component
+  - npctracker/state
+type: component
+file: NpcTrackerMod/ModConfig.cs, NpcTrackerMod/Core/ModState.cs
+aliases:
+  - ModConfig
+  - ModState
+updated: 2026-11-06
+status: stable
+---
+
+# ModConfig и ModState
+
+> [!warning] Не смешивать
+> `ModConfig` — **настройки пользователя**, которые сохраняются на диск.
+> `ModState` — **текущее состояние сессии**, которое живёт только в памяти.
+
+## ModConfig (`ModConfig.cs`)
+
+Сериализуется SMAPI в `config.json` через `Helper.ReadConfig<ModConfig>()`.
+
+| Свойство | Тип | По умолчанию | Смысл |
+| --- | --- | --- | --- |
+| `MenuKey` | `SButton` | `G` | открыть меню |
+| `DebugKey` | `SButton` | `Z` | вывод варпов в лог |
+| `SelectNpcKey` | `SButton` | `MouseMiddle` | инспектор тайла под курсором |
+| `RouteAlpha` | `float` | `0.1f` | прозрачность тайлов (0.0–1.0) |
+| `RouteColor` | `string` | `"Green"` | цвет маршрута |
+| `PositionColor` | `string` | `"Blue"` | цвет позиции NPC |
+| `LastActiveTab` | `int` | `0` | последняя вкладка меню (0–3) |
+
+Методы:
+
+- `ResetToDefaults()` — восстанавливает ключи, цвета, прозрачность (кнопка «Reset to defaults»). `LastActiveTab` **не** сбрасывает.
+- `static ParseColor(string name, Color fallback)` — именованные цвета (`green`, `blue`, `red`, `yellow`, `orange`, `purple`, `white`, `cyan`, `pink`) или HEX `#RRGGBB`; иначе `fallback`.
+
+> [!note] Почему цвет — строка
+> SMAPI-конфиг читается человеком и правится вручную; `Color` сериализовался бы как объект с полями `R/G/B/A`. Строка + `ParseColor` даёт и именованные значения, и HEX.
+
+## ModState (`Core/ModState.cs`)
+
+Единый контейнер runtime-состояния. Передаётся через конструкторы — **никаких статиков и синглтонов**.
+
+### Отображение
+
+| Свойство | Смысл |
+| --- | --- |
+| `EnableDisplay` | глобальный выключатель трекера |
+| `DisplayGrid` | рисовать сетку тайлов |
+| `SwitchTargetLocations` | учитывать NPC из всех локаций |
+| `SwitchGlobalNpcPath` | показывать глобальный маршрут вместо дневного |
+| `SwitchTargetNPC` | режим «только выбранные NPC» |
+| `SwitchGetNpcPath` | требуется пересобрать/перерисовать тайлы |
+| `SwitchListFull` | список NPC текущей локации уже собран |
+| `NpcCount` | число NPC в локации (детектор изменений) |
+| `NpcSelected` | индекс выбранного NPC в `CurrentNpcList` |
+| `TimeFilter` | `-1` = весь день, иначе граница `HHmm` |
+
+### Пошаговый режим
+
+| Свойство | Смысл |
+| --- | --- |
+| `RouteStepMode` | режим включён |
+| `RouteStepIndex` | текущий шаг (0-based) |
+| `RouteStepTotal` | всего шагов — **обновляет `RouteRenderer` при отрисовке** |
+| `RouteStepTime` | игровое время шага — обновляет рендерер |
+| `RouteStepScheduleKey` | ключ отображаемого расписания — обновляет рендерер |
+
+### Варианты расписания
+
+| Свойство | Смысл |
+| --- | --- |
+| `SelectedVariantKey` | выбранный ключ варианта (`null` = активное дневное расписание) |
+| `SwitchBuildVariant` | запрос на построение варианта (обрабатывает `ModEntry`) |
+
+### Прочее
+
+- `NpcPreviousPositions: Dictionary<string, Point>` — предыдущий тайл NPC, чтобы стереть синий тайл после движения.
+- `LocationSet: bool` — варп-таблица построена.
+
+> [!important] Контракт «рендерер пишет, UI читает»
+> `RouteStepTotal`, `RouteStepTime`, `RouteStepScheduleKey` заполняются в `RouteRenderer.DrawStepRoute` и читаются `TrackingMenu` для навигатора. Если отрисовка выключена (`EnableDisplay == false`), значения не обновляются — это известное поведение.
+
+## Куда добавлять новое
+
+| Что | Куда |
+| --- | --- |
+| Настройка, которую пользователь меняет в меню | `ModConfig` + сохранить через `_saveConfig()` |
+| Флаг «перерисовать/пересобрать» на время сессии | `ModState` |
+| Данные маршрутов | `NpcPathStore` |
+| Данные NPC | `NpcRegistry` |
+
+## Связанные заметки
+
+- [[config.json]]
+- [[TrackingMenu]]
+- [[Соглашения кода]]

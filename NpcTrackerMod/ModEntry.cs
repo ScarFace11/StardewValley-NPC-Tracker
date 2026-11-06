@@ -61,6 +61,7 @@ namespace NpcTrackerMod
             helper.Events.GameLoop.DayStarted += OnDayStarted;
             helper.Events.GameLoop.DayEnding += OnDayEnding;
             helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
+            helper.Events.GameLoop.SaveLoaded += OnSaveLoaded;
 
             // Загружаем JSON-расписания модов заранее, чтобы они были готовы к DayStarted
             _scheduleLoader.LoadAll();
@@ -136,6 +137,29 @@ namespace NpcTrackerMod
         {
             _dayActive = false;
             _routeSync.OnDayEnding();
+        }
+
+        /// <summary>
+        /// Сброс данных, построенных «раз за сессию», при загрузке сохранения.
+        /// Без этого глобальные маршруты и варп-таблица оставались от предыдущего
+        /// сохранения, если игрок загружал другое сохранение в той же сессии.
+        /// </summary>
+        private void OnSaveLoaded(object sender, SaveLoadedEventArgs e)
+        {
+            _globalRoutesBuilt = false;
+            _dayActive = false;
+            _state.LocationSet = false;
+            _state.SelectedVariantKey = null;
+            _state.SwitchBuildVariant = false;
+            _state.SwitchGetNpcPath = true;
+            _state.NpcPreviousPositions.Clear();
+
+            _routeSync?.OnDayEnding();
+            _pathStore.ClearAll();
+            _registry.ClearDay();
+
+            _tileRenderer?.Clear();
+            _tileRenderer?.NpcPositionColors.Clear();
         }
 
         /// <summary>

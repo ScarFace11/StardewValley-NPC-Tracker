@@ -1,253 +1,186 @@
 <div align="center">
 
-# 🌾 Stardew Valley NPC Tracker
+# 🌾 NPC Tracker
 
-### Advanced NPC Route Visualization Mod for Stardew Valley
+**See where every villager is going — and which tiles they walk on.**
 
-![Platform](https://img.shields.io/badge/Game-Stardew%20Valley-8BC34A?style=for-the-badge)
-![Language](https://img.shields.io/badge/C%23-7.3-239120?style=for-the-badge&logo=csharp)
-![Framework](https://img.shields.io/badge/SMAPI-Latest-blue?style=for-the-badge)
+![Game](https://img.shields.io/badge/Stardew%20Valley-1.6%2B-8BC34A?style=for-the-badge)
+![SMAPI](https://img.shields.io/badge/SMAPI-4.0%2B-blue?style=for-the-badge)
+![Platform](https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-lightgrey?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
-
-*A developer tool for visualizing NPC schedules, routes and movement in real time.*
 
 </div>
 
 ---
 
-# 📖 About
+## What it does
 
-**Stardew Valley NPC Tracker** is a C# mod for **Stardew Valley** built with **SMAPI**.
+NPC Tracker draws the daily schedule of every villager straight onto the world: the tiles they will walk, where they are standing right now, and where they are heading. Useful when you are hunting down a villager for a gift, planning a route through town, or debugging a schedule on a modded NPC.
 
-The mod visualizes NPC schedules and movement directly in-game, making it easier to inspect AI behavior, debug schedules, and understand how NPCs navigate between locations.
+- **Route overlay** — the tiles an NPC walks today, drawn on the current location.
+- **Live position** — the tile each tracked NPC occupies at this moment.
+- **Step-by-step day** — scrub through the day hour by hour and see where the NPC will be.
+- **Schedule variants** — switch between the variants of an NPC's schedule (weekday, festival, marriage, rain…).
+- **Tile inspector** — middle-click a route tile to see everyone who walks over it and when.
+- **Per-NPC tracking** — follow one villager, several, or all of them.
+- **Modded NPCs** — schedules shipped by other mods are read from their `Schedules/*.json`.
+- **Multiplayer** — the host builds the routes once and sends them to farmhands.
+- **English and Russian** UI, plus colour and opacity settings.
 
-Unlike simple minimap trackers, this project parses schedule data, processes NPC routes, and renders movement overlays dynamically while the game is running.
-
----
-
-# ✨ Features
-
-✅ Real-time NPC tracking
-
-✅ Visual tile overlay
-
-✅ Route rendering
-
-✅ Schedule parsing
-
-✅ Location mapping
-
-✅ Automatic schedule loading
-
-✅ Modular architecture
-
-✅ Multiplayer route sync (host-authoritative snapshots)
-
-✅ Cross-platform: Windows, Linux, macOS
-
-✅ Tile inspector (mouse wheel)
-
-✅ Unit tests for schedule parsing, snapshots and network envelopes
+> **Screenshots:** the mod page (Nexus Mods / ModDrop) has screenshots and a short GIF. They are intentionally not stored in this repository.
 
 ---
 
-# 🛠 Tech Stack
+## Installation
 
-| Technology | Purpose |
-|------------|---------|
-| C# 7.3 | Main programming language |
-| SMAPI | Stardew Valley modding API |
-| MonoGame | Rendering |
-| .NET 6.0 | Runtime |
-| Visual Studio | Development |
-| xUnit / Unit Tests | Testing |
+**Requirements**
 
----
+- Stardew Valley **1.6** or newer
+- [SMAPI](https://smapi.io) **4.0** or newer (it brings the required .NET runtime)
 
-# 📂 Project Structure
+**Steps**
 
-```
-NpcTrackerMod
-│
-├── Core
-│   ├── ModState
-│   ├── NpcPathStore
-│   ├── TilePoint
-│   ├── RouteSnapshot (+ RouteSnapshot.IO)
-│   ├── LocalizationHelper
-│   └── ScheduleDisplayHelper
-│
-├── Multiplayer
-│   ├── RouteSync
-│   └── RouteSyncEnvelope
-│
-├── Rendering
-│   ├── TileRenderer
-│   ├── RouteRenderer
-│   └── TooltipRenderer
-│
-├── Scheduling
-│   ├── ScheduleProcessor
-│   ├── ScheduleEntryParser
-│   ├── ScheduleVariantResolver
-│   ├── LocationMapper
-│   ├── JsonUtils
-│   └── CustomScheduleLoader
-│
-├── Tracking
-│   ├── NpcTracker
-│   └── NpcRegistry
-│
-├── UI
-│   ├── TrackingMenu (+ вкладки Main/Npc/Settings/Info)
-│   ├── MenuComponents
-│   └── TileInspectMenu
-│
-├── i18n (default.json, ru.json)
-├── ModEntry.cs
-└── ModConfig.cs
-```
+1. Install SMAPI following its [player guide](https://stardewvalleywiki.com/Modding:Player_Guide/Getting_Started).
+2. Download the release archive from the Releases page (or from the mod page).
+3. Unzip it so that you get `Stardew Valley/Mods/NpcTrackerMod/` with `manifest.json` inside.
+4. Start the game **through SMAPI**.
+
+On first launch the mod creates `config.json` next to `manifest.json`.
 
 ---
 
-# ⚙ Architecture
+## Quick start
 
-The project follows a modular architecture where every subsystem has a dedicated responsibility.
-
-```
-               ModEntry
-                   │
-      ┌────────────┼────────────┐
-      │            │            │
- Rendering     Scheduling    Tracking
-      │            │            │
-      └────────────┼────────────┘
-                   │
-               ModState
-```
+1. Load a save (routes are built when the day starts, so a brand-new install shows them from the next in-game day).
+2. Press **G** to open the tracker.
+3. Pick what to show on the **Main** tab — grid, routes, current positions.
+4. Walk around; only the location you are in is drawn, because coordinates of other maps mean nothing here.
+5. Middle-click any route tile to open the **tile inspector**.
 
 ---
 
-# 🚀 Installation
+## Controls
 
-### Requirements
+| Action | Default |
+| --- | --- |
+| Open / close the tracker | `G` |
+| Select or deselect an NPC under the cursor | Middle mouse |
+| Log warps of the current location (debug) | `Z` |
 
-- Stardew Valley
-- SMAPI (includes the required .NET runtime)
-
-### Steps
-
-1. Install SMAPI.
-2. Download the latest release.
-3. Copy the mod folder into:
-
-```
-Stardew Valley/
-└── Mods/
-```
-
-4. Launch the game using SMAPI.
+All three are rebindable in `config.json` or on the **Settings** tab in game.
 
 ---
 
-# 🎮 Functionality
+## Interface
 
-The tracker performs several tasks during gameplay:
-
-- Loads NPC schedules
-- Parses route definitions
-- Maps locations
-- Tracks current NPC positions
-- Draws movement paths
-- Renders tile overlays
-- Updates routes in real time
+| Tab | What is there |
+| --- | --- |
+| **Main** | Display toggles, time filter, schedule-variant chips for step mode |
+| **NPC** | All vanilla and modded villagers; track them individually |
+| **Settings** | Key bindings, route colour, position colour, opacity, reset to defaults |
+| **Info** | Details for the location and the tracked NPCs |
 
 ---
 
-# 🧪 Testing
+## Configuration
 
-The solution includes a dedicated testing project.
+`config.json` (created automatically):
 
-Current tests cover:
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `MenuKey` | `G` | opens the tracker |
+| `DebugKey` | `Z` | writes the current location's warps and doors to the SMAPI log |
+| `SelectNpcKey` | `MouseMiddle` | selects an NPC / opens the tile inspector |
+| `RouteAlpha` | `0.1` | route tile opacity, `0.0`–`1.0` |
+| `RouteColor` | `Green` | route tile colour |
+| `PositionColor` | `Blue` | current-position tile colour |
+| `LastActiveTab` | `0` | last opened tab (managed by the mod) |
 
-- JSON utilities and schedule parsing
-- Schedule entry validation
-- Snapshot conversion (TilePoint, RouteSnapshot)
-- GZip pack/unpack for multiplayer sync
+Colours accept names (`Green`, `Blue`, `Red`, `Yellow`, `Orange`, `Purple`, `White`, `Cyan`, `Pink`) or `#RRGGBB`. An unknown value falls back to the default colour instead of crashing.
 
 ---
 
-# ⚙ CI & Releases
+## Multiplayer
 
-The repository uses GitHub Actions:
+- The **host** builds the routes and broadcasts a compressed snapshot at the start of each day and whenever a player joins.
+- **Farmhands** apply the host snapshot instead of computing their own routes, so everyone sees the same thing.
+- If the snapshot cannot be delivered (for example the modpack is so large the packet exceeds SMAPI's 512 KiB limit), the farmhand falls back to building routes locally.
+- Everyone should run the same mod version. On a schema mismatch the farmhand also falls back to a local build.
+- Split-screen has not been tested; feedback is welcome.
 
-- **`ci.yml`** — builds and runs all tests on Windows, Linux and macOS on every push/PR, and validates the JSON files (manifest + i18n).
-- **`release.yml`** — on a `v*` tag, runs the tests and creates a GitHub release with the release zip.
+---
 
-To publish a release:
+## Compatibility
 
-1. Bump the version in `NpcTrackerMod/manifest.json` and update `CHANGELOG.md`.
-2. Tag and push:
+- **Game:** 1.6.x (built against 1.6, `MinimumGameVersion` 1.6.0).
+- **SMAPI:** 4.0+.
+- **Platforms:** Windows, Linux and macOS (no platform-specific code).
+- **Modded NPCs:** schedules are read from other mods' `Schedules/*.json`. Content Patcher `When` conditions are **not** evaluated, and entries containing CP tokens (`{{Season}}`, `{{i18n:…}}`, `{{FromFile:…}}`) are skipped — the route may be incomplete for heavily conditional schedules.
+- **Other mods:** does not patch game data, so it does not conflict with content mods. It only reads NPC schedules and draws an overlay.
+
+---
+
+## Troubleshooting
+
+**No routes at all**
+
+Routes are built at the start of a day. After installing the mod, load a save or sleep once. If the overlay is still empty, check that `EnableDisplay` (Main tab) is on.
+
+**Routes look wrong for a modded NPC**
+
+The mod does not run Content Patcher, so conditional schedule edits cannot be resolved. Please report it with the NPC name and the mod that ships the schedule.
+
+**Something crashed or the overlay is missing**
+
+Upload your log to [smapi.io/log](https://smapi.io/log) and include the link in the bug report. The mod catches rendering errors and logs them instead of crashing the game, so the log is the fastest way to see what happened.
+
+**Multiplayer: farmhand sees different routes**
+
+Make sure host and farmhand run the same mod version; otherwise the farmhand falls back to its own build.
+
+---
+
+## Known limitations
+
+- Only the current location is drawn.
+- Global route data is built once per session and reset when a save is loaded.
+- The tile inspector builds its cards when opened; schedule changes during the day do not refresh an already open window.
+- Schedule key `bed` is approximated by the first warp of the NPC's home, so a route "home" can stop at the door.
+
+---
+
+## For developers
 
 ```bash
-git tag v1.2.0
-git push origin v1.2.0
+# unit tests (no game install required)
+dotnet test NpcTrackerMod.Tests/NpcTrackerMod.Tests.csproj
+
+# build the mod (needs Stardew Valley + SMAPI installed)
+dotnet build NpcTrackerMod/NpcTrackerMod.csproj -c Release
 ```
 
-The mod needs the game's DLLs to compile, so the release workflow downloads them via SteamCMD. To enable the automatic zip build, add the `STEAM_USERNAME` and `STEAM_PASSWORD` repository secrets (Settings → Secrets and variables → Actions). Without them the release is still created, and you attach the zip built locally (it's generated automatically in `NpcTrackerMod/bin/Release/net6.0/` on every build).
+The build produces a ready-to-upload zip in `NpcTrackerMod/bin/Release/net6.0/`. CI runs the tests on Windows, Linux and macOS and validates the JSON files; the release workflow creates a GitHub release on a `v*` tag.
+
+Architecture notes and per-component documentation live in [`Docs/`](Docs/) (an Obsidian vault; open the folder as a vault and start from the index note). `Agent.md` contains the rules for AI assistants working on this repository.
 
 ---
 
-# 💡 Design Principles
+## Contributing
 
-- Separation of responsibilities
-- Modular services
-- Clean rendering pipeline
-- Reusable schedule processing
-- Easy extensibility
-- Maintainable architecture
+Bug reports and pull requests are welcome — please open an issue first for larger changes. When reporting a routing problem, attach the SMAPI log and the NPC's name.
 
 ---
 
-# 📈 Possible Future Improvements
+## License
 
-- Minimap integration
-- Interactive debugging tools
-- Lazy pull-based multiplayer sync (instead of full daily snapshots)
-
----
-
-# 📊 Repository Stats
-
-```
-Language:          C#
-Architecture:      Modular
-Game API:          SMAPI
-Rendering:         MonoGame
-Testing:           Unit Tests
-Project Type:      Game Development / Tooling
-```
-
----
-
-# 📜 License
-
-This project is licensed under the [MIT License](LICENSE).
-
----
-
-# 🤝 Contributing
-
-Suggestions and improvements are welcome.
-
-Feel free to open an Issue or submit a Pull Request.
+[MIT](LICENSE) — free to use, modify and redistribute with attribution.
 
 ---
 
 <div align="center">
 
-### ⭐ If you found this project interesting, consider giving it a star!
+**Кратко по-русски**
 
-Made with ❤️ using C#, SMAPI and Stardew Valley
+Установите SMAPI, распакуйте архив в `Stardew Valley/Mods/`. Клавиша **G** открывает трекер, **средняя кнопка мыши** — инспектор тайла. Маршруты строятся на старте игрового дня. В мультиплеере маршруты считает хост и рассылает остальным; версии мода у всех должны совпадать.
 
 </div>

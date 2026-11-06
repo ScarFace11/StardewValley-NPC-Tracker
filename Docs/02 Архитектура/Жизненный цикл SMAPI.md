@@ -1,0 +1,194 @@
+---
+tags:
+  - npctracker/architecture
+  - npctracker/lifecycle
+type: architecture
+aliases:
+  - Lifecycle
+  - Жизненный цикл
+updated: 2026-11-06
+---
+
+# Жизненный цикл SMAPI
+
+Все подписки сосредоточены в [[ModEntry]]. Ниже — что реально происходит на каждом событии.
+
+## Старт мода
+
+```mermaid
+sequenceDiagram
+    participant SMAPI
+    participant ME as ModEntry.Entry
+    participant CL as CustomScheduleLoader
+    participant GL as OnGameLaunched
+    SMAPI->>ME: Entry(helper)
+    ME->>ME: ReadConfig<ModConfig>()
+    ME->>ME: new ModState / NpcPathStore
+    ME->>ME: new LocationMapper / NpcRegistry
+    ME->>ME: new ScheduleProcessor / CustomScheduleLoader
+    ME->>SMAPI: подписка GameLaunched, SaveLoaded, DayStarted, DayEnding, UpdateTicked
+    ME->>CL: LoadAll()  (сканирование Mods/*/Schedules/*.json)
+    SMAPI->>GL: GameLaunched
+    GL->>GL: TileRenderer(GraphicsDevice) + Alpha
+    GL->>GL: RouteRenderer / TooltipRenderer / NpcTracker / RouteSync
+    GL->>SMAPI: подписка ButtonPressed, RenderedWorld, Warped, ModMessageReceived, PeerConnected
+```
+
+> [!note] Почему расписания модов грузятся в `Entry`
+> `LoadAll()` — это только I/O и парсинг JSON. Он должен успеть до первого `DayStarted`, иначе первый день останется без кастомных маршрутов. Игровых объектов он не трогает.
+
+## Загрузка сохранения — `SaveLoaded`
+
+```text
+_globalRoutesBuilt = false
+_dayActive = false
+_state.LocationSet = false
+_state.SelectedVariantKey = null
+_state.SwitchBuildVariant = false
+_state.SwitchGetNpcPath = true
+_state.NpcPreviousPositions.Clear()
+RouteSync.OnDayEnding()
+NpcPathStore.ClearAll()          → включая GlobalPaths
+NpcRegistry.ClearDay()
+TileRenderer.Clear() + NpcPositionColors.Clear()
+```
+
+Нужно потому, что часть данных строится «раз за сессию»: `GlobalPaths` и таблица варпов. При загрузке другого сохранения в той же сессии они описывали бы прежний мир. `SaveLoaded` приходит **до** `DayStarted`, поэтому `BuildAllRoutes()` затем построит глобальные маршруты заново.
+
+> [!note] Почему не `ClearDay()`
+> `SaveLoaded` чистит и глобальные маршруты (`ClearAll()`), и дневные (`ClearDay()`). `DayStarted` следом вызывает `ClearDay()` ещё раз — это безопасно и идемпотентно.
+
+## Начало дня — `DayStarted`
+
+```mermaid
+flowchart TD
+    A["DayStarted"] --> B{"Context.IsWorldReady?"}
+    B -- нет --> Z["выход"]
+    B -- да --> C["ClearDay()"]
+    C --> D["_dayActive = true"]
+    D --> E{"LocationSet?"}
+    E -- нет --> F["LocationMapper.BuildFromGame()"]
+    E -- да --> G
+    F --> G["NpcRegistry.RefreshGameNpcs()"]
+    G --> H{"RouteSync.ShouldSkipLocalBuild?"}
+    H -- "фарм-хэнд" --> I["WaitForHostRoutes(fallback)"]
+    I --> J{"снимок уже пришёл?"}
+    J -- да --> K["ApplySnapshot()"]
+    J -- нет --> L["ожидание 300 тиков"]
+    L --> M["fallback: BuildAllRoutes + refresh"]
+    H -- "хост / одиночная игра" --> N["BuildAllRoutes()"]
+    N --> O["RouteSync.BroadcastDayRoutes()"]
+```
+
+`ClearDay()` (в `ModEntry`) делает:
+
+1. `_tileRenderer.Clear()` и очистка `NpcPositionColors`;
+2. `_state.NpcPreviousPositions.Clear()`, сброс `SwitchGetNpcPath`, `NpcCount = 0`;
+3. сброс выбранного варианта: `SelectedVariantKey = null`, `SwitchBuildVariant = false`;
+4. `_registry.ClearDay()` — списки NPC, выбор, `NpcVariantKeys`;
+5. `_pathStore.ClearDay()` — дневные маршруты и кэши шагов.
+
+`BuildAllRoutes()`:
+
+```text
+если глобальные маршруты ещё не построены (один раз за сессию):
+    CustomScheduleLoader.TransferToProcessor()
+    для каждого NPC: ScheduleProcessor.BuildGlobalRoute(npc)
+    _globalRoutesBuilt = true
+каждый день:
+    для каждого NPC: ScheduleProcessor.BuildDayRoutes(npc)
+PopulateModSources()
+```
+
+> [!warning] Глобальные маршруты строятся раз за сессию
+> Это осознанно: они не меняются в течение дня и не входят в ежедневный сетевой снимок (см. [[Мультиплеер]]). Сброс — перезапуск игры или `SaveLoaded` (загрузка другого сохранения).
+
+## Конец дня — `DayEnding`
+
+```text
+_dayActive = false
+RouteSync.OnDayEnding()   → отменяет ожидание снимка и fallback
+```
+
+## Апдейт — `UpdateTicked`
+
+```mermaid
+flowchart TD
+    A["UpdateTicked"] --> B{"_dayActive?"}
+    B -- нет --> Z["выход"]
+    B -- да --> C["RouteSync.Tick()  (fallback-таймер)"]
+    C --> D{"SwitchBuildVariant?"}
+    D -- да --> E["сброс флага → BuildSelectedVariantRoute()"]
+    D -- нет --> F
+    E --> F{"IsMultipleOf(60)?"}
+    F -- нет --> Z
+    F -- да --> G{"EnableDisplay && !SwitchGlobalNpcPath && !SwitchTargetLocations?"}
+    G -- нет --> Z
+    G -- да --> H{"изменилось число NPC в локации?"}
+    H -- нет --> Z
+    H -- да --> I["Clear тайлов + инвалидация кэша + RefreshCurrentNpcList"]
+```
+
+| Что | Частота | Почему так |
+| --- | --- | --- |
+| `RouteSync.Tick()` | каждый тик | нужен точный таймаут fallback |
+| `SwitchBuildVariant` | каждый тик | минимальная задержка после клика по чипу варианта |
+| Проверка числа NPC | раз в 60 тиков (~1 с) | дешёвая эвристика изменения состава |
+
+## Кадр — `RenderedWorld`
+
+```text
+if (!EnableDisplay) return
+try:
+    NpcTracker.DrawPaths(batch, camera)
+    if (DisplayGrid) TileRenderer.DrawGrid(...)
+    TooltipRenderer.Draw(batch)
+catch (Exception ex) → Monitor.Log(Error)
+```
+
+> [!important] Ошибка отрисовки не должна ломать игру
+> Весь блок обёрнут в `try/catch` с логированием — единственное место, где допустим «широкий» catch, потому что альтернатива — краш кадра.
+
+Внутри `NpcTracker.DrawPaths`:
+
+1. проверка кэша NPC (пересборка только при `SwitchGetNpcPath`, смене режима локаций или `_npcCacheDirty`);
+2. для каждого NPC: `RouteRenderer.DrawRoute(npc)` + `DrawPositionTile(npc)`;
+3. `TileRenderer.DrawAll(...)` — фактическая заливка тайлов;
+4. `_state.SwitchGetNpcPath = false`.
+
+## Смена локации — `Warped`
+
+```text
+if (currentLocation.Name == _previousLocationName) return
+TileRenderer.Clear()
+_previousLocationName = ...
+SwitchGetNpcPath = true
+NpcCount = characters.Count()
+NpcTracker.InvalidateNpcCache()
+```
+
+## Сеть — `ModMessageReceived` / `PeerConnected`
+
+```text
+ModMessageReceived → RouteSync.HandleModMessageReceived(e)
+PeerConnected      → если хост и день активен: RouteSync.SendSnapshotToPeer(playerId)
+```
+
+Подробный протокол: [[Мультиплеер]].
+
+## Ввод — `ButtonPressed`
+
+1. Если поле поиска NPC в фокусе (`TrackingMenu.IsSearchFocused`):
+   - `Escape`, `MouseLeft`, `MouseRight`, `Enter`, `Back` — пропускаются;
+   - остальные клавиши **подавляются** (`Helper.Input.Suppress`), чтобы не открывались чат/инвентарь.
+2. Если открыто любое меню или игрок не свободен — выход.
+3. `MenuKey` → открыть [[TrackingMenu]].
+4. `DebugKey` → `LogCurrentLocationWarps()`.
+5. `SelectNpcKey` + `EnableDisplay` → если на тайле под курсором есть владельцы, открыть [[TileInspectMenu]].
+
+## Связанные заметки
+
+- [[ModEntry]]
+- [[Архитектурный обзор]]
+- [[Мультиплеер]]
+- [[Производительность и кэши]]

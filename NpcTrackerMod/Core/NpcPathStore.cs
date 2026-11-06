@@ -50,10 +50,6 @@ namespace NpcTrackerMod.Core
         private readonly Dictionary<string, Dictionary<string, List<int>>> _variantStepKeyCache
             = new Dictionary<string, Dictionary<string, List<int>>>();
 
-        // Разделяемый пустой список — возвращается вместо new List<int>() при отсутствии данных.
-        // Только для чтения: вызывающий код не должен его изменять.
-        private static readonly List<int> EmptyKeys = new List<int>(0);
-
         public NpcPathStore(IMonitor monitor)
         {
             _monitor = monitor;
@@ -75,7 +71,6 @@ namespace NpcTrackerMod.Core
             {
                 npcPaths = new Dictionary<string, HashSet<TilePoint>>();
                 target[npc.Name] = npcPaths;
-                _monitor.Log($"Добавлен NPC в хранилище: {npc.Name}", LogLevel.Trace);
             }
 
             foreach (var kvp in route)
@@ -83,12 +78,10 @@ namespace NpcTrackerMod.Core
                 if (!npcPaths.TryGetValue(kvp.Key, out var existing))
                 {
                     npcPaths[kvp.Key] = new HashSet<TilePoint>(kvp.Value);
-                    _monitor.Log($"Новая локация '{kvp.Key}' для {npc.Name}", LogLevel.Trace);
                 }
                 else
                 {
                     existing.UnionWith(kvp.Value);
-                    _monitor.Log($"Обновлены тайлы '{kvp.Key}' для {npc.Name}", LogLevel.Trace);
                 }
             }
         }

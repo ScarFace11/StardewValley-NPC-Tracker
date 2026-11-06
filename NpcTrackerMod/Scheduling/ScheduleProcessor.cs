@@ -118,6 +118,11 @@ namespace NpcTrackerMod.Scheduling
             var keys = new List<string>(custom.Keys);
             string activeKey = ScheduleVariantResolver.GetActiveKeyFromKeys(npc, _monitor, keys);
 
+            // Устанавливаем активный ключ ДО BuildTimedRoute,
+            // чтобы его внутренняя проверка ActiveScheduleKeys не разрешала ключ повторно.
+            if (!string.IsNullOrEmpty(activeKey))
+                _store.ActiveScheduleKeys[npc.Name] = activeKey;
+
             // Тайминговые пути — только активный ключ сегодня (как npc.Schedule у ванильных).
             if (!string.IsNullOrEmpty(activeKey)
                 && custom.TryGetValue(activeKey, out var activePaths)
@@ -130,11 +135,6 @@ namespace NpcTrackerMod.Scheduling
             // Ключи вариантов для чипов пошагового режима.
             keys.Sort(StringComparer.OrdinalIgnoreCase);
             _registry.NpcVariantKeys[npc.Name] = keys;
-
-            // Активный ключ для навигатора пошагового режима.
-            // BuildTimedRoute не может его вычислить: rawData у модовых NPC пуст.
-            if (!string.IsNullOrEmpty(activeKey))
-                _store.ActiveScheduleKeys[npc.Name] = activeKey;
         }
 
         /// <summary>
@@ -366,6 +366,11 @@ namespace NpcTrackerMod.Scheduling
         public void BuildVariantTimedRoute(NPC npc, string variantKey)
         {
             if (npc == null || string.IsNullOrEmpty(variantKey)) return;
+
+            // Пропускаем, если вариант уже построен (защита от повторных кликов по чипам).
+            if (_store.VariantTimedPaths.TryGetValue(npc.Name, out var existingVariants)
+                && existingVariants.ContainsKey(variantKey))
+                return;
 
             // Источник: сначала игровой rawData (ванильные NPC),
             // затем зарегистрированные кастомные расписания (моды).
@@ -646,7 +651,7 @@ namespace NpcTrackerMod.Scheduling
             {
                 _monitor.Log(
                     $"FilterRoute: пустой маршрут для '{startLocation}' ({points?.Count ?? 0} точек)",
-                    LogLevel.Debug);
+                    LogLevel.Trace);
                 return result;
             }
 
