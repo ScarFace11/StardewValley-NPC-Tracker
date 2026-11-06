@@ -12,7 +12,9 @@ using NpcTrackerMod.UI;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
+using StardewValley.Characters;
 using StardewValley.Menus;
+using StardewValley.Monsters;
 
 namespace NpcTrackerMod
 {
@@ -33,16 +35,25 @@ namespace NpcTrackerMod
         private ModConfig _config;
 
         // ── Служебное состояние ───────────────────────────────────────────────────
-        private bool _globalRoutesBuilt;
         private bool _dayActive;
         private string _previousLocationName;
         private RouteSync _routeSync;
 
-        // Отложенное построение маршрутов: очередь работ вместо одного длинного прохода на DayStarted.
-        private const double RouteBuildBudgetMs = 4.0;
+        // Отложенное построение маршрутов: небольшой бюджет на тик вместо длинного прохода на DayStarted.
+        private const double RouteBuildBudgetMs = 2.0;
+        private const double RouteBuildHitchMs  = 8.0;
         private readonly Queue<Action> _routeBuildQueue = new Queue<Action>();
         private bool   _routeBuildRunning;
         private Action _routeBuildOnCompleted;
+        private int    _routeBuildPauseTicks;
+
+        // Построенные сегодня маршруты: считаем только для нужных локаций, остальное — по требованию.
+        private readonly HashSet<string> _dayRoutesQueued = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _globalRoutesQueued = new HashSet<string>(StringComparer.Ordinal);
+        private ScheduleTransferResult _lastTransfer;
+        private bool _globalModeActive;
+        private bool _allLocationsActive;
+        private bool _displayModeActive;
 
         // Замеры для диагностики лагов (включаются флагом PerfDiagnostics в config.json).
         private double _perfDrawMs;
@@ -50,12 +61,14 @@ namespace NpcTrackerMod
         private int    _perfDrawFrames;
         private double _perfBuildMs;
         private int    _perfBuildCount;
+        private double _perfBuildMaxItemMs;
 
         // ── Entry ─────────────────────────────────────────────────────────────────
 
         public override void Entry(IModHelper helper)
         {
             _config = helper.ReadConfig<ModConfig>();
+            LogSettings.Verbose = _config.PerfDiagnostics;
 
             // Core
             _state = new ModState();
@@ -119,6 +132,9 @@ namespace NpcTrackerMod
             // Собираем GameNpcs из всех локаций
             _registry.RefreshGameNpcs();
 
+            // Список NPC для вкладки заполняем без pathfind — маршруты строятся позже и по требованию.
+            SeedTrackedNpcList();
+
             // Маршруты авторитетны у хоста: фарм-хэнды получают готовый снапшот
             if (_routeSync.ShouldSkipLocalBuild)
             {
@@ -140,7 +156,8 @@ namespace NpcTrackerMod
         /// <summary>Сброс данных, построенных «раз за сессию», при загрузке сохранения.</summary>
         private void OnSaveLoaded(object sender, SaveLoadedEventArgs e)
         {
-            _globalRoutesBuilt = false;
+            _dayRoutesQueued.Clear();
+            _globalRoutesQueued.Clear();
             _dayActive = false;
             _state.LocationSet = false;
             _state.SelectedVariantKey = null;
@@ -282,6 +299,10 @@ namespace NpcTrackerMod
             _state.SwitchGetNpcPath = true;
             _state.NpcCount = Game1.player.currentLocation.characters.Count();
             _tracker.InvalidateNpcCache();
+
+            // Маршруты строятся по требованию: достраиваем NPC новой локации.
+            QueueRoutesForNeededNpcs();
+            if (_routeBuildQueue.Count > 0) _routeBuildRunning = true;
         }
 
         private void OnUpdateTicked(object sender, UpdateTickedEventArgs e)
@@ -291,7 +312,28 @@ namespace NpcTrackerMod
             // Фолбэк для фарм-хэндов: локальное построение, если снапшот хоста не пришёл.
             _routeSync.Tick();
 
-            // Отложенное построение маршрутов: несколько миллисекунд за тик вместо фриза на старте дня.
+            // Режимы включаются позже старта дня: достраиваем маршруты под новый набор NPC.
+            if (_state.EnableDisplay != _displayModeActive)
+            {
+                _displayModeActive = _state.EnableDisplay;
+                if (_displayModeActive) QueueRoutesForNeededNpcs();
+            }
+
+            if (_state.SwitchGlobalNpcPath != _globalModeActive)
+            {
+                _globalModeActive = _state.SwitchGlobalNpcPath;
+                QueueRoutesForNeededNpcs();
+            }
+
+            if (_state.SwitchTargetLocations != _allLocationsActive)
+            {
+                _allLocationsActive = _state.SwitchTargetLocations;
+                QueueRoutesForNeededNpcs();
+            }
+
+            if (_routeBuildQueue.Count > 0) _routeBuildRunning = true;
+
+            // Отложенное построение маршрутов: небольшой бюджет на тик вместо фриза на старте дня.
             ProcessRouteBuildQueue();
 
             if (e.IsMultipleOf(600)) LogPerf();
@@ -316,6 +358,10 @@ namespace NpcTrackerMod
             _tracker.InvalidateNpcCache();
 
             _registry.RefreshCurrentNpcList();
+
+            // Появившиеся NPC получают маршрут без повторного прохода по всем остальным.
+            QueueRoutesForNeededNpcs();
+            if (_routeBuildQueue.Count > 0) _routeBuildRunning = true;
         }
 
         /// <summary>Строит тайминговые пути для текущего SelectedVariantKey и выбранного NPC. Вызывается из OnUpdateTicked при SwitchBuildVariant == true.</summary>
@@ -406,78 +452,161 @@ namespace NpcTrackerMod
         {
             _routeBuildOnCompleted = onCompleted;
             _routeBuildQueue.Clear();
+            _routeBuildPauseTicks = 0;
             _routeBuildRunning = true;
 
             // Условия When проверяются под сегодняшний день: наборы расписаний меняются день ото дня.
-            var whenContext = ScheduleWhenContext.FromGame();
-            var transfer    = _scheduleLoader.TransferToProcessor(whenContext);
+            _lastTransfer = _scheduleLoader.TransferToProcessor(ScheduleWhenContext.FromGame());
 
-            if (!_globalRoutesBuilt)
+            // Сменившиеся условия When: старые глобальные тайлы этих NPC больше не актуальны.
+            foreach (string changed in _lastTransfer.ChangedNpcs)
             {
-                // Регистрация дешёвая; сами pathfind-ы уходят в очередь ниже.
-                foreach (var (npcName, key, path) in transfer.GlobalWork)
-                {
-                    string name = npcName;
-                    string variantKey = key;
-                    string rawPath = path;
-                    _routeBuildQueue.Enqueue(
-                        () => _scheduleProcessor.BuildGlobalRoute(null, name, rawPath, variantKey));
-                }
-
-                foreach (var npc in _registry.GameNpcs)
-                {
-                    NPC target = npc;
-                    _routeBuildQueue.Enqueue(
-                        () => _scheduleProcessor.BuildGlobalRoute(target, null, null, null));
-                }
-
-                _globalRoutesBuilt = true;
-            }
-            else if (transfer.ChangedNpcs.Count > 0)
-            {
-                // Условие When сменилось: старые глобальные тайлы этих NPC больше не актуальны.
-                foreach (string changed in transfer.ChangedNpcs)
-                    _pathStore.RemoveGlobalPath(changed);
-
-                foreach (var (npcName, key, path) in transfer.GlobalWork)
-                {
-                    if (!transfer.ChangedNpcs.Contains(npcName)) continue;
-
-                    string name = npcName;
-                    string variantKey = key;
-                    string rawPath = path;
-                    _routeBuildQueue.Enqueue(
-                        () => _scheduleProcessor.BuildGlobalRoute(null, name, rawPath, variantKey));
-                }
+                _pathStore.RemoveGlobalPath(changed);
+                _globalRoutesQueued.Remove(changed);
             }
 
-            // Дневные маршруты строятся каждый день и идут после глобальных.
+            QueueRoutesForNeededNpcs();
+
+            if (_routeBuildQueue.Count == 0) CompleteRouteBuild();
+        }
+
+        /// <summary>Ставит в очередь маршруты только для NPC текущей локации, выбранных и требуемых режимом.</summary>
+        private void QueueRoutesForNeededNpcs()
+        {
+            // При выключенном трекере маршруты не нужны: их достроит включение режима.
+            if (!_state.EnableDisplay || _registry.GameNpcs == null) return;
+
+            bool buildGlobal = _state.SwitchGlobalNpcPath;
+
+            // Выбранные вручную NPC ограничивают работу: остальные не рисуются.
+            bool selectedOnly = _state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0;
+            bool allLocations = (_state.SwitchTargetLocations || buildGlobal) && !selectedOnly;
+
+            List<string> globalNames = null;
+
             foreach (var npc in _registry.GameNpcs)
             {
+                if (npc?.Name == null) continue;
+
+                bool selected = _registry.SelectedNpcNames.Contains(npc.Name);
+                bool inCurrent = npc.currentLocation == Game1.currentLocation;
+                bool needDayRoute = selectedOnly
+                    ? selected
+                    : (inCurrent || selected || _state.SwitchTargetLocations);
+
+                if (needDayRoute && _dayRoutesQueued.Add(npc.Name))
+                {
+                    NPC target = npc;
+                    _routeBuildQueue.Enqueue(() => _scheduleProcessor.BuildDayRoutes(target));
+                }
+
+                if (!buildGlobal || !(allLocations || selected)) continue;
+                if (!_globalRoutesQueued.Add(npc.Name)) continue;
+
+                (globalNames ??= new List<string>()).Add(npc.Name);
+            }
+
+            if (globalNames != null) QueueGlobalRoutes(globalNames);
+        }
+
+        /// <summary>Ставит глобальные маршруты в очередь: сначала кастомные расписания, остальное — из игровых данных.</summary>
+        private void QueueGlobalRoutes(List<string> names)
+        {
+            var handled = new HashSet<string>(StringComparer.Ordinal);
+
+            if (_lastTransfer != null)
+            {
+                foreach (var (npcName, key, path) in _lastTransfer.GlobalWork)
+                {
+                    if (!names.Contains(npcName)) continue;
+
+                    string name = npcName;
+                    string variantKey = key;
+                    string rawPath = path;
+                    handled.Add(name);
+                    _routeBuildQueue.Enqueue(
+                        () => _scheduleProcessor.BuildGlobalRoute(null, name, rawPath, variantKey));
+                }
+            }
+
+            foreach (string name in names)
+            {
+                if (handled.Contains(name)) continue;
+
+                var npc = _registry.GameNpcs?.FirstOrDefault(
+                    n => string.Equals(n?.Name, name, StringComparison.Ordinal));
+                if (npc == null) continue;
+
                 NPC target = npc;
-                _routeBuildQueue.Enqueue(() => _scheduleProcessor.BuildDayRoutes(target));
+                _routeBuildQueue.Enqueue(
+                    () => _scheduleProcessor.BuildGlobalRoute(target, null, null, null));
             }
         }
 
-        /// <summary>Разбирает очередь построения с бюджетом времени на тик и завершает день, когда она пуста.</summary>
+        /// <summary>Заполняет список NPC из игровых данных, без pathfind — маршруты строятся позже.</summary>
+        private void SeedTrackedNpcList()
+        {
+            if (_registry.GameNpcs == null) return;
+
+            foreach (var npc in _registry.GameNpcs)
+            {
+                if (npc?.Name == null) continue;
+
+                // Монстры и питомцы не имеют расписаний — в списке NPC им не место.
+                if (npc is Monster || npc is Pet || npc is Horse) continue;
+
+                if (!string.IsNullOrWhiteSpace(npc.Name))
+                    _registry.TotalNpcList.Add(npc.Name);
+            }
+
+            PopulateModSources();
+            _registry.RefreshCurrentNpcList();
+        }
+
+        /// <summary>Разбирает очередь с бюджетом на тик и паузой после тяжёлого NPC, чтобы не было рывков.</summary>
         private void ProcessRouteBuildQueue()
         {
             if (!_routeBuildRunning) return;
 
-            var sw = Stopwatch.StartNew();
-            while (_routeBuildQueue.Count > 0 && sw.Elapsed.TotalMilliseconds < RouteBuildBudgetMs)
+            // Один тяжёлый NPC не должен вызывать рывок на каждом следующем кадре.
+            if (_routeBuildPauseTicks > 0)
+            {
+                _routeBuildPauseTicks--;
+                return;
+            }
+
+            var slice = Stopwatch.StartNew();
+            double slowestMs = 0;
+
+            while (_routeBuildQueue.Count > 0)
             {
                 Action work = _routeBuildQueue.Dequeue();
+                var item = Stopwatch.StartNew();
                 try { work(); }
                 catch (Exception ex)
                 { Monitor.Log($"Ошибка построения маршрута: {ex.Message}", LogLevel.Warn); }
+
+                if (item.Elapsed.TotalMilliseconds > slowestMs)
+                    slowestMs = item.Elapsed.TotalMilliseconds;
+
+                if (slice.Elapsed.TotalMilliseconds >= RouteBuildBudgetMs) break;
             }
 
-            _perfBuildMs += sw.Elapsed.TotalMilliseconds;
+            _perfBuildMs += slice.Elapsed.TotalMilliseconds;
             _perfBuildCount++;
+            if (slowestMs > _perfBuildMaxItemMs) _perfBuildMaxItemMs = slowestMs;
+
+            if (slowestMs > RouteBuildHitchMs)
+                _routeBuildPauseTicks = 2;
 
             if (_routeBuildQueue.Count > 0) return;
 
+            CompleteRouteBuild();
+        }
+
+        /// <summary>Завершает построение дня: обновляет источники и сообщает хосту о готовности снапшота.</summary>
+        private void CompleteRouteBuild()
+        {
             _routeBuildRunning = false;
             PopulateModSources();
             _tileRenderer.Clear();
@@ -498,7 +627,8 @@ namespace NpcTrackerMod
             Monitor.Log(
                 $"[Perf] кадров: {_perfDrawFrames}, отрисовка средняя {_perfDrawMs / _perfDrawFrames:F2} мс, " +
                 $"худший кадр {_perfDrawMaxMs:F2} мс; построение маршрутов {_perfBuildMs:F1} мс " +
-                $"за {_perfBuildCount} тиков",
+                $"за {_perfBuildCount} тиков, худший NPC {_perfBuildMaxItemMs:F1} мс, " +
+                $"в очереди {_routeBuildQueue.Count}",
                 LogLevel.Info);
 
             _perfDrawMs = 0;
@@ -506,6 +636,7 @@ namespace NpcTrackerMod
             _perfDrawFrames = 0;
             _perfBuildMs = 0;
             _perfBuildCount = 0;
+            _perfBuildMaxItemMs = 0;
         }
 
         private void OpenMenu()
@@ -539,6 +670,19 @@ namespace NpcTrackerMod
 
             _registry.ClearDay();
             _pathStore.ClearDay();
+
+            _routeBuildQueue.Clear();
+            _dayRoutesQueued.Clear();
+            _globalRoutesQueued.Clear();
+            _routeBuildRunning = false;
+            _routeBuildOnCompleted = null;
+            _routeBuildPauseTicks = 0;
+            _lastTransfer = null;
+
+            // Текущие режимы запоминаем, чтобы отловить их включение позже.
+            _displayModeActive = _state.EnableDisplay;
+            _globalModeActive = _state.SwitchGlobalNpcPath;
+            _allLocationsActive = _state.SwitchTargetLocations;
         }
     }
 }

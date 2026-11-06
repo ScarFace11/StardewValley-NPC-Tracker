@@ -37,6 +37,8 @@ All notable changes to this mod are documented in this file.
 - The menu keeps the classic SDV look: panels, tabs, buttons, the time slider and the NPC scrollbar are drawn from `menuTexture`, and checkboxes use the game cursor textures. Only the layout is new; no parchment theme.
 
 ### Fixed
+- Day-start hitching: routes are no longer rebuilt for every NPC at once. The current location (plus selected NPCs) is built first, other locations are added when the player warps in, and whole-day routes are only built when the global-route mode is on. The queue also uses a 2 ms slice and pauses for two ticks after one NPC takes over 8 ms, so a heavy NPC no longer stutters every frame.
+- The SMAPI log is quiet by default: per-file schedule-loader details, per-NPC variant choices and empty-route notices appear only when the `PerfDiagnostics` toggle is on, and load results are reported as one summary line. The perf line also reports the slowest NPC and the remaining queue.
 - The tab strip now sizes itself to the localized labels and shrinks the caption to fit, so "Главное" and "Настройки" are never cut off.
 - The NPC tab reserves room for the scrollbar and measures the search box, reset button and location column, so nothing runs past the panel edge; modded map names like `Custom_Town_Square` are shown as `Town Square` when the map has no real display name.
 - Settings colour rows use a fixed right-aligned control group, so arrows, swatch and name no longer stick together, and the duplicated "Всё время" caption under the time slider is gone.

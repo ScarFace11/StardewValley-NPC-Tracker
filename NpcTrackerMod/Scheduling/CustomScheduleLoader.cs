@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Newtonsoft.Json.Linq;
+using NpcTrackerMod.Core;
 using NpcTrackerMod.Tracking;
 using StardewModdingAPI;
 
@@ -37,6 +38,11 @@ namespace NpcTrackerMod.Scheduling
 
         private string _currentNpcName;
         private string _currentModName;
+
+        // Счётчики для одной сводки вместо строки на каждый файл.
+        private int _skippedI18n;
+        private int _skippedNoEntries;
+        private int _unknownNpcSchedules;
 
         /// <summary>Имя NPC → название мода-источника (из manifest.json).</summary>
         public Dictionary<string, string> NpcModNames { get; } = new Dictionary<string, string>();
@@ -73,7 +79,10 @@ namespace NpcTrackerMod.Scheduling
                     }
                 }
 
-                _monitor.Log("Все кастомные расписания загружены.", LogLevel.Debug);
+                _monitor.Log(
+                    $"[CustomScheduleLoader] расписания загружены: NPC {_rawPaths.Count}, " +
+                    $"i18n-патчей {_skippedI18n}, без Entries {_skippedNoEntries}.",
+                    LogLevel.Debug);
             }
             catch (Exception ex)
             {
@@ -103,9 +112,11 @@ namespace NpcTrackerMod.Scheduling
 
                 if (actualName == null)
                 {
-                    _monitor.Log(
-                        $"Пропуск кастомного расписания: '{rawName}' не является активным NPC",
-                        LogLevel.Debug);
+                    _unknownNpcSchedules++;
+                    if (LogSettings.Verbose)
+                        _monitor.Log(
+                            $"Пропуск кастомного расписания: '{rawName}' не является активным NPC",
+                            LogLevel.Trace);
                     continue;
                 }
 
@@ -175,7 +186,7 @@ namespace NpcTrackerMod.Scheduling
                 bestRank = rank;
             }
 
-            if (best == null && skipped)
+            if (best == null && skipped && LogSettings.Verbose)
             {
                 _monitor.Log(
                     $"[CustomScheduleLoader] {npcName} ключ '{key}': все патчи не подходят к сегодняшнему дню.",
@@ -248,7 +259,7 @@ namespace NpcTrackerMod.Scheduling
                 }
 
                 JToken whenToken = change["When"];
-                if (whenToken != null && whenToken.HasValues)
+                if (whenToken != null && whenToken.HasValues && LogSettings.Verbose)
                 {
                     _monitor.Log(
                         $"[CustomScheduleLoader] {filePath} патч #{patchIdx}: условие 'When' ({whenToken}) " +
@@ -261,16 +272,20 @@ namespace NpcTrackerMod.Scheduling
 
                 if (change["Entries"] is not JToken entriesToken)
                 {
-                    _monitor.Log($"[CustomScheduleLoader] {filePath} патч #{patchIdx}: нет 'Entries' — пропуск.", LogLevel.Debug);
+                    _skippedNoEntries++;
+                    if (LogSettings.Verbose)
+                        _monitor.Log($"[CustomScheduleLoader] {filePath} патч #{patchIdx}: нет 'Entries' — пропуск.", LogLevel.Trace);
                     continue;
                 }
 
                 if (ContainsI18nTokens(entriesToken))
                 {
-                    _monitor.Log(
-                        $"[CustomScheduleLoader] {filePath} патч #{patchIdx}: " +
-                        "расписание содержит i18n-токены — пропуск (не поддерживается).",
-                        LogLevel.Debug);
+                    _skippedI18n++;
+                    if (LogSettings.Verbose)
+                        _monitor.Log(
+                            $"[CustomScheduleLoader] {filePath} патч #{patchIdx}: " +
+                            "расписание содержит i18n-токены — пропуск (не поддерживается).",
+                            LogLevel.Trace);
                     continue;
                 }
 
@@ -304,7 +319,6 @@ namespace NpcTrackerMod.Scheduling
             {
                 npcSchedule = new Dictionary<string, List<SchedulePatch>>(StringComparer.OrdinalIgnoreCase);
                 _rawPaths[_currentNpcName] = npcSchedule;
-                _monitor.Log($"Добавлен кастомный NPC: {_currentNpcName}", LogLevel.Trace);
                 if (!NpcModNames.ContainsKey(_currentNpcName))
                     NpcModNames[_currentNpcName] = _currentModName ?? "Unknown";
             }
@@ -318,19 +332,21 @@ namespace NpcTrackerMod.Scheduling
                 // Content Patcher tokens ({{Season}}, {{Day}}, {{i18n:…}}, {{FromFile:…}})
                 if (entry.Key.Contains("{{"))
                 {
-                    _monitor.Log(
-                        $"[CustomScheduleLoader] {filePath ?? "?"} патч #{patchIdx}: " +
-                        $"ключ '{entry.Key}' содержит CP-токен — пропуск.",
-                        LogLevel.Debug);
+                    if (LogSettings.Verbose)
+                        _monitor.Log(
+                            $"[CustomScheduleLoader] {filePath ?? "?"} патч #{patchIdx}: " +
+                            $"ключ '{entry.Key}' содержит CP-токен — пропуск.",
+                            LogLevel.Trace);
                     continue;
                 }
 
                 if (rawValue.Contains("{{"))
                 {
-                    _monitor.Log(
-                        $"[CustomScheduleLoader] {filePath ?? "?"} патч #{patchIdx} ключ '{entry.Key}': " +
-                        "значение содержит CP-токен — пропуск.",
-                        LogLevel.Debug);
+                    if (LogSettings.Verbose)
+                        _monitor.Log(
+                            $"[CustomScheduleLoader] {filePath ?? "?"} патч #{patchIdx} ключ '{entry.Key}': " +
+                            "значение содержит CP-токен — пропуск.",
+                            LogLevel.Trace);
                     continue;
                 }
 

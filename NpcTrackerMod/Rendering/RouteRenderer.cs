@@ -110,11 +110,9 @@ namespace NpcTrackerMod.Rendering
 
                 if (_state.SwitchGlobalNpcPath)
                 {
+                    // Маршрут мог ещё не построиться: рисуем то, что есть, без спама в лог.
                     if (!_store.GlobalPaths.TryGetValue(npc.Name, out pathData) || pathData == null)
-                    {
-                        _monitor.Log($"NPC {npc.Name}: нет глобального пути.", LogLevel.Warn);
                         return;
-                    }
                 }
                 else if (_state.TimeFilter >= 0 &&
                          _store.TimedDayPaths.TryGetValue(npc.Name, out var timedPath) &&
@@ -145,11 +143,7 @@ namespace NpcTrackerMod.Rendering
                         _store.GlobalPaths.TryGetValue(npc.Name, out pathData);
                 }
 
-                if (pathData == null)
-                {
-                    _monitor.Log($"NPC {npc.Name}: нет данных о пути.", LogLevel.Warn);
-                    return;
-                }
+                if (pathData == null) return;
 
                 var routeColor = RouteColor;
 

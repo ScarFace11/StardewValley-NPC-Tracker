@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using NpcTrackerMod.Core;
 using StardewModdingAPI;
 using StardewValley;
 
@@ -62,18 +63,20 @@ namespace NpcTrackerMod.Scheduling
 
             if (key != null)
             {
-                monitor?.Log(
-                    $"[ScheduleVariantResolver] {npc.Name}: выбран ключ '{key}'" +
-                    $" (женат={isMarried}, дождь={isRaining}, сердечки={hearts})",
-                    LogLevel.Trace);
+                if (LogSettings.Verbose)
+                    monitor?.Log(
+                        $"[ScheduleVariantResolver] {npc.Name}: выбран ключ '{key}'" +
+                        $" (женат={isMarried}, дождь={isRaining}, сердечки={hearts})",
+                        LogLevel.Trace);
                 return key;
             }
 
             string fallback = ScheduleVariantSelector.SelectFallback(rawData.Keys);
-            monitor?.Log(
-                $"[ScheduleVariantResolver] {npc.Name}: ни один ключ-кандидат не найден, " +
-                $"используется '{fallback}'",
-                LogLevel.Debug);
+            if (LogSettings.Verbose)
+                monitor?.Log(
+                    $"[ScheduleVariantResolver] {npc.Name}: ни один ключ-кандидат не найден, " +
+                    $"используется '{fallback}'",
+                    LogLevel.Trace);
             return fallback;
         }
     }

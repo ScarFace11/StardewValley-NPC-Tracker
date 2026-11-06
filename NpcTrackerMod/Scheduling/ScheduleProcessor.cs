@@ -589,9 +589,10 @@ namespace NpcTrackerMod.Scheduling
 
             if (string.IsNullOrEmpty(startLocation) || points == null || !points.Any())
             {
-                _monitor.Log(
-                    $"FilterRoute: пустой маршрут для '{startLocation}' ({points?.Count ?? 0} точек)",
-                    LogLevel.Trace);
+                if (LogSettings.Verbose)
+                    _monitor.Log(
+                        $"FilterRoute: пустой маршрут для '{startLocation}' ({points?.Count ?? 0} точек)",
+                        LogLevel.Trace);
                 return result;
             }
 

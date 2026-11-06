@@ -115,12 +115,12 @@ namespace NpcTrackerMod.Tracking
             NpcVariantKeys.Clear();
         }
 
-        /// <summary>Заменяет данные маршрутов из снапшота хоста (TotalNpcList, NpcVariantKeys), сохраняя пользовательский выбор NPC (SelectedNpcNames, CurrentNpcName…</summary>
+        /// <summary>Дополняет список NPC хоста и заменяет ключи вариантов, сохраняя пользовательский выбор NPC.</summary>
         public void SyncFromSnapshot(
             IEnumerable<string> totalNpcList,
             Dictionary<string, List<string>> variantKeys)
         {
-            TotalNpcList.Clear();
+            // Хост строит маршруты лениво, поэтому его список неполный — имена не удаляем.
             if (totalNpcList != null)
             {
                 foreach (var name in totalNpcList)

@@ -2,6 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
+using NpcTrackerMod.Core;
 using NpcTrackerMod.Rendering;
 using StardewValley.Menus;
 
@@ -110,6 +111,7 @@ namespace NpcTrackerMod.UI
                 v =>
                 {
                     _config.PerfDiagnostics = v;
+                    LogSettings.Verbose = v;
                     _saveConfig();
                 });
         }
