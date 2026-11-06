@@ -2,6 +2,18 @@
 
 All notable changes to this mod are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Unit tests for `TilePoint` value semantics: equality, hashing, `ToString`, use as `HashSet` element and `Dictionary` key.
+- Unit tests for `RouteSyncEnvelope`: null/empty/corrupted payloads, gzip of invalid JSON, wrong JSON shape, foreign format version, `Pack(null)`, unicode round-trip and empty snapshot defaults.
+- Unit tests for `RouteSnapshot` deserialization helpers: `ToSetPaths`, `ToSetTimed`, `ToSetTimedPaths`, `ToSetVariants`, `ToSetVariantPaths`, duplicate-tile collapsing, null tile lists and nested int-keyed JSON round-trips.
+- Unit tests for `ScheduleEntryParser.Parse`: empty input defaults, location inheritance from the previous slot, negative coordinates, non-numeric and out-of-range facing, behaviour vs. dialogue message, extra trailing tokens.
+- Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
+
+### Removed
+- Nothing removed in this change.
+
 ## [1.2.0] — 2026-11-06
 
 ### Added
