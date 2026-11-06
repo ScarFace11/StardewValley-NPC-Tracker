@@ -23,10 +23,14 @@
   "main.stepOf": "Step {{index}} of {{total}} · {{time}}",
   "main.variant.label": "Schedule variant",
   "main.variant.active": "Today",
+  "main.selected": "Tracking: {{name}}",
+  "main.selectedAll": "Tracking all NPCs",
+  "main.selectedMany": "{{count}} NPC selected",
 
   "menu.title": "NPC Tracker",
 
-  "npc.search.placeholder": "Search NPC...",
+  "npc.search.placeholder": "Search by name, mod or location...",
+  "npc.search.clear": "Clear search",
   "npc.filter.all": "All",
   "npc.reset": "Reset selection",
   "npc.count": "{{count}} NPC",
@@ -36,6 +40,11 @@
   "npc.empty.waitForDay": "Start a new day to\nload NPC data",
   "npc.empty.notFound": "No NPCs found",
   "npc.filter.available": "Available now",
+  "npc.sort.prefix": "Sort: {{mode}}",
+  "npc.sort.name": "name",
+  "npc.sort.available": "available first",
+  "npc.sort.location": "location",
+  "npc.sort.source": "source",
   "npc.status.available": "Available",
   "npc.status.leaving": "Leaving soon",
   "npc.status.unavailable": "Building closed",
@@ -48,7 +57,7 @@
   "settings.keybinds": "Keybinds",
   "settings.keybind.menu": "Open menu",
   "settings.keybind.debug": "Debug warps",
-  "settings.keybind.selectNpc": "Select NPC",
+  "settings.keybind.selectNpc": "Tile inspector",
   "settings.keybind.waiting": "[press a key...]",
   "settings.keybind.tip": "Click a button, then press the new key. Esc cancels.",
   "settings.timeFilter": "Time filter",
@@ -70,6 +79,8 @@
   "settings.color.cyan": "Cyan",
   "settings.color.pink": "Pink",
   "settings.palette.title": "Pick a color",
+  "settings.perf": "Performance diagnostics",
+  "settings.perf.tip": "Write average and worst frame time to the SMAPI log",
   "settings.reset": "Reset to defaults",
   "settings.reset.tip": "Restore default keys and colors",
 
@@ -97,6 +108,9 @@
   "inspect.btn.select": "Select",
   "inspect.btn.deselect": "Deselect",
   "inspect.btn.menu": "Menu",
+  "inspect.btn.map": "On map",
+  "inspect.actualOnly": "Upcoming",
+  "inspect.actualOnly.tip": "Hide schedule entries that already passed",
 
   "route.hereNow": "Here now",
   "route.upTo": "Up to {{time}}",
@@ -105,6 +119,8 @@
   "key.mouseRight": "RMB",
   "key.mouseMiddle": "MMB",
   "key.space": "Space",
+
+  "time.all": "All day",
 
   "source.vanilla": "Villagers",
 

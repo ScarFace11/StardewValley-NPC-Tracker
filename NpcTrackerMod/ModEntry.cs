@@ -213,11 +213,30 @@ namespace NpcTrackerMod
                         tile, owners, _registry.GameNpcs, Helper.Translation,
                         ToggleNpc,
                         locationName: Game1.currentLocation?.Name,
-                        onOpenInMenu: OpenInspectorNpcInMenu);
+                        onOpenInMenu: OpenInspectorNpcInMenu,
+                        onShowOnMap: CenterOnTile);
 
                     Helper.Input.Suppress(e.Button);
                     Game1.playSound("smallSelect");
                 }
+            }
+        }
+
+        /// <summary>Центрирует камеру на тайле (кнопка «На карте» в инспекторе).</summary>
+        private void CenterOnTile(Point tile)
+        {
+            try
+            {
+                int dx = tile.X * Game1.tileSize + Game1.tileSize / 2
+                         - Game1.viewport.Width / 2 - Game1.viewport.X;
+                int dy = tile.Y * Game1.tileSize + Game1.tileSize / 2
+                         - Game1.viewport.Height / 2 - Game1.viewport.Y;
+
+                Game1.panScreen(dx, dy);
+            }
+            catch (Exception ex)
+            {
+                Monitor.Log($"Не удалось показать тайл на карте: {ex.Message}", LogLevel.Warn);
             }
         }
 

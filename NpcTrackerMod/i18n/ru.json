@@ -23,10 +23,14 @@
   "main.stepOf": "Шаг {{index}} из {{total}} · {{time}}",
   "main.variant.label": "Вариант расписания",
   "main.variant.active": "Сегодня",
+  "main.selected": "Отслеживается: {{name}}",
+  "main.selectedAll": "Отслеживаются все NPC",
+  "main.selectedMany": "выбрано NPC: {{count}}",
 
   "menu.title": "NPC Tracker",
 
-  "npc.search.placeholder": "Поиск NPC...",
+  "npc.search.placeholder": "Поиск по имени, моду или локации...",
+  "npc.search.clear": "Очистить поиск",
   "npc.filter.all": "Все",
   "npc.reset": "Сбросить выбор",
   "npc.count": "NPC: {{count}}",
@@ -36,6 +40,11 @@
   "npc.empty.waitForDay": "Начните новый день, чтобы\nзагрузить данные NPC",
   "npc.empty.notFound": "NPC не найдены",
   "npc.filter.available": "Только доступные",
+  "npc.sort.prefix": "Сортировка: {{mode}}",
+  "npc.sort.name": "по имени",
+  "npc.sort.available": "сначала доступные",
+  "npc.sort.location": "по локации",
+  "npc.sort.source": "по источнику",
   "npc.status.available": "Доступен",
   "npc.status.leaving": "Скоро уйдёт",
   "npc.status.unavailable": "Закрыто",
@@ -48,7 +57,7 @@
   "settings.keybinds": "Горячие клавиши",
   "settings.keybind.menu": "Открыть меню",
   "settings.keybind.debug": "Отладка варпов",
-  "settings.keybind.selectNpc": "Выбрать NPC",
+  "settings.keybind.selectNpc": "Инспектор тайла",
   "settings.keybind.waiting": "[нажмите клавишу...]",
   "settings.keybind.tip": "Нажмите на кнопку, затем — новую клавишу. Esc отменяет.",
   "settings.timeFilter": "Фильтр по времени",
@@ -70,6 +79,8 @@
   "settings.color.cyan": "Голубой",
   "settings.color.pink": "Розовый",
   "settings.palette.title": "Выберите цвет",
+  "settings.perf": "Диагностика производительности",
+  "settings.perf.tip": "Писать среднее и худшее время кадра в лог SMAPI",
   "settings.reset": "Сбросить настройки",
   "settings.reset.tip": "Вернуть клавиши и цвета по умолчанию",
 
@@ -97,6 +108,9 @@
   "inspect.btn.select": "Выбрать",
   "inspect.btn.deselect": "Снять",
   "inspect.btn.menu": "Меню",
+  "inspect.btn.map": "На карте",
+  "inspect.actualOnly": "Актуальное",
+  "inspect.actualOnly.tip": "Скрыть уже прошедшие пункты расписания",
 
   "route.hereNow": "Сейчас здесь",
   "route.upTo": "До {{time}}",
@@ -105,6 +119,8 @@
   "key.mouseRight": "ПКМ",
   "key.mouseMiddle": "СКМ",
   "key.space": "Пробел",
+
+  "time.all": "Всё время",
 
   "source.vanilla": "Жители деревни",
 

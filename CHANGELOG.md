@@ -25,6 +25,13 @@ All notable changes to this mod are documented in this file.
 - Grid overlay now draws one line per tile row and column instead of four sprite draws per tile — about 20x fewer draw calls for a full-screen grid at 1080p.
 - Comment cleanup across the mod: multi-line XML summaries collapsed to one line, `<param>`/`<returns>`/`<remarks>` blocks and long inline explanations removed. Comment lines went from 1119 to 553; behaviour is unchanged.
 
+### Added
+- NPC tab sorting: by name, available first, location or source; search now also matches the source mod and the current location, with a clear button.
+- The NPC scrollbar can be dragged, arrow keys/PageUp/PageDown/Enter work on the list, status dots explain themselves on hover, and the scroll position survives tab switches.
+- Main tab shows which NPCs are tracked, and the global/step route modes now turn each other off instead of contradicting each other.
+- Settings has a performance-diagnostics toggle, so frame timings no longer require editing `config.json`.
+- The tile inspector has "On map" (centres the camera on the tile) and "Upcoming" (hides schedule entries that already passed).
+
 ### Changed
 - The menu now uses a parchment theme: cream panels with a brown double border, a header plaque, flat rows with thin separators, square checkboxes with the green tick, thin sliders and plaque buttons. Side tabs are parchment plaques whose captions shrink to fit, and the tile inspector, NPC list, settings and info tabs share the same palette.
 

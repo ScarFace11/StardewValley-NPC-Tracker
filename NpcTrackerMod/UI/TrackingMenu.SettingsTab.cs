@@ -51,9 +51,7 @@ namespace NpcTrackerMod.UI
         private Rectangle SelectNpcKeyBtnRect() => new Rectangle(BX + BoxW - 185, BY + 197, 162, 34);
 
         // ── Позиции фильтра времени ───────────────────────────────────────────────────
-        private int       TimeRowY     => BY + 331;
-        private Rectangle TimePrevBtn() => new Rectangle(BX + BoxW / 2 - 115, TimeRowY, 30, 30);
-        private Rectangle TimeNextBtn() => new Rectangle(BX + BoxW / 2 + 85,  TimeRowY, 30, 30);
+        private int TimeRowY => BY + 331;
 
         private Rectangle SliderTrackRect() =>
             new Rectangle(BX + PAD, TimeRowY + 44, BoxW - PAD * 2, 8);
@@ -99,6 +97,23 @@ namespace NpcTrackerMod.UI
             new Rectangle(BX + (BoxW - ResetSettingsBtnW) / 2, BY + BoxH - 54,
                 ResetSettingsBtnW, 34);
 
+        // ── Диагностика производительности ───────────────────────────────────────────
+        private ClickableCheckbox _perfCheck;
+        private int PerfRowY => PosColorRowY + 40;
+
+        private void BuildSettingsChecks()
+        {
+            _perfCheck = new ClickableCheckbox(
+                new Rectangle(BX + PAD, PerfRowY, BoxW - PAD * 2, 36),
+                T("settings.perf"),
+                _config.PerfDiagnostics,
+                v =>
+                {
+                    _config.PerfDiagnostics = v;
+                    _saveConfig();
+                });
+        }
+
         // ── Палитра цветов ────────────────────────────────────────────────────────────
         private Rectangle PalettePanelRect() =>
             new Rectangle(BX + PAD, BY + 478, BoxW - PAD * 2, 118);
@@ -133,11 +148,6 @@ namespace NpcTrackerMod.UI
             // Фильтр по времени
             DrawSectionHeader(b, T("settings.timeFilter"), x, BY + 264);
 
-            DrawArrow(b, TimePrevBtn(), left: true);
-            DrawArrow(b, TimeNextBtn(), left: false);
-            TipIfHover(b, TimePrevBtn(), "settings.timeFilter.tip");
-            TipIfHover(b, TimeNextBtn(), "settings.timeFilter.tip");
-
             string timeText = _state.TimeFilter < 0
                 ? T("settings.timeFilter.all")
                 : RouteRenderer.FormatTime(_state.TimeFilter);
@@ -168,6 +178,11 @@ namespace NpcTrackerMod.UI
             TipIfHover(b, ColorPrevBtn(PosColorRowY), "settings.positionColor.tip");
             TipIfHover(b, ColorNextBtn(PosColorRowY), "settings.positionColor.tip");
             TipIfHover(b, ColorSwatchRect(PosColorRowY), "settings.positionColor.tip");
+
+            // Диагностика производительности
+            _perfCheck?.Draw(b);
+            if (_perfCheck != null)
+                TipIfHover(b, _perfCheck.Bounds, "settings.perf.tip");
 
             // Нижняя строка: сброс настроек
             DrawResetSettingsButton(b);
@@ -308,10 +323,6 @@ namespace NpcTrackerMod.UI
             if (DebugKeyBtnRect().Contains(x, y))     { StartRebind("debug");  if (playSound) Game1.playSound("smallSelect"); return; }
             if (SelectNpcKeyBtnRect().Contains(x, y)) { StartRebind("select"); if (playSound) Game1.playSound("smallSelect"); return; }
 
-            // Стрелки фильтра времени
-            if (TimePrevBtn().Contains(x, y)) { ChangeTimeFilter(-1); if (playSound) Game1.playSound("smallSelect"); return; }
-            if (TimeNextBtn().Contains(x, y)) { ChangeTimeFilter(+1); if (playSound) Game1.playSound("smallSelect"); return; }
-
             // Слайдер времени
             if (TimeTrackHitRect().Contains(x, y))
             {
@@ -337,6 +348,14 @@ namespace NpcTrackerMod.UI
             if (ColorSwatchRect(PosColorRowY).Contains(x, y))
             {
                 _pickingColor = "position";
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
+            // Диагностика производительности
+            if (_perfCheck != null && _perfCheck.ContainsPoint(x, y))
+            {
+                _perfCheck.Toggle();
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }
@@ -417,6 +436,8 @@ namespace NpcTrackerMod.UI
 
             _tiles.Clear();
             _state.SwitchGetNpcPath = true;
+
+            BuildSettingsChecks();
         }
 
         // ── Слайдер-логика ────────────────────────────────────────────────────────────

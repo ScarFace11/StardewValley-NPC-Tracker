@@ -282,10 +282,10 @@ namespace NpcTrackerMod.UI
         private void RebuildTab()
         {
             _mainChecks.Clear();
-            _npcScrollOffset = 0;
 
             if (_activeTab == 0) BuildMainChecks();
             if (_activeTab == 1) RebuildNpcFilter();
+            if (_activeTab == 2) BuildSettingsChecks();
 
             RebuildInteractive();
         }
@@ -374,13 +374,13 @@ namespace NpcTrackerMod.UI
                     _interactive.Add((MenuKeyBtnRect(),      () => StartRebind("menu")));
                     _interactive.Add((DebugKeyBtnRect(),     () => StartRebind("debug")));
                     _interactive.Add((SelectNpcKeyBtnRect(), () => StartRebind("select")));
-                    _interactive.Add((TimePrevBtn(), () => ChangeTimeFilter(-1)));
-                    _interactive.Add((TimeNextBtn(), () => ChangeTimeFilter(+1)));
                     _interactive.Add((TimeTrackHitRect(), () => ApplyTimeSliderX(SliderThumbX())));
                     _interactive.Add((ColorPrevBtn(RouteColorRowY), () => CycleRouteColor(-1)));
                     _interactive.Add((ColorNextBtn(RouteColorRowY), () => CycleRouteColor(+1)));
                     _interactive.Add((ColorPrevBtn(PosColorRowY),   () => CyclePosColor(-1)));
                     _interactive.Add((ColorNextBtn(PosColorRowY),   () => CyclePosColor(+1)));
+                    if (_perfCheck != null)
+                        _interactive.Add((_perfCheck.Bounds, () => _perfCheck.Toggle()));
                     _interactive.Add((ResetSettingsBtnRect(), ResetSettings));
                     break;
             }
@@ -567,6 +567,7 @@ namespace NpcTrackerMod.UI
         public override void leftClickHeld(int x, int y)
         {
             if (_draggingMenuScroll) ApplyMenuScrollFromY(y);
+            if (_npcScrollbarDragging) ApplyNpcScrollFromY(y);
             if (_activeTab == 2)
             {
                 if (_draggingSlider) ApplyTimeSliderX(x);
@@ -576,8 +577,9 @@ namespace NpcTrackerMod.UI
 
         public override void releaseLeftClick(int x, int y)
         {
-            _draggingMenuScroll = false;
-            _draggingSlider     = false;
+            _draggingMenuScroll    = false;
+            _draggingSlider        = false;
+            _npcScrollbarDragging  = false;
             base.releaseLeftClick(x, y);
         }
 
@@ -610,6 +612,30 @@ namespace NpcTrackerMod.UI
                     RebuildNpcFilter();
                 }
                 return;
+            }
+
+            // На вкладке NPC стрелки и PageUp/PageDown работают со списком.
+            if (_activeTab == 1 && !_searchFocused)
+            {
+                switch (key)
+                {
+                    case Microsoft.Xna.Framework.Input.Keys.Up:
+                        MoveNpcSelection(-1);
+                        return;
+                    case Microsoft.Xna.Framework.Input.Keys.Down:
+                        MoveNpcSelection(+1);
+                        return;
+                    case Microsoft.Xna.Framework.Input.Keys.PageUp:
+                        ScrollNpc(-NpcVisibleRows);
+                        return;
+                    case Microsoft.Xna.Framework.Input.Keys.PageDown:
+                        ScrollNpc(+NpcVisibleRows);
+                        return;
+                    case Microsoft.Xna.Framework.Input.Keys.Enter:
+                    case Microsoft.Xna.Framework.Input.Keys.Space:
+                        ActivateNpcSelection();
+                        return;
+                }
             }
 
             // Стрелки ◄ ► переключают вкладки — удобно без мыши.

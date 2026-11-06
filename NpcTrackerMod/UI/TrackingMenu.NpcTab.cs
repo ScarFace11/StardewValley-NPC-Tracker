@@ -8,7 +8,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>"Residents" tab: search with magnifying glass, filter chips, NPC list with color indicators + location/time, selected NPC info panel.</summary>
+    /// <summary>Вкладка «NPC»: поиск, фильтры, сортировка и список жителей с локацией и статусом.</summary>
     public partial class TrackingMenu
     {
         // ── Layout constants ──────────────────────────────────────────────────────────
@@ -33,6 +33,13 @@ namespace NpcTrackerMod.UI
             new Rectangle(BX + PAD, BY + 56,
                 Math.Max(70, BoxW - PAD * 2 - ResetBtnW - 10), 42);
 
+        /// <summary>Крестик очистки внутри поля поиска.</summary>
+        private Rectangle NpcSearchClearRect()
+        {
+            var search = NpcSearchRect();
+            return new Rectangle(search.Right - 32, search.Y + 9, 24, 24);
+        }
+
         private Rectangle NpcResetBtnRect() =>
             new Rectangle(BX + BoxW - PAD - ResetBtnW, BY + 56, ResetBtnW, 42);
 
@@ -44,32 +51,61 @@ namespace NpcTrackerMod.UI
 
         private int NpcCountY => NpcDividerY + 12;
         private int NpcListY => NpcCountY + 24;
-        private int NpcInfoY => NpcListY + (NpcVisibleRows * NPC_ROW_H) + 8;
 
         private Rectangle NpcRowRect(int visualIdx, int listW) =>
             new Rectangle(BX + PAD, NpcListY + visualIdx * NPC_ROW_H, listW, NPC_ROW_H - 2);
 
-        // Filter chips cache
+        private Rectangle NpcScrollTrackRect() =>
+            new Rectangle(BX + BoxW - PAD - 6, NpcListY, 8, NpcVisibleRows * NPC_ROW_H);
+
+        // ── Состояние списка ──────────────────────────────────────────────────────────
+        private int _npcSortMode;              // 0 — имя, 1 — доступные, 2 — локация, 3 — источник
+        private bool _npcScrollbarDragging;
+        private int  _npcKeyboardIndex = -1;
+
+        private static readonly string[] NpcSortKeys =
+        {
+            "npc.sort.name", "npc.sort.available", "npc.sort.location", "npc.sort.source"
+        };
+
+        private string NpcSortLabel =>
+            T("npc.sort.prefix", new { mode = T(NpcSortKeys[_npcSortMode]) });
+
+        private int NpcSortBtnW =>
+            Math.Min((int)Game1.smallFont.MeasureString(NpcSortLabel).X + 20, BoxW - PAD * 2);
+
+        private Rectangle NpcSortBtnRect()
+        {
+            int w = NpcSortBtnW;
+            return new Rectangle(BX + BoxW - PAD - w, NpcCountY - 3, w, 24);
+        }
+
+        // Кеши списка
         private List<(string label, string mod, Rectangle rect)> _modChips
             = new List<(string label, string mod, Rectangle rect)>();
 
-        // Portrait cache (built once per rebuild, not per frame)
         private Dictionary<string, Texture2D> _portraitCache
             = new Dictionary<string, Texture2D>();
 
-        // NPC location/time cache for indicators
         private Dictionary<string, (string Location, int Time, NpcStatus Status)> _npcInfoCache
             = new Dictionary<string, (string, int, NpcStatus)>();
+
+        // Индекс по имени: поиск статуса больше не перебирает GameNpcs для каждого NPC.
+        private readonly Dictionary<string, NPC> _npcByName =
+            new Dictionary<string, NPC>(StringComparer.Ordinal);
 
         // ── Filter rebuild ───────────────────────────────────────────────────────────
 
         private void RebuildNpcFilter()
         {
-            IEnumerable<string> all = _registry.TotalNpcList.OrderBy(n => n);
+            BuildNpcIndex();
+            _npcInfoCache = BuildNpcInfoCache();
 
-            if (!string.IsNullOrEmpty(_npcSearch))
-                all = all.Where(n =>
-                    n.IndexOf(_npcSearch, StringComparison.OrdinalIgnoreCase) >= 0);
+            IEnumerable<string> all = _registry.TotalNpcList;
+
+            string query = _npcSearch?.Trim() ?? string.Empty;
+            if (query.Length > 0)
+                all = all.Where(n => MatchesSearch(n, query));
 
             if (_npcModFilter != null)
                 all = all.Where(n =>
@@ -81,22 +117,90 @@ namespace NpcTrackerMod.UI
                 var currentLoc = Game1.currentLocation?.Name;
                 if (!string.IsNullOrEmpty(currentLoc))
                 {
-                    all = all.Where(n =>
-                    {
-                        var npc = FindNpc(n);
-                        return npc?.currentLocation?.Name == currentLoc;
-                    });
+                    all = all.Where(n => _npcByName.TryGetValue(n, out var npc)
+                                         && npc?.currentLocation?.Name == currentLoc);
                 }
             }
 
-            _filteredNpcs = all.OrderBy(n => n).ToList();
+            _filteredNpcs = SortNpcs(all).ToList();
             _npcScrollOffset = Math.Max(0,
                 Math.Min(_npcScrollOffset, Math.Max(0, _filteredNpcs.Count - NpcVisibleRows)));
+            _npcKeyboardIndex = _filteredNpcs.Count == 0
+                ? -1
+                : Math.Min(_npcKeyboardIndex < 0 ? 0 : _npcKeyboardIndex, _filteredNpcs.Count - 1);
 
             _modChips = ComputeModChipRects();
             _portraitCache = BuildPortraitCache();
-            _npcInfoCache = BuildNpcInfoCache();
         }
+
+        private void BuildNpcIndex()
+        {
+            _npcByName.Clear();
+            if (_registry.GameNpcs == null) return;
+
+            foreach (var npc in _registry.GameNpcs)
+            {
+                if (npc?.Name != null)
+                    _npcByName[npc.Name] = npc;
+            }
+        }
+
+        private bool MatchesSearch(string name, string query)
+        {
+            if (name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+
+            if (_registry.NpcModSource.TryGetValue(name, out string source)
+                && source.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            if (_npcByName.TryGetValue(name, out var npc) && npc?.currentLocation?.Name != null)
+            {
+                string raw = npc.currentLocation.Name;
+                return raw.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
+                    || DisplayLocationName(raw).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+
+            return false;
+        }
+
+        private IEnumerable<string> SortNpcs(IEnumerable<string> source)
+        {
+            var cmp = StringComparer.Ordinal;
+
+            switch (_npcSortMode)
+            {
+                case 1:
+                    return source.OrderBy(StatusRank).ThenBy(n => n, cmp);
+                case 2:
+                    return source.OrderBy(LocationKey, cmp).ThenBy(n => n, cmp);
+                case 3:
+                    return source.OrderBy(SourceKey, cmp).ThenBy(n => n, cmp);
+                default:
+                    return source.OrderBy(n => n, cmp);
+            }
+        }
+
+        private int StatusRank(string name) =>
+            _npcInfoCache.TryGetValue(name, out var info)
+                ? info.Status switch
+                {
+                    NpcStatus.Available   => 0,
+                    NpcStatus.Leaving     => 1,
+                    NpcStatus.Unavailable => 2,
+                    _                     => 3
+                }
+                : 3;
+
+        private string LocationKey(string name) =>
+            _npcInfoCache.TryGetValue(name, out var info) && !string.IsNullOrEmpty(info.Location)
+                ? DisplayLocationName(info.Location)
+                : "~";
+
+        private string SourceKey(string name) =>
+            _registry.NpcModSource.TryGetValue(name, out string source) ? source : "~";
 
         private Dictionary<string, Texture2D> BuildPortraitCache()
         {
@@ -115,26 +219,18 @@ namespace NpcTrackerMod.UI
         private Dictionary<string, (string Location, int Time, NpcStatus Status)> BuildNpcInfoCache()
         {
             var cache = new Dictionary<string, (string, int, NpcStatus)>();
+            int time = _state.TimeFilter;
+
             foreach (string name in _registry.TotalNpcList)
             {
-                var npc = FindNpc(name);
-                string loc = npc?.currentLocation?.Name ?? "";
-                int time = _state.TimeFilter;
-                var status = GetNpcStatus(name, time);
-                cache[name] = (loc, time, status);
+                string loc = FindNpc(name)?.currentLocation?.Name ?? string.Empty;
+                cache[name] = (loc, time, GetNpcStatus(name, time));
             }
             return cache;
         }
 
-        private NPC FindNpc(string name)
-        {
-            if (_registry.GameNpcs == null) return null;
-            foreach (var n in _registry.GameNpcs)
-            {
-                if (n?.Name == name) return n;
-            }
-            return null;
-        }
+        private NPC FindNpc(string name) =>
+            _npcByName.TryGetValue(name, out var npc) ? npc : null;
 
         private List<(string label, string mod, Rectangle rect)> ComputeModChipRects()
         {
@@ -179,8 +275,9 @@ namespace NpcTrackerMod.UI
             DrawResetButton(b);
             DrawDivider(b, NpcDividerY);
             DrawNpcCount(b);
+            DrawSortButton(b);
             DrawNpcList(b);
-            if (_filteredNpcs.Count > NpcVisibleRows)
+            if (NpcListScrollable)
                 DrawScrollbar(b);
         }
 
@@ -201,10 +298,18 @@ namespace NpcTrackerMod.UI
                 : _npcSearch + (_searchFocused ? "|" : "");
             Color textColor = empty && !_searchFocused ? UiTheme.InkSoft : UiTheme.Ink;
 
+            int textMax = rect.Width - 44 - (empty ? 0 : 24);
             float textY = rect.Y + (rect.Height - Game1.smallFont.MeasureString("A").Y) / 2f;
             Utility.drawTextWithShadow(b,
-                TruncateToWidth(Game1.smallFont, display, rect.Width - 44),
+                UiTextFit.Fit(Game1.smallFont, display, textMax),
                 Game1.smallFont, new Vector2(rect.X + 34, textY), textColor);
+
+            if (!empty)
+            {
+                var clear = NpcSearchClearRect();
+                b.Draw(Game1.mouseCursors, clear,
+                    new Rectangle(337, 494, 12, 12), Color.White);
+            }
         }
 
         private void DrawModChips(SpriteBatch b)
@@ -218,8 +323,7 @@ namespace NpcTrackerMod.UI
                     active ? new Color(255, 226, 158) : UiTheme.ParchmentHi);
                 UiTheme.Border(b, rect, active ? UiTheme.Accent : UiTheme.BorderSoft, 2);
 
-                string shown = TruncateToWidth(
-                    Game1.smallFont, label, rect.Width - 16);
+                string shown = UiTextFit.Fit(Game1.smallFont, label, rect.Width - 16);
                 var sz = Game1.smallFont.MeasureString(shown);
                 Utility.drawTextWithShadow(b, shown, Game1.smallFont,
                     new Vector2(rect.X + 8, rect.Y + (rect.Height - sz.Y) / 2f),
@@ -241,10 +345,28 @@ namespace NpcTrackerMod.UI
                 text += "   ·   " + T("npc.selectedCount",
                     new { count = _registry.SelectedNpcNames.Count });
 
-            string shownText = TruncateToWidth(
-                Game1.smallFont, text, BoxW - PAD * 2);
+            int reserved = NpcSortBtnW + 12;
+            string shownText = UiTextFit.Fit(
+                Game1.smallFont, text, BoxW - PAD * 2 - reserved);
             Utility.drawTextWithShadow(b, shownText, Game1.smallFont,
-                new Vector2(BX + PAD, NpcCountY), new Color(110, 95, 70));
+                new Vector2(BX + PAD, NpcCountY), UiTheme.InkSoft);
+        }
+
+        private void DrawSortButton(SpriteBatch b)
+        {
+            var rect = NpcSortBtnRect();
+            bool hover = rect.Contains(Game1.getMouseX(), Game1.getMouseY());
+
+            b.Draw(Game1.staminaRect, rect,
+                hover ? new Color(255, 238, 190) : UiTheme.ParchmentHi);
+            UiTheme.Border(b, rect, hover ? UiTheme.Accent : UiTheme.BorderSoft, 1);
+
+            string label = UiTextFit.Fit(Game1.smallFont, NpcSortLabel, rect.Width - 10);
+            var sz = Game1.smallFont.MeasureString(label);
+            Utility.drawTextWithShadow(b, label, Game1.smallFont,
+                new Vector2(rect.X + (rect.Width - sz.X) / 2f,
+                            rect.Y + (rect.Height - sz.Y) / 2f),
+                UiTheme.InkSoft);
         }
 
         private void DrawNpcList(SpriteBatch b)
@@ -259,13 +381,15 @@ namespace NpcTrackerMod.UI
                 bool selected = _state.SwitchTargetNPC && _registry.SelectedNpcNames.Contains(npc);
                 var row = NpcRowRect(i - _npcScrollOffset, listW);
 
-                    // Строка: чередование, подсветка курсора и отдельная заливка выбранного.
                 int visualIdx = i - _npcScrollOffset;
                 UiTheme.DrawRow(b, row, visualIdx % 2 == 1, row.Contains(mouse));
                 if (selected)
                     b.Draw(Game1.staminaRect, row, new Color(232, 176, 66, 80));
                 b.Draw(Game1.staminaRect, new Rectangle(row.X, row.Bottom, row.Width, 1),
                     UiTheme.Separator);
+
+                if (i == _npcKeyboardIndex)
+                    UiTheme.Border(b, row, UiTheme.Accent, 2);
 
                 bool hasInfo = _npcInfoCache.TryGetValue(npc, out var info);
 
@@ -277,7 +401,7 @@ namespace NpcTrackerMod.UI
                     locTime += "  " + FormatGameTime(info.Time);
 
                 int locMaxW = MathHelper.Clamp((int)(listW * 0.40f), 60, Math.Max(60, listW - 170));
-                locTime = TruncateToWidth(Game1.smallFont, locTime, locMaxW);
+                locTime = UiTextFit.Fit(Game1.smallFont, locTime, locMaxW);
 
                 int locW = string.IsNullOrEmpty(locTime)
                     ? 0
@@ -288,8 +412,15 @@ namespace NpcTrackerMod.UI
 
                 if (hasInfo)
                 {
-                    DrawStatusDot(b, contentX, row.Y + (row.Height - INDICATOR_SIZE) / 2,
-                        INDICATOR_SIZE, info.Status);
+                    var dot = new Rectangle(contentX,
+                        row.Y + (row.Height - INDICATOR_SIZE) / 2,
+                        INDICATOR_SIZE, INDICATOR_SIZE);
+
+                    DrawStatusDot(b, dot.X, dot.Y, dot.Width, info.Status);
+
+                    // Подсказка по точке: цвет без легенды не читается.
+                    if (dot.Contains(mouse.X, mouse.Y))
+                        _hoverText = T("npc.status." + info.Status.ToString().ToLowerInvariant());
                 }
                 contentX += INDICATOR_SIZE + 10;
 
@@ -303,13 +434,13 @@ namespace NpcTrackerMod.UI
                 }
                 else
                 {
-                    b.Draw(Game1.staminaRect, avaRect, new Color(198, 178, 142));
+                    b.Draw(Game1.staminaRect, avaRect, new Color(214, 194, 160));
                     string initial = npc.Length > 0 ? npc.Substring(0, 1).ToUpperInvariant() : "?";
                     var insz = Game1.smallFont.MeasureString(initial);
                     Utility.drawTextWithShadow(b, initial, Game1.smallFont,
                         new Vector2(avaRect.X + (ava - insz.X) / 2f,
                                     avaRect.Y + (ava - insz.Y) / 2f),
-                        new Color(110, 90, 65));
+                        UiTheme.InkSoft);
                 }
 
                 contentX = avaRect.Right + 8;
@@ -318,7 +449,7 @@ namespace NpcTrackerMod.UI
                 if (nameMaxW < 60) nameMaxW = 60;
 
                 Utility.drawTextWithShadow(b,
-                    TruncateToWidth(Game1.dialogueFont, npc, nameMaxW),
+                    UiTextFit.Fit(Game1.dialogueFont, npc, nameMaxW),
                     Game1.dialogueFont, new Vector2(contentX, textY),
                     selected ? UiTheme.Accent : UiTheme.Ink);
 
@@ -337,7 +468,7 @@ namespace NpcTrackerMod.UI
                 string msg = _registry.TotalNpcList.Count == 0
                     ? T("npc.empty.waitForDay")
                     : T("npc.empty.notFound");
-                DrawCentered(b, msg, Game1.smallFont, NpcListY + 60, Color.Gray);
+                DrawCentered(b, msg, Game1.smallFont, NpcListY + 60, UiTheme.InkSoft);
             }
             else if (!(_state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0))
             {
@@ -345,21 +476,19 @@ namespace NpcTrackerMod.UI
                     NpcListY + Math.Min(NpcVisibleRows, _filteredNpcs.Count) * NPC_ROW_H + 10,
                     BY + BoxH - PAD - 26);
                 DrawCentered(b, T("npc.hint.noSelection"), Game1.smallFont,
-                    hintY, new Color(120, 110, 90));
+                    hintY, UiTheme.InkSoft);
             }
         }
 
         private void DrawScrollbar(SpriteBatch b)
         {
-            int trackX = BX + BoxW - PAD - 6;
-            int trackY = NpcListY;
-            int trackH = NpcVisibleRows * NPC_ROW_H;
-            int thumbH = Math.Max(20, trackH * NpcVisibleRows / Math.Max(1, _filteredNpcs.Count));
-            int thumbY = trackY + (trackH - thumbH) * _npcScrollOffset /
-                         Math.Max(1, _filteredNpcs.Count - NpcVisibleRows);
+            var track = NpcScrollTrackRect();
+            int count = Math.Max(1, _filteredNpcs.Count);
+            int thumbH = Math.Max(20, track.Height * NpcVisibleRows / count);
+            int maxOff = Math.Max(1, _filteredNpcs.Count - NpcVisibleRows);
+            int thumbY = track.Y + (track.Height - thumbH) * _npcScrollOffset / maxOff;
 
-            UiTheme.DrawScrollbar(b, new Rectangle(trackX, trackY, 8, trackH),
-                thumbY, thumbH);
+            UiTheme.DrawScrollbar(b, track, thumbY, thumbH);
         }
 
         private void DrawResetButton(SpriteBatch b)
@@ -375,12 +504,31 @@ namespace NpcTrackerMod.UI
 
         private void ClickNpc(int x, int y, bool playSound)
         {
+            // Крестик очистки поиска.
+            if (_npcSearch.Length > 0 && NpcSearchClearRect().Contains(x, y))
+            {
+                _npcSearch = string.Empty;
+                _npcScrollOffset = 0;
+                RebuildNpcFilter();
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
             if (NpcSearchRect().Contains(x, y))
             {
                 FocusNpcSearch();
                 return;
             }
             _searchFocused = false;
+
+            // Сортировка.
+            if (NpcSortBtnRect().Contains(x, y))
+            {
+                _npcSortMode = (_npcSortMode + 1) % NpcSortKeys.Length;
+                RebuildNpcFilter();
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
 
             // Filter chips
             foreach (var (_, mod, rect) in _modChips)
@@ -408,6 +556,15 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
+            // Полоска прокрутки — тянется мышью.
+            if (NpcListScrollable && NpcScrollTrackRect().Contains(x, y))
+            {
+                _npcScrollbarDragging = true;
+                ApplyNpcScrollFromY(y);
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
             // NPC rows
             int listW = BoxW - PAD * 2;
             for (int i = _npcScrollOffset; i < Math.Min(_npcScrollOffset + NpcVisibleRows, _filteredNpcs.Count); i++)
@@ -415,10 +572,57 @@ namespace NpcTrackerMod.UI
                 var row = NpcRowRect(i - _npcScrollOffset, listW);
                 if (!row.Contains(x, y)) continue;
 
+                _npcKeyboardIndex = i;
                 ToggleNpcRow(i);
                 if (playSound) Game1.playSound("drumkit6");
                 return;
             }
+        }
+
+        // ── Клавиатура и прокрутка ──────────────────────────────────────────────────
+
+        private void MoveNpcSelection(int delta)
+        {
+            if (_filteredNpcs.Count == 0) return;
+
+            if (_npcKeyboardIndex < 0) _npcKeyboardIndex = _npcScrollOffset;
+            _npcKeyboardIndex = MathHelper.Clamp(_npcKeyboardIndex + delta, 0, _filteredNpcs.Count - 1);
+
+            if (_npcKeyboardIndex < _npcScrollOffset)
+                _npcScrollOffset = _npcKeyboardIndex;
+            else if (_npcKeyboardIndex >= _npcScrollOffset + NpcVisibleRows)
+                _npcScrollOffset = _npcKeyboardIndex - NpcVisibleRows + 1;
+
+            Game1.playSound("smallSelect");
+        }
+
+        private void ScrollNpc(int delta)
+        {
+            _npcScrollOffset = MathHelper.Clamp(
+                _npcScrollOffset + delta, 0,
+                Math.Max(0, _filteredNpcs.Count - NpcVisibleRows));
+        }
+
+        private void ActivateNpcSelection()
+        {
+            if (_npcKeyboardIndex < 0 || _npcKeyboardIndex >= _filteredNpcs.Count) return;
+            ToggleNpcRow(_npcKeyboardIndex);
+            Game1.playSound("drumkit6");
+        }
+
+        private void ApplyNpcScrollFromY(int y)
+        {
+            int maxOff = _filteredNpcs.Count - NpcVisibleRows;
+            if (maxOff <= 0) return;
+
+            var track = NpcScrollTrackRect();
+            int thumbH = Math.Max(20, track.Height * NpcVisibleRows /
+                                      Math.Max(1, _filteredNpcs.Count));
+            int range = Math.Max(1, track.Height - thumbH);
+
+            float t = MathHelper.Clamp(
+                (float)(y - track.Y - thumbH / 2f) / range, 0f, 1f);
+            _npcScrollOffset = (int)Math.Round(t * maxOff);
         }
 
         // ── Operations ──────────────────────────────────────────────────────────────

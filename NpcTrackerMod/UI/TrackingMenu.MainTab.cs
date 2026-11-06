@@ -59,6 +59,14 @@ namespace NpcTrackerMod.UI
                 () => _state.SwitchGlobalNpcPath, v =>
                 {
                     _state.SwitchGlobalNpcPath = v;
+                    if (v)
+                    {
+                        // Пошаговый режим работает только с дневным маршрутом.
+                        _state.RouteStepMode        = false;
+                        _state.RouteStepIndex       = 0;
+                        _state.RouteStepScheduleKey = null;
+                        _state.SwitchBuildVariant   = false;
+                    }
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
                 });
@@ -70,6 +78,8 @@ namespace NpcTrackerMod.UI
                     _state.RouteStepScheduleKey = null;
                     _state.SelectedVariantKey   = null;
                     _state.SwitchBuildVariant   = false;
+                    if (v)
+                        _state.SwitchGlobalNpcPath = false;
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
                 });
@@ -94,6 +104,27 @@ namespace NpcTrackerMod.UI
 
             int g1Y = _mainChecks[0].Bounds.Y - 30;
             DrawGroupHeader(b, T("main.group.display"), x, g1Y);
+
+            // Кого отслеживаем — видно сразу, без перехода на вкладку NPC.
+            string tracked;
+            if (_state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0)
+            {
+                var names = new List<string>(_registry.SelectedNpcNames);
+                names.Sort(StringComparer.Ordinal);
+                tracked = names.Count <= 2
+                    ? string.Join(", ", names)
+                    : T("main.selectedMany", new { count = names.Count });
+            }
+            else
+            {
+                tracked = T("main.selectedAll");
+            }
+
+            string trackedLine = UiTextFit.Fit(Game1.smallFont,
+                T("main.selected", new { name = tracked }), BoxW / 2 - PAD);
+            var trackedSz = Game1.smallFont.MeasureString(trackedLine);
+            Utility.drawTextWithShadow(b, trackedLine, Game1.smallFont,
+                new Vector2(BX + BoxW - PAD - trackedSz.X, g1Y), UiTheme.InkSoft);
             _mainChecks[0].Draw(b);
             _mainChecks[1].Draw(b);
 

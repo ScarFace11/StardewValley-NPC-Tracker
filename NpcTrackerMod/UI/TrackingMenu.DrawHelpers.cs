@@ -114,14 +114,7 @@ namespace NpcTrackerMod.UI
         /// <summary>Get the status of an NPC based on their current location and the player's location.</summary>
         private NpcStatus GetNpcStatus(string npcName, int currentTime)
         {
-            var npc = _registry.GameNpcs;
-            if (npc == null) return NpcStatus.Offline;
-
-            NPC character = null;
-            foreach (var n in npc)
-            {
-                if (n?.Name == npcName) { character = n; break; }
-            }
+            NPC character = FindNpc(npcName);
             if (character == null) return NpcStatus.Offline;
 
             if (character.currentLocation == null) return NpcStatus.Offline;
@@ -139,9 +132,9 @@ namespace NpcTrackerMod.UI
         }
 
         /// <summary>Format game time (integer like 1200) to readable format "12:00 PM".</summary>
-        private static string FormatGameTime(int time)
+        private string FormatGameTime(int time)
         {
-            if (time < 0) return "All";
+            if (time < 0) return T("time.all");
             int hours = time / 100;
             int minutes = time % 100;
             return $"{hours:D2}:{minutes:D2}";
