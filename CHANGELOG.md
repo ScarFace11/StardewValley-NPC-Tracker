@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- 27 unit tests for the `When` evaluator: season, day, day of week and weather matching, arrays, tokens, unknown keys and combined conditions.
 - `PerfDiagnostics` config flag: writes average and worst draw time plus route-build time to the SMAPI log, so lag can be measured on a real modded save instead of guessed.
 - Unit tests for `TilePoint` value semantics: equality, hashing, `ToString`, use as `HashSet` element and `Dictionary` key.
 - Unit tests for `RouteSyncEnvelope`: null/empty/corrupted payloads, gzip of invalid JSON, wrong JSON shape, foreign format version, `Pack(null)`, unicode round-trip and empty snapshot defaults.
@@ -14,6 +15,7 @@ All notable changes to this mod are documented in this file.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
 ### Changed
+- Modded schedule `When` conditions are evaluated for the current day instead of being ignored: a patch matching today's season, day, day of week or weather now wins over an unconditional one, and unknown conditions remain a fallback. Custom schedules are re-registered every day, and global routes for NPCs whose selection changed are rebuilt.
 - Route building on `DayStarted` is spread across ticks with a 4 ms budget per tick instead of one long pass over every NPC.
 - Menu sizes itself to the viewport: side tabs and the tile inspector no longer get cut off in small windows, and the close button sits inside the frame.
 - NPC list measures the location/time column first, so long names no longer run into it; locations show display names instead of raw map IDs such as `Custom_Alesia_WarpRoom`, and portraits of an unexpected size no longer draw as black squares.

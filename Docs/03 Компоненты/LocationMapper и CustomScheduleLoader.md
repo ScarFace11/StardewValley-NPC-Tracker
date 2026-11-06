@@ -51,7 +51,7 @@ public Dictionary<string, List<(Point Tile, string Target)>> TeleportCoords;
 | Метод | Описание |
 | --- | --- |
 | `LoadAll()` | вызывается в `Entry`; берёт `Path.GetDirectoryName(Helper.DirectoryPath)` = папка `Mods`, обходит все подпапки, ищет каталог `Schedules` (рекурсивно) |
-| `TransferToProcessor()` | в первом `DayStarted`: канонизирует имена NPC по `GameNpcs` (регистр), регистрирует все ключи и возвращает список работ по глобальным маршрутам — их строит очередь [[ModEntry]] |
+| `TransferToProcessor(today)` | каждый `DayStarted`: канонизирует имена NPC по `GameNpcs` (регистр), выбирает по одному патчу на ключ под сегодняшние `When`-условия, регистрирует их и возвращает работы по глобальным маршрутам для очереди [[ModEntry]] |
 | `LoadFile(path)` | `JsonUtils.RemoveComments` → `JObject` → `ExtractNpcName` → `Changes` или плоские записи |
 | `ProcessChanges(token, path)` | обходит массив `Changes`, берёт `Entries` |
 | `AddScheduleEntries(entries, ...)` | добавляет ключ → значение, пропуская CP-токены |
@@ -63,7 +63,7 @@ public Dictionary<string, List<(Point Tile, string Target)>> TeleportCoords;
 
 | Ситуация | Поведение | Почему |
 | --- | --- | --- |
-| `When`-условие в патче | **игнорируется**, расписание грузится безусловно | мод не может вычислить условия CP |
+| `When`-условие в патче | вычисляется на текущий день через `ScheduleWhenEvaluator` | сезон, день, день недели, погода; остальные условия — `Unknown` |
 | `{{Season}}`, `{{i18n:...}}`, `{{FromFile:...}}` | ключ/значение **пропускается** | нет движка токенов |
 | `Entries` с i18n-токенами | патч пропускается целиком | нет словаря переводов CP |
 | Имя NPC в другом регистре | канонизируется при `TransferToProcessor` | иначе расписание молча терялось |

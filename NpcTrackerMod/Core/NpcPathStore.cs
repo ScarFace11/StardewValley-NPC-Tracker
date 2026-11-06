@@ -70,6 +70,13 @@ namespace NpcTrackerMod.Core
             }
         }
 
+        /// <summary>Удаляет глобальный маршрут одного NPC: набор расписаний изменился между днями.</summary>
+        public void RemoveGlobalPath(string npcName)
+        {
+            if (!string.IsNullOrEmpty(npcName))
+                GlobalPaths.Remove(npcName);
+        }
+
         /// <summary>Объединяет сегменты source в target (без дубликатов тайлов).</summary>
         public static void MergeSegments(
             Dictionary<string, HashSet<TilePoint>> target,

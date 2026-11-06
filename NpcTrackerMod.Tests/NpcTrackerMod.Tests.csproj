@@ -27,6 +27,8 @@
              Link="Scheduling/ScheduleEntryParser.cs" />
     <Compile Include="../NpcTrackerMod/Scheduling/ScheduleVariantSelector.cs"
              Link="Scheduling/ScheduleVariantSelector.cs" />
+    <Compile Include="../NpcTrackerMod/Scheduling/ScheduleWhenCondition.cs"
+             Link="Scheduling/ScheduleWhenCondition.cs" />
     <Compile Include="../NpcTrackerMod/Core/TilePoint.cs"
              Link="Core/TilePoint.cs" />
     <Compile Include="../NpcTrackerMod/Core/RouteSnapshot.cs"

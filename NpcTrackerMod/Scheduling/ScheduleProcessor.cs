@@ -299,6 +299,9 @@ namespace NpcTrackerMod.Scheduling
             _store.AddPath(npc, _store.GlobalPaths, totalPath);
         }
 
+        /// <summary>Сбрасывает зарегистрированные кастомные расписания: они пересобираются каждый день с учётом условий When.</summary>
+        public void ClearCustomSchedules() => _customSchedules.Clear();
+
         /// <summary>Регистрирует кастомное расписание NPC из JSON-файла мода. Вызывается CustomScheduleLoader для каждого ключа каждого кастомного NPC.</summary>
         public void RegisterCustomSchedule(string npcName, string key, string rawValue)
         {

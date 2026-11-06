@@ -389,10 +389,14 @@ namespace NpcTrackerMod
             _routeBuildQueue.Clear();
             _routeBuildRunning = true;
 
+            // Условия When проверяются под сегодняшний день: наборы расписаний меняются день ото дня.
+            var whenContext = ScheduleWhenContext.FromGame();
+            var transfer    = _scheduleLoader.TransferToProcessor(whenContext);
+
             if (!_globalRoutesBuilt)
             {
                 // Регистрация дешёвая; сами pathfind-ы уходят в очередь ниже.
-                foreach (var (npcName, key, path) in _scheduleLoader.TransferToProcessor())
+                foreach (var (npcName, key, path) in transfer.GlobalWork)
                 {
                     string name = npcName;
                     string variantKey = key;
@@ -409,6 +413,23 @@ namespace NpcTrackerMod
                 }
 
                 _globalRoutesBuilt = true;
+            }
+            else if (transfer.ChangedNpcs.Count > 0)
+            {
+                // Условие When сменилось: старые глобальные тайлы этих NPC больше не актуальны.
+                foreach (string changed in transfer.ChangedNpcs)
+                    _pathStore.RemoveGlobalPath(changed);
+
+                foreach (var (npcName, key, path) in transfer.GlobalWork)
+                {
+                    if (!transfer.ChangedNpcs.Contains(npcName)) continue;
+
+                    string name = npcName;
+                    string variantKey = key;
+                    string rawPath = path;
+                    _routeBuildQueue.Enqueue(
+                        () => _scheduleProcessor.BuildGlobalRoute(null, name, rawPath, variantKey));
+                }
             }
 
             // Дневные маршруты строятся каждый день и идут после глобальных.
