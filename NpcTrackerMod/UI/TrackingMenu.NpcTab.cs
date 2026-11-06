@@ -20,12 +20,18 @@ namespace NpcTrackerMod.UI
         private const int SCROLLBAR_RESERVE = 16;
 
         // ── Element positions ─────────────────────────────────────────────────────────
-        // Кнопка сброса меряется по тексту: фиксированная ширина обрезала подпись.
-        private int ResetBtnW => Math.Min(160,
-            (int)Game1.smallFont.MeasureString(T("npc.reset")).X + 26);
+        // Кнопка сброса меряется по тексту и занимает не больше половины строки.
+        private int ResetBtnW => MathHelper.Clamp(
+            (int)Game1.smallFont.MeasureString(T("npc.reset")).X + 26,
+            96,
+            Math.Max(96, (BoxW - PAD * 2) / 2));
+
+        /// <summary>Список прокручивается, поэтому справа нужно место под полоску.</summary>
+        private bool NpcListScrollable => _filteredNpcs.Count > NpcVisibleRows;
 
         private Rectangle NpcSearchRect() =>
-            new Rectangle(BX + PAD, BY + 56, BoxW - PAD * 2 - ResetBtnW - 10, 42);
+            new Rectangle(BX + PAD, BY + 56,
+                Math.Max(70, BoxW - PAD * 2 - ResetBtnW - 10), 42);
 
         private Rectangle NpcResetBtnRect() =>
             new Rectangle(BX + BoxW - PAD - ResetBtnW, BY + 56, ResetBtnW, 42);
@@ -150,7 +156,7 @@ namespace NpcTrackerMod.UI
             List<(string label, string mod, Rectangle rect)> list, string label, string mod)
         {
             // Ширина чипа ограничена краем панели — иначе длинное имя мода вылезало за рамку.
-            int right = Math.Min(maxW, BX + BoxW - PAD - 8) - 4;
+            int right = Math.Min(maxW, BX + BoxW - PAD - 6);
             int w = Math.Min((int)Game1.smallFont.MeasureString(label).X + 20, right - (BX + PAD));
 
             if (cx + w > right && cx != BX + PAD)
@@ -159,7 +165,7 @@ namespace NpcTrackerMod.UI
                 cy += CHIP_H + 6;
             }
 
-            w = Math.Max(48, Math.Min(w, right - cx));
+            w = Math.Max(40, Math.Min(w, right - cx));
             list.Add((label, mod, new Rectangle(cx, cy, w, CHIP_H)));
             cx += w + CHIP_GAP;
         }
@@ -197,8 +203,9 @@ namespace NpcTrackerMod.UI
             Color textColor = empty && !_searchFocused ? Color.Gray : Game1.textColor;
 
             float textY = rect.Y + (rect.Height - Game1.smallFont.MeasureString("A").Y) / 2f;
-            Utility.drawTextWithShadow(b, display, Game1.smallFont,
-                new Vector2(rect.X + 34, textY), textColor);
+            Utility.drawTextWithShadow(b,
+                TruncateToWidth(Game1.smallFont, display, rect.Width - 44),
+                Game1.smallFont, new Vector2(rect.X + 34, textY), textColor);
         }
 
         private void DrawModChips(SpriteBatch b)
@@ -264,16 +271,14 @@ namespace NpcTrackerMod.UI
 
                 bool hasInfo = _npcInfoCache.TryGetValue(npc, out var info);
 
-                int rightReserve = _filteredNpcs.Count > NpcVisibleRows
-                    ? SCROLLBAR_RESERVE
-                    : 6;
+                int rightReserve = NpcListScrollable ? SCROLLBAR_RESERVE : 4;
 
                 // Правую колонку меряем первой: имя не должно на неё заезжать.
                 string locTime = hasInfo ? DisplayLocationName(info.Location) : string.Empty;
                 if (!string.IsNullOrEmpty(locTime) && info.Time >= 0)
                     locTime += "  " + FormatGameTime(info.Time);
 
-                int locMaxW = Math.Max(48, Math.Min((int)(listW * 0.42f), listW - 140));
+                int locMaxW = MathHelper.Clamp((int)(listW * 0.40f), 60, Math.Max(60, listW - 170));
                 locTime = TruncateToWidth(Game1.smallFont, locTime, locMaxW);
 
                 int locW = string.IsNullOrEmpty(locTime)
@@ -338,7 +343,9 @@ namespace NpcTrackerMod.UI
             }
             else if (!(_state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0))
             {
-                int hintY = NpcListY + Math.Min(NpcVisibleRows, _filteredNpcs.Count) * NPC_ROW_H + 10;
+                int hintY = Math.Min(
+                    NpcListY + Math.Min(NpcVisibleRows, _filteredNpcs.Count) * NPC_ROW_H + 10,
+                    BY + BoxH - PAD - 26);
                 DrawCentered(b, T("npc.hint.noSelection"), Game1.smallFont,
                     hintY, new Color(120, 110, 90));
             }
@@ -346,7 +353,7 @@ namespace NpcTrackerMod.UI
 
         private void DrawScrollbar(SpriteBatch b)
         {
-            int trackX = BX + BoxW - PAD - 8;
+            int trackX = BX + BoxW - PAD - 6;
             int trackY = NpcListY;
             int trackH = NpcVisibleRows * NPC_ROW_H;
             int thumbH = Math.Max(20, trackH * NpcVisibleRows / Math.Max(1, _filteredNpcs.Count));
@@ -372,7 +379,7 @@ namespace NpcTrackerMod.UI
             drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
                 rect.X, rect.Y, rect.Width, rect.Height, bgColor, 0.85f, false);
 
-            string label = T("npc.reset");
+            string label = TruncateToWidth(Game1.smallFont, T("npc.reset"), rect.Width - 14);
             var sz = Game1.smallFont.MeasureString(label);
             Utility.drawTextWithShadow(b, label, Game1.smallFont,
                 new Vector2(rect.X + (rect.Width - sz.X) / 2f,

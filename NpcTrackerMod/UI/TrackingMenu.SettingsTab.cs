@@ -75,19 +75,29 @@ namespace NpcTrackerMod.UI
         private int RouteColorRowY     => AppearanceSectionY + 38;
         private int PosColorRowY       => RouteColorRowY + 38;
 
-        // Кнопки ◄ ► для строки цвета
+        // Колонка цвета: [◄] [свотч] [название] [►], всё прижато к правому краю строки.
+        private const int COLOR_NAME_W = 92;
+        private int ColorNameRight => BX + BoxW - PAD - 30;
+        private int ColorSwatchX   => ColorNameRight - COLOR_NAME_W - 6 - 30;
+        private int ColorPrevX     => ColorSwatchX - 6 - 24;
+
         private Rectangle ColorPrevBtn(int rowY) =>
-            new Rectangle(BX + BoxW - 196, rowY + 5, 24, 24);
+            new Rectangle(ColorPrevX, rowY + 5, 24, 24);
         private Rectangle ColorNextBtn(int rowY) =>
             new Rectangle(BX + BoxW - PAD - 24, rowY + 5, 24, 24);
 
         // Свотч цвета (клик — открыть палитру)
         private Rectangle ColorSwatchRect(int rowY) =>
-            new Rectangle(BX + BoxW - 168, rowY + 5, 30, 24);
+            new Rectangle(ColorSwatchX, rowY + 5, 30, 24);
 
         // ── Нижняя строка: сброс настроек ────────────────────────────────────────────
+        private int ResetSettingsBtnW =>
+            Math.Min(BoxW - PAD * 2,
+                Math.Max(180, (int)Game1.smallFont.MeasureString(T("settings.reset")).X + 44));
+
         private Rectangle ResetSettingsBtnRect() =>
-            new Rectangle(BX + BoxW / 2 - 120, BY + BoxH - 54, 240, 34);
+            new Rectangle(BX + (BoxW - ResetSettingsBtnW) / 2, BY + BoxH - 54,
+                ResetSettingsBtnW, 34);
 
         // ── Палитра цветов ────────────────────────────────────────────────────────────
         private Rectangle PalettePanelRect() =>
@@ -136,10 +146,10 @@ namespace NpcTrackerMod.UI
             DrawTimeSlider(b);
             TipIfHover(b, TimeTrackHitRect(), "settings.timeFilter.tip");
 
-            // Метки начала и конца трека: слева — «всё время» (фильтр выключен)
+            // У трека только границы шкалы: текущее значение уже написано выше.
             var   track  = SliderTrackRect();
             float labelY = track.Bottom + 5;
-            Utility.drawTextWithShadow(b, T("settings.timeFilter.all"), Game1.smallFont,
+            Utility.drawTextWithShadow(b, "00:00", Game1.smallFont,
                 new Vector2(track.X, labelY), Color.Gray);
             var endSz = Game1.smallFont.MeasureString("02:00");
             Utility.drawTextWithShadow(b, "02:00", Game1.smallFont,
@@ -204,20 +214,22 @@ namespace NpcTrackerMod.UI
         private void DrawColorRow(SpriteBatch b, string label, bool isRoute, int rowY)
         {
             int colorIdx = isRoute ? _routeColorIndex : _positionColorIndex;
-
-            Utility.drawTextWithShadow(b, label, Game1.smallFont,
-                new Vector2(BX + PAD, rowY + 8), Game1.textColor);
-
+            var xnaColor = EffectiveColor(isRoute);
             string colorName = ColorLabel(colorIdx);
-            var    xnaColor  = EffectiveColor(isRoute);
+
+            // Подпись строки не должна наезжать на колонку управления.
+            int labelMax = ColorPrevX - 12 - (BX + PAD);
+            Utility.drawTextWithShadow(b,
+                TruncateToWidth(Game1.smallFont, label, labelMax), Game1.smallFont,
+                new Vector2(BX + PAD, rowY + 8), Game1.textColor);
 
             DrawArrow(b, ColorPrevBtn(rowY), left: true);
 
-            int swatchX = BX + BoxW - 168;
-            b.Draw(Game1.staminaRect, new Rectangle(swatchX, rowY + 5, 30, 24), xnaColor);
+            b.Draw(Game1.staminaRect, ColorSwatchRect(rowY), xnaColor);
 
+            float nameW = Math.Min(Game1.smallFont.MeasureString(colorName).X, COLOR_NAME_W);
             Utility.drawTextWithShadow(b, colorName, Game1.smallFont,
-                new Vector2(swatchX + 36, rowY + 8), Game1.textColor);
+                new Vector2(ColorNameRight - nameW, rowY + 8), Game1.textColor);
 
             DrawArrow(b, ColorNextBtn(rowY), left: false);
         }

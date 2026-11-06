@@ -26,6 +26,10 @@ All notable changes to this mod are documented in this file.
 - Comment cleanup across the mod: multi-line XML summaries collapsed to one line, `<param>`/`<returns>`/`<remarks>` blocks and long inline explanations removed. Comment lines went from 1119 to 553; behaviour is unchanged.
 
 ### Fixed
+- The tab strip now sizes itself to the localized labels and shrinks the caption to fit, so "Главное" and "Настройки" are never cut off.
+- The NPC tab reserves room for the scrollbar and measures the search box, reset button and location column, so nothing runs past the panel edge; modded map names like `Custom_Town_Square` are shown as `Town Square` when the map has no real display name.
+- Settings colour rows use a fixed right-aligned control group, so arrows, swatch and name no longer stick together, and the duplicated "Всё время" caption under the time slider is gone.
+- The tile inspector is a strict grid now: title and coordinates sit above the cards, each card holds portrait, name, source chip, current location, next stop and four schedule rows, and the "Меню"/"Выбрать" buttons live in their own row so they never cover text.
 - Menu geometry clamps the panel and the side tab strip to the viewport, so tabs and the right-hand location column can no longer be cut off on a narrow window; the location column also reserves room for the scrollbar.
 - Tile inspector cards are taller and keep a wider gap before the action buttons, so schedule rows stay inside the card and never run under "Menu"/"Select".
 - NPC portraits from mods that store several frames in one texture are drawn as the single first frame instead of squeezing the whole sheet into the avatar square.

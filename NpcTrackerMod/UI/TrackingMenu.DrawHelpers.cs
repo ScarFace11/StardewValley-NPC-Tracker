@@ -60,19 +60,9 @@ namespace NpcTrackerMod.UI
             Utility.drawTextWithShadow(b, text, Game1.smallFont,
                 new Vector2(x, y), new Color(110, 90, 65));
 
-        /// <summary>Обрезает строку с многоточием, чтобы она помещалась в maxWidth пикселей шрифта font. Используется, чтобы текст не выходил за рамки меню.</summary>
-        private static string TruncateToWidth(SpriteFont font, string text, float maxWidth)
-        {
-            if (string.IsNullOrEmpty(text) || maxWidth <= 0) return text;
-            if (font.MeasureString(text).X <= maxWidth) return text;
-
-            for (int len = text.Length - 1; len > 1; len--)
-            {
-                if (font.MeasureString(text.Substring(0, len) + "…").X <= maxWidth)
-                    return text.Substring(0, len) + "…";
-            }
-            return "…";
-        }
+        /// <summary>Обрезает строку с многоточием, чтобы она помещалась в maxWidth пикселей шрифта font.</summary>
+        private static string TruncateToWidth(SpriteFont font, string text, float maxWidth) =>
+            UiTextFit.Fit(font, text, maxWidth);
 
         /// <summary>Рисует пару «Ключ: Значение» и сдвигает y вниз на 26px.</summary>
         private void DrawKV(SpriteBatch b, string key, string value, int x, ref int y)
@@ -190,26 +180,7 @@ namespace NpcTrackerMod.UI
         }
 
         /// <summary>Читаемое имя локации: DisplayName, иначе очищенное внутреннее имя.</summary>
-        private static string DisplayLocationName(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return string.Empty;
-
-            var loc = Game1.getLocationFromName(name);
-            if (!string.IsNullOrEmpty(loc?.DisplayName)) return loc.DisplayName;
-
-            string cleaned = name.Replace("Custom_", string.Empty).Replace('_', ' ').Trim();
-            var sb = new System.Text.StringBuilder(cleaned.Length + 8);
-
-            for (int i = 0; i < cleaned.Length; i++)
-            {
-                char c = cleaned[i];
-                if (i > 0 && char.IsUpper(c) && !char.IsUpper(cleaned[i - 1]) && cleaned[i - 1] != ' ')
-                    sb.Append(' ');
-                sb.Append(c);
-            }
-
-            return sb.ToString();
-        }
+        private static string DisplayLocationName(string name) => LocationNames.Clean(name);
 
         /// <summary>Читаемая подпись клавиши для настроек (MouseMiddle → СКМ).</summary>
         private string FormatKeyBinding(SButton button)

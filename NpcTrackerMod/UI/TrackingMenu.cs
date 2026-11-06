@@ -19,8 +19,9 @@ namespace NpcTrackerMod.UI
         private const int BOX_W_MAX = 580;
         private const int BOX_H_MAX = 660;
         private const int BOX_W_MIN = 440;
-        private const int TAB_W     = 58;
-        private const int TAB_H     = 110;
+        // Размер полосы вкладок считается по подписям: длинное имя вкладки не должно резаться.
+        private int _tabW = 58;
+        private int _tabH = 110;
         private const int TAB_GAP   = 6;
         private const int PAD       = 22;
         private const int NPC_ROW_H = 38;
@@ -118,6 +119,7 @@ namespace NpcTrackerMod.UI
                 T("tab.settings"),
                 T("tab.info")
             };
+            MeasureTabs();
 
             // Восстанавливаем UI-индексы из текущего конфига
             int idx = Array.IndexOf(TimeSteps, _state.TimeFilter);
@@ -175,17 +177,35 @@ namespace NpcTrackerMod.UI
             base.cleanupBeforeExit();
         }
 
+        /// <summary>Подгоняет ширину и высоту вкладок под самые длинные подписи интерфейса.</summary>
+        private void MeasureTabs()
+        {
+            float maxLength = 0f;
+            float maxGlyphH = 0f;
+
+            foreach (string label in _tabLabels)
+            {
+                var size = Game1.smallFont.MeasureString(label);
+                if (size.X > maxLength) maxLength = size.X;
+                if (size.Y > maxGlyphH) maxGlyphH = size.Y;
+            }
+
+            // Высота вкладки = длина самой длинной подписи, ширина = высота строки шрифта.
+            _tabH = (int)MathHelper.Clamp(maxLength + 26f, 96f, 172f);
+            _tabW = (int)MathHelper.Clamp(maxGlyphH + 22f, 50f, 80f);
+        }
+
         private void InitPosition()
         {
             // Панель и полоса вкладок должны помещаться целиком даже в узком окне.
-            int available = Math.Max(260, Game1.viewport.Width - TAB_W - 16);
-            width  = Math.Min(BOX_W_MAX, available);
+            int available = Math.Max(240, Game1.viewport.Width - _tabW - 20);
+            width  = Math.Min(BOX_W_MAX, Math.Min(available, Game1.viewport.Width - 12));
             height = BOX_H_MAX;
 
             // Вкладки живут слева от панели: leftX — минимальный отступ для них.
-            int leftX   = TAB_W + 8;
+            int leftX   = _tabW + 8;
             int maxX    = Math.Max(8, Game1.viewport.Width - width - 8);
-            int centered = leftX + Math.Max(0, (Game1.viewport.Width - TAB_W - 16 - width) / 2);
+            int centered = leftX + Math.Max(0, (Game1.viewport.Width - _tabW - 20 - width) / 2);
             xPositionOnScreen = MathHelper.Clamp(centered, Math.Min(leftX, maxX), Math.Max(leftX, maxX));
 
             // По вертикали: если окно помещается целиком — центрируем;
@@ -429,11 +449,11 @@ namespace NpcTrackerMod.UI
 
         private Rectangle TabRect(int i)
         {
-            int startY = BY + (BoxH - (_tabLabels.Length * TAB_H + (_tabLabels.Length - 1) * TAB_GAP)) / 2;
+            int startY = BY + (BoxH - (_tabLabels.Length * _tabH + (_tabLabels.Length - 1) * TAB_GAP)) / 2;
 
             // Вкладки никогда не уходят за левый край, даже если окно уже панели с вкладками.
-            int tabX = Math.Max(6, BX - TAB_W);
-            return new Rectangle(tabX, startY + i * (TAB_H + TAB_GAP), TAB_W, TAB_H);
+            int tabX = Math.Max(8, BX - _tabW);
+            return new Rectangle(tabX, startY + i * (_tabH + TAB_GAP), _tabW, _tabH);
         }
 
         // ── Отрисовка ─────────────────────────────────────────────────────────────────
@@ -504,14 +524,23 @@ namespace NpcTrackerMod.UI
                     rect.X, rect.Y, rect.Width, rect.Height,
                     active ? Color.White : new Color(190, 180, 165), 1f, false);
 
-                var  font   = Game1.smallFont;
-                var  sz     = font.MeasureString(_tabLabels[i]);
-                var  origin = new Vector2(sz.X / 2f, sz.Y / 2f);
-                var  pos    = new Vector2(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f);
+                var   font = Game1.smallFont;
+                var   sz   = font.MeasureString(_tabLabels[i]);
+                float scale = Math.Min(1f,
+                    Math.Min((rect.Width - 12f) / Math.Max(1f, sz.Y),
+                             (rect.Height - 14f) / Math.Max(1f, sz.X)));
+                scale = Math.Max(0.7f, scale);
 
+                var origin = new Vector2(sz.X / 2f, sz.Y / 2f);
+                var pos    = new Vector2(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f);
+
+                // Подпись центрируется и уменьшается, если не влезает в вкладку.
+                b.DrawString(font, _tabLabels[i], pos + new Vector2(1f, 1f),
+                    new Color(70, 52, 34, 150), MathHelper.PiOver2, origin, scale,
+                    SpriteEffects.None, 0.85f);
                 b.DrawString(font, _tabLabels[i], pos,
-                    active ? Game1.textColor : new Color(100, 90, 75),
-                    MathHelper.PiOver2, origin, 1f, SpriteEffects.None, 0.86f);
+                    active ? Game1.textColor : new Color(96, 84, 66),
+                    MathHelper.PiOver2, origin, scale, SpriteEffects.None, 0.86f);
             }
         }
 
