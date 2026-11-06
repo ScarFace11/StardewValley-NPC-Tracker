@@ -128,13 +128,24 @@ namespace NpcTrackerMod.Rendering
             int vpRight  = Math.Min(_cachedGridWidth  - 1, (int)((cameraOffset.X + Game1.viewport.Width)  / TileSize) + 1);
             int vpBottom = Math.Min(_cachedGridHeight - 1, (int)((cameraOffset.Y + Game1.viewport.Height) / TileSize) + 1);
 
+            // Линии сетки рисуем на ряд/колонку, а не 4 прямоугольника на каждый тайл.
+            int left   = (int)(vpLeft * TileSize - cameraOffset.X);
+            int top    = (int)(vpTop * TileSize - cameraOffset.Y);
+            int width  = (vpRight - vpLeft + 1) * TileSize;
+            int height = (vpBottom - vpTop + 1) * TileSize;
+
+            for (int y = vpTop; y <= vpBottom; y++)
+            {
+                int py = (int)(y * TileSize - cameraOffset.Y);
+                batch.Draw(_lineTexture, new Rectangle(left, py, width, 1), Color.Black);
+                batch.Draw(_lineTexture, new Rectangle(left, py + TileSize - 1, width, 1), Color.Black);
+            }
+
             for (int x = vpLeft; x <= vpRight; x++)
             {
-                for (int y = vpTop; y <= vpBottom; y++)
-                {
-                    var pos = new Vector2(x * TileSize, y * TileSize) - cameraOffset;
-                    DrawTileOutline(batch, pos, Color.Black);
-                }
+                int px = (int)(x * TileSize - cameraOffset.X);
+                batch.Draw(_lineTexture, new Rectangle(px, top, 1, height), Color.Black);
+                batch.Draw(_lineTexture, new Rectangle(px + TileSize - 1, top, 1, height), Color.Black);
             }
         }
 
@@ -156,13 +167,5 @@ namespace NpcTrackerMod.Rendering
             batch.Draw(_lineTexture, rect, new Color(color, RouteAlpha));
         }
 
-        private void DrawTileOutline(SpriteBatch batch, Vector2 pos, Color color)
-        {
-            int x = (int)pos.X, y = (int)pos.Y;
-            batch.Draw(_lineTexture, new Rectangle(x, y, TileSize, 1), color);
-            batch.Draw(_lineTexture, new Rectangle(x, y + TileSize - 1, TileSize, 1), color);
-            batch.Draw(_lineTexture, new Rectangle(x, y, 1, TileSize), color);
-            batch.Draw(_lineTexture, new Rectangle(x + TileSize - 1, y, 1, TileSize), color);
-        }
     }
 }

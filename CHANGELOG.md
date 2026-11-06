@@ -14,6 +14,7 @@ All notable changes to this mod are documented in this file.
 
 ### Changed
 - Schedule key selection moved out of `ScheduleVariantResolver` into the pure `ScheduleVariantSelector`, so priorities and fallbacks are covered by unit tests instead of only manual play-testing.
+- Grid overlay now draws one line per tile row and column instead of four sprite draws per tile — about 20x fewer draw calls for a full-screen grid at 1080p.
 - Comment cleanup across the mod: multi-line XML summaries collapsed to one line, `<param>`/`<returns>`/`<remarks>` blocks and long inline explanations removed. Comment lines went from 1119 to 553; behaviour is unchanged.
 
 ### Fixed
