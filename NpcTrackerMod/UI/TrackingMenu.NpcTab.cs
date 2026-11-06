@@ -94,12 +94,19 @@ namespace NpcTrackerMod.UI
         private readonly Dictionary<string, NPC> _npcByName =
             new Dictionary<string, NPC>(StringComparer.Ordinal);
 
+        // Кеши пересобираются только при смене состава NPC, дня или игрового времени.
+        private List<NPC> _cacheNpcSource;
+        private int  _cacheNpcCount;
+        private int  _cacheTotalCount;
+        private int  _cacheTime = int.MinValue;
+        private int  _cacheTimeFilter = int.MinValue;
+        private string _cacheDay;
+
         // ── Filter rebuild ───────────────────────────────────────────────────────────
 
         private void RebuildNpcFilter()
         {
-            BuildNpcIndex();
-            _npcInfoCache = BuildNpcInfoCache();
+            EnsureNpcCaches();
 
             IEnumerable<string> all = _registry.TotalNpcList;
 
@@ -131,7 +138,40 @@ namespace NpcTrackerMod.UI
                 : Math.Min(_npcKeyboardIndex, _filteredNpcs.Count - 1);
 
             _modChips = ComputeModChipRects();
-            _portraitCache = BuildPortraitCache();
+        }
+
+        /// <summary>Пересобирает индекс, портреты и статусы только когда они действительно устарели.</summary>
+        private void EnsureNpcCaches()
+        {
+            var npcs     = _registry.GameNpcs;
+            int npcCount = npcs?.Count ?? 0;
+            int total    = _registry.TotalNpcList.Count;
+
+            bool compositionChanged = !ReferenceEquals(npcs, _cacheNpcSource)
+                || npcCount != _cacheNpcCount
+                || total    != _cacheTotalCount;
+
+            if (compositionChanged)
+            {
+                _cacheNpcSource   = npcs;
+                _cacheNpcCount    = npcCount;
+                _cacheTotalCount  = total;
+                BuildNpcIndex();
+                _portraitCache    = BuildPortraitCache();
+            }
+
+            string day = $"{Game1.year}/{Game1.currentSeason}/{Game1.dayOfMonth}";
+            bool infoChanged = compositionChanged
+                || Game1.timeOfDay != _cacheTime
+                || _state.TimeFilter != _cacheTimeFilter
+                || day != _cacheDay;
+
+            if (!infoChanged) return;
+
+            _cacheTime       = Game1.timeOfDay;
+            _cacheTimeFilter = _state.TimeFilter;
+            _cacheDay        = day;
+            _npcInfoCache    = BuildNpcInfoCache();
         }
 
         private void BuildNpcIndex()

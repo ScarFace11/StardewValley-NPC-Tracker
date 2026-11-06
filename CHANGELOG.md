@@ -16,6 +16,7 @@ All notable changes to this mod are documented in this file.
 
 ### Changed
 - Modded schedule `When` conditions are evaluated for the current day instead of being ignored: a patch matching today's season, day, day of week or weather now wins over an unconditional one, and unknown conditions remain a fallback. Custom schedules are re-registered every day, and global routes for NPCs whose selection changed are rebuilt.
+- The NPC tab keeps portrait and status caches until the NPC set, the day or the game time changes, so typing in the search box no longer rebuilds every portrait and status on each keystroke; status lookup goes through a name index instead of scanning `GameNpcs`.
 - Route building on `DayStarted` is spread across ticks with a 4 ms budget per tick instead of one long pass over every NPC.
 - Menu sizes itself to the viewport: side tabs and the tile inspector no longer get cut off in small windows, and the close button sits inside the frame.
 - NPC list measures the location/time column first, so long names no longer run into it; locations show display names instead of raw map IDs such as `Custom_Alesia_WarpRoom`, and portraits of an unexpected size no longer draw as black squares.
