@@ -434,10 +434,8 @@ namespace NpcTrackerMod.UI
             int avatarSize = (int)Game1.dialogueFont.MeasureString("A").Y;
             if (data.Portrait != null)
             {
-                b.Draw(data.Portrait,
-                    new Rectangle(px, py, avatarSize, avatarSize),
-                    new Rectangle(0, 0, 64, 64),
-                    Color.White);
+                PortraitDraw.Draw(b, data.Portrait,
+                    new Rectangle(px, py, avatarSize, avatarSize));
             }
 
             int nameX = px + (data.Portrait != null ? avatarSize + 8 : 0);

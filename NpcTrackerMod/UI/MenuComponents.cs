@@ -53,6 +53,26 @@ namespace NpcTrackerMod.UI
         }
     }
 
+    /// <summary>Рисует портрет NPC: из текстуры берётся только первый кадр.</summary>
+    internal static class PortraitDraw
+    {
+        private const int MaxFrame = 64;
+
+        /// <summary>Рисует первый кадр портрета в dest. У модов текстура бывает полосой из нескольких кадров анимации.</summary>
+        public static void Draw(SpriteBatch b, Texture2D portrait, Rectangle dest)
+        {
+            if (b == null || portrait == null) return;
+            if (dest.Width <= 0 || dest.Height <= 0) return;
+
+            // Кадр портрета — квадрат до 64 px; остальное в текстуре — другие кадры серии.
+            int frameW = Math.Min(MaxFrame, portrait.Width);
+            int frameH = Math.Min(MaxFrame, portrait.Height);
+            if (frameW <= 0 || frameH <= 0) return;
+
+            b.Draw(portrait, dest, new Rectangle(0, 0, frameW, frameH), Color.White);
+        }
+    }
+
     /// <summary>NPC availability status for color-coded indicators.</summary>
     internal enum NpcStatus
     {

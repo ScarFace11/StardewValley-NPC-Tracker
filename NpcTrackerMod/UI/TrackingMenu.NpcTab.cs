@@ -286,9 +286,8 @@ namespace NpcTrackerMod.UI
 
                 if (_portraitCache.TryGetValue(npc, out Texture2D portrait) && portrait != null)
                 {
-                    // Источник обрезаем по размеру текстуры: иначе портреты другого размера рисуются чёрным.
-                    b.Draw(portrait, avaRect,
-                        new Rectangle(0, 0, portrait.Width, portrait.Height), Color.White);
+                    // Берём только первый кадр: у модов портрет бывает полосой из нескольких кадров.
+                    PortraitDraw.Draw(b, portrait, avaRect);
                 }
                 else
                 {
