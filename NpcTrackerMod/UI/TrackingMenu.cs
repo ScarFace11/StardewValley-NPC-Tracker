@@ -16,14 +16,14 @@ namespace NpcTrackerMod.UI
     public partial class TrackingMenu : IClickableMenu
     {
         // ── Размеры ──────────────────────────────────────────────────────────────────
-        private const int BOX_W     = 580;
-        private const int BOX_H     = 660;
+        private const int BOX_W_MAX = 580;
+        private const int BOX_H_MAX = 660;
+        private const int BOX_W_MIN = 440;
         private const int TAB_W     = 58;
         private const int TAB_H     = 110;
         private const int TAB_GAP   = 6;
         private const int PAD       = 22;
         private const int NPC_ROW_H = 38;
-        private const int NPC_VISIBLE = 11;
 
         // ── Зависимости ──────────────────────────────────────────────────────────────
         private readonly IMonitor            _monitor;
@@ -70,6 +70,9 @@ namespace NpcTrackerMod.UI
         // Hover-тултип текущего кадра — устанавливается в draw вкладок, рисуется в конце draw (только при наведении, без постоянного текста).
         private string _hoverText;
 
+        // Конфиг пишется на диск при закрытии меню, а не на каждое переключение вкладки.
+        private bool _configDirty;
+
         // Геймпад: интерактивные регионы текущей вкладки + индекс фокуса.
         private readonly List<(Rectangle Rect, Action Action)> _interactive
             = new List<(Rectangle, Action)>();
@@ -79,6 +82,14 @@ namespace NpcTrackerMod.UI
         // Короткие ссылки на позиции окна
         private int BX => xPositionOnScreen;
         private int BY => yPositionOnScreen;
+
+        // Текущие размеры окна: ширина подстраивается под вьюпорт, чтобы вкладки остались видимы.
+        private int BoxW => width;
+        private int BoxH => height;
+
+        // Сколько строк NPC влезает между шапкой списка и нижней подсказкой.
+        private int NpcVisibleRows =>
+            MathHelper.Clamp((BY + BoxH - PAD - 36 - NpcListY) / NPC_ROW_H, 3, 14);
 
         // ── Конструктор ───────────────────────────────────────────────────────────────
 
@@ -90,7 +101,7 @@ namespace NpcTrackerMod.UI
             ModConfig           config,
             Action              saveConfig,
             ITranslationHelper  i18n = null)
-            : base(0, 0, BOX_W, BOX_H)
+            : base(0, 0, BOX_W_MAX, BOX_H_MAX)
         {
             _monitor    = monitor    ?? throw new ArgumentNullException(nameof(monitor));
             _state      = state      ?? throw new ArgumentNullException(nameof(state));
@@ -154,24 +165,34 @@ namespace NpcTrackerMod.UI
         protected override void cleanupBeforeExit()
         {
             Game1.game1.Window.TextInput -= OnWindowTextInput;
+
+            if (_configDirty)
+            {
+                _saveConfig();
+                _configDirty = false;
+            }
+
             base.cleanupBeforeExit();
         }
 
         private void InitPosition()
         {
-            // Центрируем по горизонтали.
-            xPositionOnScreen = Math.Max(8,
-                Math.Min(Game1.viewport.Width  / 2 - BOX_W / 2,
-                         Math.Max(8, Game1.viewport.Width  - BOX_W - 8)));
+            // Ширина подстраивается под экран: иначе на узком окне вкладки уезжают за левый край.
+            int left  = TAB_W + 8;
+            int right = Math.Max(left + BOX_W_MIN, Game1.viewport.Width - 8);
+            width  = Math.Min(BOX_W_MAX, right - left);
+            height = BOX_H_MAX;
+
+            xPositionOnScreen = left + Math.Max(0, (right - left - width) / 2);
 
             // По вертикали: если окно помещается целиком — центрируем;
             int visibleH = Game1.viewport.Height - 16;
-            if (BOX_H <= visibleH)
+            if (height <= visibleH)
             {
                 _menuScroll = 0;
                 yPositionOnScreen = Math.Max(8,
-                    Math.Min(Game1.viewport.Height / 2 - BOX_H / 2,
-                             Math.Max(8, visibleH - BOX_H + 8)));
+                    Math.Min(Game1.viewport.Height / 2 - height / 2,
+                             Math.Max(8, visibleH - height + 8)));
             }
             else
             {
@@ -179,27 +200,28 @@ namespace NpcTrackerMod.UI
                 yPositionOnScreen = 8 - _menuScroll;
             }
 
+            // Кнопка закрытия внутри рамки, а не над верхней границей окна.
             _closeBtn = new ClickableTextureComponent(
-                new Rectangle(BX + BOX_W - 48, BY - 8, 48, 48),
-                Game1.mouseCursors, new Rectangle(337, 494, 12, 12), 4f);
+                new Rectangle(BX + BoxW - 52, BY + 6, 44, 44),
+                Game1.mouseCursors, new Rectangle(337, 494, 12, 12), 3.5f);
         }
 
         // ── Прокрутка окна (когда оно выше вьюпорта) ─────────────────────────────────
 
         /// <summary>Насколько окно выше вьюпорта (0 — помещается целиком).</summary>
-        private int MaxMenuScroll => Math.Max(0, BOX_H - (Game1.viewport.Height - 16));
+        private int MaxMenuScroll => Math.Max(0, BoxH - (Game1.viewport.Height - 16));
 
         /// <summary>Полоска прокрутки справа от окна, фиксирована на экране.</summary>
         private Rectangle MenuScrollTrackRect()
         {
-            int x = Math.Min(BX + BOX_W + 6, Game1.viewport.Width - 14);
+            int x = Math.Min(BX + BoxW + 6, Game1.viewport.Width - 14);
             return new Rectangle(x, 8, 8, Game1.viewport.Height - 16);
         }
 
         private int MenuScrollThumbH()
         {
             var track = MenuScrollTrackRect();
-            return Math.Max(20, track.Height * track.Height / BOX_H);
+            return Math.Max(20, track.Height * track.Height / BoxH);
         }
 
         private int MenuScrollThumbY()
@@ -258,9 +280,9 @@ namespace NpcTrackerMod.UI
             RebuildTab();
             Game1.playSound("shwip");
 
-            // Запоминаем последнюю открытую вкладку
+            // Запоминаем вкладку в памяти; запись на диск — при закрытии меню.
             _config.LastActiveTab = next;
-            _saveConfig();
+            _configDirty = true;
         }
 
         // ── Геймпад: интерактивные регионы ───────────────────────────────────────
@@ -292,7 +314,7 @@ namespace NpcTrackerMod.UI
                     {
                         int chipStartX = BX + PAD + 6;
                         int chipStartY = VariantsBlockY() + 34;
-                        int chipMaxW   = BOX_W - PAD * 2 - 12;
+                        int chipMaxW   = BoxW - PAD * 2 - 12;
 
                         foreach (var (key, rect) in ComputeVariantChipRects(chipStartX, chipStartY, chipMaxW))
                         {
@@ -313,9 +335,9 @@ namespace NpcTrackerMod.UI
 
                     _interactive.Add((NpcResetBtnRect(), ResetNpcSelection));
 
-                    int listW = BOX_W - PAD * 2;
+                    int listW = BoxW - PAD * 2;
                     for (int i = _npcScrollOffset;
-                         i < Math.Min(_npcScrollOffset + NPC_VISIBLE, _filteredNpcs.Count);
+                         i < Math.Min(_npcScrollOffset + NpcVisibleRows, _filteredNpcs.Count);
                          i++)
                     {
                         int idx = i;
@@ -404,7 +426,7 @@ namespace NpcTrackerMod.UI
 
         private Rectangle TabRect(int i)
         {
-            int startY = BY + (BOX_H - (_tabLabels.Length * TAB_H + (_tabLabels.Length - 1) * TAB_GAP)) / 2;
+            int startY = BY + (BoxH - (_tabLabels.Length * TAB_H + (_tabLabels.Length - 1) * TAB_GAP)) / 2;
             return new Rectangle(BX - TAB_W, startY + i * (TAB_H + TAB_GAP), TAB_W, TAB_H);
         }
 
@@ -417,7 +439,7 @@ namespace NpcTrackerMod.UI
                 _hoverText = null;
 
                 drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                    BX, BY, BOX_W, BOX_H, Color.White, 1f, true);
+                    BX, BY, BoxW, BoxH, Color.White, 1f, true);
 
                 DrawSideTabs(b);
                 DrawCentered(b, T("menu.title"), Game1.dialogueFont, BY + PAD, Game1.textColor);
@@ -610,7 +632,7 @@ namespace NpcTrackerMod.UI
                 int delta = direction > 0 ? -1 : 1;
                 _npcScrollOffset = Math.Max(0,
                     Math.Min(_npcScrollOffset + delta,
-                        Math.Max(0, _filteredNpcs.Count - NPC_VISIBLE)));
+                        Math.Max(0, _filteredNpcs.Count - NpcVisibleRows)));
                 return;
             }
 

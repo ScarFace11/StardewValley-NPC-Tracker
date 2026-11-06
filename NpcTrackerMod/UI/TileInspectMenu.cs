@@ -17,7 +17,10 @@ namespace NpcTrackerMod.UI
     public class TileInspectMenu : IClickableMenu
     {
         // ── Размеры ───────────────────────────────────────────────────────────────
-        private const int BOX_W        = 700;
+        private const int BOX_W_MAX   = 700;
+
+        // Текущая ширина: на узком окне инспектор сжимается, иначе кнопки и текст уходят за рамку.
+        private int BoxW => width;
         private const int PAD          = 20;
         private const int HEADER_H     = 72;
         private const int CARD_H       = 172;
@@ -86,7 +89,7 @@ namespace NpcTrackerMod.UI
             Action<string> onToggleNpc = null,
             string locationName = null,
             Action<string> onOpenInMenu = null)
-            : base(0, 0, BOX_W, 0)
+            : base(0, 0, BOX_W_MAX, 0)
         {
             _monitor     = monitor  ?? throw new ArgumentNullException(nameof(monitor));
             _state       = state    ?? throw new ArgumentNullException(nameof(state));
@@ -112,21 +115,19 @@ namespace NpcTrackerMod.UI
 
         private void InitPosition()
         {
-            int h = BoxH;
+            width  = Math.Max(420, Math.Min(BOX_W_MAX, Game1.viewport.Width - 24));
+            height = BoxH;
 
-            // Центрируем, но не даём окну выйти за пределы вьюпорта.
             xPositionOnScreen = Math.Max(8,
-                Math.Min(Game1.viewport.Width  / 2 - BOX_W / 2,
-                         Math.Max(8, Game1.viewport.Width  - BOX_W - 8)));
+                Math.Min((Game1.viewport.Width - width) / 2,
+                         Math.Max(8, Game1.viewport.Width - width - 8)));
             yPositionOnScreen = Math.Max(8,
-                Math.Min(Game1.viewport.Height / 2 - h / 2,
-                         Math.Max(8, Game1.viewport.Height - h - 8)));
-            width  = BOX_W;
-            height = h;
+                Math.Min((Game1.viewport.Height - height) / 2,
+                         Math.Max(8, Game1.viewport.Height - height - 8)));
 
             _closeBtn = new ClickableTextureComponent(
-                new Rectangle(BX + BOX_W - 48, BY - 8, 48, 48),
-                Game1.mouseCursors, new Rectangle(337, 494, 12, 12), 4f);
+                new Rectangle(BX + width - 52, BY + 6, 44, 44),
+                Game1.mouseCursors, new Rectangle(337, 494, 12, 12), 3.5f);
 
             RebuildInteractive();
         }
@@ -228,13 +229,13 @@ namespace NpcTrackerMod.UI
 
                 // Фон
                 drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                    BX, BY, BOX_W, h, Color.White, 1f, true);
+                    BX, BY, BoxW, h, Color.White, 1f, true);
 
                 // Заголовок
                 string title = T("inspect.title");
                 var titleSz = Game1.dialogueFont.MeasureString(title);
                 Utility.drawTextWithShadow(b, title, Game1.dialogueFont,
-                    new Vector2(BX + BOX_W / 2f - titleSz.X / 2f, BY + PAD),
+                    new Vector2(BX + BoxW / 2f - titleSz.X / 2f, BY + PAD),
                     Game1.textColor);
 
                 // Локация + координаты + кол-во NPC
@@ -247,13 +248,13 @@ namespace NpcTrackerMod.UI
                 });
                 var coordSz = Game1.smallFont.MeasureString(coords);
                 Utility.drawTextWithShadow(b, coords, Game1.smallFont,
-                    new Vector2(BX + BOX_W / 2f - coordSz.X / 2f, BY + PAD + 38),
+                    new Vector2(BX + BoxW / 2f - coordSz.X / 2f, BY + PAD + 38),
                     Color.Gray);
 
                 // Разделитель
                 int divY = BY + HEADER_H;
                 b.Draw(Game1.staminaRect,
-                    new Rectangle(BX + PAD, divY, BOX_W - PAD * 2, 2),
+                    new Rectangle(BX + PAD, divY, BoxW - PAD * 2, 2),
                     new Color(180, 160, 120, 150));
 
                 if (_npcData.Count == 0)
@@ -286,7 +287,7 @@ namespace NpcTrackerMod.UI
                         });
                         var cSz = Game1.smallFont.MeasureString(counter);
                         Utility.drawTextWithShadow(b, counter, Game1.smallFont,
-                            new Vector2(BX + BOX_W / 2f - cSz.X / 2f, BY + h - 26),
+                            new Vector2(BX + BoxW / 2f - cSz.X / 2f, BY + h - 26),
                             Color.Gray);
                     }
                 }
@@ -312,7 +313,7 @@ namespace NpcTrackerMod.UI
         {
             var sz = Game1.smallFont.MeasureString(text);
             Utility.drawTextWithShadow(b, text, Game1.smallFont,
-                new Vector2(BX + (BOX_W - sz.X) / 2f, y), color);
+                new Vector2(BX + (BoxW - sz.X) / 2f, y), color);
         }
 
         /// <summary>Рисует золотую рамку вокруг элемента, сфокусированного клавиатурой/геймпадом.</summary>
@@ -348,7 +349,7 @@ namespace NpcTrackerMod.UI
                 cardY += CARD_H;
             }
 
-            var closeRect = new Rectangle(BX + BOX_W - 48, BY - 8, 48, 48);
+            var closeRect = new Rectangle(BX + BoxW - 48, BY - 8, 48, 48);
             _interactive.Add((closeRect, (Action)CloseInspector));
         }
 
@@ -414,7 +415,7 @@ namespace NpcTrackerMod.UI
                             _registry.SelectedNpcNames.Contains(data.Name);
 
             // Панель в игровом стиле (bevel-рамка menuTexture) вместо плоского прямоугольника.
-            var panel = new Rectangle(BX + PAD, cardTop + 6, BOX_W - PAD * 2 - 18, CARD_H - 12);
+            var panel = new Rectangle(BX + PAD, cardTop + 6, BoxW - PAD * 2 - 18, CARD_H - 12);
             var tint  = selected
                 ? new Color(255, 233, 140)
                 : new Color(252, 246, 232);
@@ -447,8 +448,8 @@ namespace NpcTrackerMod.UI
                 new Vector2(nameX, py + 2),
                 selected ? new Color(140, 78, 0) : Game1.textColor);
 
-            // Чип источника — после имени, с ограничением ширины.
-            float nameW = Game1.smallFont.MeasureString(name).X;
+            // Чип источника — после имени; ширину меряем тем же шрифтом, которым нарисовано имя.
+            float nameW = Game1.dialogueFont.MeasureString(name).X;
             DrawSourceChip(b, data.Source,
                 (int)(nameX + nameW + 10), py + 8, menuBtn.X - 12);
 
@@ -489,7 +490,7 @@ namespace NpcTrackerMod.UI
             }
 
             // ── Разделитель и расписание в 2 колонки (с затемнением по фильтру времени) ──
-            int dividerY = py + 92;
+            int dividerY = py + 88;
             b.Draw(Game1.staminaRect,
                 new Rectangle(px, dividerY, panel.Right - 14 - px, 2),
                 new Color(180, 155, 110, 150));
@@ -508,7 +509,7 @@ namespace NpcTrackerMod.UI
                 int col   = 0;
                 int shown = 0;
                 int sx    = px;
-                int sy    = py + 104;
+                int sy    = py + 96;
                 bool anyTruncated = false;
 
                 foreach (var s in data.Schedule)
@@ -646,6 +647,9 @@ namespace NpcTrackerMod.UI
         /// <summary>Рисует маленький чип с именем источника (мода), с ограничением ширины.</summary>
         private static void DrawSourceChip(SpriteBatch b, string source, int x, int y, int maxRight)
         {
+            // Если места меньше минимального чипа — не рисуем его, текст имени важнее.
+            if (maxRight - x < 76) return;
+
             var sz     = Game1.smallFont.MeasureString(source);
             int  maxW  = Math.Max(40, maxRight - x);
             var  rect  = new Rectangle(x, y, Math.Min((int)sz.X + 14, maxW), 24);
@@ -674,7 +678,7 @@ namespace NpcTrackerMod.UI
         /// <summary>Кнопка «Меню» для карточки с cardTop = верхний Y карточки.</summary>
         private Rectangle MenuBtnRect(int cardTop) =>
             new Rectangle(
-                BX + BOX_W - PAD - 18 - BTN_W - 8 - MENU_BTN_W,
+                BX + BoxW - PAD - 18 - BTN_W - 8 - MENU_BTN_W,
                 cardTop + CARD_H / 2 - BTN_H / 2,
                 MENU_BTN_W,
                 BTN_H);
@@ -682,7 +686,7 @@ namespace NpcTrackerMod.UI
         /// <summary>Кнопка «Выбрать/Снять» для карточки с cardTop = верхний Y карточки.</summary>
         private Rectangle SelectBtnRect(int cardTop) =>
             new Rectangle(
-                BX + BOX_W - PAD - 18 - BTN_W,
+                BX + BoxW - PAD - 18 - BTN_W,
                 cardTop + CARD_H / 2 - BTN_H / 2,
                 BTN_W,
                 BTN_H);
@@ -693,7 +697,7 @@ namespace NpcTrackerMod.UI
         private int ScrollTrackH   => VISIBLE_CARDS * CARD_H;
 
         private Rectangle ScrollTrackRect() =>
-            new Rectangle(BX + BOX_W - PAD - 12, ScrollTrackTop, 6, ScrollTrackH);
+            new Rectangle(BX + BoxW - PAD - 12, ScrollTrackTop, 6, ScrollTrackH);
 
         private int ScrollThumbH => Math.Max(20, ScrollTrackH * VISIBLE_CARDS / Math.Max(1, _npcData.Count));
 

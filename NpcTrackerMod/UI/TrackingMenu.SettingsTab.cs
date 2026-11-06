@@ -46,17 +46,17 @@ namespace NpcTrackerMod.UI
         private string _pickingColor;
 
         // ── Позиции горячих клавиш ────────────────────────────────────────────────────
-        private Rectangle MenuKeyBtnRect()      => new Rectangle(BX + BOX_W - 185, BY + 103, 162, 34);
-        private Rectangle DebugKeyBtnRect()     => new Rectangle(BX + BOX_W - 185, BY + 150, 162, 34);
-        private Rectangle SelectNpcKeyBtnRect() => new Rectangle(BX + BOX_W - 185, BY + 197, 162, 34);
+        private Rectangle MenuKeyBtnRect()      => new Rectangle(BX + BoxW - 185, BY + 103, 162, 34);
+        private Rectangle DebugKeyBtnRect()     => new Rectangle(BX + BoxW - 185, BY + 150, 162, 34);
+        private Rectangle SelectNpcKeyBtnRect() => new Rectangle(BX + BoxW - 185, BY + 197, 162, 34);
 
         // ── Позиции фильтра времени ───────────────────────────────────────────────────
         private int       TimeRowY     => BY + 331;
-        private Rectangle TimePrevBtn() => new Rectangle(BX + BOX_W / 2 - 115, TimeRowY, 30, 30);
-        private Rectangle TimeNextBtn() => new Rectangle(BX + BOX_W / 2 + 85,  TimeRowY, 30, 30);
+        private Rectangle TimePrevBtn() => new Rectangle(BX + BoxW / 2 - 115, TimeRowY, 30, 30);
+        private Rectangle TimeNextBtn() => new Rectangle(BX + BoxW / 2 + 85,  TimeRowY, 30, 30);
 
         private Rectangle SliderTrackRect() =>
-            new Rectangle(BX + PAD, TimeRowY + 44, BOX_W - PAD * 2, 8);
+            new Rectangle(BX + PAD, TimeRowY + 44, BoxW - PAD * 2, 8);
 
         private Rectangle TimeTrackHitRect() =>
             new Rectangle(SliderTrackRect().X, SliderTrackRect().Y - 10,
@@ -77,21 +77,21 @@ namespace NpcTrackerMod.UI
 
         // Кнопки ◄ ► для строки цвета
         private Rectangle ColorPrevBtn(int rowY) =>
-            new Rectangle(BX + BOX_W - 196, rowY + 5, 24, 24);
+            new Rectangle(BX + BoxW - 196, rowY + 5, 24, 24);
         private Rectangle ColorNextBtn(int rowY) =>
-            new Rectangle(BX + BOX_W - PAD - 24, rowY + 5, 24, 24);
+            new Rectangle(BX + BoxW - PAD - 24, rowY + 5, 24, 24);
 
         // Свотч цвета (клик — открыть палитру)
         private Rectangle ColorSwatchRect(int rowY) =>
-            new Rectangle(BX + BOX_W - 168, rowY + 5, 30, 24);
+            new Rectangle(BX + BoxW - 168, rowY + 5, 30, 24);
 
         // ── Нижняя строка: сброс настроек ────────────────────────────────────────────
         private Rectangle ResetSettingsBtnRect() =>
-            new Rectangle(BX + BOX_W / 2 - 120, BY + 612, 240, 34);
+            new Rectangle(BX + BoxW / 2 - 120, BY + BoxH - 54, 240, 34);
 
         // ── Палитра цветов ────────────────────────────────────────────────────────────
         private Rectangle PalettePanelRect() =>
-            new Rectangle(BX + PAD, BY + 478, BOX_W - PAD * 2, 118);
+            new Rectangle(BX + PAD, BY + 478, BoxW - PAD * 2, 118);
 
         private Rectangle PaletteCellRect(int index)
         {
@@ -110,9 +110,9 @@ namespace NpcTrackerMod.UI
 
             // Горячие клавиши
             DrawSectionHeader(b, T("settings.keybinds"), x, BY + 62);
-            DrawKeybind(b, x, BY + 100, T("settings.keybind.menu"),      _config.MenuKey.ToString(),      "menu",   MenuKeyBtnRect());
-            DrawKeybind(b, x, BY + 147, T("settings.keybind.debug"),     _config.DebugKey.ToString(),     "debug",  DebugKeyBtnRect());
-            DrawKeybind(b, x, BY + 194, T("settings.keybind.selectNpc"), _config.SelectNpcKey.ToString(), "select", SelectNpcKeyBtnRect());
+            DrawKeybind(b, x, BY + 100, T("settings.keybind.menu"),      FormatKeyBinding(_config.MenuKey),      "menu",   MenuKeyBtnRect());
+            DrawKeybind(b, x, BY + 147, T("settings.keybind.debug"),     FormatKeyBinding(_config.DebugKey),     "debug",  DebugKeyBtnRect());
+            DrawKeybind(b, x, BY + 194, T("settings.keybind.selectNpc"), FormatKeyBinding(_config.SelectNpcKey), "select", SelectNpcKeyBtnRect());
 
             TipIfHover(b, MenuKeyBtnRect(),      "settings.keybind.tip");
             TipIfHover(b, DebugKeyBtnRect(),     "settings.keybind.tip");
@@ -208,14 +208,12 @@ namespace NpcTrackerMod.UI
             Utility.drawTextWithShadow(b, label, Game1.smallFont,
                 new Vector2(BX + PAD, rowY + 8), Game1.textColor);
 
-            string colorName = colorIdx >= CUSTOM_COLOR_INDEX
-                ? T("settings.custom")
-                : ColorNames[colorIdx];
+            string colorName = ColorLabel(colorIdx);
             var    xnaColor  = EffectiveColor(isRoute);
 
             DrawArrow(b, ColorPrevBtn(rowY), left: true);
 
-            int swatchX = BX + BOX_W - 168;
+            int swatchX = BX + BoxW - 168;
             b.Draw(Game1.staminaRect, new Rectangle(swatchX, rowY + 5, 30, 24), xnaColor);
 
             Utility.drawTextWithShadow(b, colorName, Game1.smallFont,
@@ -223,6 +221,12 @@ namespace NpcTrackerMod.UI
 
             DrawArrow(b, ColorNextBtn(rowY), left: false);
         }
+
+        /// <summary>Локализованное имя цвета по индексу палитры.</summary>
+        private string ColorLabel(int idx) =>
+            idx >= CUSTOM_COLOR_INDEX
+                ? T("settings.custom")
+                : T("settings.color." + ColorNames[idx].ToLowerInvariant());
 
         /// <summary>Актуальный цвет строки (именованный или «Свой цвет»).</summary>
         private Color EffectiveColor(bool isRoute) =>

@@ -11,12 +11,12 @@ namespace NpcTrackerMod.UI
     public partial class TrackingMenu
     {
         // ── Позиции навигатора шагов ──────────────────────────────────────────────────
-        private Rectangle StepPrevBtn(int navY) => new Rectangle(BX + BOX_W / 2 - 115, navY, 30, 30);
-        private Rectangle StepNextBtn(int navY) => new Rectangle(BX + BOX_W / 2 + 85,  navY, 30, 30);
+        private Rectangle StepPrevBtn(int navY) => new Rectangle(BX + BoxW / 2 - 115, navY, 30, 30);
+        private Rectangle StepNextBtn(int navY) => new Rectangle(BX + BoxW / 2 + 85,  navY, 30, 30);
 
         // Таймлайн шагов: кликабельная шкала с отметками шагов и бегунком.
         private Rectangle TimelineRect(int navY) =>
-            new Rectangle(BX + PAD + 6, navY + 56, BOX_W - PAD * 2 - 12, 16);
+            new Rectangle(BX + PAD + 6, navY + 56, BoxW - PAD * 2 - 12, 16);
 
         // Высота навигатора шагов: подпись (30) + ключ расписания (22) + таймлайн (20).
         private const int STEP_NAV_H = 88;
@@ -129,11 +129,15 @@ namespace NpcTrackerMod.UI
                         total = _state.RouteStepTotal,
                         time  = RouteRenderer.FormatTime(_state.RouteStepTime)
                     });
-                    DrawCentered(b, stepLabel, Game1.dialogueFont, navY + 2, new Color(200, 160, 30));
+                    // Подпись шага обязана влезть между стрелками, иначе она рисовалась поверх них.
+                    DrawCentered(b,
+                        TruncateToWidth(Game1.dialogueFont, stepLabel,
+                            StepNextBtn(navY).X - StepPrevBtn(navY).Right - 12),
+                        Game1.dialogueFont, navY + 2, new Color(200, 160, 30));
 
                     if (!string.IsNullOrEmpty(_state.RouteStepScheduleKey))
                         DrawCentered(b,
-                            TruncateToWidth(Game1.smallFont, _state.RouteStepScheduleKey, BOX_W - PAD * 2),
+                            TruncateToWidth(Game1.smallFont, _state.RouteStepScheduleKey, BoxW - PAD * 2),
                             Game1.smallFont, navY + 34, new Color(130, 100, 60));
 
                     DrawTimeline(b, navY);
@@ -170,7 +174,7 @@ namespace NpcTrackerMod.UI
 
             int chipStartX = x;
             int chipStartY = variantBlockY + 34;
-            int chipMaxW   = BOX_W - PAD * 2 - 12;
+            int chipMaxW   = BoxW - PAD * 2 - 12;
 
             var chips = ComputeVariantChipRects(chipStartX, chipStartY, chipMaxW);
             DrawVariantChips(b, chips);
@@ -250,7 +254,7 @@ namespace NpcTrackerMod.UI
             {
                 int chipStartX = BX + PAD + 6;
                 int chipStartY = VariantsBlockY() + 34;
-                int chipMaxW   = BOX_W - PAD * 2 - 12;
+                int chipMaxW   = BoxW - PAD * 2 - 12;
 
                 var chips = ComputeVariantChipRects(chipStartX, chipStartY, chipMaxW);
                 foreach (var (key, rect) in chips)
@@ -379,6 +383,7 @@ namespace NpcTrackerMod.UI
             int cy     = startY;
             int chipH  = 28;
             int chipGap = 5;
+            int bottom  = BY + BoxH - PAD - 6;
 
             // Первый чип — активное дневное расписание
             string todayLabel = T("main.variant.active");
@@ -399,6 +404,10 @@ namespace NpcTrackerMod.UI
                         cx  = startX;
                         cy += chipH + chipGap;
                     }
+
+                    // Не плодим кликабельные чипы за нижней границей окна.
+                    if (cy + chipH > bottom) return result;
+
                     result.Add((key, new Rectangle(cx, cy, w, chipH)));
                     cx += w + chipGap;
                 }
@@ -412,7 +421,7 @@ namespace NpcTrackerMod.UI
         {
             foreach (var (key, rect) in chips)
             {
-                if (rect.Bottom > BY + BOX_H - PAD) break;
+                if (rect.Bottom > BY + BoxH - PAD) break;
 
                 bool isSelected = key == null
                     ? _state.SelectedVariantKey == null

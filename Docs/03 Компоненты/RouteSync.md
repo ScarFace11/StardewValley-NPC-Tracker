@@ -103,7 +103,7 @@ Tick(): --_fallbackTicksLeft <= 0 → TriggerFallback()
 TriggerFallback(): Warn «Снапшот хоста недоступен — строим маршруты локально» + build()
 ```
 
-Fallback в `ModEntry` — это `BuildAllRoutes()` + сброс тайлов/кэша, то есть тот же путь, что и у хоста.
+Fallback в `ModEntry` — это `StartRouteBuild()` + сброс тайлов/кэша, то есть тот же путь, что и у хоста.
 
 ## Что здесь нельзя делать
 

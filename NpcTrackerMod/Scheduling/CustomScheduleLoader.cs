@@ -2,11 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 using NpcTrackerMod.Tracking;
 using StardewModdingAPI;
-using StardewValley;
 
 namespace NpcTrackerMod.Scheduling
 {
@@ -21,6 +19,13 @@ namespace NpcTrackerMod.Scheduling
         /// <summary>Собранные расписания: имя NPC → ключ расписания → список строк маршрутов.</summary>
         private readonly Dictionary<string, Dictionary<string, List<string>>> _rawPaths
             = new Dictionary<string, Dictionary<string, List<string>>>();
+
+        /// <summary>Ключи (NPC|ключ расписания), пришедшие из безусловных патчей: условные их не перетирают.</summary>
+        private readonly HashSet<string> _unconditionalKeys
+            = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Имя NPC из пути файла — фолбэк, когда в файле несколько NPC.</summary>
+        private string _fileFallbackNpc;
 
         private string _currentNpcName;
         private string _currentModName;
@@ -68,9 +73,11 @@ namespace NpcTrackerMod.Scheduling
             }
         }
 
-        /// <summary>Передаёт загруженные расписания в ScheduleProcessor для построения глобальных маршрутов. Вызывается в первый DayStarted, когда GameNpcs уже известны.</summary>
-        public void TransferToProcessor()
+        /// <summary>Регистрирует расписания в процессоре и возвращает работы по глобальным маршрутам для отложенного построения.</summary>
+        public List<(string Npc, string Key, string Path)> TransferToProcessor()
         {
+            var globalWork = new List<(string Npc, string Key, string Path)>();
+
             var knownNames = _registry.GameNpcs != null
                 ? new HashSet<string>(_registry.GameNpcs.Select(n => n.Name), StringComparer.OrdinalIgnoreCase)
                 : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -99,19 +106,20 @@ namespace NpcTrackerMod.Scheduling
                     NpcModNames[actualName] = modName;
                 }
 
-                // Регистрируем все расписания в процессоре — источник для дневного
+                // Регистрируем все расписания в процессоре — источник для дневного маршрута.
                 foreach (var scheduleEntry in npcEntry.Value)
                 {
                     foreach (var path in scheduleEntry.Value)
                     {
-                        _processor.RegisterCustomSchedule(
-                            actualName, scheduleEntry.Key, path);
+                        _processor.RegisterCustomSchedule(actualName, scheduleEntry.Key, path);
 
-                        // Глобальный маршрут — из ВСЕХ ключей (для «Глобальный маршрут»).
-                        _processor.BuildGlobalRoute(null, actualName, path, scheduleEntry.Key);
+                        // Глобальный маршрут строится позже, в очереди ModEntry.
+                        globalWork.Add((actualName, scheduleEntry.Key, path));
                     }
                 }
             }
+
+            return globalWork;
         }
 
         // ── Загрузка файлов ───────────────────────────────────────────────────────
@@ -135,12 +143,18 @@ namespace NpcTrackerMod.Scheduling
                     return;
                 }
 
-                _currentNpcName = ExtractNpcName(root, filePath);
+                // Имя из пути — только фолбэк: в одном файле может быть несколько NPC.
+                _fileFallbackNpc = GetNpcNameFromPath(filePath);
 
                 if (root.TryGetValue("Changes", out var changesToken))
+                {
                     ProcessChanges(changesToken, filePath);
+                }
                 else
-                    AddScheduleEntries(root, filePath, 0);
+                {
+                    _currentNpcName = _fileFallbackNpc;
+                    AddScheduleEntries(root, filePath, 0, conditional: false);
+                }
             }
             catch (Exception ex)
             {
@@ -161,15 +175,27 @@ namespace NpcTrackerMod.Scheduling
             {
                 patchIdx++;
 
-                // Логируем When-условия: мод не может их вычислить, поэтому берём расписание «как есть» (без условной фильтрации).
+                // Патчи картинок и прочего к расписаниям не относятся.
+                string action = change["Action"]?.ToString();
+                if (!string.IsNullOrEmpty(action) &&
+                    !action.Equals("EditData", StringComparison.OrdinalIgnoreCase) &&
+                    !action.Equals("Load", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                bool conditional = false;
                 if (change["When"] is JToken whenToken && whenToken.HasValues)
                 {
+                    conditional = true;
                     _monitor.Log(
-                        $"[CustomScheduleLoader] {filePath} патч #{patchIdx}: " +
-                        $"обнаружено условие 'When' ({whenToken}). " +
-                        $"Условие игнорируется — маршрут будет загружен безусловно.",
+                        $"[CustomScheduleLoader] {filePath} патч #{patchIdx}: условие 'When' ({whenToken}) " +
+                        "полностью не вычисляется; безусловный патч того же ключа имеет приоритет.",
                         LogLevel.Debug);
                 }
+
+                // У каждого патча свой Target, поэтому и свой NPC — файл может содержать нескольких.
+                _currentNpcName = GetNpcNameFromTarget(change) ?? _fileFallbackNpc;
 
                 if (change["Entries"] is not JToken entriesToken)
                 {
@@ -181,7 +207,7 @@ namespace NpcTrackerMod.Scheduling
                 {
                     _monitor.Log(
                         $"[CustomScheduleLoader] {filePath} патч #{patchIdx}: " +
-                        $"расписание содержит i18n-токены — пропуск (не поддерживается).",
+                        "расписание содержит i18n-токены — пропуск (не поддерживается).",
                         LogLevel.Debug);
                     continue;
                 }
@@ -190,7 +216,7 @@ namespace NpcTrackerMod.Scheduling
                 {
                     try
                     {
-                        AddScheduleEntries(entriesObj, filePath, patchIdx);
+                        AddScheduleEntries(entriesObj, filePath, patchIdx, conditional);
                     }
                     catch (Exception ex)
                     {
@@ -208,7 +234,7 @@ namespace NpcTrackerMod.Scheduling
             }
         }
 
-        private void AddScheduleEntries(JObject entries, string filePath = null, int patchIdx = 0)
+        private void AddScheduleEntries(JObject entries, string filePath, int patchIdx, bool conditional)
         {
             if (string.IsNullOrEmpty(_currentNpcName)) return;
 
@@ -239,39 +265,61 @@ namespace NpcTrackerMod.Scheduling
                 {
                     _monitor.Log(
                         $"[CustomScheduleLoader] {filePath ?? "?"} патч #{patchIdx} ключ '{entry.Key}': " +
-                        $"значение содержит CP-токен — пропуск.",
+                        "значение содержит CP-токен — пропуск.",
                         LogLevel.Debug);
                     continue;
                 }
+
+                string keyId = _currentNpcName + "|" + entry.Key;
+
+                // Условный патч не должен перетирать безусловный: иначе сезонные варианты склеивались в один.
+                if (conditional && _unconditionalKeys.Contains(keyId))
+                {
+                    _monitor.Log(
+                        $"[CustomScheduleLoader] {filePath ?? "?"} патч #{patchIdx}: " +
+                        $"ключ '{entry.Key}' для {_currentNpcName} пропущен — есть безусловный патч.",
+                        LogLevel.Debug);
+                    continue;
+                }
+
+                if (!conditional) _unconditionalKeys.Add(keyId);
 
                 if (!npcSchedule.TryGetValue(entry.Key, out var list))
                 {
                     list = new List<string>();
                     npcSchedule[entry.Key] = list;
                 }
-                list.Add(rawValue);
+
+                if (!list.Contains(rawValue))
+                    list.Add(rawValue);
             }
         }
 
         // ── Извлечение имени NPC ──────────────────────────────────────────────────
 
-        private string ExtractNpcName(JObject root, string filePath)
-        {
-            if (root.TryGetValue("Changes", out var changes) && changes is JArray arr)
-            {
-                foreach (var change in arr)
-                {
-                    string name = GetNpcNameFromTarget(change);
-                    if (!string.IsNullOrEmpty(name)) return name;
-                }
-            }
-            return GetNpcNameFromPath(filePath);
-        }
-
+        /// <summary>Имя NPC из Target вида Data/Characters/Abigail, Characters/Schedules/Abigail.</summary>
         private static string GetNpcNameFromTarget(JToken change)
         {
-            var target = change["Target"]?.ToString();
-            return string.IsNullOrEmpty(target) ? null : target.Split('/').Last();
+            string target = change?["Target"]?.ToString();
+            if (string.IsNullOrEmpty(target)) return null;
+
+            string[] parts = target.Split('/');
+
+            int charactersIdx = Array.FindIndex(parts,
+                p => p.Equals("Characters", StringComparison.OrdinalIgnoreCase));
+            if (charactersIdx < 0) return null;
+
+            int nameIdx = charactersIdx + 1;
+            if (nameIdx < parts.Length &&
+                parts[nameIdx].Equals("Schedules", StringComparison.OrdinalIgnoreCase))
+            {
+                nameIdx++;
+            }
+
+            if (nameIdx >= parts.Length) return null;
+
+            string name = parts[nameIdx].Trim();
+            return name.Length > 0 ? name : null;
         }
 
         private static string GetNpcNameFromPath(string filePath)
@@ -314,12 +362,6 @@ namespace NpcTrackerMod.Scheduling
             catch { return string.Empty; }
         }
 
-        private NPC FindNpc(string name)
-        {
-            return _registry.GameNpcs?.FirstOrDefault(
-                n => string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase));
-        }
-
         private static bool ContainsI18nTokens(JToken token)
         {
             if (token is not JObject obj) return false;
@@ -327,6 +369,5 @@ namespace NpcTrackerMod.Scheduling
                 if (prop.Value.ToString().Contains("{{i18n:")) return true;
             return false;
         }
-
     }
 }

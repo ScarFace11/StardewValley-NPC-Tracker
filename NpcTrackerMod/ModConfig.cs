@@ -27,6 +27,9 @@ namespace NpcTrackerMod
         /// <summary>Индекс последней открытой вкладки меню (0–3).</summary>
         public int LastActiveTab { get; set; } = 0;
 
+        /// <summary>Писать в лог замеры времени отрисовки и построения маршрутов (для поиска лагов).</summary>
+        public bool PerfDiagnostics { get; set; } = false;
+
         // ── Утилиты ───────────────────────────────────────────────────────────────
 
         /// <summary>Восстанавливает значения по умолчанию (кнопка сброса в настройках).</summary>

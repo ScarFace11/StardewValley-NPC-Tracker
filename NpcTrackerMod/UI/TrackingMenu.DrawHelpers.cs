@@ -37,7 +37,7 @@ namespace NpcTrackerMod.UI
         private void DrawDivider(SpriteBatch b, int y)
         {
             int x1 = BX + PAD;
-            int x2 = BX + BOX_W - PAD;
+            int x2 = BX + BoxW - PAD;
             b.Draw(Game1.staminaRect, new Rectangle(x1, y, x2 - x1, 2),
                 new Color(180, 155, 110, 150));
         }
@@ -47,7 +47,7 @@ namespace NpcTrackerMod.UI
         {
             var sz = font.MeasureString(text);
             Utility.drawTextWithShadow(b, text, font,
-                new Vector2(BX + (BOX_W - sz.X) / 2f, y), color);
+                new Vector2(BX + (BoxW - sz.X) / 2f, y), color);
         }
 
         /// <summary>Рисует заголовок секции крупным шрифтом.</summary>
@@ -82,7 +82,7 @@ namespace NpcTrackerMod.UI
             float offset = Game1.smallFont.MeasureString(key + ":  ").X;
 
             // Значение обрезается, чтобы не выходить за правую границу меню.
-            float maxW = (BX + BOX_W - PAD) - (x + offset);
+            float maxW = (BX + BoxW - PAD) - (x + offset);
             string shown = TruncateToWidth(Game1.smallFont, value, maxW);
             Utility.drawTextWithShadow(b, shown, Game1.smallFont,
                 new Vector2(x + offset, y), new Color(60, 50, 40));
@@ -186,6 +186,47 @@ namespace NpcTrackerMod.UI
             catch
             {
                 return "-";
+            }
+        }
+
+        /// <summary>Читаемое имя локации: DisplayName, иначе очищенное внутреннее имя.</summary>
+        private static string DisplayLocationName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return string.Empty;
+
+            var loc = Game1.getLocationFromName(name);
+            if (!string.IsNullOrEmpty(loc?.DisplayName)) return loc.DisplayName;
+
+            string cleaned = name.Replace("Custom_", string.Empty).Replace('_', ' ').Trim();
+            var sb = new System.Text.StringBuilder(cleaned.Length + 8);
+
+            for (int i = 0; i < cleaned.Length; i++)
+            {
+                char c = cleaned[i];
+                if (i > 0 && char.IsUpper(c) && !char.IsUpper(cleaned[i - 1]) && cleaned[i - 1] != ' ')
+                    sb.Append(' ');
+                sb.Append(c);
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>Читаемая подпись клавиши для настроек (MouseMiddle → СКМ).</summary>
+        private string FormatKeyBinding(SButton button)
+        {
+            switch (button.ToString())
+            {
+                case "MouseLeft":   return T("key.mouseLeft");
+                case "MouseRight":  return T("key.mouseRight");
+                case "MouseMiddle": return T("key.mouseMiddle");
+                case "Space":       return T("key.space");
+                case "LeftShift":
+                case "RightShift":  return "Shift";
+                case "LeftControl":
+                case "RightControl": return "Ctrl";
+                case "LeftAlt":
+                case "RightAlt":    return "Alt";
+                default:            return button.ToString();
             }
         }
     }

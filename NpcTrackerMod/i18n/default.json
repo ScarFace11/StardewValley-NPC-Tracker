@@ -60,6 +60,15 @@
   "settings.positionColor": "Position color",
   "settings.positionColor.tip": "Color of the tile under the NPC's current position",
   "settings.custom": "Custom",
+  "settings.color.green": "Green",
+  "settings.color.blue": "Blue",
+  "settings.color.red": "Red",
+  "settings.color.yellow": "Yellow",
+  "settings.color.orange": "Orange",
+  "settings.color.purple": "Purple",
+  "settings.color.white": "White",
+  "settings.color.cyan": "Cyan",
+  "settings.color.pink": "Pink",
   "settings.palette.title": "Pick a color",
   "settings.reset": "Reset to defaults",
   "settings.reset.tip": "Restore default keys and colors",
@@ -91,6 +100,11 @@
 
   "route.hereNow": "Here now",
   "route.upTo": "Up to {{time}}",
+
+  "key.mouseLeft": "LMB",
+  "key.mouseRight": "RMB",
+  "key.mouseMiddle": "MMB",
+  "key.space": "Space",
 
   "source.vanilla": "Villagers",
 

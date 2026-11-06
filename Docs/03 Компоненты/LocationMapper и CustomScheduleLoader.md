@@ -51,7 +51,7 @@ public Dictionary<string, List<(Point Tile, string Target)>> TeleportCoords;
 | Метод | Описание |
 | --- | --- |
 | `LoadAll()` | вызывается в `Entry`; берёт `Path.GetDirectoryName(Helper.DirectoryPath)` = папка `Mods`, обходит все подпапки, ищет каталог `Schedules` (рекурсивно) |
-| `TransferToProcessor()` | в первом `DayStarted`: канонизирует имена NPC по `GameNpcs` (регистр), регистрирует все ключи и строит глобальные маршруты |
+| `TransferToProcessor()` | в первом `DayStarted`: канонизирует имена NPC по `GameNpcs` (регистр), регистрирует все ключи и возвращает список работ по глобальным маршрутам — их строит очередь [[ModEntry]] |
 | `LoadFile(path)` | `JsonUtils.RemoveComments` → `JObject` → `ExtractNpcName` → `Changes` или плоские записи |
 | `ProcessChanges(token, path)` | обходит массив `Changes`, берёт `Entries` |
 | `AddScheduleEntries(entries, ...)` | добавляет ключ → значение, пропуская CP-токены |

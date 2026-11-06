@@ -51,7 +51,7 @@ namespace NpcTrackerMod.UI
                 foreach (var sn in _registry.SelectedNpcNames.OrderBy(n => n))
                 {
                     DrawKV(b, "  •", sn, x, ref y);
-                    if (y > BY + BOX_H - 60) break;
+                    if (y > BY + BoxH - 60) break;
                 }
             }
 

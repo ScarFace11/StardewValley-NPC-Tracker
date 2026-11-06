@@ -53,7 +53,7 @@ NpcRegistry.ClearDay()
 TileRenderer.Clear() + NpcPositionColors.Clear()
 ```
 
-Нужно потому, что часть данных строится «раз за сессию»: `GlobalPaths` и таблица варпов. При загрузке другого сохранения в той же сессии они описывали бы прежний мир. `SaveLoaded` приходит **до** `DayStarted`, поэтому `BuildAllRoutes()` затем построит глобальные маршруты заново.
+Нужно потому, что часть данных строится «раз за сессию»: `GlobalPaths` и таблица варпов. При загрузке другого сохранения в той же сессии они описывали бы прежний мир. `SaveLoaded` приходит **до** `DayStarted`, поэтому `StartRouteBuild()` затем построит глобальные маршруты заново.
 
 > [!note] Почему не `ClearDay()`
 > `SaveLoaded` чистит и глобальные маршруты (`ClearAll()`), и дневные (`ClearDay()`). `DayStarted` следом вызывает `ClearDay()` ещё раз — это безопасно и идемпотентно.
@@ -75,8 +75,8 @@ flowchart TD
     I --> J{"снимок уже пришёл?"}
     J -- да --> K["ApplySnapshot()"]
     J -- нет --> L["ожидание 300 тиков"]
-    L --> M["fallback: BuildAllRoutes + refresh"]
-    H -- "хост / одиночная игра" --> N["BuildAllRoutes()"]
+    L --> M["fallback: StartRouteBuild + refresh"]
+    H -- "хост / одиночная игра" --> N["StartRouteBuild()"]
     N --> O["RouteSync.BroadcastDayRoutes()"]
 ```
 
@@ -88,7 +88,7 @@ flowchart TD
 4. `_registry.ClearDay()` — списки NPC, выбор, `NpcVariantKeys`;
 5. `_pathStore.ClearDay()` — дневные маршруты и кэши шагов.
 
-`BuildAllRoutes()`:
+`StartRouteBuild()`:
 
 ```text
 если глобальные маршруты ещё не построены (один раз за сессию):

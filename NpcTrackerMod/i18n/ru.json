@@ -60,6 +60,15 @@
   "settings.positionColor": "Цвет позиции",
   "settings.positionColor.tip": "Цвет тайла под текущей позицией NPC",
   "settings.custom": "Свой цвет",
+  "settings.color.green": "Зелёный",
+  "settings.color.blue": "Синий",
+  "settings.color.red": "Красный",
+  "settings.color.yellow": "Жёлтый",
+  "settings.color.orange": "Оранжевый",
+  "settings.color.purple": "Фиолетовый",
+  "settings.color.white": "Белый",
+  "settings.color.cyan": "Голубой",
+  "settings.color.pink": "Розовый",
   "settings.palette.title": "Выберите цвет",
   "settings.reset": "Сбросить настройки",
   "settings.reset.tip": "Вернуть клавиши и цвета по умолчанию",
@@ -91,6 +100,11 @@
 
   "route.hereNow": "Сейчас здесь",
   "route.upTo": "До {{time}}",
+
+  "key.mouseLeft": "ЛКМ",
+  "key.mouseRight": "ПКМ",
+  "key.mouseMiddle": "СКМ",
+  "key.space": "Пробел",
 
   "source.vanilla": "Жители деревни",
 

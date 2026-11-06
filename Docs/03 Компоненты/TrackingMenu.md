@@ -34,7 +34,7 @@ status: watch
 | `BOX_W` / `BOX_H` | 580 × 660 |
 | `TAB_W` / `TAB_H` / `TAB_GAP` | 58 / 110 / 6 |
 | `PAD` | 22 |
-| `NPC_ROW_H` / `NPC_VISIBLE` | 38 / 11 |
+| `NPC_ROW_H` / `NpcVisibleRows` | 38 / вычисляется по высоте окна |
 
 `InitPosition()` центрирует окно; если `BOX_H` выше вьюпорта, окно прижимается к верху, а справа появляется собственная полоса прокрутки (`_menuScroll`, `MaxMenuScroll`, `DrawMenuScrollbar`).
 

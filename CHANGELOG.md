@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `PerfDiagnostics` config flag: writes average and worst draw time plus route-build time to the SMAPI log, so lag can be measured on a real modded save instead of guessed.
 - Unit tests for `TilePoint` value semantics: equality, hashing, `ToString`, use as `HashSet` element and `Dictionary` key.
 - Unit tests for `RouteSyncEnvelope`: null/empty/corrupted payloads, gzip of invalid JSON, wrong JSON shape, foreign format version, `Pack(null)`, unicode round-trip and empty snapshot defaults.
 - Unit tests for `RouteSnapshot` deserialization helpers: `ToSetPaths`, `ToSetTimed`, `ToSetTimedPaths`, `ToSetVariants`, `ToSetVariantPaths`, duplicate-tile collapsing, null tile lists and nested int-keyed JSON round-trips.
@@ -13,11 +14,17 @@ All notable changes to this mod are documented in this file.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
 ### Changed
+- Route building on `DayStarted` is spread across ticks with a 4 ms budget per tick instead of one long pass over every NPC.
+- Menu sizes itself to the viewport: side tabs and the tile inspector no longer get cut off in small windows, and the close button sits inside the frame.
+- NPC list measures the location/time column first, so long names no longer run into it; locations show display names instead of raw map IDs such as `Custom_Alesia_WarpRoom`, and portraits of an unexpected size no longer draw as black squares.
+- Search field, reset-selection button, mod filter chips, schedule-step label and time filter arrows are sized from measured text and clip instead of spilling over each other.
+- Settings show readable key names (MMB instead of `MouseMiddle`) and localized color names; the reset button stays inside the panel.
 - Schedule key selection moved out of `ScheduleVariantResolver` into the pure `ScheduleVariantSelector`, so priorities and fallbacks are covered by unit tests instead of only manual play-testing.
 - Grid overlay now draws one line per tile row and column instead of four sprite draws per tile — about 20x fewer draw calls for a full-screen grid at 1080p.
 - Comment cleanup across the mod: multi-line XML summaries collapsed to one line, `<param>`/`<returns>`/`<remarks>` blocks and long inline explanations removed. Comment lines went from 1119 to 553; behaviour is unchanged.
 
 ### Fixed
+- Modded schedule detection: a file may now describe several NPCs (each patch's `Target` picks the NPC), only `EditData`/`Load` patches are used, and a conditional `When` patch no longer overwrites an unconditional one for the same key.
 - Custom mod schedules are no longer registered twice when `TransferToProcessor` runs again after loading a save.
 
 ### Removed

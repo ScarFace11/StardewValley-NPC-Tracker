@@ -49,7 +49,7 @@ status: stable
 | `OnButtonPressed` | подавление ввода при фокусе поиска; меню / debug / инспектор тайла |
 | `OnModMessageReceived` | делегирует в `RouteSync` |
 | `OnPeerConnected` | хосту: отправить полный снимок новому игроку |
-| `BuildAllRoutes` | глобальные (раз за сессию) + дневные маршруты всех NPC |
+| `StartRouteBuild` | глобальные (раз за сессию) + дневные маршруты всех NPC |
 | `BuildSelectedVariantRoute` | постройка варианта расписания для `SelectedVariantKey` |
 | `ToggleNpc`, `OpenInspectorNpcInMenu` | callbacks для `TileInspectMenu` |
 | `PopulateModSources` | заполняет `NpcModSource` (мод или «Villagers») |
@@ -62,7 +62,7 @@ if (_routeSync.ShouldSkipLocalBuild)
 {
     _routeSync.WaitForHostRoutes(() =>
     {
-        BuildAllRoutes();
+        StartRouteBuild();
         _tileRenderer.Clear();
         _state.SwitchGetNpcPath = true;
         _registry.RefreshCurrentNpcList();
@@ -71,7 +71,7 @@ if (_routeSync.ShouldSkipLocalBuild)
 }
 else
 {
-    BuildAllRoutes();
+    StartRouteBuild();
     _routeSync.BroadcastDayRoutes();
 }
 ```
