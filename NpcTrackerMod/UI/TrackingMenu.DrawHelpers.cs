@@ -38,8 +38,7 @@ namespace NpcTrackerMod.UI
         {
             int x1 = BX + PAD;
             int x2 = BX + BoxW - PAD;
-            b.Draw(Game1.staminaRect, new Rectangle(x1, y, x2 - x1, 2),
-                new Color(180, 155, 110, 150));
+            b.Draw(Game1.staminaRect, new Rectangle(x1, y, x2 - x1, 1), UiTheme.Separator);
         }
 
         /// <summary>Рисует текст, выровненный по центру ширины окна.</summary>
@@ -53,12 +52,12 @@ namespace NpcTrackerMod.UI
         /// <summary>Рисует заголовок секции крупным шрифтом.</summary>
         private void DrawSectionHeader(SpriteBatch b, string text, int x, int y) =>
             Utility.drawTextWithShadow(b, text, Game1.dialogueFont,
-                new Vector2(x, y), new Color(90, 70, 50));
+                new Vector2(x, y), UiTheme.Ink);
 
         /// <summary>Рисует заголовок группы мелким шрифтом.</summary>
         private void DrawGroupHeader(SpriteBatch b, string text, int x, int y) =>
             Utility.drawTextWithShadow(b, text, Game1.smallFont,
-                new Vector2(x, y), new Color(110, 90, 65));
+                new Vector2(x, y), UiTheme.InkSoft);
 
         /// <summary>Обрезает строку с многоточием, чтобы она помещалась в maxWidth пикселей шрифта font.</summary>
         private static string TruncateToWidth(SpriteFont font, string text, float maxWidth) =>
@@ -68,14 +67,14 @@ namespace NpcTrackerMod.UI
         private void DrawKV(SpriteBatch b, string key, string value, int x, ref int y)
         {
             Utility.drawTextWithShadow(b, key + ":", Game1.smallFont,
-                new Vector2(x, y), new Color(100, 90, 75));
+                new Vector2(x, y), UiTheme.InkSoft);
             float offset = Game1.smallFont.MeasureString(key + ":  ").X;
 
             // Значение обрезается, чтобы не выходить за правую границу меню.
             float maxW = (BX + BoxW - PAD) - (x + offset);
             string shown = TruncateToWidth(Game1.smallFont, value, maxW);
             Utility.drawTextWithShadow(b, shown, Game1.smallFont,
-                new Vector2(x + offset, y), new Color(60, 50, 40));
+                new Vector2(x + offset, y), UiTheme.Ink);
             y += 26;
         }
 

@@ -186,28 +186,10 @@ namespace NpcTrackerMod.UI
 
         private void DrawTimeSlider(SpriteBatch b)
         {
-            var  track    = SliderTrackRect();
-            bool hovTrack = TimeTrackHitRect()
-                                .Contains(Game1.getMouseX(), Game1.getMouseY());
+            bool hover = _draggingSlider || TimeTrackHitRect()
+                .Contains(Game1.getMouseX(), Game1.getMouseY());
 
-            b.Draw(Game1.staminaRect, track,
-                hovTrack || _draggingSlider
-                    ? new Color(180, 155, 100, 200)
-                    : new Color(180, 155, 100, 130));
-
-            int thumbX = SliderThumbX();
-            int fillW  = thumbX - track.X;
-            if (fillW > 0)
-                b.Draw(Game1.staminaRect,
-                    new Rectangle(track.X, track.Y, fillW, track.Height),
-                    new Color(200, 160, 30, 180));
-
-            bool thumbHov = Math.Abs(Game1.getMouseX() - thumbX) < 12;
-            b.Draw(Game1.staminaRect,
-                new Rectangle(thumbX - 5, track.Y - 5, 10, track.Height + 10),
-                _draggingSlider || thumbHov
-                    ? new Color(240, 195, 40)
-                    : new Color(210, 165, 28));
+            UiTheme.DrawSlider(b, SliderTrackRect(), SliderThumbX(), hover);
         }
 
         /// <summary>Рисует строку выбора цвета: [Метка] [◄] [▓] [Name] [►] (свотч кликабелен).</summary>
@@ -221,15 +203,16 @@ namespace NpcTrackerMod.UI
             int labelMax = ColorPrevX - 12 - (BX + PAD);
             Utility.drawTextWithShadow(b,
                 TruncateToWidth(Game1.smallFont, label, labelMax), Game1.smallFont,
-                new Vector2(BX + PAD, rowY + 8), Game1.textColor);
+                new Vector2(BX + PAD, rowY + 8), UiTheme.Ink);
 
             DrawArrow(b, ColorPrevBtn(rowY), left: true);
 
             b.Draw(Game1.staminaRect, ColorSwatchRect(rowY), xnaColor);
+            UiTheme.Border(b, ColorSwatchRect(rowY), UiTheme.BorderDark, 1);
 
             float nameW = Math.Min(Game1.smallFont.MeasureString(colorName).X, COLOR_NAME_W);
             Utility.drawTextWithShadow(b, colorName, Game1.smallFont,
-                new Vector2(ColorNameRight - nameW, rowY + 8), Game1.textColor);
+                new Vector2(ColorNameRight - nameW, rowY + 8), UiTheme.Ink);
 
             DrawArrow(b, ColorNextBtn(rowY), left: false);
         }
@@ -256,19 +239,11 @@ namespace NpcTrackerMod.UI
             bool waiting = _rebindTarget == target;
 
             Utility.drawTextWithShadow(b, label, Game1.smallFont,
-                new Vector2(x, y + 10), Game1.textColor);
-
-            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                btnRect.X, btnRect.Y, btnRect.Width, btnRect.Height,
-                waiting ? new Color(255, 210, 100) : Color.White, 0.7f, false);
+                new Vector2(x, y + 10), UiTheme.Ink);
 
             string keyText = waiting ? T("settings.keybind.waiting") : key;
-            var    keySz   = Game1.smallFont.MeasureString(keyText);
-            Utility.drawTextWithShadow(b, keyText, Game1.smallFont,
-                new Vector2(
-                    btnRect.X + (btnRect.Width  - keySz.X) / 2f,
-                    btnRect.Y + (btnRect.Height - keySz.Y) / 2f),
-                waiting ? new Color(160, 80, 0) : Game1.textColor);
+            UiTheme.DrawButton(b, btnRect, keyText, waiting,
+                waiting ? UiTheme.Accent : UiTheme.Ink);
         }
 
         private void DrawResetSettingsButton(SpriteBatch b)
@@ -276,16 +251,7 @@ namespace NpcTrackerMod.UI
             var  rect = ResetSettingsBtnRect();
             bool hov  = rect.Contains(Game1.getMouseX(), Game1.getMouseY());
 
-            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                rect.X, rect.Y, rect.Width, rect.Height,
-                hov ? new Color(190, 140, 90) : new Color(160, 120, 80), 0.85f, false);
-
-            string label = T("settings.reset");
-            var    sz    = Game1.smallFont.MeasureString(label);
-            Utility.drawTextWithShadow(b, label, Game1.smallFont,
-                new Vector2(rect.X + (rect.Width  - sz.X) / 2f,
-                            rect.Y + (rect.Height - sz.Y) / 2f),
-                Color.White);
+            UiTheme.DrawButton(b, rect, T("settings.reset"), hov);
 
             if (hov) _hoverText = T("settings.reset.tip");
         }
@@ -296,24 +262,24 @@ namespace NpcTrackerMod.UI
             var panel = PalettePanelRect();
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
-            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                panel.X, panel.Y, panel.Width, panel.Height, Color.White, 1f, false);
+            UiTheme.DrawPanel(b, panel);
 
             string title = T("settings.palette.title");
             var    sz    = Game1.smallFont.MeasureString(title);
             Utility.drawTextWithShadow(b, title, Game1.smallFont,
                 new Vector2(panel.X + (panel.Width - sz.X) / 2f, panel.Y + 10),
-                new Color(90, 70, 50));
+                UiTheme.Ink);
 
             for (int i = 0; i < PaletteHex.Length; i++)
             {
                 var rect = PaletteCellRect(i);
                 b.Draw(Game1.staminaRect, rect,
                     ModConfig.ParseColor(PaletteHex[i], Color.White));
+                UiTheme.Border(b, rect, UiTheme.BorderDark, 1);
 
                 if (rect.Contains(mouse.X, mouse.Y))
-                    b.Draw(Game1.staminaRect,
-                        new Rectangle(rect.X - 2, rect.Y - 2, rect.Width + 4, 2), Color.White);
+                    UiTheme.Border(b, new Rectangle(rect.X - 2, rect.Y - 2,
+                        rect.Width + 4, rect.Height + 4), Color.White, 2);
             }
         }
 

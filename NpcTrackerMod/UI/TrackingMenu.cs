@@ -464,11 +464,11 @@ namespace NpcTrackerMod.UI
             {
                 _hoverText = null;
 
-                drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                    BX, BY, BoxW, BoxH, Color.White, 1f, true);
+                var panel = new Rectangle(BX, BY, BoxW, BoxH);
+                UiTheme.DrawPanel(b, panel);
+                UiTheme.DrawHeader(b, panel, T("menu.title"), Game1.dialogueFont);
 
                 DrawSideTabs(b);
-                DrawCentered(b, T("menu.title"), Game1.dialogueFont, BY + PAD, Game1.textColor);
 
                 switch (_activeTab)
                 {
@@ -484,6 +484,7 @@ namespace NpcTrackerMod.UI
                 if (MaxMenuScroll > 0)
                     DrawMenuScrollbar(b);
 
+                UiTheme.DrawPlaque(b, new Rectangle(_closeBtn.bounds.X, _closeBtn.bounds.Y, 44, 44));
                 _closeBtn.draw(b);
 
                 // Hover-тултип — только когда курсор над элементом с подсказкой.
@@ -516,32 +517,7 @@ namespace NpcTrackerMod.UI
         private void DrawSideTabs(SpriteBatch b)
         {
             for (int i = 0; i < _tabLabels.Length; i++)
-            {
-                var  rect   = TabRect(i);
-                bool active = i == _activeTab;
-
-                drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                    rect.X, rect.Y, rect.Width, rect.Height,
-                    active ? Color.White : new Color(190, 180, 165), 1f, false);
-
-                var   font = Game1.smallFont;
-                var   sz   = font.MeasureString(_tabLabels[i]);
-                float scale = Math.Min(1f,
-                    Math.Min((rect.Width - 12f) / Math.Max(1f, sz.Y),
-                             (rect.Height - 14f) / Math.Max(1f, sz.X)));
-                scale = Math.Max(0.7f, scale);
-
-                var origin = new Vector2(sz.X / 2f, sz.Y / 2f);
-                var pos    = new Vector2(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f);
-
-                // Подпись центрируется и уменьшается, если не влезает в вкладку.
-                b.DrawString(font, _tabLabels[i], pos + new Vector2(1f, 1f),
-                    new Color(70, 52, 34, 150), MathHelper.PiOver2, origin, scale,
-                    SpriteEffects.None, 0.85f);
-                b.DrawString(font, _tabLabels[i], pos,
-                    active ? Game1.textColor : new Color(96, 84, 66),
-                    MathHelper.PiOver2, origin, scale, SpriteEffects.None, 0.86f);
-            }
+                UiTheme.DrawTab(b, TabRect(i), _tabLabels[i], Game1.smallFont, i == _activeTab);
         }
 
         // ── Обработка ввода ───────────────────────────────────────────────────────────

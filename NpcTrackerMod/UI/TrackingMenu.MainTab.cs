@@ -427,14 +427,11 @@ namespace NpcTrackerMod.UI
                     ? _state.SelectedVariantKey == null
                     : key == _state.SelectedVariantKey;
 
-                var bgColor = isSelected
-                    ? new Color(255, 215, 120)
-                    : new Color(215, 205, 188);
-
                 string label = key ?? T("main.variant.active");
 
-                drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                    rect.X, rect.Y, rect.Width, rect.Height, bgColor, 0.85f, false);
+                b.Draw(Game1.staminaRect, rect,
+                    isSelected ? new Color(255, 226, 158) : UiTheme.ParchmentHi);
+                UiTheme.Border(b, rect, isSelected ? UiTheme.Accent : UiTheme.BorderSoft, 2);
 
                 // Обрезаем текст по ширине чипа, чтобы не выходил за рамки.
                 string shown = TruncateToWidth(
@@ -442,7 +439,7 @@ namespace NpcTrackerMod.UI
                 var    sz    = Game1.smallFont.MeasureString(shown);
                 Utility.drawTextWithShadow(b, shown, Game1.smallFont,
                     new Vector2(rect.X + 8, rect.Y + (rect.Height - sz.Y) / 2f),
-                    isSelected ? new Color(110, 65, 15) : Game1.textColor);
+                    isSelected ? UiTheme.Ink : UiTheme.InkSoft);
             }
         }
     }

@@ -229,15 +229,12 @@ namespace NpcTrackerMod.UI
                 _hoverEntries = null;
                 _hoverTitle   = null;
 
-                drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                    BX, BY, BoxW, h, Color.White, 1f, true);
+                var panel = new Rectangle(BX, BY, BoxW, h);
+                UiTheme.DrawPanel(b, panel);
 
                 // Заголовок и строка координат — внутри панели, над карточками.
                 int contentW = BoxW - PAD * 2;
-                string title = UiTextFit.Fit(Game1.dialogueFont, T("inspect.title"), contentW);
-                var titleSz = Game1.dialogueFont.MeasureString(title);
-                Utility.drawTextWithShadow(b, title, Game1.dialogueFont,
-                    new Vector2(BX + (BoxW - titleSz.X) / 2f, BY + 8), Game1.textColor);
+                UiTheme.DrawHeader(b, panel, T("inspect.title"), Game1.dialogueFont);
 
                 string coords = UiTextFit.Fit(Game1.smallFont, T("inspect.coords", new
                 {
@@ -248,12 +245,12 @@ namespace NpcTrackerMod.UI
                 }), contentW);
                 var coordSz = Game1.smallFont.MeasureString(coords);
                 Utility.drawTextWithShadow(b, coords, Game1.smallFont,
-                    new Vector2(BX + (BoxW - coordSz.X) / 2f, BY + 52), UiColors.InkSoft);
+                    new Vector2(BX + (BoxW - coordSz.X) / 2f, BY + 54), UiColors.InkSoft);
 
                 int divY = BY + HEADER_H - 10;
                 b.Draw(Game1.staminaRect,
-                    new Rectangle(BX + PAD, divY, contentW, 2),
-                    new Color(178, 152, 108, 150));
+                    new Rectangle(BX + PAD, divY, contentW, 1),
+                    UiTheme.Separator);
 
                 if (_npcData.Count == 0)
                 {
@@ -288,6 +285,7 @@ namespace NpcTrackerMod.UI
                 }
 
                 DrawSnapFocus(b);
+                UiTheme.DrawPlaque(b, new Rectangle(_closeBtn.bounds.X, _closeBtn.bounds.Y, 44, 44));
                 _closeBtn.draw(b);
 
                 if (_hoverEntries != null)
@@ -439,9 +437,9 @@ namespace NpcTrackerMod.UI
             bool selected = _state.SwitchTargetNPC &&
                             _registry.SelectedNpcNames.Contains(data.Name);
 
-            var tint = selected ? new Color(255, 233, 140) : new Color(252, 246, 232);
-            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                card.X, card.Y, card.Width, card.Height, tint, 1f, false);
+            b.Draw(Game1.staminaRect, card,
+                selected ? new Color(255, 238, 186) : UiTheme.ParchmentHi);
+            UiTheme.Border(b, card, selected ? UiTheme.Accent : UiTheme.BorderSoft, 2);
 
             int px = card.X + 12;
             int py = card.Y + 8;
@@ -523,7 +521,7 @@ namespace NpcTrackerMod.UI
             int dividerY = py + 82;
             b.Draw(Game1.staminaRect,
                 new Rectangle(px, dividerY, contentRight - px, 1),
-                new Color(176, 150, 106, 140));
+                UiTheme.Separator);
 
             int rowsTop = dividerY + 4;
             int colGap  = 12;
@@ -572,14 +570,10 @@ namespace NpcTrackerMod.UI
             bool menuHover   = menuBtn.Contains(mouse);
             bool selectHover = selectBtn.Contains(mouse);
 
-            UiButton.Draw(b, menuBtn, T("inspect.btn.menu"),
-                menuHover ? new Color(92, 112, 150) : new Color(74, 92, 124), Color.White);
+            UiTheme.DrawButton(b, menuBtn, T("inspect.btn.menu"), menuHover);
 
-            UiButton.Draw(b, selectBtn, SelectLabel(selected),
-                selected
-                    ? (selectHover ? new Color(204, 82, 60) : UiColors.Negative)
-                    : (selectHover ? new Color(72, 140, 54) : UiColors.Positive),
-                Color.White);
+            UiTheme.DrawButton(b, selectBtn, SelectLabel(selected), selectHover,
+                selected ? UiColors.Negative : UiColors.Positive);
 
             // ── Hover с полным расписанием ──
             bool overflow = data.Schedule.Count > maxShow;
@@ -618,8 +612,9 @@ namespace NpcTrackerMod.UI
             int x = Math.Max(8, Math.Min(mouse.X + 18, Game1.viewport.Width  - w - 8));
             int y = Math.Max(8, Math.Min(mouse.Y + 18, Game1.viewport.Height - h - 8));
 
-            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                x, y, w, h, new Color(252, 246, 232), 1f, false);
+            var hoverPanel = new Rectangle(x, y, w, h);
+            b.Draw(Game1.staminaRect, hoverPanel, UiTheme.ParchmentHi);
+            UiTheme.Border(b, hoverPanel, UiTheme.BorderDark, 2);
 
             int ty = y + pad;
 
@@ -651,7 +646,8 @@ namespace NpcTrackerMod.UI
         private static void DrawSourceChip(SpriteBatch b, string source, int x, int y, int chipW)
         {
             var rect = new Rectangle(x, y, chipW, 22);
-            b.Draw(Game1.staminaRect, rect, new Color(188, 168, 126, 160));
+            b.Draw(Game1.staminaRect, rect, UiTheme.ParchmentLo);
+            UiTheme.Border(b, rect, UiTheme.BorderSoft, 1);
 
             string shown = UiTextFit.Fit(Game1.smallFont, source, chipW - 12);
             var sz = Game1.smallFont.MeasureString(shown);
@@ -681,10 +677,7 @@ namespace NpcTrackerMod.UI
 
         private void DrawScrollbar(SpriteBatch b)
         {
-            b.Draw(Game1.staminaRect, ScrollTrackRect(), new Color(180, 165, 140, 100));
-            b.Draw(Game1.staminaRect,
-                new Rectangle(ScrollTrackRect().X, ScrollThumbY, 6, ScrollThumbH),
-                new Color(130, 100, 60, 200));
+            UiTheme.DrawScrollbar(b, ScrollTrackRect(), ScrollThumbY, ScrollThumbH);
         }
 
         private void ApplyScrollFromY(int y)

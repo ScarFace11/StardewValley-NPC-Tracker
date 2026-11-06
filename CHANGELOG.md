@@ -25,6 +25,9 @@ All notable changes to this mod are documented in this file.
 - Grid overlay now draws one line per tile row and column instead of four sprite draws per tile — about 20x fewer draw calls for a full-screen grid at 1080p.
 - Comment cleanup across the mod: multi-line XML summaries collapsed to one line, `<param>`/`<returns>`/`<remarks>` blocks and long inline explanations removed. Comment lines went from 1119 to 553; behaviour is unchanged.
 
+### Changed
+- The menu now uses a parchment theme: cream panels with a brown double border, a header plaque, flat rows with thin separators, square checkboxes with the green tick, thin sliders and plaque buttons. Side tabs are parchment plaques whose captions shrink to fit, and the tile inspector, NPC list, settings and info tabs share the same palette.
+
 ### Fixed
 - The tab strip now sizes itself to the localized labels and shrinks the caption to fit, so "Главное" and "Настройки" are never cut off.
 - The NPC tab reserves room for the scrollbar and measures the search box, reset button and location column, so nothing runs past the panel edge; modded map names like `Custom_Town_Square` are shown as `Town Square` when the map has no real display name.
