@@ -24,7 +24,7 @@ status: stable
 | `TileStates: Dictionary<Point, (Color Original, Color Current, int Priority)>` | тайлы к заливке |
 | `NpcPositionColors: Dictionary<Point, Color>` | временный цвет позиции NPC (перекрывает `Current`) |
 | `TileOwners: Dictionary<Point, List<(NpcName, TimeInfo)>>` | кто проходит через тайл, для тултипа и инспектора |
-| `Alpha: float` | прозрачность заливки (синхронизируется с `ModConfig.RouteAlpha`) |
+| `RouteAlpha` (private const) | фиксированная прозрачность заливки 0.1; не настраивается |
 
 ### Приоритеты
 

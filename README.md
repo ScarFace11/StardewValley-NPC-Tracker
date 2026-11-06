@@ -25,7 +25,7 @@ NPC Tracker draws the daily schedule of every villager straight onto the world: 
 - **Per-NPC tracking** — follow one villager, several, or all of them.
 - **Modded NPCs** — schedules shipped by other mods are read from their `Schedules/*.json`.
 - **Multiplayer** — the host builds the routes once and sends them to farmhands.
-- **English and Russian** UI, plus colour and opacity settings.
+- **English and Russian** UI, plus colour settings.
 
 > **Screenshots:** the mod page (Nexus Mods / ModDrop) has screenshots and a short GIF. They are intentionally not stored in this repository.
 
@@ -77,7 +77,7 @@ All three are rebindable in `config.json` or on the **Settings** tab in game.
 | --- | --- |
 | **Main** | Display toggles, time filter, schedule-variant chips for step mode |
 | **NPC** | All vanilla and modded villagers; track them individually |
-| **Settings** | Key bindings, route colour, position colour, opacity, reset to defaults |
+| **Settings** | Key bindings, route colour, position colour, reset to defaults |
 | **Info** | Details for the location and the tracked NPCs |
 
 ---
@@ -91,7 +91,6 @@ All three are rebindable in `config.json` or on the **Settings** tab in game.
 | `MenuKey` | `G` | opens the tracker |
 | `DebugKey` | `Z` | writes the current location's warps and doors to the SMAPI log |
 | `SelectNpcKey` | `MouseMiddle` | selects an NPC / opens the tile inspector |
-| `RouteAlpha` | `0.1` | route tile opacity, `0.0`–`1.0` |
 | `RouteColor` | `Green` | route tile colour |
 | `PositionColor` | `Blue` | current-position tile colour |
 | `LastActiveTab` | `0` | last opened tab (managed by the mod) |

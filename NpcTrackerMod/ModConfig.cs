@@ -20,9 +20,6 @@ namespace NpcTrackerMod
 
         // ── Внешний вид ───────────────────────────────────────────────────────────
 
-        /// <summary>Прозрачность тайлов маршрута (0.0–1.0). По умолчанию 0.1.</summary>
-        public float RouteAlpha { get; set; } = 0.1f;
-
         /// <summary>
         /// Цвет тайлов маршрута NPC.
         /// Допустимые значения: именованные (Green, Blue, Red, …) или HEX-строка "#RRGGBB".
@@ -46,7 +43,6 @@ namespace NpcTrackerMod
             MenuKey      = SButton.G;
             DebugKey     = SButton.Z;
             SelectNpcKey = SButton.MouseMiddle;
-            RouteAlpha   = 0.1f;
             RouteColor   = "Green";
             PositionColor = "Blue";
         }

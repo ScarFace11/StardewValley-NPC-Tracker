@@ -63,7 +63,6 @@ namespace NpcTrackerMod.UI
         private bool   _draggingSlider;
         private int    _routeColorIndex;
         private int    _positionColorIndex;
-        private bool   _draggingAlpha;
 
         // Прокрутка окна, когда оно выше вьюпорта
         private int  _menuScroll;
@@ -356,7 +355,6 @@ namespace NpcTrackerMod.UI
                     _interactive.Add((ColorNextBtn(RouteColorRowY), () => CycleRouteColor(+1)));
                     _interactive.Add((ColorPrevBtn(PosColorRowY),   () => CyclePosColor(-1)));
                     _interactive.Add((ColorNextBtn(PosColorRowY),   () => CyclePosColor(+1)));
-                    _interactive.Add((AlphaTrackHitRect(), () => ApplyAlphaSliderX(AlphaThumbX())));
                     _interactive.Add((ResetSettingsBtnRect(), ResetSettings));
                     break;
             }
@@ -558,7 +556,6 @@ namespace NpcTrackerMod.UI
             if (_activeTab == 2)
             {
                 if (_draggingSlider) ApplyTimeSliderX(x);
-                if (_draggingAlpha)  ApplyAlphaSliderX(x);
             }
             base.leftClickHeld(x, y);
         }
@@ -567,7 +564,6 @@ namespace NpcTrackerMod.UI
         {
             _draggingMenuScroll = false;
             _draggingSlider     = false;
-            _draggingAlpha      = false;
             base.releaseLeftClick(x, y);
         }
 

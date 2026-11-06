@@ -30,8 +30,8 @@ namespace NpcTrackerMod.Rendering
         public readonly int TileSize = Game1.tileSize;
         private readonly Texture2D _lineTexture;
 
-        /// <summary>Прозрачность тайлов маршрута (0.0–1.0). Синхронизируется с ModConfig.RouteAlpha.</summary>
-        public float Alpha { get; set; } = 0.3f;
+        /// <summary>Прозрачность заливки тайлов маршрута. Не настраивается — значение фиксировано.</summary>
+        private const float RouteAlpha = 0.1f;
 
         // Кеш тайловой сетки: хранит размеры карты, пересчитывается только при смене локации.
         // Вместо списка всех тайлов храним только ширину/высоту и вычисляем видимый диапазон
@@ -181,7 +181,7 @@ namespace NpcTrackerMod.Rendering
         private void DrawFilledTile(SpriteBatch batch, Vector2 pos, Color color)
         {
             var rect = new Rectangle((int)pos.X, (int)pos.Y, TileSize, TileSize);
-            batch.Draw(_lineTexture, rect, new Color(color, Alpha));
+            batch.Draw(_lineTexture, rect, new Color(color, RouteAlpha));
         }
 
         private void DrawTileOutline(SpriteBatch batch, Vector2 pos, Color color)

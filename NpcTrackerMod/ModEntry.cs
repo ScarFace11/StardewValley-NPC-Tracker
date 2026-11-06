@@ -71,7 +71,6 @@ namespace NpcTrackerMod
         {
             // Rendering и Tracking инициализируются здесь — GraphicsDevice гарантированно готов
             _tileRenderer = new TileRenderer(Game1.graphics.GraphicsDevice);
-            _tileRenderer.Alpha = _config.RouteAlpha;
             _routeRenderer = new RouteRenderer(Monitor, _state, _pathStore, _tileRenderer, _config, Helper.Translation);
             _tooltipRenderer = new TooltipRenderer(_tileRenderer, _registry, _config, Helper.Translation, Monitor);
             _tracker = new NpcTracker(_state, _registry, _routeRenderer, _tileRenderer);

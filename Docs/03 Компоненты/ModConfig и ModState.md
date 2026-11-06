@@ -26,7 +26,6 @@ status: stable
 | `MenuKey` | `SButton` | `G` | открыть меню |
 | `DebugKey` | `SButton` | `Z` | вывод варпов в лог |
 | `SelectNpcKey` | `SButton` | `MouseMiddle` | инспектор тайла под курсором |
-| `RouteAlpha` | `float` | `0.1f` | прозрачность тайлов (0.0–1.0) |
 | `RouteColor` | `string` | `"Green"` | цвет маршрута |
 | `PositionColor` | `string` | `"Blue"` | цвет позиции NPC |
 | `LastActiveTab` | `int` | `0` | последняя вкладка меню (0–3) |

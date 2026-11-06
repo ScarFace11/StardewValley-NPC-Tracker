@@ -15,6 +15,8 @@ status: stable
 
 Статический класс, который отвечает ровно на один вопрос: **какое расписание NPC действует сегодня**. Маршруты не строит.
 
+Сам выбор ключа делегирован в [[ScheduleVariantSelector]] — чистый класс без `Game1`, `NPC` и SMAPI. Здесь остаётся только сбор состояния мира и логирование.
+
 ## API
 
 | Метод | Вход | Выход |
@@ -80,8 +82,19 @@ bool   isMarried = Game1.player.isMarriedOrRoommates()
 int    hearts    = Game1.player.getFriendshipHeartLevelForNPC(npc.Name);
 ```
 
-> [!warning] Зависимость от `Game1`
-> Класс нельзя включить в тестовый проект — он читает состояние игры. Если понадобится тестировать приоритеты, логику генерации ключей (`CandidateKeys`) следует вынести в чистую функцию без `Game1`.
+> [!note] Что покрыто тестами
+> `ScheduleVariantResolver` читает `Game1`, поэтому в тестовый проект не входит. Приоритеты, генерация кандидатов, поиск первого совпадения и фолбэк живут в [[ScheduleVariantSelector]] и покрыты `ScheduleVariantSelectorTests`.
+
+## Делегирование
+
+```csharp
+string key = ScheduleVariantSelector.FindCandidateKey(
+    rawData.Keys, season, day, dayOfWeek, isMarried, isRaining, hearts);
+if (key != null) { /* Trace-лог и return */ }
+return ScheduleVariantSelector.SelectFallback(rawData.Keys);
+```
+
+`FindCandidateKey` возвращает `null`, если ни один кандидат не найден — именно это отличает «выбран по приоритету» от «сработал фолбэк» в логах.
 
 ## Где используется
 
@@ -95,6 +108,7 @@ int    hearts    = Game1.player.getFriendshipHeartLevelForNPC(npc.Name);
 
 ## Связанные заметки
 
+- [[ScheduleVariantSelector]]
 - [[Расписания и варианты]]
 - [[ScheduleProcessor]]
 - [[Известные ограничения]]

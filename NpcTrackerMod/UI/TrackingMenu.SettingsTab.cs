@@ -7,7 +7,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary> Вкладка «Настройки»: горячие клавиши, фильтр времени, цвета и прозрачность. </summary>
+    /// <summary> Вкладка «Настройки»: горячие клавиши, фильтр времени и цвета. </summary>
     public partial class TrackingMenu
     {
         // ── Данные вкладки ────────────────────────────────────────────────────────────
@@ -36,12 +36,6 @@ namespace NpcTrackerMod.UI
             600, 700, 800, 900, 1000, 1100, 1200,
             1300, 1400, 1500, 1600, 1700, 1800,
             1900, 2000, 2100, 2200, 2300, 2400, 2500, 2600
-        };
-
-        // Alpha slider: 0.1 .. 1.0 (10 шагов)
-        private static readonly float[] AlphaSteps =
-        {
-            0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1.0f
         };
 
         // Актуальные цвета «Свой цвет» (заполняются из конфига при открытии меню).
@@ -80,8 +74,6 @@ namespace NpcTrackerMod.UI
         private int AppearanceSectionY => TimeRowY + 44 + 8 + 22 + 40;  // ~BY + 449
         private int RouteColorRowY     => AppearanceSectionY + 38;
         private int PosColorRowY       => RouteColorRowY + 38;
-        private int AlphaRowY          => PosColorRowY + 38;
-        private int AlphaTrackY        => AlphaRowY + 28;
 
         // Кнопки ◄ ► для строки цвета
         private Rectangle ColorPrevBtn(int rowY) =>
@@ -92,21 +84,6 @@ namespace NpcTrackerMod.UI
         // Свотч цвета (клик — открыть палитру)
         private Rectangle ColorSwatchRect(int rowY) =>
             new Rectangle(BX + BOX_W - 168, rowY + 5, 30, 24);
-
-        private Rectangle AlphaTrackRect() =>
-            new Rectangle(BX + PAD, AlphaTrackY, BOX_W - PAD * 2, 8);
-
-        private Rectangle AlphaTrackHitRect() =>
-            new Rectangle(AlphaTrackRect().X, AlphaTrackRect().Y - 10,
-                AlphaTrackRect().Width, AlphaTrackRect().Height + 20);
-
-        private int AlphaThumbX()
-        {
-            var   track = AlphaTrackRect();
-            float alpha = MathHelper.Clamp(_config.RouteAlpha, 0.1f, 1.0f);
-            float t     = (alpha - 0.1f) / 0.9f;
-            return track.X + (int)(t * track.Width);
-        }
 
         // ── Нижняя строка: сброс настроек ────────────────────────────────────────────
         private Rectangle ResetSettingsBtnRect() =>
@@ -174,7 +151,6 @@ namespace NpcTrackerMod.UI
 
             DrawColorRow(b, T("settings.routeColor"),    isRoute: true,  RouteColorRowY);
             DrawColorRow(b, T("settings.positionColor"), isRoute: false, PosColorRowY);
-            DrawAlphaRow(b, x);
 
             TipIfHover(b, ColorPrevBtn(RouteColorRowY), "settings.routeColor.tip");
             TipIfHover(b, ColorNextBtn(RouteColorRowY), "settings.routeColor.tip");
@@ -182,7 +158,6 @@ namespace NpcTrackerMod.UI
             TipIfHover(b, ColorPrevBtn(PosColorRowY), "settings.positionColor.tip");
             TipIfHover(b, ColorNextBtn(PosColorRowY), "settings.positionColor.tip");
             TipIfHover(b, ColorSwatchRect(PosColorRowY), "settings.positionColor.tip");
-            TipIfHover(b, AlphaTrackHitRect(), "settings.alpha.tip");
 
             // Нижняя строка: сброс настроек
             DrawResetSettingsButton(b);
@@ -258,37 +233,6 @@ namespace NpcTrackerMod.UI
                 : (_positionColorIndex >= CUSTOM_COLOR_INDEX
                     ? _customPosColor
                     : ModConfig.ParseColor(ColorNames[_positionColorIndex], Color.White));
-
-        /// <summary> Рисует строку прозрачности со слайдером 0.1–1.0. </summary>
-        private void DrawAlphaRow(SpriteBatch b, int x)
-        {
-            string alphaLabel = $"{T("settings.alpha")}: {_config.RouteAlpha:P0}";
-            Utility.drawTextWithShadow(b, alphaLabel, Game1.smallFont,
-                new Vector2(x, AlphaRowY + 8), Game1.textColor);
-
-            var  track    = AlphaTrackRect();
-            bool hovAlpha = AlphaTrackHitRect()
-                                .Contains(Game1.getMouseX(), Game1.getMouseY());
-
-            b.Draw(Game1.staminaRect, track,
-                hovAlpha || _draggingAlpha
-                    ? new Color(100, 160, 200, 200)
-                    : new Color(100, 160, 200, 120));
-
-            int thumbX = AlphaThumbX();
-            int fillW  = thumbX - track.X;
-            if (fillW > 0)
-                b.Draw(Game1.staminaRect,
-                    new Rectangle(track.X, track.Y, fillW, track.Height),
-                    new Color(80, 140, 200, 180));
-
-            bool thumbHov = Math.Abs(Game1.getMouseX() - thumbX) < 10;
-            b.Draw(Game1.staminaRect,
-                new Rectangle(thumbX - 5, track.Y - 5, 10, track.Height + 10),
-                _draggingAlpha || thumbHov
-                    ? new Color(60, 120, 220)
-                    : new Color(60, 100, 180));
-        }
 
         private void DrawKeybind(SpriteBatch b, int x, int y, string label, string key,
             string target, Rectangle btnRect)
@@ -415,15 +359,6 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            // Слайдер прозрачности
-            if (AlphaTrackHitRect().Contains(x, y))
-            {
-                _draggingAlpha = true;
-                ApplyAlphaSliderX(x);
-                if (playSound) Game1.playSound("smallSelect");
-                return;
-            }
-
             // Сброс настроек
             if (ResetSettingsBtnRect().Contains(x, y))
             {
@@ -498,7 +433,6 @@ namespace NpcTrackerMod.UI
             _state.TimeFilter   = -1;
             _pickingColor       = null;
 
-            _tiles.Alpha = _config.RouteAlpha;
             _tiles.Clear();
             _state.SwitchGetNpcPath = true;
         }
@@ -517,19 +451,6 @@ namespace NpcTrackerMod.UI
             _state.TimeFilter     = TimeSteps[_timeFilterIndex];
             _tiles.Clear();
             _state.SwitchGetNpcPath = true;
-        }
-
-        private void ApplyAlphaSliderX(int mouseX)
-        {
-            var   track    = AlphaTrackRect();
-            float t        = MathHelper.Clamp((float)(mouseX - track.X) / track.Width, 0f, 1f);
-            int   idx      = (int)(t * (AlphaSteps.Length - 1) + 0.5f);
-            idx = MathHelper.Clamp(idx, 0, AlphaSteps.Length - 1);
-            float newAlpha = AlphaSteps[idx];
-            if (Math.Abs(newAlpha - _config.RouteAlpha) < 0.001f) return;
-            _config.RouteAlpha = newAlpha;
-            _tiles.Alpha       = newAlpha;
-            _saveConfig();
         }
 
         private void ChangeTimeFilter(int delta)

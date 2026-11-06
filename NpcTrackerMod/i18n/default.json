@@ -59,12 +59,10 @@
   "settings.routeColor.tip": "Color of the route tiles",
   "settings.positionColor": "Position color",
   "settings.positionColor.tip": "Color of the tile under the NPC's current position",
-  "settings.alpha": "Opacity",
-  "settings.alpha.tip": "Opacity of the route overlay",
   "settings.custom": "Custom",
   "settings.palette.title": "Pick a color",
   "settings.reset": "Reset to defaults",
-  "settings.reset.tip": "Restore default keys, colors and opacity",
+  "settings.reset.tip": "Restore default keys and colors",
 
   "info.currentState": "Current state",
   "info.date": "Date",

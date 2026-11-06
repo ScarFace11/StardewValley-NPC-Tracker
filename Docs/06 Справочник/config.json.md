@@ -26,7 +26,6 @@ Mods/NpcTrackerMod/config.json
 | `MenuKey` | `SButton` | `"G"` | открыть меню |
 | `DebugKey` | `SButton` | `"Z"` | лог варпов текущей локации |
 | `SelectNpcKey` | `SButton` | `"MouseMiddle"` | инспектор тайла |
-| `RouteAlpha` | `float` | `0.1` | прозрачность тайлов (0.0–1.0) |
 | `RouteColor` | `string` | `"Green"` | цвет маршрута |
 | `PositionColor` | `string` | `"Blue"` | цвет позиции NPC |
 | `LastActiveTab` | `int` | `0` | последняя вкладка (0 Main, 1 NPC, 2 Settings, 3 Info) |
@@ -38,7 +37,6 @@ Mods/NpcTrackerMod/config.json
   "MenuKey": "G",
   "DebugKey": "Z",
   "SelectNpcKey": "MouseMiddle",
-  "RouteAlpha": 0.1,
   "RouteColor": "Green",
   "PositionColor": "Blue",
   "LastActiveTab": 0
@@ -72,8 +70,10 @@ HEX:
 
 | Слайдер | Значения |
 | --- | --- |
-| Прозрачность | 0.1 … 1.0 с шагом 0.1 |
 | Фильтр времени | `-1` (всё время), `600`, `700`, … `2600` |
+
+> [!note] Прозрачность плиток удалена
+> Настройки `RouteAlpha` и слайдера Opacity больше нет: тайлы всегда рисуются с фиксированной альфой 0.1 (`TileRenderer.RouteAlpha`). Старое поле в уже существующем `config.json` игнорируется при чтении и исчезнет после первого сохранения настроек.
 
 ## Ограничения
 

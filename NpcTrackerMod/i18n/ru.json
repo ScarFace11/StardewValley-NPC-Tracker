@@ -59,12 +59,10 @@
   "settings.routeColor.tip": "Цвет тайлов маршрута",
   "settings.positionColor": "Цвет позиции",
   "settings.positionColor.tip": "Цвет тайла под текущей позицией NPC",
-  "settings.alpha": "Прозрачность",
-  "settings.alpha.tip": "Прозрачность оверлея маршрутов",
   "settings.custom": "Свой цвет",
   "settings.palette.title": "Выберите цвет",
   "settings.reset": "Сбросить настройки",
-  "settings.reset.tip": "Вернуть клавиши, цвета и прозрачность по умолчанию",
+  "settings.reset.tip": "Вернуть клавиши и цвета по умолчанию",
 
   "info.currentState": "Текущее состояние",
   "info.date": "Дата",

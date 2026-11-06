@@ -9,10 +9,15 @@ All notable changes to this mod are documented in this file.
 - Unit tests for `RouteSyncEnvelope`: null/empty/corrupted payloads, gzip of invalid JSON, wrong JSON shape, foreign format version, `Pack(null)`, unicode round-trip and empty snapshot defaults.
 - Unit tests for `RouteSnapshot` deserialization helpers: `ToSetPaths`, `ToSetTimed`, `ToSetTimedPaths`, `ToSetVariants`, `ToSetVariantPaths`, duplicate-tile collapsing, null tile lists and nested int-keyed JSON round-trips.
 - Unit tests for `ScheduleEntryParser.Parse`: empty input defaults, location inheritance from the previous slot, negative coordinates, non-numeric and out-of-range facing, behaviour vs. dialogue message, extra trailing tokens.
+- Unit tests for the extracted `ScheduleVariantSelector`: day-of-week mapping, marriage and rain priorities, heart tiers, `spring` fallback, first-match lookup and `null` inputs.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
+### Changed
+- Schedule key selection moved out of `ScheduleVariantResolver` into the pure `ScheduleVariantSelector`, so priorities and fallbacks are covered by unit tests instead of only manual play-testing.
+
 ### Removed
-- Nothing removed in this change.
+- Tile opacity setting: `RouteAlpha` is gone from `config.json`, and the Opacity slider is gone from the Settings tab. Route tiles now always render at a fixed 0.1 alpha; an old `RouteAlpha` value in an existing config is ignored.
+- Localization keys `settings.alpha` and `settings.alpha.tip`.
 
 ## [1.2.0] — 2026-11-06
 

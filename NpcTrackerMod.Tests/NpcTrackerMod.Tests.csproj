@@ -25,6 +25,8 @@
              Link="Scheduling/JsonUtils.cs" />
     <Compile Include="../NpcTrackerMod/Scheduling/ScheduleEntryParser.cs"
              Link="Scheduling/ScheduleEntryParser.cs" />
+    <Compile Include="../NpcTrackerMod/Scheduling/ScheduleVariantSelector.cs"
+             Link="Scheduling/ScheduleVariantSelector.cs" />
     <Compile Include="../NpcTrackerMod/Core/TilePoint.cs"
              Link="Core/TilePoint.cs" />
     <Compile Include="../NpcTrackerMod/Core/RouteSnapshot.cs"
