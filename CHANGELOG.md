@@ -33,7 +33,7 @@ All notable changes to this mod are documented in this file.
 - The tile inspector has "On map" (centres the camera on the tile) and "Upcoming" (hides schedule entries that already passed).
 
 ### Changed
-- The menu now uses a parchment theme: cream panels with a brown double border, a header plaque, flat rows with thin separators, square checkboxes with the green tick, thin sliders and plaque buttons. Side tabs are parchment plaques whose captions shrink to fit, and the tile inspector, NPC list, settings and info tabs share the same palette.
+- The menu keeps the classic SDV look: panels, tabs, buttons, the time slider and the NPC scrollbar are drawn from `menuTexture`, and checkboxes use the game cursor textures. Only the layout is new; no parchment theme.
 
 ### Fixed
 - The tab strip now sizes itself to the localized labels and shrinks the caption to fit, so "Главное" and "Настройки" are never cut off.

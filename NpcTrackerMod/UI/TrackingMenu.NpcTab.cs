@@ -286,8 +286,9 @@ namespace NpcTrackerMod.UI
         {
             var rect = NpcSearchRect();
 
-            b.Draw(Game1.staminaRect, rect, UiTheme.ParchmentHi);
-            UiTheme.Border(b, rect, _searchFocused ? UiTheme.Accent : UiTheme.BorderDark, 2);
+            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
+                rect.X, rect.Y, rect.Width, rect.Height,
+                _searchFocused ? Color.White : new Color(245, 240, 228), 1f, false);
 
             // Magnifying glass icon
             DrawSearchIcon(b, rect.X + 8, rect.Y + 10, 22);
@@ -297,7 +298,7 @@ namespace NpcTrackerMod.UI
             string display = empty && !_searchFocused
                 ? placeholder
                 : _npcSearch + (_searchFocused ? "|" : "");
-            Color textColor = empty && !_searchFocused ? UiTheme.InkSoft : UiTheme.Ink;
+            Color textColor = empty && !_searchFocused ? Color.Gray : Game1.textColor;
 
             int textMax = rect.Width - 44 - (empty ? 0 : 24);
             float textY = rect.Y + (rect.Height - Game1.smallFont.MeasureString("A").Y) / 2f;
@@ -320,15 +321,18 @@ namespace NpcTrackerMod.UI
                 bool active = mod == _npcModFilter ||
                               (mod == "__available__" && _availableOnly);
 
-                b.Draw(Game1.staminaRect, rect,
-                    active ? new Color(255, 226, 158) : UiTheme.ParchmentHi);
-                UiTheme.Border(b, rect, active ? UiTheme.Accent : UiTheme.BorderSoft, 2);
+                var bg = active
+                    ? new Color(255, 215, 120)
+                    : new Color(215, 205, 188);
+
+                drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
+                    rect.X, rect.Y, rect.Width, rect.Height, bg, 0.85f, false);
 
                 string shown = UiTextFit.Fit(Game1.smallFont, label, rect.Width - 16);
                 var sz = Game1.smallFont.MeasureString(shown);
                 Utility.drawTextWithShadow(b, shown, Game1.smallFont,
                     new Vector2(rect.X + 8, rect.Y + (rect.Height - sz.Y) / 2f),
-                    active ? UiTheme.Ink : UiTheme.InkSoft);
+                    active ? new Color(110, 65, 15) : Game1.textColor);
             }
         }
 
@@ -350,7 +354,7 @@ namespace NpcTrackerMod.UI
             string shownText = UiTextFit.Fit(
                 Game1.smallFont, text, BoxW - PAD * 2 - reserved);
             Utility.drawTextWithShadow(b, shownText, Game1.smallFont,
-                new Vector2(BX + PAD, NpcCountY), UiTheme.InkSoft);
+                new Vector2(BX + PAD, NpcCountY), new Color(110, 95, 70));
         }
 
         private void DrawSortButton(SpriteBatch b)
@@ -358,16 +362,16 @@ namespace NpcTrackerMod.UI
             var rect = NpcSortBtnRect();
             bool hover = rect.Contains(Game1.getMouseX(), Game1.getMouseY());
 
-            b.Draw(Game1.staminaRect, rect,
-                hover ? new Color(255, 238, 190) : UiTheme.ParchmentHi);
-            UiTheme.Border(b, rect, hover ? UiTheme.Accent : UiTheme.BorderSoft, 1);
+            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
+                rect.X, rect.Y, rect.Width, rect.Height,
+                hover ? new Color(255, 240, 200) : new Color(245, 240, 228), 0.8f, false);
 
             string label = UiTextFit.Fit(Game1.smallFont, NpcSortLabel, rect.Width - 10);
             var sz = Game1.smallFont.MeasureString(label);
             Utility.drawTextWithShadow(b, label, Game1.smallFont,
                 new Vector2(rect.X + (rect.Width - sz.X) / 2f,
                             rect.Y + (rect.Height - sz.Y) / 2f),
-                UiTheme.InkSoft);
+                Game1.textColor);
         }
 
         private void DrawNpcList(SpriteBatch b)
@@ -382,15 +386,13 @@ namespace NpcTrackerMod.UI
                 bool selected = _state.SwitchTargetNPC && _registry.SelectedNpcNames.Contains(npc);
                 var row = NpcRowRect(i - _npcScrollOffset, listW);
 
-                int visualIdx = i - _npcScrollOffset;
-                UiTheme.DrawRow(b, row, visualIdx % 2 == 1, row.Contains(mouse));
                 if (selected)
-                    b.Draw(Game1.staminaRect, row, new Color(232, 176, 66, 80));
-                b.Draw(Game1.staminaRect, new Rectangle(row.X, row.Bottom, row.Width, 1),
-                    UiTheme.Separator);
+                    b.Draw(Game1.staminaRect, row, new Color(255, 215, 90, 90));
+                else if (row.Contains(mouse))
+                    b.Draw(Game1.staminaRect, row, new Color(200, 195, 180, 80));
 
                 if (i == _npcKeyboardIndex)
-                    UiTheme.Border(b, row, UiTheme.Accent, 2);
+                    UiTheme.Border(b, row, Color.Gold, 2);
 
                 bool hasInfo = _npcInfoCache.TryGetValue(npc, out var info);
 
@@ -435,13 +437,13 @@ namespace NpcTrackerMod.UI
                 }
                 else
                 {
-                    b.Draw(Game1.staminaRect, avaRect, new Color(214, 194, 160));
+                    b.Draw(Game1.staminaRect, avaRect, new Color(198, 178, 142));
                     string initial = npc.Length > 0 ? npc.Substring(0, 1).ToUpperInvariant() : "?";
                     var insz = Game1.smallFont.MeasureString(initial);
                     Utility.drawTextWithShadow(b, initial, Game1.smallFont,
                         new Vector2(avaRect.X + (ava - insz.X) / 2f,
                                     avaRect.Y + (ava - insz.Y) / 2f),
-                        UiTheme.InkSoft);
+                        new Color(110, 90, 65));
                 }
 
                 contentX = avaRect.Right + 8;
@@ -452,7 +454,7 @@ namespace NpcTrackerMod.UI
                 Utility.drawTextWithShadow(b,
                     UiTextFit.Fit(Game1.dialogueFont, npc, nameMaxW),
                     Game1.dialogueFont, new Vector2(contentX, textY),
-                    selected ? UiTheme.Accent : UiTheme.Ink);
+                    selected ? new Color(120, 70, 10) : Game1.textColor);
 
                 if (!string.IsNullOrEmpty(locTime))
                 {
@@ -460,7 +462,7 @@ namespace NpcTrackerMod.UI
                     Utility.drawTextWithShadow(b, locTime, Game1.smallFont,
                         new Vector2(row.Right - locSz.X - 10 - rightReserve,
                                     row.Y + (row.Height - locSz.Y) / 2f),
-                        UiTheme.InkSoft);
+                        new Color(140, 128, 110));
                 }
             }
 
@@ -469,7 +471,7 @@ namespace NpcTrackerMod.UI
                 string msg = _registry.TotalNpcList.Count == 0
                     ? T("npc.empty.waitForDay")
                     : T("npc.empty.notFound");
-                DrawCentered(b, msg, Game1.smallFont, NpcListY + 60, UiTheme.InkSoft);
+                DrawCentered(b, msg, Game1.smallFont, NpcListY + 60, Color.Gray);
             }
             else if (!(_state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0))
             {
@@ -477,7 +479,7 @@ namespace NpcTrackerMod.UI
                     NpcListY + Math.Min(NpcVisibleRows, _filteredNpcs.Count) * NPC_ROW_H + 10,
                     BY + BoxH - PAD - 26);
                 DrawCentered(b, T("npc.hint.noSelection"), Game1.smallFont,
-                    hintY, UiTheme.InkSoft);
+                    hintY, new Color(120, 110, 90));
             }
         }
 
@@ -497,8 +499,20 @@ namespace NpcTrackerMod.UI
             var rect = NpcResetBtnRect();
             bool hasSelection = _state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0;
 
-            UiTheme.DrawButton(b, rect, T("npc.reset"), false,
-                hasSelection ? UiColors.Negative : UiTheme.InkSoft);
+            var bgColor = hasSelection
+                ? new Color(200, 80, 60)
+                : new Color(180, 165, 140, 120);
+            var textColor = hasSelection ? Color.White : new Color(140, 130, 115);
+
+            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
+                rect.X, rect.Y, rect.Width, rect.Height, bgColor, 0.85f, false);
+
+            string label = UiTextFit.Fit(Game1.smallFont, T("npc.reset"), rect.Width - 14);
+            var sz = Game1.smallFont.MeasureString(label);
+            Utility.drawTextWithShadow(b, label, Game1.smallFont,
+                new Vector2(rect.X + (rect.Width - sz.X) / 2f,
+                            rect.Y + (rect.Height - sz.Y) / 2f),
+                textColor);
         }
 
         // ── Click handling ──────────────────────────────────────────────────────────

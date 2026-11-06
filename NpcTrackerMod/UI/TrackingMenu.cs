@@ -484,7 +484,6 @@ namespace NpcTrackerMod.UI
                 if (MaxMenuScroll > 0)
                     DrawMenuScrollbar(b);
 
-                UiTheme.DrawPlaque(b, new Rectangle(_closeBtn.bounds.X, _closeBtn.bounds.Y, 44, 44));
                 _closeBtn.draw(b);
 
                 // Hover-тултип — только когда курсор над элементом с подсказкой.

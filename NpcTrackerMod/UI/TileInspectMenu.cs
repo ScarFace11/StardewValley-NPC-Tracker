@@ -258,8 +258,8 @@ namespace NpcTrackerMod.UI
 
                 int divY = BY + HEADER_H - 10;
                 b.Draw(Game1.staminaRect,
-                    new Rectangle(BX + PAD, divY, contentW, 1),
-                    UiTheme.Separator);
+                    new Rectangle(BX + PAD, divY, contentW, 2),
+                    new Color(180, 155, 110, 150));
 
                 if (_npcData.Count == 0)
                 {
@@ -294,7 +294,6 @@ namespace NpcTrackerMod.UI
                 }
 
                 DrawSnapFocus(b);
-                UiTheme.DrawPlaque(b, new Rectangle(_closeBtn.bounds.X, _closeBtn.bounds.Y, 44, 44));
                 _closeBtn.draw(b);
 
                 if (_hoverEntries != null)
@@ -463,7 +462,7 @@ namespace NpcTrackerMod.UI
 
             var actual = ActualBtnRect();
             UiTheme.DrawButton(b, actual, T("inspect.actualOnly"), actual.Contains(mouse),
-                _actualOnly ? UiTheme.Accent : null);
+                _actualOnly ? UiColors.Positive : null);
         }
 
         private void ToggleActualOnly() => _actualOnly = !_actualOnly;
@@ -481,9 +480,9 @@ namespace NpcTrackerMod.UI
             bool selected = _state.SwitchTargetNPC &&
                             _registry.SelectedNpcNames.Contains(data.Name);
 
-            b.Draw(Game1.staminaRect, card,
-                selected ? new Color(255, 238, 186) : UiTheme.ParchmentHi);
-            UiTheme.Border(b, card, selected ? UiTheme.Accent : UiTheme.BorderSoft, 2);
+            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
+                card.X, card.Y, card.Width, card.Height,
+                selected ? new Color(255, 233, 140) : new Color(252, 246, 232), 1f, false);
 
             int px = card.X + 12;
             int py = card.Y + 8;
@@ -498,7 +497,7 @@ namespace NpcTrackerMod.UI
             else
             {
                 var face = new Rectangle(px, py, avatar, avatar);
-                b.Draw(Game1.staminaRect, face, new Color(208, 190, 158));
+                b.Draw(Game1.staminaRect, face, new Color(198, 178, 142));
                 string initial = data.Name.Length > 0
                     ? data.Name.Substring(0, 1).ToUpperInvariant()
                     : "?";
@@ -564,8 +563,8 @@ namespace NpcTrackerMod.UI
             // ── Разделитель и расписание в две колонки ──
             int dividerY = py + 82;
             b.Draw(Game1.staminaRect,
-                new Rectangle(px, dividerY, contentRight - px, 1),
-                UiTheme.Separator);
+                new Rectangle(px, dividerY, contentRight - px, 2),
+                new Color(180, 155, 110, 150));
 
             // «Актуальное» прячет пункты, которые уже прошли.
             var entries = _actualOnly
@@ -621,10 +620,30 @@ namespace NpcTrackerMod.UI
             bool menuHover   = menuBtn.Contains(mouse);
             bool selectHover = selectBtn.Contains(mouse);
 
-            UiTheme.DrawButton(b, menuBtn, T("inspect.btn.menu"), menuHover);
+            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
+                menuBtn.X, menuBtn.Y, menuBtn.Width, menuBtn.Height,
+                menuHover ? new Color(90, 110, 150) : new Color(70, 88, 120), 0.8f, false);
 
-            UiTheme.DrawButton(b, selectBtn, SelectLabel(selected), selectHover,
-                selected ? UiColors.Negative : UiColors.Positive);
+            string menuLabel = T("inspect.btn.menu");
+            var menuSz = Game1.smallFont.MeasureString(menuLabel);
+            Utility.drawTextWithShadow(b, menuLabel, Game1.smallFont,
+                new Vector2(menuBtn.X + (menuBtn.Width - menuSz.X) / 2f,
+                            menuBtn.Y + (menuBtn.Height - menuSz.Y) / 2f),
+                Color.White);
+
+            Color btnBg = selected
+                ? (selectHover ? new Color(190, 55, 35) : new Color(215, 72, 52))
+                : (selectHover ? new Color(65, 138, 50) : new Color(48, 118, 36));
+
+            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
+                selectBtn.X, selectBtn.Y, selectBtn.Width, selectBtn.Height, btnBg, 0.8f, false);
+
+            string btnLabel = SelectLabel(selected);
+            var btnSz = Game1.smallFont.MeasureString(btnLabel);
+            Utility.drawTextWithShadow(b, btnLabel, Game1.smallFont,
+                new Vector2(selectBtn.X + (selectBtn.Width - btnSz.X) / 2f,
+                            selectBtn.Y + (selectBtn.Height - btnSz.Y) / 2f),
+                Color.White);
 
             // ── Hover с полным расписанием ──
             bool overflow = entries.Count > maxShow;
@@ -664,8 +683,9 @@ namespace NpcTrackerMod.UI
             int y = Math.Max(8, Math.Min(mouse.Y + 18, Game1.viewport.Height - h - 8));
 
             var hoverPanel = new Rectangle(x, y, w, h);
-            b.Draw(Game1.staminaRect, hoverPanel, UiTheme.ParchmentHi);
-            UiTheme.Border(b, hoverPanel, UiTheme.BorderDark, 2);
+            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
+                hoverPanel.X, hoverPanel.Y, hoverPanel.Width, hoverPanel.Height,
+                new Color(252, 246, 232), 1f, false);
 
             int ty = y + pad;
 
@@ -697,13 +717,12 @@ namespace NpcTrackerMod.UI
         private static void DrawSourceChip(SpriteBatch b, string source, int x, int y, int chipW)
         {
             var rect = new Rectangle(x, y, chipW, 22);
-            b.Draw(Game1.staminaRect, rect, UiTheme.ParchmentLo);
-            UiTheme.Border(b, rect, UiTheme.BorderSoft, 1);
+            b.Draw(Game1.staminaRect, rect, new Color(185, 165, 120, 160));
 
             string shown = UiTextFit.Fit(Game1.smallFont, source, chipW - 12);
             var sz = Game1.smallFont.MeasureString(shown);
             Utility.drawTextWithShadow(b, shown, Game1.smallFont,
-                new Vector2(rect.X + 6, rect.Y + (rect.Height - sz.Y) / 2f), UiColors.InkSoft);
+                new Vector2(rect.X + 6, rect.Y + (rect.Height - sz.Y) / 2f), new Color(80, 65, 40));
         }
 
         // ── Скроллбар ─────────────────────────────────────────────────────────────
