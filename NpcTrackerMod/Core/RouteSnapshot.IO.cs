@@ -3,19 +3,10 @@ using NpcTrackerMod.Tracking;
 
 namespace NpcTrackerMod.Core
 {
-    /// <summary>
-    /// Связка RouteSnapshot с NpcPathStore и NpcRegistry (часть класса вне чистой
-    /// части RouteSnapshot.cs — этот файл не включается в тестовый проект).
-    /// </summary>
+    /// <summary>Связка RouteSnapshot с NpcPathStore и NpcRegistry (часть класса вне чистой части RouteSnapshot.cs — этот файл не включается в тестовый проект).</summary>
     public partial class RouteSnapshot
     {
-        /// <summary>
-        /// Собирает полный снимок из хранилища и реестра. Вызывается хостом.
-        /// Глобальные пути строятся один раз за сессию и не меняются, поэтому
-        /// в ежедневную рассылку их можно не включать (includeGlobalPaths: false) —
-        /// фарм-хэнд сохраняет полученные ранее. Для подключившихся посреди дня
-        /// нужен полный снимок, иначе у них не будет глобальных путей.
-        /// </summary>
+        /// <summary>Собирает полный снимок из хранилища и реестра. Вызывается хостом.</summary>
         public static RouteSnapshot Capture(
             NpcPathStore store,
             NpcRegistry registry,
@@ -48,12 +39,7 @@ namespace NpcTrackerMod.Core
             return snapshot;
         }
 
-        /// <summary>
-        /// Применяет снимок к хранилищу и реестру. Атомарно: сначала строятся все
-        /// новые словари, и только после успешного построения старые данные
-        /// заменяются — исключение посреди применения не оставляет хранилище
-        /// в частично очищенном состоянии.
-        /// </summary>
+        /// <summary>Применяет снимок к хранилищу и реестру. Атомарно: сначала строятся все новые словари, и только после успешного построения старые данные заменяются…</summary>
         public void ApplyTo(NpcPathStore store, NpcRegistry registry)
         {
             // Фаза 1: построение (хранилище не трогается — сбой здесь безопасен).
@@ -65,9 +51,6 @@ namespace NpcTrackerMod.Core
                 ActiveScheduleKeys ?? new Dictionary<string, string>());
 
             // Фаза 2: замена (не может выбросить исключение).
-            // ClearDay сбрасывает дневные данные и кеши шагов, но не трогает
-            // глобальные пути: в ежедневных снапшотах (со 2-го дня) их нет,
-            // и фарм-хэнд должен сохранить полученные ранее.
             store.ClearDay();
 
             foreach (var kvp in dayPaths)
@@ -86,7 +69,6 @@ namespace NpcTrackerMod.Core
                 store.ActiveScheduleKeys[kvp.Key] = kvp.Value;
 
             // Реестр: заменяются только данные маршрутов; пользовательский выбор
-            // NPC (SelectedNpcNames, CurrentNpcName) сохраняется.
             registry.SyncFromSnapshot(TotalNpcList, NpcVariantKeys);
         }
     }

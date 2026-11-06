@@ -13,13 +13,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>
-    /// Меню-инспектор тайла маршрута.
-    /// Открывается по клику на любой тайл, через который проходит хотя бы один NPC.
-    /// Отображает карточки всех NPC на тайле с расписанием, источником мода
-    /// и кнопками выбора/снятия.
-    /// Бизнес-логика переключения NPC вынесена в ModEntry через callback <see cref="_onToggleNpc"/>.
-    /// </summary>
+    /// <summary>Меню-инспектор тайла маршрута. Открывается по клику на любой тайл, через который проходит хотя бы один NPC.</summary>
     public class TileInspectMenu : IClickableMenu
     {
         // ── Размеры ───────────────────────────────────────────────────────────────
@@ -32,7 +26,7 @@ namespace NpcTrackerMod.UI
         private const int MENU_BTN_W   = 86;
         private const int BTN_H        = 34;
 
-        /// <summary> Высота меню зависит от числа NPC (но не более VISIBLE_CARDS карточек). </summary>
+        /// <summary>Высота меню зависит от числа NPC (но не более VISIBLE_CARDS карточек).</summary>
         private int BoxH =>
             HEADER_H + 14
             + Math.Min(_npcData.Count, VISIBLE_CARDS) * CARD_H
@@ -44,19 +38,16 @@ namespace NpcTrackerMod.UI
         private readonly NpcRegistry _registry;
         private readonly ITranslationHelper _i18n;
 
-        /// <summary>
-        /// Callback, переключающий NPC в множестве выбранных.
-        /// Реализован в ModEntry — бизнес-логика выбора не должна жить в UI.
-        /// </summary>
+        /// <summary>Callback, переключающий NPC в множестве выбранных. Реализован в ModEntry — бизнес-логика выбора не должна жить в UI.</summary>
         private readonly Action<string> _onToggleNpc;
 
-        /// <summary> Открывает главное меню с этим NPC (кнопка «Меню» на карточке). </summary>
+        /// <summary>Открывает главное меню с этим NPC (кнопка «Меню» на карточке).</summary>
         private readonly Action<string> _onOpenInMenu;
 
         // ── Данные ────────────────────────────────────────────────────────────────
         private readonly Point _tile;
 
-        /// <summary> Внутреннее имя локации тайла (для бейджа «здесь сейчас»). </summary>
+        /// <summary>Внутреннее имя локации тайла (для бейджа «здесь сейчас»).</summary>
         private readonly string _locationName;
 
         private readonly List<NpcCardData> _npcData;
@@ -113,7 +104,7 @@ namespace NpcTrackerMod.UI
 
         // ── Локализация ───────────────────────────────────────────────────────────
 
-        /// <summary> Возвращает перевод по ключу с необязательными токенами. </summary>
+        /// <summary>Возвращает перевод по ключу с необязательными токенами.</summary>
         private string T(string key, object tokens = null) =>
             LocalizationHelper.Get(_i18n, key, tokens);
 
@@ -168,12 +159,7 @@ namespace NpcTrackerMod.UI
             return result;
         }
 
-        /// <summary>
-        /// Расписание из данных МОДА (то, что реально отрисовано на карте):
-        /// вариант, если выбран и построен, иначе дневные тайминговые пути.
-        /// Только при полном отсутствии данных — сырое игровое расписание как фолбэк.
-        /// Локации локализуются (DisplayName), времена хранятся исходными (для фильтра).
-        /// </summary>
+        /// <summary>Расписание из данных МОДА (то, что реально отрисовано на карте): вариант, если выбран и построен, иначе дневные тайминговые пути.</summary>
         private List<(int Time, string Location)> BuildSchedule(NPC npc, string npcName)
         {
             var result = new List<(int, string)>();
@@ -219,7 +205,7 @@ namespace NpcTrackerMod.UI
             return result;
         }
 
-        /// <summary> Локализованное имя локации (DisplayName), с фолбэком на внутреннее. </summary>
+        /// <summary>Локализованное имя локации (DisplayName), с фолбэком на внутреннее.</summary>
         private static string DisplayLocation(string name)
         {
             if (string.IsNullOrEmpty(name)) return "?";
@@ -227,7 +213,7 @@ namespace NpcTrackerMod.UI
             return string.IsNullOrEmpty(loc?.DisplayName) ? name : loc.DisplayName;
         }
 
-        /// <summary> Запись расписания скрыта фильтром времени? </summary>
+        /// <summary>Запись расписания скрыта фильтром времени?</summary>
         private bool IsFiltered(int time) => _state.TimeFilter >= 0 && time > _state.TimeFilter;
 
         // ── Отрисовка ────────────────────────────────────────────────────────────
@@ -329,7 +315,7 @@ namespace NpcTrackerMod.UI
                 new Vector2(BX + (BOX_W - sz.X) / 2f, y), color);
         }
 
-        /// <summary> Рисует золотую рамку вокруг элемента, сфокусированного клавиатурой/геймпадом. </summary>
+        /// <summary>Рисует золотую рамку вокруг элемента, сфокусированного клавиатурой/геймпадом.</summary>
         private void DrawSnapFocus(SpriteBatch b)
         {
             if (!_snapVisible || _interactive.Count == 0) return;
@@ -342,7 +328,7 @@ namespace NpcTrackerMod.UI
             b.Draw(Game1.staminaRect, new Rectangle(r.Right, r.Y - 2, 2, r.Height + 4), Color.Gold);
         }
 
-        /// <summary> Пересобирает интерактивные регионы: кнопки видимых карточек + закрытие. </summary>
+        /// <summary>Пересобирает интерактивные регионы: кнопки видимых карточек + закрытие.</summary>
         private void RebuildInteractive()
         {
             _interactive.Clear();
@@ -601,10 +587,7 @@ namespace NpcTrackerMod.UI
                 Color.White);
         }
 
-        /// <summary>
-        /// Hover-панель с полным расписанием карточки.
-        /// Записи после фильтра времени затемняются (как и в карточке).
-        /// </summary>
+        /// <summary>Hover-панель с полным расписанием карточки. Записи после фильтра времени затемняются (как и в карточке).</summary>
         private void DrawScheduleHover(SpriteBatch b)
         {
             int lineH = 20;
@@ -660,7 +643,7 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        /// <summary> Рисует маленький чип с именем источника (мода), с ограничением ширины. </summary>
+        /// <summary>Рисует маленький чип с именем источника (мода), с ограничением ширины.</summary>
         private static void DrawSourceChip(SpriteBatch b, string source, int x, int y, int maxRight)
         {
             var sz     = Game1.smallFont.MeasureString(source);
@@ -674,10 +657,7 @@ namespace NpcTrackerMod.UI
                 new Color(80, 65, 40));
         }
 
-        /// <summary>
-        /// Обрезает строку с многоточием, чтобы она помещалась в maxWidth пикселей
-        /// шрифта font. Используется, чтобы текст не выходил за рамки карточек.
-        /// </summary>
+        /// <summary>Обрезает строку с многоточием, чтобы она помещалась в maxWidth пикселей шрифта font. Используется, чтобы текст не выходил за рамки карточек.</summary>
         private static string TruncateToWidth(SpriteFont font, string text, float maxWidth)
         {
             if (string.IsNullOrEmpty(text) || maxWidth <= 0) return text;
@@ -691,7 +671,7 @@ namespace NpcTrackerMod.UI
             return "…";
         }
 
-        /// <summary> Кнопка «Меню» для карточки с cardTop = верхний Y карточки. </summary>
+        /// <summary>Кнопка «Меню» для карточки с cardTop = верхний Y карточки.</summary>
         private Rectangle MenuBtnRect(int cardTop) =>
             new Rectangle(
                 BX + BOX_W - PAD - 18 - BTN_W - 8 - MENU_BTN_W,
@@ -699,7 +679,7 @@ namespace NpcTrackerMod.UI
                 MENU_BTN_W,
                 BTN_H);
 
-        /// <summary> Кнопка «Выбрать/Снять» для карточки с cardTop = верхний Y карточки. </summary>
+        /// <summary>Кнопка «Выбрать/Снять» для карточки с cardTop = верхний Y карточки.</summary>
         private Rectangle SelectBtnRect(int cardTop) =>
             new Rectangle(
                 BX + BOX_W - PAD - 18 - BTN_W,
@@ -804,24 +784,21 @@ namespace NpcTrackerMod.UI
             _draggingScroll = false;
         }
 
-        /// <summary>
-        /// Вызывает callback переключения NPC, зарегистрированный в ModEntry.
-        /// UI не содержит бизнес-логики выбора — только делегирует.
-        /// </summary>
+        /// <summary>Вызывает callback переключения NPC, зарегистрированный в ModEntry. UI не содержит бизнес-логики выбора — только делегирует.</summary>
         private void ToggleNpc(string npcName, bool playSound)
         {
             _onToggleNpc?.Invoke(npcName);
             if (playSound) Game1.playSound("smallSelect");
         }
 
-        /// <summary> Закрывает инспектор и открывает главное меню с этим NPC. </summary>
+        /// <summary>Закрывает инспектор и открывает главное меню с этим NPC.</summary>
         private void OpenInMenu(string npcName, bool playSound)
         {
             _onOpenInMenu?.Invoke(npcName);
             if (playSound) Game1.playSound("smallSelect");
         }
 
-        /// <summary> Закрывает меню (общий путь для мыши, клавиатуры и геймпада). </summary>
+        /// <summary>Закрывает меню (общий путь для мыши, клавиатуры и геймпада).</summary>
         private void CloseInspector()
         {
             exitThisMenu();
@@ -854,10 +831,10 @@ namespace NpcTrackerMod.UI
             public string TimeInfo;
             public string Source;
 
-            /// <summary> Ссылка на игрового NPC — «Сейчас» и «следующий пункт» читаются живьём. </summary>
+            /// <summary>Ссылка на игрового NPC — «Сейчас» и «следующий пункт» читаются живьём.</summary>
             public NPC Npc;
 
-            /// <summary> Расписание из данных мода: исходное время (для фильтра) + локация. </summary>
+            /// <summary>Расписание из данных мода: исходное время (для фильтра) + локация.</summary>
             public List<(int Time, string Location)> Schedule;
 
             public Texture2D Portrait;

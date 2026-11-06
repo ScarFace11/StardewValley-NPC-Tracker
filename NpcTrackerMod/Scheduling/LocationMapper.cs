@@ -6,15 +6,12 @@ using StardewValley;
 
 namespace NpcTrackerMod.Scheduling
 {
-    /// <summary>
-    /// Хранит и разрешает варп-переходы между локациями.
-    /// Ключ: имя локации → список (координата варпа, имя целевой локации).
-    /// </summary>
+    /// <summary>Хранит и разрешает варп-переходы между локациями. Ключ: имя локации → список (координата варпа, имя целевой локации).</summary>
     public class LocationMapper
     {
         private readonly IMonitor _monitor;
 
-        /// <summary> Все варп-точки игры: локация → [(тайл, цель)]. </summary>
+        /// <summary>Все варп-точки игры: локация → [(тайл, цель)].</summary>
         public Dictionary<string, List<(Point Tile, string Target)>> TeleportCoords { get; }
             = new Dictionary<string, List<(Point, string)>>();
 
@@ -23,10 +20,7 @@ namespace NpcTrackerMod.Scheduling
             _monitor = monitor;
         }
 
-        /// <summary>
-        /// Обходит все локации игры и заполняет TeleportCoords варпами и дверями.
-        /// Вызывается один раз в начале первого дня.
-        /// </summary>
+        /// <summary>Обходит все локации игры и заполняет TeleportCoords варпами и дверями. Вызывается один раз в начале первого дня.</summary>
         public void BuildFromGame()
         {
             TeleportCoords.Clear();
@@ -45,10 +39,7 @@ namespace NpcTrackerMod.Scheduling
             }
         }
 
-        /// <summary>
-        /// Возвращает имя локации, куда телепортируется NPC из <paramref name="fromLocation"/>
-        /// с позиции <paramref name="position"/>. Возвращает <c>null</c> если переход не найден.
-        /// </summary>
+        /// <summary>Возвращает имя локации, куда телепортируется NPC из с позиции . Возвращает null если переход не найден.</summary>
         public string GetDestination(string fromLocation, Point position)
         {
             if (!TeleportCoords.TryGetValue(fromLocation, out var entries))

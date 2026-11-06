@@ -15,10 +15,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod
 {
-    /// <summary>
-    /// Точка входа мода. Создаёт все сервисы, подписывается на события SMAPI.
-    /// Не хранит публичного состояния — всё через ModState.
-    /// </summary>
+    /// <summary>Точка входа мода. Создаёт все сервисы, подписывается на события SMAPI. Не хранит публичного состояния — всё через ModState.</summary>
     public class ModEntry : Mod
     {
         // ── Сервисы (создаются в Entry) ───────────────────────────────────────────
@@ -75,8 +72,7 @@ namespace NpcTrackerMod
             _tooltipRenderer = new TooltipRenderer(_tileRenderer, _registry, _config, Helper.Translation, Monitor);
             _tracker = new NpcTracker(_state, _registry, _routeRenderer, _tileRenderer);
 
-            // Синхронизация маршрутов в мультиплеере: хост рассылает снапшот дня,
-            // фарм-хэнды применяют его вместо локального построения.
+            // Синхронизация маршрутов в мультиплеере: хост рассылает снапшот дня, фарм-хэнды применяют его вместо локального построения.
             _routeSync = new RouteSync(
                 Monitor, Helper, ModManifest.UniqueID,
                 _pathStore, _registry, _state,
@@ -110,9 +106,6 @@ namespace NpcTrackerMod
             _registry.RefreshGameNpcs();
 
             // Маршруты авторитетны у хоста: фарм-хэнды получают готовый снапшот
-            // (локальное построение — только фолбэк, если снапшот не пришёл).
-            // Это делает кастомные расписания и результаты pathfinding
-            // одинаковыми для всех игроков в сохранении.
             if (_routeSync.ShouldSkipLocalBuild)
             {
                 // Фолбэк: локальное построение с тем же refresh-танцем, что и ApplySnapshot.
@@ -138,11 +131,7 @@ namespace NpcTrackerMod
             _routeSync.OnDayEnding();
         }
 
-        /// <summary>
-        /// Сброс данных, построенных «раз за сессию», при загрузке сохранения.
-        /// Без этого глобальные маршруты и варп-таблица оставались от предыдущего
-        /// сохранения, если игрок загружал другое сохранение в той же сессии.
-        /// </summary>
+        /// <summary>Сброс данных, построенных «раз за сессию», при загрузке сохранения.</summary>
         private void OnSaveLoaded(object sender, SaveLoadedEventArgs e)
         {
             _globalRoutesBuilt = false;
@@ -161,17 +150,11 @@ namespace NpcTrackerMod
             _tileRenderer?.NpcPositionColors.Clear();
         }
 
-        /// <summary>
-        /// Receives the complete route snapshot sent by the host.
-        /// Вся логика (проверка отправителя, версия формата, gzip,
-        /// отложенное применение) живёт в RouteSync.
-        /// </summary>
+        /// <summary>Receives the complete route snapshot sent by the host.</summary>
         private void OnModMessageReceived(object sender, ModMessageReceivedEventArgs e)
             => _routeSync.HandleModMessageReceived(e);
 
-        /// <summary>
-        /// Sends the current full route snapshot to a player joining mid-day.
-        /// </summary>
+        /// <summary>Sends the current full route snapshot to a player joining mid-day.</summary>
         private void OnPeerConnected(object sender, PeerConnectedEventArgs e)
         {
             if (Context.IsMainPlayer && _dayActive)
@@ -182,8 +165,7 @@ namespace NpcTrackerMod
         {
             if (!Context.IsWorldReady) return;
 
-            // Пока поиск NPC в фокусе — подавляем только игровые горячие клавиши,
-            // но не системные (Escape) и не клики мыши
+            // Пока поиск NPC в фокусе — подавляем только игровые горячие клавиши, но не системные (Escape) и не клики мыши
             if (Game1.activeClickableMenu is TrackingMenu tm && tm.IsSearchFocused)
             {
                 // Пропускаем системные кнопки и мышь
@@ -196,8 +178,7 @@ namespace NpcTrackerMod
                     return;
                 }
 
-                // Подавляем только буквенно-цифровые и специальные клавиши,
-                // которые могут открыть чат, инвентарь и т.д.
+                // Подавляем только буквенно-цифровые и специальные клавиши, которые могут открыть чат, инвентарь и т.д.
                 Helper.Input.Suppress(e.Button);
                 return;
             }
@@ -276,7 +257,6 @@ namespace NpcTrackerMod
             _routeSync.Tick();
 
             // Обработка запроса на построение маршрута выбранного варианта расписания.
-            // Проверяется каждый тик для минимальной задержки после клика в меню.
             if (_state.SwitchBuildVariant)
             {
                 _state.SwitchBuildVariant = false;
@@ -298,10 +278,7 @@ namespace NpcTrackerMod
             _registry.RefreshCurrentNpcList();
         }
 
-        /// <summary>
-        /// Строит тайминговые пути для текущего SelectedVariantKey и выбранного NPC.
-        /// Вызывается из OnUpdateTicked при SwitchBuildVariant == true.
-        /// </summary>
+        /// <summary>Строит тайминговые пути для текущего SelectedVariantKey и выбранного NPC. Вызывается из OnUpdateTicked при SwitchBuildVariant == true.</summary>
         private void BuildSelectedVariantRoute()
         {
             if (string.IsNullOrEmpty(_state.SelectedVariantKey)) return;
@@ -334,11 +311,7 @@ namespace NpcTrackerMod
 
         // ── Управление выбором NPC ────────────────────────────────────────────────
 
-        /// <summary>
-        /// Переключает NPC в множестве выбранных и обновляет состояние для перерисовки.
-        /// Вызывается из TileInspectMenu через callback — бизнес-логика выбора
-        /// не должна жить в UI.
-        /// </summary>
+        /// <summary>Переключает NPC в множестве выбранных и обновляет состояние для перерисовки.</summary>
         private void ToggleNpc(string npcName)
         {
             if (_registry.SelectedNpcNames.Contains(npcName))
@@ -356,10 +329,7 @@ namespace NpcTrackerMod
             _state.SwitchListFull   = false;
         }
 
-        /// <summary>
-        /// Закрывает инспектор и открывает главное меню с выбранным NPC.
-        /// Вызывается из TileInspectMenu кнопкой «Меню».
-        /// </summary>
+        /// <summary>Закрывает инспектор и открывает главное меню с выбранным NPC. Вызывается из TileInspectMenu кнопкой «Меню».</summary>
         private void OpenInspectorNpcInMenu(string npcName)
         {
             if (!_registry.SelectedNpcNames.Contains(npcName))
@@ -391,11 +361,7 @@ namespace NpcTrackerMod
             }
         }
 
-        /// <summary>
-        /// Строит глобальные (один раз за сессию) и дневные маршруты всех NPC.
-        /// Используется хостом в DayStarted и фарм-хэндами как фолбэк,
-        /// если снапшот хоста не пришёл.
-        /// </summary>
+        /// <summary>Строит глобальные (один раз за сессию) и дневные маршруты всех NPC.</summary>
         private void BuildAllRoutes()
         {
             if (!_globalRoutesBuilt)

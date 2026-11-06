@@ -3,12 +3,7 @@ using System.Linq;
 
 namespace NpcTrackerMod.Scheduling
 {
-    /// <summary>
-    /// Чистая логика выбора активного ключа расписания.
-    /// Не зависит от Game1, NPC и SMAPI, поэтому тестируется без игровых сборок.
-    /// Порядок кандидатов повторяет приоритеты NPC.getSchedule():
-    /// брак → погода → сезон+день+сердечки → сезон+день → день недели → сезон → дефолт.
-    /// </summary>
+    /// <summary>Чистая логика выбора активного ключа расписания. Не зависит от Game1, NPC и SMAPI, поэтому тестируется без игровых сборок.</summary>
     public static class ScheduleVariantSelector
     {
         // Простые ключи, которые считаются «понятнее» специализированных при фолбэке.
@@ -18,19 +13,14 @@ namespace NpcTrackerMod.Scheduling
             "spring", "summer", "fall", "winter", "default", "Default", "rain"
         };
 
-        /// <summary>
-        /// Возвращает трёхбуквенный день недели из номера дня месяца (1–28).
-        /// Stardew-месяц = 4 недели по 7 дней, неделя начинается с Mon.
-        /// </summary>
+        /// <summary>Возвращает трёхбуквенный день недели из номера дня месяца (1–28). Stardew-месяц = 4 недели по 7 дней, неделя начинается с Mon.</summary>
         public static string GetDayOfWeek(int dayOfMonth)
         {
             string[] names = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
             return names[(dayOfMonth - 1) % 7];
         }
 
-        /// <summary>
-        /// Генерирует ключи-кандидаты в порядке убывания приоритета.
-        /// </summary>
+        /// <summary>Генерирует ключи-кандидаты в порядке убывания приоритета.</summary>
         public static IEnumerable<string> CandidateKeys(
             string season, int day, string dayOfWeek,
             bool isMarried, bool isRaining, int hearts)
@@ -86,10 +76,7 @@ namespace NpcTrackerMod.Scheduling
             yield return "Default";
         }
 
-        /// <summary>
-        /// Возвращает первый кандидат, который присутствует в наборе ключей,
-        /// или null, если не подошёл ни один.
-        /// </summary>
+        /// <summary>Возвращает первый кандидат, который присутствует в наборе ключей, или null, если не подошёл ни один.</summary>
         public static string FindCandidateKey(
             IEnumerable<string> availableKeys,
             string season, int day, string dayOfWeek,
@@ -105,10 +92,7 @@ namespace NpcTrackerMod.Scheduling
             return null;
         }
 
-        /// <summary>
-        /// Фолбэк, когда ни один кандидат не найден: простой ключ (день недели,
-        /// сезон, default), затем ключ без подчёркиваний, затем первый доступный.
-        /// </summary>
+        /// <summary>Фолбэк, когда ни один кандидат не найден: простой ключ (день недели, сезон, default), затем ключ без подчёркиваний, затем первый доступный.</summary>
         public static string SelectFallback(IEnumerable<string> availableKeys)
         {
             if (availableKeys == null) return null;

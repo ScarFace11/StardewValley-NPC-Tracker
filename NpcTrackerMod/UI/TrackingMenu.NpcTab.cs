@@ -8,10 +8,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>
-    /// "Residents" tab: search with magnifying glass, filter chips,
-    /// NPC list with color indicators + location/time, selected NPC info panel.
-    /// </summary>
+    /// <summary>"Residents" tab: search with magnifying glass, filter chips, NPC list with color indicators + location/time, selected NPC info panel.</summary>
     public partial class TrackingMenu
     {
         // ── Layout constants ──────────────────────────────────────────────────────────

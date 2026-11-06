@@ -6,24 +6,18 @@ using StardewValley;
 
 namespace NpcTrackerMod.Rendering
 {
-    /// <summary>
-    /// Отрисовывает цветные тайлы и сетку на игровом мире.
-    /// Не содержит логики NPC — только примитивы рисования.
-    /// </summary>
+    /// <summary>Отрисовывает цветные тайлы и сетку на игровом мире. Не содержит логики NPC — только примитивы рисования.</summary>
     public class TileRenderer
     {
-        /// <summary> Состояние тайлов: тайл → (исходный цвет, текущий цвет, приоритет). </summary>
+        /// <summary>Состояние тайлов: тайл → (исходный цвет, текущий цвет, приоритет).</summary>
         public Dictionary<Point, (Color Original, Color Current, int Priority)> TileStates { get; }
             = new Dictionary<Point, (Color, Color, int)>();
 
-        /// <summary> Временные цвета NPC (позиция персонажа — синий тайл). </summary>
+        /// <summary>Временные цвета NPC (позиция персонажа — синий тайл).</summary>
         public Dictionary<Point, Color> NpcPositionColors { get; }
             = new Dictionary<Point, Color>();
 
-        /// <summary>
-        /// Владельцы тайлов: тайл → список (имя NPC, метка времени).
-        /// Используется для тултипа при наведении.
-        /// </summary>
+        /// <summary>Владельцы тайлов: тайл → список (имя NPC, метка времени). Используется для тултипа при наведении.</summary>
         public Dictionary<Point, List<(string NpcName, string TimeInfo)>> TileOwners { get; }
             = new Dictionary<Point, List<(string, string)>>();
 
@@ -34,8 +28,6 @@ namespace NpcTrackerMod.Rendering
         private const float RouteAlpha = 0.1f;
 
         // Кеш тайловой сетки: хранит размеры карты, пересчитывается только при смене локации.
-        // Вместо списка всех тайлов храним только ширину/высоту и вычисляем видимый диапазон
-        // непосредственно в DrawGrid — это даёт O(видимые тайлы) вместо O(все тайлы).
         private string _cachedGridLocation;
         private int    _cachedGridWidth;
         private int    _cachedGridHeight;
@@ -48,29 +40,21 @@ namespace NpcTrackerMod.Rendering
 
         // ── Регистрация ───────────────────────────────────────────────────────────
 
-        /// <summary>
-        /// Помечает тайл для отрисовки с заданным приоритетом.
-        /// Тайл с более высоким приоритетом перекрывает предыдущий цвет.
-        /// </summary>
+        /// <summary>Помечает тайл для отрисовки с заданным приоритетом. Тайл с более высоким приоритетом перекрывает предыдущий цвет.</summary>
         public void MarkTile(Point tile, Color color, int priority)
         {
             if (!TileStates.TryGetValue(tile, out var cur) || cur.Priority < priority)
                 TileStates[tile] = (cur.Original, color, priority);
         }
 
-        /// <summary>
-        /// Помечает тайл как позицию NPC (синий, приоритет 1).
-        /// </summary>
+        /// <summary>Помечает тайл как позицию NPC (синий, приоритет 1).</summary>
         public void MarkNpcPosition(Point tile, Color color, int priority)
         {
             NpcPositionColors[tile] = color;
             MarkTile(tile, color, priority);
         }
 
-        /// <summary>
-        /// Регистрирует NPC как владельца тайла (для тултипа).
-        /// Дубликаты одного NPC на том же тайле игнорируются.
-        /// </summary>
+        /// <summary>Регистрирует NPC как владельца тайла (для тултипа). Дубликаты одного NPC на том же тайле игнорируются.</summary>
         public void RegisterOwner(Point tile, string npcName, string timeInfo = null)
         {
             if (!TileOwners.TryGetValue(tile, out var list))
@@ -83,12 +67,7 @@ namespace NpcTrackerMod.Rendering
             list.Add((npcName, timeInfo));
         }
 
-        /// <summary>
-        /// Убирает временный цвет NPC с тайла (при движении персонажа).
-        /// Если тайл находился в TileStates только как позиция (Priority == 1),
-        /// удаляет его полностью — маршрутных данных под ним нет.
-        /// Маршрутные тайлы (Priority 2+) остаются нетронутыми.
-        /// </summary>
+        /// <summary>Убирает временный цвет NPC с тайла (при движении персонажа).</summary>
         public void RestorePosition(Point tile)
         {
             NpcPositionColors.Remove(tile);
@@ -98,10 +77,7 @@ namespace NpcTrackerMod.Rendering
 
         // ── Отрисовка ────────────────────────────────────────────────────────────
 
-        /// <summary>
-        /// Рисует зарегистрированные цветные тайлы, видимые в текущем вьюпорте.
-        /// Тайлы за пределами экрана отсекаются — O(видимые), а не O(все зарегистрированные).
-        /// </summary>
+        /// <summary>Рисует зарегистрированные цветные тайлы, видимые в текущем вьюпорте.</summary>
         public void DrawAll(SpriteBatch batch, Vector2 cameraOffset)
         {
             // Границы вьюпорта в тайловых координатах (+1 запас по краям).
@@ -124,11 +100,7 @@ namespace NpcTrackerMod.Rendering
             }
         }
 
-        /// <summary>
-        /// Рисует тайловую сетку для текущей локации.
-        /// Рисуются только тайлы в пределах видимого вьюпорта —
-        /// O(видимые тайлы), а не O(все тайлы карты).
-        /// </summary>
+        /// <summary>Рисует тайловую сетку для текущей локации. Рисуются только тайлы в пределах видимого вьюпорта — O(видимые тайлы), а не O(все тайлы карты).</summary>
         public void DrawGrid(SpriteBatch batch, Vector2 cameraOffset)
         {
             string locName = Game1.currentLocation?.Name;

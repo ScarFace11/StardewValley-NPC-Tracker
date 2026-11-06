@@ -6,21 +6,16 @@ using NpcTrackerMod.Core;
 
 namespace NpcTrackerMod.Multiplayer
 {
-    /// <summary>
-    /// Сетевая обёртка снапшота маршрутов: версия формата + gzip-сжатый JSON.
-    /// Полный снимок маршрутов в виде JSON может превысить лимит размера пакета
-    /// игры (524288 байт), поэтому перед отправкой данные сжимаются — тайлы
-    /// маршрутов сильно избыточны, сжатие даёт многократное уменьшение.
-    /// </summary>
+    /// <summary>Сетевая обёртка снапшота маршрутов: версия формата + gzip-сжатый JSON.</summary>
     public class RouteSyncEnvelope
     {
-        /// <summary> Версия формата сообщения. </summary>
+        /// <summary>Версия формата сообщения.</summary>
         public int Version { get; set; }
 
-        /// <summary> gzip-сжатый JSON снапшота (RouteSnapshot). </summary>
+        /// <summary>gzip-сжатый JSON снапшота (RouteSnapshot).</summary>
         public byte[] Data { get; set; }
 
-        /// <summary> Сжимает снапшот в сообщение для отправки. </summary>
+        /// <summary>Сжимает снапшот в сообщение для отправки.</summary>
         public static RouteSyncEnvelope Pack(RouteSnapshot snapshot)
         {
             string json = JsonConvert.SerializeObject(snapshot);
@@ -39,10 +34,7 @@ namespace NpcTrackerMod.Multiplayer
             }
         }
 
-        /// <summary>
-        /// Распаковывает и десериализует сообщение.
-        /// Возвращает false при несовместимой версии, повреждённых или пустых данных.
-        /// </summary>
+        /// <summary>Распаковывает и десериализует сообщение. Возвращает false при несовместимой версии, повреждённых или пустых данных.</summary>
         public static bool TryUnpack(RouteSyncEnvelope envelope, out RouteSnapshot snapshot)
         {
             snapshot = null;

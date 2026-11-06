@@ -2,27 +2,12 @@ using System.Text.RegularExpressions;
 
 namespace NpcTrackerMod.Scheduling
 {
-    /// <summary>
-    /// Парсер одной строки расписания NPC.
-    /// Чистый статический класс — без зависимостей на игровые объекты.
-    /// Вынесен отдельно для юнит-тестирования.
-    /// </summary>
+    /// <summary>Парсер одной строки расписания NPC. Чистый статический класс — без зависимостей на игровые объекты. Вынесен отдельно для юнит-тестирования.</summary>
     public static class ScheduleEntryParser
     {
         private static readonly Regex _digitRx = new Regex(@"\d+", RegexOptions.Compiled);
 
-        /// <summary>
-        /// Разбирает строку-часть расписания (один слот, без /).
-        /// </summary>
-        /// <param name="parts">Строка, разбитая по пробелам.</param>
-        /// <param name="lastLocationName">Локация конца предыдущего слота (может быть null).</param>
-        /// <param name="time">Игровое время (строка, например "900").</param>
-        /// <param name="locationName">Имя целевой локации.</param>
-        /// <param name="x">X-координата цели.</param>
-        /// <param name="y">Y-координата цели.</param>
-        /// <param name="facingDirection">Направление взгляда (0-3).</param>
-        /// <param name="endBehavior">Анимация в точке назначения (или null).</param>
-        /// <param name="endMessage">Строка диалога (или null).</param>
+        /// <summary>Разбирает строку-часть расписания (один слот, без /).</summary>
         public static void Parse(
             string[] parts,
             string lastLocationName,
@@ -109,15 +94,11 @@ namespace NpcTrackerMod.Scheduling
                 endMessage = parts[i];
         }
 
-        /// <summary>
-        /// Возвращает true, если запись расписания достаточно полна для обработки.
-        /// </summary>
+        /// <summary>Возвращает true, если запись расписания достаточно полна для обработки.</summary>
         public static bool IsValid(string key, string rawData)
             => !string.IsNullOrWhiteSpace(key) && rawData != null && rawData.Contains(" ");
 
-        /// <summary>
-        /// Возвращает true, если строка-слот расписания должна быть пропущена.
-        /// </summary>
+        /// <summary>Возвращает true, если строка-слот расписания должна быть пропущена.</summary>
         public static bool ShouldSkip(string entry)
             => entry.Contains("MAIL") || entry.Contains("friendship") ||
                entry.Contains("GOTO") || entry.Contains("NO_SCHEDULE");

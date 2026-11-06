@@ -5,17 +5,10 @@ using StardewValley;
 
 namespace NpcTrackerMod.Scheduling
 {
-    /// <summary>
-    /// Собирает состояние мира (сезон, день, погода, брак, сердечки) и делегирует
-    /// выбор ключа в <see cref="ScheduleVariantSelector"/>. Повторяет логику
-    /// приоритетов из NPC.getSchedule() игры.
-    /// </summary>
+    /// <summary>Собирает состояние мира (сезон, день, погода, брак, сердечки) и делегирует выбор ключа в . Повторяет логику приоритетов из NPC.getSchedule() игры.</summary>
     public static class ScheduleVariantResolver
     {
-        /// <summary>
-        /// Возвращает наиболее подходящий ключ расписания для NPC на текущий игровой день.
-        /// Если ни один ключ-кандидат не найден — возвращает фолбэк-ключ.
-        /// </summary>
+        /// <summary>Возвращает наиболее подходящий ключ расписания для NPC на текущий игровой день. Если ни один ключ-кандидат не найден — возвращает фолбэк-ключ.</summary>
         public static string GetActiveKey(NPC npc, IMonitor monitor)
         {
             var rawData = npc.getMasterScheduleRawData();
@@ -23,11 +16,7 @@ namespace NpcTrackerMod.Scheduling
             return GetActiveKeyCore(npc, monitor, rawData);
         }
 
-        /// <summary>
-        /// Возвращает активный ключ из переданного набора ключей.
-        /// Используется для кастомных NPC, у которых getMasterScheduleRawData() пуст
-        /// (расписания загружены из JSON-файлов модов, а не через игровой API).
-        /// </summary>
+        /// <summary>Возвращает активный ключ из переданного набора ключей.</summary>
         public static string GetActiveKeyFromKeys(NPC npc, IMonitor monitor, IEnumerable<string> availableKeys)
         {
             if (availableKeys == null) return null;
@@ -37,11 +26,7 @@ namespace NpcTrackerMod.Scheduling
             return GetActiveKeyCore(npc, monitor, keySet.ToDictionary(k => k, _ => string.Empty));
         }
 
-        /// <summary>
-        /// Возвращает только одну запись словаря, соответствующую активному ключу.
-        /// Если ключ не найден — возвращает всю коллекцию (поведение как раньше).
-        /// getMasterScheduleRawData() вызывается ровно один раз.
-        /// </summary>
+        /// <summary>Возвращает только одну запись словаря, соответствующую активному ключу. Если ключ не найден — возвращает всю коллекцию (поведение как раньше).</summary>
         public static Dictionary<string, string> GetActiveSchedule(NPC npc, IMonitor monitor)
         {
             var rawData = npc.getMasterScheduleRawData();

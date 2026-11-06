@@ -6,7 +6,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary> Переключатель с галочкой и текстовой подписью. </summary>
+    /// <summary>Переключатель с галочкой и текстовой подписью.</summary>
     internal class ClickableCheckbox
     {
         public Rectangle  Bounds    { get; }
@@ -53,9 +53,7 @@ namespace NpcTrackerMod.UI
         }
     }
 
-    /// <summary>
-    /// NPC availability status for color-coded indicators.
-    /// </summary>
+    /// <summary>NPC availability status for color-coded indicators.</summary>
     internal enum NpcStatus
     {
         Available,

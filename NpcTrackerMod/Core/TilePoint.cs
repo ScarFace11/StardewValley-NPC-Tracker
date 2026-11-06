@@ -2,11 +2,7 @@ using System;
 
 namespace NpcTrackerMod.Core
 {
-    /// <summary>
-    /// Сериализуемая замена Microsoft.Xna.Framework.Point для слоя данных.
-    /// Не зависит от XNA — поэтому NpcPathStore и RouteSnapshot можно безопасно
-    /// сериализовать через Newtonsoft.Json и тестировать без игровых сборок.
-    /// </summary>
+    /// <summary>Сериализуемая замена Microsoft.Xna.Framework.Point для слоя данных.</summary>
     public struct TilePoint : IEquatable<TilePoint>
     {
         public int X { get; set; }

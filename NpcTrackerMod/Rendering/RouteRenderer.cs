@@ -7,10 +7,7 @@ using StardewValley;
 
 namespace NpcTrackerMod.Rendering
 {
-    /// <summary>
-    /// Визуализирует маршруты и позиции NPC через TileRenderer.
-    /// Не хранит данных — только читает NpcPathStore и пишет в TileRenderer.
-    /// </summary>
+    /// <summary>Визуализирует маршруты и позиции NPC через TileRenderer. Не хранит данных — только читает NpcPathStore и пишет в TileRenderer.</summary>
     public class RouteRenderer
     {
         private readonly IMonitor _monitor;
@@ -25,12 +22,10 @@ namespace NpcTrackerMod.Rendering
             = new Dictionary<string, HashSet<TilePoint>>();
 
         // Цвета стартового и конечного тайла пошагового маршрута.
-        // Static readonly — значения не аллоцируются каждый кадр.
         private static readonly Color StepStartColor = new Color(30, 185, 215);  // холодный — откуда стартует
         private static readonly Color StepEndColor   = new Color(215, 100, 0);   // тёплый — куда придёт
 
-        // Кеш распарсенных цветов из конфига — пересчитывается только при смене строки конфига,
-        // а не при каждом вызове ParseColor() на каждый тайл каждый кадр.
+        // Кеш распарсенных цветов из конфига — пересчитывается только при смене строки конфига, а не при каждом вызове ParseColor() на каждый тайл…
         private string _cachedRouteColorName;
         private Color  _cachedRouteColor = Color.Green;
         private string _cachedPositionColorName;
@@ -57,16 +52,13 @@ namespace NpcTrackerMod.Rendering
 
         // ── Локализация ───────────────────────────────────────────────────────────
 
-        /// <summary> Возвращает перевод по ключу с необязательными токенами. </summary>
+        /// <summary>Возвращает перевод по ключу с необязательными токенами.</summary>
         private string T(string key, object tokens = null) =>
             LocalizationHelper.Get(_i18n, key, tokens);
 
         // ── Кеш цветов ────────────────────────────────────────────────────────────
 
-        /// <summary>
-        /// Возвращает кешированный цвет маршрута.
-        /// Перепарсивает только если строка конфига изменилась.
-        /// </summary>
+        /// <summary>Возвращает кешированный цвет маршрута. Перепарсивает только если строка конфига изменилась.</summary>
         private Color RouteColor
         {
             get
@@ -80,10 +72,7 @@ namespace NpcTrackerMod.Rendering
             }
         }
 
-        /// <summary>
-        /// Возвращает кешированный цвет позиции NPC.
-        /// Перепарсивает только если строка конфига изменилась.
-        /// </summary>
+        /// <summary>Возвращает кешированный цвет позиции NPC. Перепарсивает только если строка конфига изменилась.</summary>
         private Color PositionColor
         {
             get
@@ -97,18 +86,12 @@ namespace NpcTrackerMod.Rendering
             }
         }
 
-        /// <summary>
-        /// Возвращает кешированную строку "здесь сейчас".
-        /// Инициализируется один раз — i18n не меняется во время сессии.
-        /// </summary>
+        /// <summary>Возвращает кешированную строку "здесь сейчас". Инициализируется один раз — i18n не меняется во время сессии.</summary>
         private string HereNowLabel => _hereNowLabel ?? (_hereNowLabel = T("route.hereNow"));
 
         // ── Публичный API ────────────────────────────────────────────────────────
 
-        /// <summary>
-        /// Регистрирует в TileRenderer зелёные тайлы маршрута NPC.
-        /// Учитывает SwitchGlobalNpcPath и TimeFilter.
-        /// </summary>
+        /// <summary>Регистрирует в TileRenderer зелёные тайлы маршрута NPC. Учитывает SwitchGlobalNpcPath и TimeFilter.</summary>
         public void DrawRoute(NPC npc)
         {
             try
@@ -116,7 +99,6 @@ namespace NpcTrackerMod.Rendering
                 if (!_state.SwitchGetNpcPath || npc == null) return;
 
                 // Пошаговый режим перехватывает управление до стандартной логики.
-                // Работает только для дневного маршрута (TimedDayPaths / VariantTimedPaths).
                 if (_state.RouteStepMode && !_state.SwitchGlobalNpcPath)
                 {
                     DrawStepRoute(npc);
@@ -172,11 +154,6 @@ namespace NpcTrackerMod.Rendering
                 var routeColor = RouteColor;
 
                 // Определяем локацию для отрисовки тайлов:
-                // • «Все локации» / «Глобальный маршрут» — рисуем на ТЕКУЩЕЙ карте игрока,
-                //   беря тайлы маршрута NPC для этой локации. Тайлы из других локаций
-                //   имели бы неверные координаты на текущей карте.
-                // • Обычный режим — рисуем в текущей локации (NPC отфильтрованы
-                //   кешем NpcTracker, в кеше только NPC текущей локации).
                 string drawLocation = Game1.currentLocation?.Name ?? string.Empty;
                 if (pathData.TryGetValue(drawLocation, out var tileSet))
                 {
@@ -194,9 +171,7 @@ namespace NpcTrackerMod.Rendering
             }
         }
 
-        /// <summary>
-        /// Рисует синий тайл на текущей позиции NPC и убирает его с предыдущей.
-        /// </summary>
+        /// <summary>Рисует синий тайл на текущей позиции NPC и убирает его с предыдущей.</summary>
         public void DrawPositionTile(NPC npc)
         {
             if (Game1.currentLocation != npc.currentLocation) return;
@@ -218,7 +193,7 @@ namespace NpcTrackerMod.Rendering
 
         // ── Утилита ───────────────────────────────────────────────────────────────
 
-        /// <summary> Форматирует игровое время: 930 → "09:30". </summary>
+        /// <summary>Форматирует игровое время: 930 → "09:30".</summary>
         public static string FormatTime(int gameTime)
         {
             int display = gameTime >= 2400 ? gameTime - 2400 : gameTime;
@@ -227,12 +202,7 @@ namespace NpcTrackerMod.Rendering
 
         // ── Пошаговый режим ───────────────────────────────────────────────────────
 
-        /// <summary>
-        /// Отображает один временной слот маршрута NPC.
-        /// Если выбран вариант расписания — использует VariantTimedPaths.
-        /// Иначе — стандартный TimedDayPaths активного расписания.
-        /// Обновляет RouteStepTotal и RouteStepTime в ModState для навигатора в меню.
-        /// </summary>
+        /// <summary>Отображает один временной слот маршрута NPC. Если выбран вариант расписания — использует VariantTimedPaths.</summary>
         private void DrawStepRoute(NPC npc)
         {
             bool useVariant = !string.IsNullOrEmpty(_state.SelectedVariantKey)
@@ -258,7 +228,6 @@ namespace NpcTrackerMod.Rendering
             if (keys.Count == 0)
             {
                 // Тайминговых данных нет — для варианта просто ждём построения;
-                // для активного расписания — fallback на полный DayPath.
                 _state.RouteStepScheduleKey = _state.SelectedVariantKey;
                 if (useVariant) return;
 
@@ -323,17 +292,11 @@ namespace NpcTrackerMod.Rendering
             }
 
             // Стартовый/конечный тайлы только для активного дневного расписания
-            // (у вариантов нет данных npc.Schedule для определения targetTile).
             if (!useVariant)
                 DrawStepEndpoints(npc, keys, idx, timeKey, targetLocation, label);
         }
 
-        /// <summary>
-        /// Отмечает стартовый и конечный тайлы текущего шага маршрута особыми цветами.
-        /// Конечный тайл берётся из npc.Schedule[timeKey].targetTile (официальная цель шага).
-        /// Стартовый — конечный тайл предыдущего шага (если шаг не первый).
-        /// Не вычисляет маршруты — только регистрирует тайлы в TileRenderer.
-        /// </summary>
+        /// <summary>Отмечает стартовый и конечный тайлы текущего шага маршрута особыми цветами.</summary>
         private void DrawStepEndpoints(
             NPC npc, List<int> keys, int idx, int timeKey,
             string targetLocation, string label)
@@ -349,8 +312,6 @@ namespace NpcTrackerMod.Rendering
             }
 
             // Стартовый тайл: конечная точка предыдущего шага.
-            // Для первого шага (idx == 0) стартовая позиция — домашняя точка NPC,
-            // которая находится вне текущей карты в большинстве случаев, поэтому не отображается.
             if (idx <= 0) return;
 
             int prevKey = keys[idx - 1];

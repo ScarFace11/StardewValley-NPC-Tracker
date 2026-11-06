@@ -12,15 +12,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>
-    /// Главное меню мода. Четыре боковых вкладки: Главное, NPC, Настройки, Инфо.
-    /// Разбит на partial-файлы по одному на вкладку + общие хелперы отрисовки:
-    ///   TrackingMenu.DrawHelpers.cs — DrawArrow, DrawDivider, DrawCentered, …
-    ///   TrackingMenu.MainTab.cs    — вкладка «Главное»
-    ///   TrackingMenu.NpcTab.cs     — вкладка «NPC»
-    ///   TrackingMenu.SettingsTab.cs — вкладка «Настройки»
-    ///   TrackingMenu.InfoTab.cs    — вкладка «Инфо»
-    /// </summary>
+    /// <summary>Главное меню мода. Четыре боковых вкладки: Главное, NPC, Настройки, Инфо.</summary>
     public partial class TrackingMenu : IClickableMenu
     {
         // ── Размеры ──────────────────────────────────────────────────────────────────
@@ -69,19 +61,16 @@ namespace NpcTrackerMod.UI
         private bool _draggingMenuScroll;
 
         // Кеш группировки NPC по источникам (вкладка «Инфо»).
-        // Пересчитывается только при изменении состава источников, а не каждый кадр.
         private List<(string Source, int Count)> _sourceGroupCache;
         private int _sourceGroupCacheCount = -1;
 
         // Кнопка закрытия
         private ClickableTextureComponent _closeBtn;
 
-        // Hover-тултип текущего кадра — устанавливается в draw вкладок,
-        // рисуется в конце draw (только при наведении, без постоянного текста).
+        // Hover-тултип текущего кадра — устанавливается в draw вкладок, рисуется в конце draw (только при наведении, без постоянного текста).
         private string _hoverText;
 
         // Геймпад: интерактивные регионы текущей вкладки + индекс фокуса.
-        // Список пересобирается при перестроении вкладки (RebuildTab).
         private readonly List<(Rectangle Rect, Action Action)> _interactive
             = new List<(Rectangle, Action)>();
         private int  _snapIndex;
@@ -140,13 +129,13 @@ namespace NpcTrackerMod.UI
 
         // ── Локализация ───────────────────────────────────────────────────────────────
 
-        /// <summary> Возвращает перевод по ключу (без токенов). </summary>
+        /// <summary>Возвращает перевод по ключу (без токенов).</summary>
         private string T(string key) => LocalizationHelper.Get(_i18n, key);
 
-        /// <summary> Возвращает перевод по ключу с токенами (например, {{count}}). </summary>
+        /// <summary>Возвращает перевод по ключу с токенами (например, {{count}}).</summary>
         private string T(string key, object tokens) => LocalizationHelper.Get(_i18n, key, tokens);
 
-        /// <summary> True пока поле поиска NPC в фокусе. </summary>
+        /// <summary>True пока поле поиска NPC в фокусе.</summary>
         public bool IsSearchFocused => _searchFocused;
 
         // ── Инициализация ──────────────────────────────────────────────────────────────
@@ -176,8 +165,6 @@ namespace NpcTrackerMod.UI
                          Math.Max(8, Game1.viewport.Width  - BOX_W - 8)));
 
             // По вертикали: если окно помещается целиком — центрируем;
-            // если оно выше вьюпорта — верх прижат к 8, а содержимое
-            // прокручивается полоской справа (_menuScroll).
             int visibleH = Game1.viewport.Height - 16;
             if (BOX_H <= visibleH)
             {
@@ -199,10 +186,10 @@ namespace NpcTrackerMod.UI
 
         // ── Прокрутка окна (когда оно выше вьюпорта) ─────────────────────────────────
 
-        /// <summary> Насколько окно выше вьюпорта (0 — помещается целиком). </summary>
+        /// <summary>Насколько окно выше вьюпорта (0 — помещается целиком).</summary>
         private int MaxMenuScroll => Math.Max(0, BOX_H - (Game1.viewport.Height - 16));
 
-        /// <summary> Полоска прокрутки справа от окна, фиксирована на экране. </summary>
+        /// <summary>Полоска прокрутки справа от окна, фиксирована на экране.</summary>
         private Rectangle MenuScrollTrackRect()
         {
             int x = Math.Min(BX + BOX_W + 6, Game1.viewport.Width - 14);
@@ -258,9 +245,7 @@ namespace NpcTrackerMod.UI
             RebuildInteractive();
         }
 
-        /// <summary>
-        /// Переключает вкладку (мышь, клавиатура и геймпад используют один путь).
-        /// </summary>
+        /// <summary>Переключает вкладку (мышь, клавиатура и геймпад используют один путь).</summary>
         private void SwitchTab(int tab)
         {
             int next = (tab + _tabLabels.Length) % _tabLabels.Length;
@@ -280,11 +265,7 @@ namespace NpcTrackerMod.UI
 
         // ── Геймпад: интерактивные регионы ───────────────────────────────────────
 
-        /// <summary>
-        /// Пересобирает список интерактивных регионов текущей вкладки.
-        /// Прямоугольники совпадают с теми, что используют обработчики кликов, —
-        /// фокус-рамка и клики геймпадом бьют ровно в те же элементы.
-        /// </summary>
+        /// <summary>Пересобирает список интерактивных регионов текущей вкладки.</summary>
         private void RebuildInteractive()
         {
             _interactive.Clear();
@@ -471,7 +452,7 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        /// <summary> Рисует золотую рамку вокруг элемента, сфокусированного геймпадом. </summary>
+        /// <summary>Рисует золотую рамку вокруг элемента, сфокусированного геймпадом.</summary>
         private void DrawSnapFocus(SpriteBatch b)
         {
             if (!_gamepadActive || _interactive.Count == 0) return;
@@ -634,7 +615,6 @@ namespace NpcTrackerMod.UI
             }
 
             // Настройки: колёсико больше не меняет фильтр времени.
-            // Если окно выше вьюпорта — колесо прокручивает меню.
             if (MaxMenuScroll > 0)
             {
                 _menuScroll = MathHelper.Clamp(

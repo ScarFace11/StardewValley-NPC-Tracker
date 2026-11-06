@@ -14,6 +14,10 @@ All notable changes to this mod are documented in this file.
 
 ### Changed
 - Schedule key selection moved out of `ScheduleVariantResolver` into the pure `ScheduleVariantSelector`, so priorities and fallbacks are covered by unit tests instead of only manual play-testing.
+- Comment cleanup across the mod: multi-line XML summaries collapsed to one line, `<param>`/`<returns>`/`<remarks>` blocks and long inline explanations removed. Comment lines went from 1119 to 553; behaviour is unchanged.
+
+### Fixed
+- Custom mod schedules are no longer registered twice when `TransferToProcessor` runs again after loading a save.
 
 ### Removed
 - Tile opacity setting: `RouteAlpha` is gone from `config.json`, and the Opacity slider is gone from the Settings tab. Route tiles now always render at a fixed 0.1 alpha; an old `RouteAlpha` value in an existing config is ignored.

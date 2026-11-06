@@ -10,9 +10,7 @@ using StardewValley.Pathfinding;
 
 namespace NpcTrackerMod.Scheduling
 {
-    /// <summary>
-    /// Строит маршруты NPC из расписаний игры и кастомных модов.
-    /// </summary>
+    /// <summary>Строит маршруты NPC из расписаний игры и кастомных модов.</summary>
     public partial class ScheduleProcessor
     {
         private readonly IMonitor _monitor;
@@ -20,12 +18,7 @@ namespace NpcTrackerMod.Scheduling
         private readonly NpcRegistry _registry;
         private readonly LocationMapper _mapper;
 
-        /// <summary>
-        /// Кастомные расписания из JSON-файлов модов: NPC → ключ → список строк маршрутов.
-        /// Регистрируются CustomScheduleLoader.TransferToProcessor через RegisterCustomSchedule.
-        /// Используется как источник для вариантов пошагового режима у модовых NPC,
-        /// у которых getMasterScheduleRawData() пуст.
-        /// </summary>
+        /// <summary>Кастомные расписания из JSON-файлов модов: NPC → ключ → список строк маршрутов.</summary>
         private readonly Dictionary<string, Dictionary<string, List<string>>> _customSchedules
             = new Dictionary<string, Dictionary<string, List<string>>>();
 
@@ -43,19 +36,12 @@ namespace NpcTrackerMod.Scheduling
 
         // ── Публичный API ────────────────────────────────────────────────────────
 
-        /// <summary>
-        /// Строит дневной маршрут NPC из game.Schedule (предвычисленного движком).
-        /// Если расписание пустое — делегирует в BuildGlobalRoute.
-        /// </summary>
+        /// <summary>Строит дневной маршрут NPC из game.Schedule (предвычисленного движком). Если расписание пустое — делегирует в BuildGlobalRoute.</summary>
         public void BuildDayRoutes(NPC npc)
         {
             if (npc.Schedule?.Any() != true)
             {
                 // Для кастомных NPC расписание может быть ещё не загружено
-                // (Content Patcher применяет патчи после DayStarted),
-                // а getMasterScheduleRawData() у них пуст.
-                // Дневной маршрут строим из зарегистрированных расписаний модов;
-                // если их нет — пробуем rawData (тот же источник, что и BuildGlobalRoute).
                 if (_customSchedules.TryGetValue(npc.Name, out var custom)
                     && custom.Count > 0)
                 {
@@ -72,8 +58,6 @@ namespace NpcTrackerMod.Scheduling
             var timedPath = new Dictionary<int, Dictionary<string, HashSet<TilePoint>>>();
 
             // lastLocationName — локальная переменная, передаётся по ref в FilterRouteByLocation.
-            // Сохраняет, в какой локации закончился предыдущий сегмент маршрута, чтобы корректно
-            // определить принадлежность следующего сегмента при пересечении варпов.
             string lastLocationName = null;
 
             foreach (var entry in npc.Schedule)
@@ -94,32 +78,23 @@ namespace NpcTrackerMod.Scheduling
             _store.TimedDayPaths[npc.Name] = timedPath;
 
             // Сохраняем ключ активного расписания (например, "spring_Mon", "marriage").
-            // Читается RouteRenderer для отображения в навигаторе пошагового режима.
             string activeKey = ScheduleVariantResolver.GetActiveKey(npc, _monitor);
             if (!string.IsNullOrEmpty(activeKey))
                 _store.ActiveScheduleKeys[npc.Name] = activeKey;
 
             // Сохраняем все доступные ключи вариантов расписания.
-            // Читается TrackingMenu для отображения списка вариантов в пошаговом режиме.
             PopulateVariantKeys(npc);
 
             _store.AddPath(npc, _store.DayPaths, totalPath);
         }
 
-        /// <summary>
-        /// Строит дневной маршрут кастомного NPC (SVE, SpaceCore и т.д.)
-        /// из зарегистрированных расписаний модов. Вызывается каждый день —
-        /// как BuildDayRoutes для ванильных NPC.
-        /// Тайминговые пути строятся только для активного ключа сегодня;
-        /// остальные ключи доступны как варианты в пошаговом режиме.
-        /// </summary>
+        /// <summary>Строит дневной маршрут кастомного NPC (SVE, SpaceCore и т.д.) из зарегистрированных расписаний модов.</summary>
         private void BuildDayRoutesFromCustom(NPC npc, Dictionary<string, List<string>> custom)
         {
             var keys = new List<string>(custom.Keys);
             string activeKey = ScheduleVariantResolver.GetActiveKeyFromKeys(npc, _monitor, keys);
 
-            // Устанавливаем активный ключ ДО BuildTimedRoute,
-            // чтобы его внутренняя проверка ActiveScheduleKeys не разрешала ключ повторно.
+            // Устанавливаем активный ключ ДО BuildTimedRoute, чтобы его внутренняя проверка ActiveScheduleKeys не разрешала ключ повторно.
             if (!string.IsNullOrEmpty(activeKey))
                 _store.ActiveScheduleKeys[npc.Name] = activeKey;
 
@@ -137,11 +112,7 @@ namespace NpcTrackerMod.Scheduling
             _registry.NpcVariantKeys[npc.Name] = keys;
         }
 
-        /// <summary>
-        /// Строит дневной маршрут из rawData для NPC, у которых npc.Schedule пуст.
-        /// Используется как фолбэк для кастомных NPC (SVE, SpaceCore и т.д.),
-        /// чьё расписание загружается Content Patcher после DayStarted.
-        /// </summary>
+        /// <summary>Строит дневной маршрут из rawData для NPC, у которых npc.Schedule пуст.</summary>
         private void BuildDayRoutesFromRawData(NPC npc)
         {
             if (npc == null) return;
@@ -246,10 +217,7 @@ namespace NpcTrackerMod.Scheduling
             PopulateVariantKeys(npc);
         }
 
-        /// <summary>
-        /// Строит глобальный маршрут NPC по всем записям сырого расписания.
-        /// Используется как для built-in NPC (первый день), так и для кастомных (из модов).
-        /// </summary>
+        /// <summary>Строит глобальный маршрут NPC по всем записям сырого расписания. Используется как для built-in NPC (первый день), так и для кастомных (из модов).</summary>
         public void BuildGlobalRoute(NPC currentNpc, string npcName, string customPath, string customPathKey)
         {
             NPC npc = currentNpc ?? FindNpcByName(npcName);
@@ -263,9 +231,7 @@ namespace NpcTrackerMod.Scheduling
             if (customPath == null && npc.Schedule?.Any() != true)
                 return;
 
-            // Для глобального маршрута берём ВСЕ записи из rawData,
-            // а не только активный вариант — чтобы показать полный набор
-            // всех возможных маршрутов (дождь, брак, сезон, день недели и т.д.).
+            // Для глобального маршрута берём ВСЕ записи из rawData, а не только активный вариант — чтобы показать полный набор
             Dictionary<string, string> masterSchedule;
             if (customPath != null)
             {
@@ -297,8 +263,6 @@ namespace NpcTrackerMod.Scheduling
             var totalPath = new Dictionary<string, HashSet<TilePoint>>();
 
             // Состояние прохода по маршруту — локальные переменные, передаются по ref.
-            // Это гарантирует атомарность: исключение внутри одного ключа не загрязняет
-            // состояние для следующего ключа (в отличие от instance-полей).
             string lastLocationName = null;
             string endLocationName  = null;
 
@@ -335,10 +299,7 @@ namespace NpcTrackerMod.Scheduling
             _store.AddPath(npc, _store.GlobalPaths, totalPath);
         }
 
-        /// <summary>
-        /// Регистрирует кастомное расписание NPC из JSON-файла мода.
-        /// Вызывается CustomScheduleLoader для каждого ключа каждого кастомного NPC.
-        /// </summary>
+        /// <summary>Регистрирует кастомное расписание NPC из JSON-файла мода. Вызывается CustomScheduleLoader для каждого ключа каждого кастомного NPC.</summary>
         public void RegisterCustomSchedule(string npcName, string key, string rawValue)
         {
             if (string.IsNullOrEmpty(npcName) || string.IsNullOrEmpty(key)) return;
@@ -354,15 +315,12 @@ namespace NpcTrackerMod.Scheduling
                 list = new List<string>();
                 dict[key] = list;
             }
-            list.Add(rawValue);
+            // TransferToProcessor может вызываться повторно (после загрузки сохранения).
+            if (!list.Contains(rawValue))
+                list.Add(rawValue);
         }
 
-        /// <summary>
-        /// Строит тайминговые пути для конкретного варианта расписания NPC.
-        /// Результат сохраняется в VariantTimedPaths для использования в пошаговом режиме.
-        /// Вызывается по запросу из ModEntry при выборе пользователем варианта.
-        /// Для кастомных NPC, у которых rawData пуст, использует зарегистрированные расписания модов.
-        /// </summary>
+        /// <summary>Строит тайминговые пути для конкретного варианта расписания NPC. Результат сохраняется в VariantTimedPaths для использования в пошаговом режиме.</summary>
         public void BuildVariantTimedRoute(NPC npc, string variantKey)
         {
             if (npc == null || string.IsNullOrEmpty(variantKey)) return;
@@ -372,8 +330,7 @@ namespace NpcTrackerMod.Scheduling
                 && existingVariants.ContainsKey(variantKey))
                 return;
 
-            // Источник: сначала игровой rawData (ванильные NPC),
-            // затем зарегистрированные кастомные расписания (моды).
+            // Источник: сначала игровой rawData (ванильные NPC), затем зарегистрированные кастомные расписания (моды).
             var rawData = npc.getMasterScheduleRawData();
             if (!TryGetVariantValue(npc.Name, variantKey, rawData, out string rawValue))
             {
@@ -486,9 +443,7 @@ namespace NpcTrackerMod.Scheduling
                 LogLevel.Debug);
         }
 
-        /// <summary>
-        /// Ищет сырое значение варианта: сначала в игровом rawData, затем в кастомных расписаниях.
-        /// </summary>
+        /// <summary>Ищет сырое значение варианта: сначала в игровом rawData, затем в кастомных расписаниях.</summary>
         private bool TryGetVariantValue(
             string npcName, string key,
             Dictionary<string, string> rawData, out string value)
@@ -510,12 +465,7 @@ namespace NpcTrackerMod.Scheduling
 
         // ── Внутренняя обработка ─────────────────────────────────────────────────
 
-        /// <summary>
-        /// Обрабатывает один ключ мастер-расписания (например, "spring_Mon").
-        /// <paramref name="lastLocationName"/> и <paramref name="endLocationName"/> передаются
-        /// по ref, чтобы состояние прохода не хранилось в полях объекта —
-        /// это делает метод безопасным при исключениях и читаемым при отладке.
-        /// </summary>
+        /// <summary>Обрабатывает один ключ мастер-расписания (например, "spring_Mon").</summary>
         private void ProcessMasterScheduleEntry(
             NPC npc,
             string key,
@@ -527,7 +477,6 @@ namespace NpcTrackerMod.Scheduling
             var slots = rawData.Split('/');
 
             // Используем TilePoint самого NPC — он всегда валиден, в отличие от поиска
-            // персонажа в characters (NPC может ещё не переместиться на DayStarted).
             string startLocName = endLocationName ?? npc.currentLocation?.Name;
             endLocationName = null;
 
@@ -549,16 +498,12 @@ namespace NpcTrackerMod.Scheduling
                 var parts = slot.Split(' ');
 
                 // Специальный слот "TIME bed": NPC возвращается домой спать.
-                // "bed" — ключевое слово движка, не реальная карта.
-                // defaultPosition — protected поле Character, снаружи недоступно;
-                // вместо него берём первый warp-тайл домашней локации как точку входа.
                 if (parts.Length == 2 && parts[1] == "bed")
                 {
                     string homeMap = npc.DefaultMap;
                     if (!string.IsNullOrEmpty(homeMap))
                     {
                         // Warp-тайл у двери — ближайшая разумная точка внутри дома.
-                        // Если варпов нет, fallback (1, 1); pathfind поймает исключение.
                         var homeLoc = Game1.getLocationFromName(homeMap);
                         int bedX = homeLoc?.warps?.Count > 0 ? homeLoc.warps[0].X : 1;
                         int bedY = homeLoc?.warps?.Count > 0 ? homeLoc.warps[0].Y : 1;
@@ -598,8 +543,7 @@ namespace NpcTrackerMod.Scheduling
                     out int x, out int y,
                     out int facingDir, out string endBehavior, out string endMessage);
 
-                // Анимационные локации SpaceCore вида "a1000", "a1200" и т.д. —
-                // NPC не перемещается, просто играет анимацию на месте. Пропускаем.
+                // Анимационные локации SpaceCore вида "a1000", "a1200" и т.д. — NPC не перемещается, просто играет анимацию на месте. Пропускаем.
                 if (IsAnimationLocation(locationName))
                     continue;
 
@@ -631,17 +575,10 @@ namespace NpcTrackerMod.Scheduling
             }
 
             // Сохраняем конечную локацию — следующий вызов ProcessMasterScheduleEntry
-            // (при итерации по нескольким ключам) начнёт именно отсюда.
             endLocationName = lastLocation;
         }
 
-        /// <summary>
-        /// Разбивает стек точек маршрута на сегменты по локациям.
-        /// Разрыв смежности (> 1 тайл) = переход через варп в новую локацию.
-        /// <paramref name="lastLocationName"/> передаётся по ref: метод читает его как
-        /// начальную локацию и обновляет при каждом обнаруженном варпе, чтобы вызывающий
-        /// код мог использовать итоговое значение для следующего вызова.
-        /// </summary>
+        /// <summary>Разбивает стек точек маршрута на сегменты по локациям. Разрыв смежности (> 1 тайл) = переход через варп в новую локацию.</summary>
         public Dictionary<string, HashSet<TilePoint>> FilterRouteByLocation(
             string startLocation, Stack<Point> points, ref string lastLocationName)
         {
@@ -701,11 +638,7 @@ namespace NpcTrackerMod.Scheduling
 
         // ── Вспомогательные ──────────────────────────────────────────────────────
 
-        /// <summary>
-        /// Заполняет NpcVariantKeys для данного NPC списком всех ключей его сырого расписания.
-        /// Для кастомных NPC, у которых getMasterScheduleRawData() пуст,
-        /// использует зарегистрированные расписания модов.
-        /// </summary>
+        /// <summary>Заполняет NpcVariantKeys для данного NPC списком всех ключей его сырого расписания.</summary>
         private void PopulateVariantKeys(NPC npc)
         {
             var rawData = npc.getMasterScheduleRawData();
@@ -728,11 +661,7 @@ namespace NpcTrackerMod.Scheduling
             _registry.NpcVariantKeys[npc.Name] = keys;
         }
 
-        /// <summary>
-        /// Возвращает true, если имя локации является анимационным ключом SpaceCore
-        /// (формат: буква 'a' + цифры, например a1000, a1200).
-        /// Такие локации не являются картами — NPC просто играет анимацию на месте.
-        /// </summary>
+        /// <summary>Возвращает true, если имя локации является анимационным ключом SpaceCore (формат: буква 'a' + цифры, например a1000, a1200).</summary>
         private static bool IsAnimationLocation(string locationName)
         {
             if (string.IsNullOrEmpty(locationName) || locationName.Length < 2)
@@ -758,13 +687,9 @@ namespace NpcTrackerMod.Scheduling
                 return new Dictionary<string, string>();
 
             // Используем ScheduleVariantResolver для выбора активного варианта расписания.
-            // Это учитывает статус брака, погоду, сезон, сердечки дружбы —
-            // вместо того чтобы строить «объединение» всех возможных маршрутов.
             var activeSchedule = ScheduleVariantResolver.GetActiveSchedule(npc, _monitor);
 
             // Разрешаем GOTO-редиректы верхнего уровня.
-            // Если значение ключа — "GOTO <target>", подставляем значение целевого ключа.
-            // Цикл защищён счётчиком, чтобы не уйти в бесконечную рекурсию.
             var rawData = npc.getMasterScheduleRawData();
             if (rawData == null || rawData.Count == 0)
                 return activeSchedule;

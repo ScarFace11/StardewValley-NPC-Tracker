@@ -10,10 +10,7 @@ using StardewValley;
 
 namespace NpcTrackerMod.Scheduling
 {
-    /// <summary>
-    /// Загружает расписания NPC из JSON-файлов других модов (Content Patcher формат).
-    /// Отвечает только за I/O и парсинг — без игровой логики.
-    /// </summary>
+    /// <summary>Загружает расписания NPC из JSON-файлов других модов (Content Patcher формат). Отвечает только за I/O и парсинг — без игровой логики.</summary>
     public class CustomScheduleLoader
     {
         private readonly IMonitor _monitor;
@@ -21,16 +18,14 @@ namespace NpcTrackerMod.Scheduling
         private readonly ScheduleProcessor _processor;
         private readonly NpcRegistry _registry;
 
-        /// <summary>
-        /// Собранные расписания: имя NPC → ключ расписания → список строк маршрутов.
-        /// </summary>
+        /// <summary>Собранные расписания: имя NPC → ключ расписания → список строк маршрутов.</summary>
         private readonly Dictionary<string, Dictionary<string, List<string>>> _rawPaths
             = new Dictionary<string, Dictionary<string, List<string>>>();
 
         private string _currentNpcName;
         private string _currentModName;
 
-        /// <summary> Имя NPC → название мода-источника (из manifest.json). </summary>
+        /// <summary>Имя NPC → название мода-источника (из manifest.json).</summary>
         public Dictionary<string, string> NpcModNames { get; } = new Dictionary<string, string>();
 
         public CustomScheduleLoader(
@@ -47,17 +42,12 @@ namespace NpcTrackerMod.Scheduling
 
         // ── Публичный API ────────────────────────────────────────────────────────
 
-        /// <summary>
-        /// Обходит папку Mods и загружает расписания из всех папок Schedules/*.json.
-        /// Вызывается один раз при старте мода.
-        /// </summary>
+        /// <summary>Обходит папку Mods и загружает расписания из всех папок Schedules/*.json. Вызывается один раз при старте мода.</summary>
         public void LoadAll()
         {
             try
             {
                 // DirectoryPath указывает на папку мода (…/Mods/NpcTrackerMod).
-                // GetDirectoryName возвращает родительский каталог — саму папку Mods,
-                // независимо от ОС и расположения игры.
                 string modsRoot = Path.GetDirectoryName(_helper.DirectoryPath);
 
                 foreach (var modFolder in Directory.GetDirectories(modsRoot))
@@ -78,10 +68,7 @@ namespace NpcTrackerMod.Scheduling
             }
         }
 
-        /// <summary>
-        /// Передаёт загруженные расписания в ScheduleProcessor для построения глобальных маршрутов.
-        /// Вызывается в первый DayStarted, когда GameNpcs уже известны.
-        /// </summary>
+        /// <summary>Передаёт загруженные расписания в ScheduleProcessor для построения глобальных маршрутов. Вызывается в первый DayStarted, когда GameNpcs уже известны.</summary>
         public void TransferToProcessor()
         {
             var knownNames = _registry.GameNpcs != null
@@ -93,9 +80,6 @@ namespace NpcTrackerMod.Scheduling
                 string rawName = npcEntry.Key;
 
                 // Имя в файле мода может отличаться регистром от игрового
-                // ("abigail" вместо "Abigail"). Ищем каноничное написание
-                // и дальше используем только его — иначе расписание молча
-                // пропускалось бы, а источник мода не совпадал по ключу.
                 string actualName = knownNames.FirstOrDefault(
                     n => string.Equals(n, rawName, StringComparison.OrdinalIgnoreCase));
 
@@ -108,7 +92,6 @@ namespace NpcTrackerMod.Scheduling
                 }
 
                 // Источник мода тоже ключуем по игровому имени, чтобы вкладка NPC
-                // находила его при отображении (TotalNpcList содержит игровые имена).
                 if (NpcModNames.TryGetValue(rawName, out string modName) &&
                     !string.Equals(rawName, actualName, StringComparison.Ordinal))
                 {
@@ -117,9 +100,6 @@ namespace NpcTrackerMod.Scheduling
                 }
 
                 // Регистрируем все расписания в процессоре — источник для дневного
-                // маршрута и вариантов пошагового режима (getMasterScheduleRawData()
-                // у модовых NPC пуст). Дневные пути и варианты строит BuildDayRoutes
-                // каждый день; здесь — только глобальные пути (один раз за сессию).
                 foreach (var scheduleEntry in npcEntry.Value)
                 {
                     foreach (var path in scheduleEntry.Value)
@@ -181,9 +161,7 @@ namespace NpcTrackerMod.Scheduling
             {
                 patchIdx++;
 
-                // Логируем When-условия: мод не может их вычислить,
-                // поэтому берём расписание «как есть» (без условной фильтрации).
-                // Это может привести к загрузке маршрута, который неактуален сегодня.
+                // Логируем When-условия: мод не может их вычислить, поэтому берём расписание «как есть» (без условной фильтрации).
                 if (change["When"] is JToken whenToken && whenToken.HasValues)
                 {
                     _monitor.Log(
@@ -248,7 +226,6 @@ namespace NpcTrackerMod.Scheduling
                 string rawValue = entry.Value?.ToString() ?? string.Empty;
 
                 // Content Patcher tokens ({{Season}}, {{Day}}, {{i18n:…}}, {{FromFile:…}})
-                // не могут быть разрешены без движка CP — пропускаем ключ и значение.
                 if (entry.Key.Contains("{{"))
                 {
                     _monitor.Log(

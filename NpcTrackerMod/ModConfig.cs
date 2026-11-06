@@ -4,40 +4,32 @@ using StardewModdingAPI;
 
 namespace NpcTrackerMod
 {
-    /// <summary>
-    /// Конфигурация мода, сохраняемая в config.json.
-    /// </summary>
+    /// <summary>Конфигурация мода, сохраняемая в config.json.</summary>
     public class ModConfig
     {
-        /// <summary> Клавиша открытия меню трекера. </summary>
+        /// <summary>Клавиша открытия меню трекера.</summary>
         public SButton MenuKey { get; set; } = SButton.G;
 
-        /// <summary> Клавиша отладочного вывода варпов. </summary>
+        /// <summary>Клавиша отладочного вывода варпов.</summary>
         public SButton DebugKey { get; set; } = SButton.Z;
 
-        /// <summary> Клавиша выбора/снятия NPC при наведении на тайл маршрута. </summary>
+        /// <summary>Клавиша выбора/снятия NPC при наведении на тайл маршрута.</summary>
         public SButton SelectNpcKey { get; set; } = SButton.MouseMiddle;
 
         // ── Внешний вид ───────────────────────────────────────────────────────────
 
-        /// <summary>
-        /// Цвет тайлов маршрута NPC.
-        /// Допустимые значения: именованные (Green, Blue, Red, …) или HEX-строка "#RRGGBB".
-        /// </summary>
+        /// <summary>Цвет тайлов маршрута NPC. Допустимые значения: именованные (Green, Blue, Red, …) или HEX-строка "#RRGGBB".</summary>
         public string RouteColor { get; set; } = "Green";
 
-        /// <summary>
-        /// Цвет тайла текущей позиции NPC.
-        /// Допустимые значения: именованные (Green, Blue, Red, …) или HEX-строка "#RRGGBB".
-        /// </summary>
+        /// <summary>Цвет тайла текущей позиции NPC. Допустимые значения: именованные (Green, Blue, Red, …) или HEX-строка "#RRGGBB".</summary>
         public string PositionColor { get; set; } = "Blue";
 
-        /// <summary> Индекс последней открытой вкладки меню (0–3). </summary>
+        /// <summary>Индекс последней открытой вкладки меню (0–3).</summary>
         public int LastActiveTab { get; set; } = 0;
 
         // ── Утилиты ───────────────────────────────────────────────────────────────
 
-        /// <summary> Восстанавливает значения по умолчанию (кнопка сброса в настройках). </summary>
+        /// <summary>Восстанавливает значения по умолчанию (кнопка сброса в настройках).</summary>
         public void ResetToDefaults()
         {
             MenuKey      = SButton.G;
@@ -47,11 +39,7 @@ namespace NpcTrackerMod
             PositionColor = "Blue";
         }
 
-        /// <summary>
-        /// Преобразует строку цвета в XNA Color.
-        /// Поддерживаются именованные цвета и HEX-строка "#RRGGBB".
-        /// При неверном значении возвращает <paramref name="fallback"/>.
-        /// </summary>
+        /// <summary>Преобразует строку цвета в XNA Color. Поддерживаются именованные цвета и HEX-строка "#RRGGBB". При неверном значении возвращает .</summary>
         public static Color ParseColor(string name, Color fallback)
         {
             string value = (name ?? string.Empty).Trim();

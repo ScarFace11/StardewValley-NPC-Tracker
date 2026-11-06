@@ -6,9 +6,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>
-    /// Общие примитивы отрисовки, используемые всеми вкладками TrackingMenu.
-    /// </summary>
+    /// <summary>Общие примитивы отрисовки, используемые всеми вкладками TrackingMenu.</summary>
     public partial class TrackingMenu
     {
         // ── SDV Color Palette ───────────────────────────────────────────────────────
@@ -26,7 +24,7 @@ namespace NpcTrackerMod.UI
         private static readonly Color CardSelected = new Color(255, 233, 140); // Selected card
         private static readonly Color HoverBg      = new Color(200, 195, 180, 80); // Hover effect
 
-        /// <summary> Рисует стрелку ◄ или ► из игровых курсоров. </summary>
+        /// <summary>Рисует стрелку ◄ или ► из игровых курсоров.</summary>
         private static void DrawArrow(SpriteBatch b, Rectangle rect, bool left)
         {
             var src = left
@@ -35,7 +33,7 @@ namespace NpcTrackerMod.UI
             b.Draw(Game1.mouseCursors, rect, src, Color.White);
         }
 
-        /// <summary> Рисует горизонтальный разделитель. </summary>
+        /// <summary>Рисует горизонтальный разделитель.</summary>
         private void DrawDivider(SpriteBatch b, int y)
         {
             int x1 = BX + PAD;
@@ -44,7 +42,7 @@ namespace NpcTrackerMod.UI
                 new Color(180, 155, 110, 150));
         }
 
-        /// <summary> Рисует текст, выровненный по центру ширины окна. </summary>
+        /// <summary>Рисует текст, выровненный по центру ширины окна.</summary>
         private void DrawCentered(SpriteBatch b, string text, SpriteFont font, int y, Color color)
         {
             var sz = font.MeasureString(text);
@@ -52,20 +50,17 @@ namespace NpcTrackerMod.UI
                 new Vector2(BX + (BOX_W - sz.X) / 2f, y), color);
         }
 
-        /// <summary> Рисует заголовок секции крупным шрифтом. </summary>
+        /// <summary>Рисует заголовок секции крупным шрифтом.</summary>
         private void DrawSectionHeader(SpriteBatch b, string text, int x, int y) =>
             Utility.drawTextWithShadow(b, text, Game1.dialogueFont,
                 new Vector2(x, y), new Color(90, 70, 50));
 
-        /// <summary> Рисует заголовок группы мелким шрифтом. </summary>
+        /// <summary>Рисует заголовок группы мелким шрифтом.</summary>
         private void DrawGroupHeader(SpriteBatch b, string text, int x, int y) =>
             Utility.drawTextWithShadow(b, text, Game1.smallFont,
                 new Vector2(x, y), new Color(110, 90, 65));
 
-        /// <summary>
-        /// Обрезает строку с многоточием, чтобы она помещалась в maxWidth пикселей
-        /// шрифта font. Используется, чтобы текст не выходил за рамки меню.
-        /// </summary>
+        /// <summary>Обрезает строку с многоточием, чтобы она помещалась в maxWidth пикселей шрифта font. Используется, чтобы текст не выходил за рамки меню.</summary>
         private static string TruncateToWidth(SpriteFont font, string text, float maxWidth)
         {
             if (string.IsNullOrEmpty(text) || maxWidth <= 0) return text;
@@ -79,7 +74,7 @@ namespace NpcTrackerMod.UI
             return "…";
         }
 
-        /// <summary> Рисует пару «Ключ: Значение» и сдвигает y вниз на 26px. </summary>
+        /// <summary>Рисует пару «Ключ: Значение» и сдвигает y вниз на 26px.</summary>
         private void DrawKV(SpriteBatch b, string key, string value, int x, ref int y)
         {
             Utility.drawTextWithShadow(b, key + ":", Game1.smallFont,
@@ -94,13 +89,11 @@ namespace NpcTrackerMod.UI
             y += 26;
         }
 
-        /// <summary> Первый символ заглавным. </summary>
+        /// <summary>Первый символ заглавным.</summary>
         private static string Capitalize(string s) =>
             string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
 
-        /// <summary>
-        /// Draw a status indicator dot (colored circle).
-        /// </summary>
+        /// <summary>Draw a status indicator dot (colored circle).</summary>
         private static void DrawStatusDot(SpriteBatch b, int x, int y, int size, NpcStatus status)
         {
             Color color = status switch
@@ -121,9 +114,7 @@ namespace NpcTrackerMod.UI
                 color);
         }
 
-        /// <summary>
-        /// Draw a magnifying glass icon for search.
-        /// </summary>
+        /// <summary>Draw a magnifying glass icon for search.</summary>
         private static void DrawSearchIcon(SpriteBatch b, int x, int y, int size)
         {
             // Simple magnifying glass using cursor sprites
@@ -131,9 +122,7 @@ namespace NpcTrackerMod.UI
             b.Draw(Game1.mouseCursors, new Rectangle(x, y, size, size), src, Color.White);
         }
 
-        /// <summary>
-        /// Get the status of an NPC based on their current location and the player's location.
-        /// </summary>
+        /// <summary>Get the status of an NPC based on their current location and the player's location.</summary>
         private NpcStatus GetNpcStatus(string npcName, int currentTime)
         {
             var npc = _registry.GameNpcs;
@@ -160,9 +149,7 @@ namespace NpcTrackerMod.UI
             return NpcStatus.Available;
         }
 
-        /// <summary>
-        /// Format game time (integer like 1200) to readable format "12:00 PM".
-        /// </summary>
+        /// <summary>Format game time (integer like 1200) to readable format "12:00 PM".</summary>
         private static string FormatGameTime(int time)
         {
             if (time < 0) return "All";
@@ -171,9 +158,7 @@ namespace NpcTrackerMod.UI
             return $"{hours:D2}:{minutes:D2}";
         }
 
-        /// <summary>
-        /// Get season name localized.
-        /// </summary>
+        /// <summary>Get season name localized.</summary>
         private string GetSeasonName()
         {
             if (!Context.IsWorldReady) return "";
@@ -181,9 +166,7 @@ namespace NpcTrackerMod.UI
             return Capitalize(season);
         }
 
-        /// <summary>
-        /// Get weather display text for the current game state.
-        /// </summary>
+        /// <summary>Get weather display text for the current game state.</summary>
         private string GetWeatherText()
         {
             if (!StardewModdingAPI.Context.IsWorldReady) return "-";

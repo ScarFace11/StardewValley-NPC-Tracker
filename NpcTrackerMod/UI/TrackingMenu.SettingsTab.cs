@@ -7,7 +7,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary> Вкладка «Настройки»: горячие клавиши, фильтр времени и цвета. </summary>
+    /// <summary>Вкладка «Настройки»: горячие клавиши, фильтр времени и цвета.</summary>
     public partial class TrackingMenu
     {
         // ── Данные вкладки ────────────────────────────────────────────────────────────
@@ -200,7 +200,7 @@ namespace NpcTrackerMod.UI
                     : new Color(210, 165, 28));
         }
 
-        /// <summary> Рисует строку выбора цвета: [Метка]  [◄] [▓] [Name] [►] (свотч кликабелен). </summary>
+        /// <summary>Рисует строку выбора цвета: [Метка] [◄] [▓] [Name] [►] (свотч кликабелен).</summary>
         private void DrawColorRow(SpriteBatch b, string label, bool isRoute, int rowY)
         {
             int colorIdx = isRoute ? _routeColorIndex : _positionColorIndex;
@@ -224,7 +224,7 @@ namespace NpcTrackerMod.UI
             DrawArrow(b, ColorNextBtn(rowY), left: false);
         }
 
-        /// <summary> Актуальный цвет строки (именованный или «Свой цвет»). </summary>
+        /// <summary>Актуальный цвет строки (именованный или «Свой цвет»).</summary>
         private Color EffectiveColor(bool isRoute) =>
             isRoute
                 ? (_routeColorIndex >= CUSTOM_COLOR_INDEX
@@ -274,7 +274,7 @@ namespace NpcTrackerMod.UI
             if (hov) _hoverText = T("settings.reset.tip");
         }
 
-        /// <summary> Рисует палитру 12×3 цветов поверх секции внешнего вида. </summary>
+        /// <summary>Рисует палитру 12×3 цветов поверх секции внешнего вида.</summary>
         private void DrawPalette(SpriteBatch b)
         {
             var panel = PalettePanelRect();

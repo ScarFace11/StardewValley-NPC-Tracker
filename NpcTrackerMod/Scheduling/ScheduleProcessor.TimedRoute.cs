@@ -7,20 +7,10 @@ using StardewValley;
 
 namespace NpcTrackerMod.Scheduling
 {
-    /// <summary>
-    /// Partial-класс ScheduleProcessor: метод для построения таймовых путей
-    /// из кастомных строк расписания (моды: SVE, SpaceCore и т.д.).
-    /// </summary>
+    /// <summary>Partial-класс ScheduleProcessor: метод для построения таймовых путей из кастомных строк расписания (моды: SVE, SpaceCore и т.д.).</summary>
     public partial class ScheduleProcessor
     {
-        /// <summary>
-        /// Строит TimedDayPaths и DayPaths из одной строки кастомного расписания.
-        /// Используется TransferToProcessor для NPC, у которых npc.Schedule пуст
-        /// (Content Patcher загружает расписания после DayStarted).
-        /// </summary>
-        /// <param name="npc">NPC.</param>
-        /// <param name="scheduleKey">Ключ расписания (например, "spring_Mon", "rain").</param>
-        /// <param name="rawValue">Сырая строка маршрута (например, "600 Town 5 10/900 SeedShop 25 13").</param>
+        /// <summary>Строит TimedDayPaths и DayPaths из одной строки кастомного расписания.</summary>
         public void BuildTimedRoute(NPC npc, string scheduleKey, string rawValue)
         {
             if (npc == null || string.IsNullOrEmpty(rawValue)) return;

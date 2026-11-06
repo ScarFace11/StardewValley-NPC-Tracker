@@ -7,10 +7,7 @@ using StardewValley;
 
 namespace NpcTrackerMod.Tracking
 {
-    /// <summary>
-    /// Оркестрирует покадровую отрисовку путей NPC.
-    /// Не содержит ни данных, ни логики расписаний — только координирует вызовы.
-    /// </summary>
+    /// <summary>Оркестрирует покадровую отрисовку путей NPC. Не содержит ни данных, ни логики расписаний — только координирует вызовы.</summary>
     public class NpcTracker
     {
         private readonly ModState      _state;
@@ -19,8 +16,6 @@ namespace NpcTrackerMod.Tracking
         private readonly TileRenderer  _tileRenderer;
 
         // Кеш NPC для текущего кадра — пересобирается только при явной инвалидации.
-        // Инвалидация вызывается ModEntry через InvalidateNpcCache() при изменении локации
-        // или состава NPC, а не поллингом каждый кадр.
         private readonly List<NPC> _cachedNpcs = new List<NPC>();
         private bool _cachedAllLocations;
         private bool _npcCacheDirty = true;
@@ -37,22 +32,15 @@ namespace NpcTrackerMod.Tracking
             _tileRenderer  = tileRenderer;
         }
 
-        /// <summary>
-        /// Сигнализирует, что список NPC нужно пересобрать при следующем кадре.
-        /// Вызывается ModEntry при смене локации, варпе или изменении состава NPC —
-        /// вместо поллинга CountAllNpcs() каждый кадр.
-        /// </summary>
+        /// <summary>Сигнализирует, что список NPC нужно пересобрать при следующем кадре.</summary>
         public void InvalidateNpcCache() => _npcCacheDirty = true;
 
-        /// <summary>
-        /// Главный метод отрисовки — вызывается в OnRenderedWorld каждый кадр.
-        /// </summary>
+        /// <summary>Главный метод отрисовки — вызывается в OnRenderedWorld каждый кадр.</summary>
         public void DrawPaths(SpriteBatch spriteBatch, Vector2 cameraOffset)
         {
             bool allLocations = _state.SwitchTargetLocations || _state.SwitchGlobalNpcPath;
 
             // Пересобираем кеш только при явном запросе или смене режима локаций.
-            // Инвалидация по событиям (варп, изменение состава) — через InvalidateNpcCache().
             if (_state.SwitchGetNpcPath || allLocations != _cachedAllLocations || _npcCacheDirty)
             {
                 _cachedAllLocations = allLocations;
@@ -73,11 +61,7 @@ namespace NpcTrackerMod.Tracking
             _state.SwitchGetNpcPath = false;
         }
 
-        /// <summary>
-        /// Пересобирает список NPC для отрисовки без LINQ-аллокаций.
-        /// В обычном режиме — только NPC текущей локации.
-        /// В режиме всех локаций / глобального маршрута — NPC из всех локаций.
-        /// </summary>
+        /// <summary>Пересобирает список NPC для отрисовки без LINQ-аллокаций. В обычном режиме — только NPC текущей локации.</summary>
         private void RebuildNpcCache(bool allLocations)
         {
             _cachedNpcs.Clear();

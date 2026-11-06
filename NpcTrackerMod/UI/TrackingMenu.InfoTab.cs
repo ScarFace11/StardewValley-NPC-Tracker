@@ -9,7 +9,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary> Вкладка «Инфо»: текущее состояние мира, статистика NPC, источники. </summary>
+    /// <summary>Вкладка «Инфо»: текущее состояние мира, статистика NPC, источники.</summary>
     public partial class TrackingMenu
     {
         private void DrawInfoTab(SpriteBatch b)
@@ -60,8 +60,7 @@ namespace NpcTrackerMod.UI
             // Источники NPC
             DrawSectionHeader(b, T("info.bySource"), x, y); y += 36;
 
-            // Пересчитываем группировку только при изменении состава источников,
-            // а не каждый кадр пока открыто меню.
+            // Пересчитываем группировку только при изменении состава источников, а не каждый кадр пока открыто меню.
             if (_sourceGroupCache == null || _sourceGroupCacheCount != _registry.NpcModSource.Count)
             {
                 _sourceGroupCache = BuildSourceGroups();
@@ -88,10 +87,7 @@ namespace NpcTrackerMod.UI
                 new Vector2(x, y), new Color(120, 110, 90));
         }
 
-        /// <summary>
-        /// Строит список пар (источник, количество NPC) для вкладки «Инфо».
-        /// Вызывается только при изменении NpcModSource, а не каждый кадр.
-        /// </summary>
+        /// <summary>Строит список пар (источник, количество NPC) для вкладки «Инфо». Вызывается только при изменении NpcModSource, а не каждый кадр.</summary>
         private List<(string Source, int Count)> BuildSourceGroups()
         {
             var dict = new Dictionary<string, int>();

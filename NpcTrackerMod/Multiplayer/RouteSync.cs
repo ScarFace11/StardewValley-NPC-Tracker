@@ -8,15 +8,10 @@ using StardewValley;
 
 namespace NpcTrackerMod.Multiplayer
 {
-    /// <summary>
-    /// Синхронизация маршрутов в мультиплеере.
-    /// Хост строит маршруты и рассылает фарм-хэндам полный снапшот дня;
-    /// фарм-хэнды применяют его вместо локального построения. Снапшот дня
-    /// кэшируется и переиспользуется для игроков, подключившихся посреди дня.
-    /// </summary>
+    /// <summary>Синхронизация маршрутов в мультиплеере. Хост строит маршруты и рассылает фарм-хэндам полный снапшот дня; фарм-хэнды применяют его вместо локального…</summary>
     public class RouteSync
     {
-        /// <summary> Идентификатор типа сообщения для SMAPI Multiplayer. </summary>
+        /// <summary>Идентификатор типа сообщения для SMAPI Multiplayer.</summary>
         public const string MessageType = "RouteSnapshot";
 
         // Сколько тиков ждать снапшот хоста, прежде чем строить маршруты локально (~5 сек).
@@ -40,9 +35,7 @@ namespace NpcTrackerMod.Multiplayer
         private int _fallbackTicksLeft;
         private Action _fallbackBuild;
 
-        // Собственный флаг дня: снапшот, пришедший до DayStarted (например, при
-        // подключении посреди дня), откладывается и применяется в DayStarted,
-        // чтобы ClearDay не стёр его данные.
+        // Собственный флаг дня: снапшот, пришедший до DayStarted (например, при подключении посреди дня), откладывается и применяется в DayStarted,
         private bool _dayActive;
 
         public RouteSync(
@@ -67,16 +60,10 @@ namespace NpcTrackerMod.Multiplayer
             _populateModSources = populateModSources;
         }
 
-        /// <summary>
-        /// Фарм-хэнд в мультиплеере не строит маршруты локально — ждёт снапшот хоста.
-        /// Это убирает двойную работу и «мигание» локально построенных маршрутов.
-        /// </summary>
+        /// <summary>Фарм-хэнд в мультиплеере не строит маршруты локально — ждёт снапшот хоста. Это убирает двойную работу и «мигание» локально построенных маршрутов.</summary>
         public bool ShouldSkipLocalBuild => Context.IsMultiplayer && !Context.IsMainPlayer;
 
-        /// <summary>
-        /// Вызывается в DayStarted на фарм-хэнде. Применяет снапшот, если он уже
-        /// пришёл; иначе начинает ожидание с фолбэком на локальное построение.
-        /// </summary>
+        /// <summary>Вызывается в DayStarted на фарм-хэнде. Применяет снапшот, если он уже пришёл; иначе начинает ожидание с фолбэком на локальное построение.</summary>
         public void WaitForHostRoutes(Action buildLocalRoutes)
         {
             _dayActive = true;
@@ -95,12 +82,7 @@ namespace NpcTrackerMod.Multiplayer
             _monitor.Log("Ожидание маршрутов от хоста...", LogLevel.Trace);
         }
 
-        /// <summary>
-        /// Хост: строит снапшот дня и рассылает всем фарм-хэндам.
-        /// Глобальные пути в ежедневную рассылку не включаются — они строятся
-        /// один раз за сессию, и фарм-хэнд сохраняет полученные ранее
-        /// (см. RouteSnapshot.ApplyTo). Это заметно уменьшает размер пакета.
-        /// </summary>
+        /// <summary>Хост: строит снапшот дня и рассылает всем фарм-хэндам.</summary>
         public void BroadcastDayRoutes()
         {
             if (!Context.IsMultiplayer) return;
@@ -108,7 +90,7 @@ namespace NpcTrackerMod.Multiplayer
             SendSnapshot(RouteSnapshot.Capture(_store, _registry, includeGlobalPaths: false), null);
         }
 
-        /// <summary> Вызывается при завершении дня: отменяет ожидание и фолбэк. </summary>
+        /// <summary>Вызывается при завершении дня: отменяет ожидание и фолбэк.</summary>
         public void OnDayEnding()
         {
             _dayActive = false;
@@ -116,11 +98,7 @@ namespace NpcTrackerMod.Multiplayer
             _fallbackBuild = null;
         }
 
-        /// <summary>
-        /// Хост: отправляет игроку, подключившемуся посреди дня, ПОЛНЫЙ снапшот
-        /// (с глобальными путями) — в ежедневной рассылке их нет, и у новичка
-        /// без полного снимка глобальный режим остался бы пустым.
-        /// </summary>
+        /// <summary>Хост: отправляет игроку, подключившемуся посреди дня, ПОЛНЫЙ снапшот (с глобальными путями) — в ежедневной рассылке их нет, и у новичка без полного…</summary>
         public void SendSnapshotToPeer(long playerId)
         {
             if (!Context.IsMultiplayer) return;
@@ -128,7 +106,7 @@ namespace NpcTrackerMod.Multiplayer
             SendSnapshot(RouteSnapshot.Capture(_store, _registry), new[] { playerId });
         }
 
-        /// <summary> Тикает каждый апдейт: запускает фолбэк, если снапшот так и не пришёл. </summary>
+        /// <summary>Тикает каждый апдейт: запускает фолбэк, если снапшот так и не пришёл.</summary>
         public void Tick()
         {
             if (!_awaitingSync) return;
@@ -137,10 +115,7 @@ namespace NpcTrackerMod.Multiplayer
                 TriggerFallback();
         }
 
-        /// <summary>
-        /// Обработчик ModMessageReceived. Принимает снапшоты только от хоста,
-        /// проверяет версию формата и либо применяет, либо откладывает до DayStarted.
-        /// </summary>
+        /// <summary>Обработчик ModMessageReceived. Принимает снапшоты только от хоста, проверяет версию формата и либо применяет, либо откладывает до DayStarted.</summary>
         public void HandleModMessageReceived(ModMessageReceivedEventArgs e)
         {
             if (e.Type != MessageType || e.FromModID != _modId)
@@ -173,9 +148,7 @@ namespace NpcTrackerMod.Multiplayer
                 return;
             }
 
-            // Сообщение может прийти до готовности мира, до DayStarted (например,
-            // при подключении посреди дня — иначе ClearDay сотрёт его данные)
-            // или до инициализации рендереров. В этих случаях — откладываем.
+            // Сообщение может прийти до готовности мира, до DayStarted (например, при подключении посреди дня — иначе ClearDay сотрёт его данные)
             if (!Context.IsWorldReady || !_dayActive || _tracker == null)
             {
                 _pendingSnapshot = snapshot;
@@ -206,7 +179,6 @@ namespace NpcTrackerMod.Multiplayer
             catch (Exception ex)
             {
                 // Например, превышение лимита размера пакета на очень больших модпаках.
-                // Фарм-хэнд в этом случае перейдёт на локальное построение по таймауту.
                 _monitor.Log($"Не удалось отправить снапшот маршрутов: {ex.Message}", LogLevel.Error);
             }
         }

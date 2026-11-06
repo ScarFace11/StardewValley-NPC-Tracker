@@ -10,11 +10,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.Rendering
 {
-    /// <summary>
-    /// Отрисовывает тултип при наведении курсора на тайл маршрута.
-    /// Выделен из ModEntry в соответствии с принципом единственной ответственности:
-    /// вся логика визуализации тултипа сосредоточена здесь, а не в точке входа мода.
-    /// </summary>
+    /// <summary>Отрисовывает тултип при наведении курсора на тайл маршрута.</summary>
     public class TooltipRenderer
     {
         private readonly TileRenderer       _tiles;
@@ -40,11 +36,7 @@ namespace NpcTrackerMod.Rendering
             _monitor  = monitor  ?? throw new ArgumentNullException(nameof(monitor));
         }
 
-        /// <summary>
-        /// Рисует тултип при наведении курсора на тайл маршрута.
-        /// Вызывается каждый кадр из OnRenderedWorld.
-        /// Ничего не рисует, если курсор не над тайлом маршрута.
-        /// </summary>
+        /// <summary>Рисует тултип при наведении курсора на тайл маршрута. Вызывается каждый кадр из OnRenderedWorld. Ничего не рисует, если курсор не над тайлом маршрута.</summary>
         public void Draw(SpriteBatch batch)
         {
             int tx = (int)((Game1.viewport.X + Game1.getMouseX()) / Game1.tileSize);
@@ -76,11 +68,7 @@ namespace NpcTrackerMod.Rendering
             IClickableMenu.drawHoverText(batch, _sb.ToString(), Game1.smallFont);
         }
 
-        /// <summary>
-        /// Возвращает локализованную строку «→ Saloon в 12:00» — следующая запись
-        /// расписания NPC после текущего игрового времени.
-        /// Null, если данных нет или день уже закончился.
-        /// </summary>
+        /// <summary>Возвращает локализованную строку «→ Saloon в 12:00» — следующая запись расписания NPC после текущего игрового времени.</summary>
         private string GetNextScheduleLabel(string npcName)
         {
             try

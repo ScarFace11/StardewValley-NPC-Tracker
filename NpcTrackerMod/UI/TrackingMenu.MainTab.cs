@@ -7,7 +7,7 @@ using StardewValley;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary> Вкладка «Главное»: переключатели режимов, навигатор шагов и выбор варианта расписания. </summary>
+    /// <summary>Вкладка «Главное»: переключатели режимов, навигатор шагов и выбор варианта расписания.</summary>
     public partial class TrackingMenu
     {
         // ── Позиции навигатора шагов ──────────────────────────────────────────────────
@@ -19,7 +19,6 @@ namespace NpcTrackerMod.UI
             new Rectangle(BX + PAD + 6, navY + 56, BOX_W - PAD * 2 - 12, 16);
 
         // Высота навигатора шагов: подпись (30) + ключ расписания (22) + таймлайн (20).
-        // Константа позволяет точно знать, где начинается блок вариантов.
         private const int STEP_NAV_H = 88;
 
         // Ключи тултипов для чекбоксов (порядок совпадает с _mainChecks).
@@ -161,8 +160,7 @@ namespace NpcTrackerMod.UI
                 }
             }
 
-            // Селектор вариантов — когда пошаговый режим включён,
-            // выбран NPC и у него есть несколько вариантов расписания.
+            // Селектор вариантов — когда пошаговый режим включён, выбран NPC и у него есть несколько вариантов расписания.
             if (!VariantsVisible()) return;
 
             int variantBlockY = VariantsBlockY();
@@ -178,7 +176,7 @@ namespace NpcTrackerMod.UI
             DrawVariantChips(b, chips);
         }
 
-        /// <summary> Таймлайн пошагового режима: трек, отметки шагов, бегунок. </summary>
+        /// <summary>Таймлайн пошагового режима: трек, отметки шагов, бегунок.</summary>
         private void DrawTimeline(SpriteBatch b, int navY)
         {
             var track = TimelineRect(navY);
@@ -268,21 +266,21 @@ namespace NpcTrackerMod.UI
 
         // ── Утилиты ───────────────────────────────────────────────────────────────────
 
-        /// <summary> Видимость навигатора шагов: режим включён, NPC выбран, есть шаги. </summary>
+        /// <summary>Видимость навигатора шагов: режим включён, NPC выбран, есть шаги.</summary>
         private bool StepNavVisible() =>
             _state.RouteStepMode
             && _state.SwitchTargetNPC
             && !_state.SwitchGlobalNpcPath
             && _state.RouteStepTotal > 0;
 
-        /// <summary> Видимость блока вариантов расписания. </summary>
+        /// <summary>Видимость блока вариантов расписания.</summary>
         private bool VariantsVisible() =>
             _state.RouteStepMode
             && _state.SwitchTargetNPC
             && !_state.SwitchGlobalNpcPath
             && HasVariantKeys();
 
-        /// <summary> Y верхней границы блока вариантов (зависит от видимости навигатора). </summary>
+        /// <summary>Y верхней границы блока вариантов (зависит от видимости навигатора).</summary>
         private int VariantsBlockY()
         {
             if (_mainChecks.Count < 5) return 0;
@@ -290,7 +288,7 @@ namespace NpcTrackerMod.UI
             return StepNavVisible() ? navY + STEP_NAV_H + 8 : navY + 8;
         }
 
-        /// <summary> X бегунка таймлайна для шага <paramref name="stepIndex"/>. </summary>
+        /// <summary>X бегунка таймлайна для шага .</summary>
         private int TimelineStepX(int stepIndex, Rectangle track)
         {
             if (_state.RouteStepTotal <= 1) return track.X + track.Width / 2;
@@ -298,14 +296,14 @@ namespace NpcTrackerMod.UI
             return track.X + (int)(t * track.Width);
         }
 
-        /// <summary> Переключает чекбокс по индексу (общий путь для мыши и геймпада). </summary>
+        /// <summary>Переключает чекбокс по индексу (общий путь для мыши и геймпада).</summary>
         private void ToggleMainCheck(int index)
         {
             if (index < 0 || index >= _mainChecks.Count) return;
             _mainChecks[index].Toggle();
         }
 
-        /// <summary> Переключает шаг маршрута и инициирует перерисовку тайлов. </summary>
+        /// <summary>Переключает шаг маршрута и инициирует перерисовку тайлов.</summary>
         private void ChangeStep(int delta)
         {
             if (_state.RouteStepTotal <= 0) return;
@@ -315,7 +313,7 @@ namespace NpcTrackerMod.UI
             _state.SwitchGetNpcPath = true;
         }
 
-        /// <summary> Переход к конкретному шагу (клик по таймлайну, геймпад). </summary>
+        /// <summary>Переход к конкретному шагу (клик по таймлайну, геймпад).</summary>
         private void ChangeStepTo(int index)
         {
             if (_state.RouteStepTotal <= 0) return;
@@ -325,10 +323,10 @@ namespace NpcTrackerMod.UI
             _state.SwitchGetNpcPath = true;
         }
 
-        /// <summary> Геймпад на таймлайне: следующий шаг. </summary>
+        /// <summary>Геймпад на таймлайне: следующий шаг.</summary>
         private void ChangeStepToNext() => ChangeStep(+1);
 
-        /// <summary> Переход к шагу по позиции мыши на таймлайне. </summary>
+        /// <summary>Переход к шагу по позиции мыши на таймлайне.</summary>
         private void ChangeStepFromX(int mouseX, int navY)
         {
             if (_state.RouteStepTotal <= 0) return;
@@ -341,11 +339,7 @@ namespace NpcTrackerMod.UI
             ChangeStepTo(idx);
         }
 
-        /// <summary>
-        /// Применяет выбор варианта расписания.
-        /// null = вернуться к активному дневному расписанию.
-        /// Непустой ключ = запросить построение варианта через SwitchBuildVariant.
-        /// </summary>
+        /// <summary>Применяет выбор варианта расписания. null = вернуться к активному дневному расписанию.</summary>
         private void SelectVariant(string key)
         {
             _state.SelectedVariantKey = key;
@@ -366,9 +360,7 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        /// <summary>
-        /// Возвращает true, если у текущего NPC есть хотя бы один ключ варианта расписания.
-        /// </summary>
+        /// <summary>Возвращает true, если у текущего NPC есть хотя бы один ключ варианта расписания.</summary>
         private bool HasVariantKeys()
         {
             string npcName = _registry.CurrentNpcName;
@@ -377,13 +369,7 @@ namespace NpcTrackerMod.UI
                    && keys != null && keys.Count > 0;
         }
 
-        /// <summary>
-        /// Вычисляет прямоугольники для чипов вариантов расписания.
-        /// Первый элемент всегда «Сегодня» (null-ключ = активное расписание),
-        /// затем все известные ключи по порядку.
-        /// Чипы располагаются слева направо с переносом на следующую строку;
-        /// ширина одного чипа ограничена шириной окна.
-        /// </summary>
+        /// <summary>Вычисляет прямоугольники для чипов вариантов расписания.</summary>
         private List<(string key, Rectangle rect)> ComputeVariantChipRects(
             int startX, int startY, int maxWidth)
         {
@@ -421,10 +407,7 @@ namespace NpcTrackerMod.UI
             return result;
         }
 
-        /// <summary>
-        /// Рисует чипы вариантов расписания. Выбранный чип подсвечивается жёлтым.
-        /// За пределами нижней границы окна чипы не рисуются.
-        /// </summary>
+        /// <summary>Рисует чипы вариантов расписания. Выбранный чип подсвечивается жёлтым. За пределами нижней границы окна чипы не рисуются.</summary>
         private void DrawVariantChips(SpriteBatch b, List<(string key, Rectangle rect)> chips)
         {
             foreach (var (key, rect) in chips)
