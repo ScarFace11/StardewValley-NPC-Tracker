@@ -26,6 +26,8 @@ All notable changes to this mod are documented in this file.
 - Comment cleanup across the mod: multi-line XML summaries collapsed to one line, `<param>`/`<returns>`/`<remarks>` blocks and long inline explanations removed. Comment lines went from 1119 to 553; behaviour is unchanged.
 
 ### Fixed
+- Menu geometry clamps the panel and the side tab strip to the viewport, so tabs and the right-hand location column can no longer be cut off on a narrow window; the location column also reserves room for the scrollbar.
+- Tile inspector cards are taller and keep a wider gap before the action buttons, so schedule rows stay inside the card and never run under "Menu"/"Select".
 - NPC portraits from mods that store several frames in one texture are drawn as the single first frame instead of squeezing the whole sheet into the avatar square.
 - Modded schedule detection: a file may now describe several NPCs (each patch's `Target` picks the NPC), only `EditData`/`Load` patches are used, and a conditional `When` patch no longer overwrites an unconditional one for the same key.
 - Custom mod schedules are no longer registered twice when `TransferToProcessor` runs again after loading a save.

@@ -23,7 +23,7 @@ namespace NpcTrackerMod.UI
         private int BoxW => width;
         private const int PAD          = 20;
         private const int HEADER_H     = 72;
-        private const int CARD_H       = 172;
+        private const int CARD_H       = 188;
         private const int VISIBLE_CARDS = 3;
         private const int BTN_W        = 130;
         private const int MENU_BTN_W   = 86;
@@ -425,7 +425,7 @@ namespace NpcTrackerMod.UI
             // Кнопки — справа, по вертикальному центру карточки.
             var menuBtn = MenuBtnRect(cardTop);
             var selBtn  = SelectBtnRect(cardTop);
-            int contentRight = menuBtn.X - 12;
+            int contentRight = menuBtn.X - 18;
 
             int px = panel.X + 14;
             int py = panel.Y + 12;
@@ -488,7 +488,7 @@ namespace NpcTrackerMod.UI
             }
 
             // ── Разделитель и расписание в 2 колонки (с затемнением по фильтру времени) ──
-            int dividerY = py + 88;
+            int dividerY = py + 92;
             b.Draw(Game1.staminaRect,
                 new Rectangle(px, dividerY, panel.Right - 14 - px, 2),
                 new Color(180, 155, 110, 150));
@@ -507,7 +507,7 @@ namespace NpcTrackerMod.UI
                 int col   = 0;
                 int shown = 0;
                 int sx    = px;
-                int sy    = py + 96;
+                int sy    = py + 100;
                 bool anyTruncated = false;
 
                 foreach (var s in data.Schedule)
@@ -535,7 +535,8 @@ namespace NpcTrackerMod.UI
 
                 if (data.Schedule.Count > maxShow)
                     Utility.drawTextWithShadow(b, $"+{data.Schedule.Count - maxShow}",
-                        Game1.smallFont, new Vector2(sx, sy), Color.Gray);
+                        Game1.smallFont,
+                        new Vector2(panel.Right - 14 - 24, py + 100 + 20), Color.Gray);
 
                 // Hover с полным расписанием — когда есть скрытые записи или обрезанные строки.
                 bool overflow = data.Schedule.Count > maxShow;
@@ -606,7 +607,7 @@ namespace NpcTrackerMod.UI
                 if (tw > maxW) maxW = tw;
             }
 
-            int w = (int)maxW + pad * 2 + 12;
+            int w = Math.Min((int)maxW + pad * 2 + 12, Math.Max(160, Game1.viewport.Width - 16));
             int h = (_hoverEntries.Count + (_hoverTitle != null ? 1 : 0)) * lineH + pad * 2 + 8;
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
@@ -635,7 +636,9 @@ namespace NpcTrackerMod.UI
                 Utility.drawTextWithShadow(b, time, Game1.smallFont,
                     new Vector2(x + pad, ty), timeColor);
                 float tw = Game1.smallFont.MeasureString(time).X;
-                Utility.drawTextWithShadow(b, e.Location, Game1.smallFont,
+                string hoverLoc = TruncateToWidth(
+                    Game1.smallFont, e.Location, w - pad * 2 - tw - 8);
+                Utility.drawTextWithShadow(b, hoverLoc, Game1.smallFont,
                     new Vector2(x + pad + tw + 8, ty), locColor);
 
                 ty += lineH;

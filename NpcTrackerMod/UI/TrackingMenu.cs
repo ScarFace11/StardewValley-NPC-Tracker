@@ -177,13 +177,16 @@ namespace NpcTrackerMod.UI
 
         private void InitPosition()
         {
-            // Ширина подстраивается под экран: иначе на узком окне вкладки уезжают за левый край.
-            int left  = TAB_W + 8;
-            int right = Math.Max(left + BOX_W_MIN, Game1.viewport.Width - 8);
-            width  = Math.Min(BOX_W_MAX, right - left);
+            // Панель и полоса вкладок должны помещаться целиком даже в узком окне.
+            int available = Math.Max(260, Game1.viewport.Width - TAB_W - 16);
+            width  = Math.Min(BOX_W_MAX, available);
             height = BOX_H_MAX;
 
-            xPositionOnScreen = left + Math.Max(0, (right - left - width) / 2);
+            // Вкладки живут слева от панели: leftX — минимальный отступ для них.
+            int leftX   = TAB_W + 8;
+            int maxX    = Math.Max(8, Game1.viewport.Width - width - 8);
+            int centered = leftX + Math.Max(0, (Game1.viewport.Width - TAB_W - 16 - width) / 2);
+            xPositionOnScreen = MathHelper.Clamp(centered, Math.Min(leftX, maxX), Math.Max(leftX, maxX));
 
             // По вертикали: если окно помещается целиком — центрируем;
             int visibleH = Game1.viewport.Height - 16;
@@ -427,7 +430,10 @@ namespace NpcTrackerMod.UI
         private Rectangle TabRect(int i)
         {
             int startY = BY + (BoxH - (_tabLabels.Length * TAB_H + (_tabLabels.Length - 1) * TAB_GAP)) / 2;
-            return new Rectangle(BX - TAB_W, startY + i * (TAB_H + TAB_GAP), TAB_W, TAB_H);
+
+            // Вкладки никогда не уходят за левый край, даже если окно уже панели с вкладками.
+            int tabX = Math.Max(6, BX - TAB_W);
+            return new Rectangle(tabX, startY + i * (TAB_H + TAB_GAP), TAB_W, TAB_H);
         }
 
         // ── Отрисовка ─────────────────────────────────────────────────────────────────

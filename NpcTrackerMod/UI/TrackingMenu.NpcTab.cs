@@ -16,6 +16,9 @@ namespace NpcTrackerMod.UI
         private const int CHIP_GAP = 6;
         private const int INDICATOR_SIZE = 12;
 
+        // Место справа под полоску прокрутки: иначе длинная локация рисуется под ней.
+        private const int SCROLLBAR_RESERVE = 16;
+
         // ── Element positions ─────────────────────────────────────────────────────────
         // Кнопка сброса меряется по тексту: фиксированная ширина обрезала подпись.
         private int ResetBtnW => Math.Min(160,
@@ -261,15 +264,21 @@ namespace NpcTrackerMod.UI
 
                 bool hasInfo = _npcInfoCache.TryGetValue(npc, out var info);
 
+                int rightReserve = _filteredNpcs.Count > NpcVisibleRows
+                    ? SCROLLBAR_RESERVE
+                    : 6;
+
                 // Правую колонку меряем первой: имя не должно на неё заезжать.
                 string locTime = hasInfo ? DisplayLocationName(info.Location) : string.Empty;
                 if (!string.IsNullOrEmpty(locTime) && info.Time >= 0)
                     locTime += "  " + FormatGameTime(info.Time);
-                locTime = TruncateToWidth(Game1.smallFont, locTime, (int)(listW * 0.42f));
+
+                int locMaxW = Math.Max(48, Math.Min((int)(listW * 0.42f), listW - 140));
+                locTime = TruncateToWidth(Game1.smallFont, locTime, locMaxW);
 
                 int locW = string.IsNullOrEmpty(locTime)
                     ? 0
-                    : (int)Game1.smallFont.MeasureString(locTime).X + 14;
+                    : (int)Game1.smallFont.MeasureString(locTime).X + 10 + rightReserve;
 
                 int contentX = row.X + 8;
                 float textY = row.Y + (row.Height - Game1.dialogueFont.MeasureString("A").Y) / 2f;
@@ -314,7 +323,7 @@ namespace NpcTrackerMod.UI
                 {
                     var locSz = Game1.smallFont.MeasureString(locTime);
                     Utility.drawTextWithShadow(b, locTime, Game1.smallFont,
-                        new Vector2(row.Right - locSz.X - 10,
+                        new Vector2(row.Right - locSz.X - 10 - rightReserve,
                                     row.Y + (row.Height - locSz.Y) / 2f),
                         new Color(140, 128, 110));
                 }
