@@ -125,9 +125,10 @@ namespace NpcTrackerMod.UI
             _filteredNpcs = SortNpcs(all).ToList();
             _npcScrollOffset = Math.Max(0,
                 Math.Min(_npcScrollOffset, Math.Max(0, _filteredNpcs.Count - NpcVisibleRows)));
-            _npcKeyboardIndex = _filteredNpcs.Count == 0
+            // Подсветка клавиатуры не включается сама: рамка появляется после первой стрелки.
+            _npcKeyboardIndex = _filteredNpcs.Count == 0 || _npcKeyboardIndex < 0
                 ? -1
-                : Math.Min(_npcKeyboardIndex < 0 ? 0 : _npcKeyboardIndex, _filteredNpcs.Count - 1);
+                : Math.Min(_npcKeyboardIndex, _filteredNpcs.Count - 1);
 
             _modChips = ComputeModChipRects();
             _portraitCache = BuildPortraitCache();
