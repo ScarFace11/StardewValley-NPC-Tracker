@@ -34,6 +34,10 @@ namespace NpcTrackerMod.Rendering
         // Кеш строки локализации — не нужно обращаться к i18n каждый кадр на каждого NPC.
         private string _hereNowLabel;
 
+        // Кеш подписи «до времени»: одна и та же строка повторяется для всех NPC с тем же слотом.
+        private int    _cachedUpToTime = int.MinValue;
+        private string _cachedUpToLabel;
+
         public RouteRenderer(
             IMonitor monitor,
             ModState state,
@@ -134,7 +138,13 @@ namespace NpcTrackerMod.Rendering
                         lastTime = kvp.Key;
                     }
                     if (_timedPathBuffer.Count == 0) return;
-                    timeLabel = T("route.upTo", new { time = FormatTime(lastTime) });
+
+                    if (lastTime != _cachedUpToTime)
+                    {
+                        _cachedUpToTime  = lastTime;
+                        _cachedUpToLabel = T("route.upTo", new { time = FormatTime(lastTime) });
+                    }
+                    timeLabel = _cachedUpToLabel;
                     pathData = _timedPathBuffer;
                 }
                 else

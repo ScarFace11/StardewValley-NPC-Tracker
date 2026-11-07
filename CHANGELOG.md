@@ -33,6 +33,7 @@ All notable changes to this mod are documented in this file.
 - Schedule key selection moved out of `ScheduleVariantResolver` into the pure `ScheduleVariantSelector`, so priorities and fallbacks are covered by unit tests instead of only manual play-testing.
 - Grid overlay now draws one line per tile row and column instead of four sprite draws per tile — about 20x fewer draw calls for a full-screen grid at 1080p.
 - Comment cleanup across the mod: multi-line XML summaries collapsed to one line, `<param>`/`<returns>`/`<remarks>` blocks and long inline explanations removed. Comment lines went from 1119 to 553; behaviour is unchanged.
+- Per-frame work in the menu and the overlay was cut without changing what is drawn: text widths are cached instead of re-measured every frame, the sort label, mod filter label and the NPC row's location/time label are built only when their inputs change, text truncation uses a binary search over prefix lengths instead of trying every length, and the tile loop only probes the NPC-position map for tiles that can actually be overridden.
 
 ### Added
 - NPC tab sorting: by name, available first, location or source; search now also matches the source mod and the current location, with a clear button.

@@ -93,8 +93,10 @@ namespace NpcTrackerMod.Rendering
                 if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
 
                 var pos = new Vector2(tx * TileSize, ty * TileSize) - cameraOffset;
-                var color = NpcPositionColors.TryGetValue(kvp.Key, out var tmp)
-                    ? tmp
+                // Позицию NPC перекрывает только тайл приоритета 1: для маршрута поиск не нужен.
+                var color = kvp.Value.Priority == 1
+                            && NpcPositionColors.TryGetValue(kvp.Key, out var positionColor)
+                    ? positionColor
                     : kvp.Value.Current;
                 DrawFilledTile(batch, pos, color);
             }

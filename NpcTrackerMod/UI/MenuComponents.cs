@@ -80,13 +80,57 @@ namespace NpcTrackerMod.UI
             if (string.IsNullOrEmpty(text) || maxWidth <= 0) return text;
             if (font.MeasureString(text).X <= maxWidth) return text;
 
-            for (int len = text.Length - 1; len > 1; len--)
+            // Ширина монотонна по длине префикса, поэтому хватает log2(len) замеров вместо перебора.
+            int lo   = 1;
+            int hi   = text.Length - 1;
+            int best = 0;
+
+            while (lo <= hi)
             {
-                string candidate = text.Substring(0, len).TrimEnd() + "…";
+                int mid = (lo + hi) / 2;
+                string candidate = text.Substring(0, mid).TrimEnd() + "…";
+
                 if (font.MeasureString(candidate).X <= maxWidth)
-                    return candidate;
+                {
+                    best = mid;
+                    lo   = mid + 1;
+                }
+                else
+                {
+                    hi = mid - 1;
+                }
             }
-            return "…";
+
+            return best > 1 ? text.Substring(0, best).TrimEnd() + "…" : "…";
+        }
+    }
+
+    /// <summary>Кеш ширин текста: MeasureString дорогой, а подписи повторяются каждый кадр.</summary>
+    internal static class UiMeasure
+    {
+        private static readonly Dictionary<string, float> Cache
+            = new Dictionary<string, float>(StringComparer.Ordinal);
+
+        private static SpriteFont _cachedFont;
+
+        /// <summary>Ширина строки в пикселях; повторные запросы берутся из кеша.</summary>
+        public static float Width(SpriteFont font, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return 0f;
+            if (!ReferenceEquals(font, _cachedFont))
+            {
+                Cache.Clear();
+                _cachedFont = font;
+            }
+
+            if (Cache.TryGetValue(text, out float width)) return width;
+
+            // Кеш не должен расти бесконечно при наборе поиска.
+            if (Cache.Count > 512) Cache.Clear();
+
+            width = font.MeasureString(text).X;
+            Cache[text] = width;
+            return width;
         }
     }
 

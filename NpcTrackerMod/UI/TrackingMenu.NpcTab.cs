@@ -27,7 +27,7 @@ namespace NpcTrackerMod.UI
 
         // ── Element positions ─────────────────────────────────────────────────────────
         private static float MeasureSmall(string text) =>
-            Game1.smallFont.MeasureString(text ?? string.Empty).X;
+            UiMeasure.Width(Game1.smallFont, text);
 
         private int ResetBtnW => MathHelper.Clamp(
             (int)MeasureSmall(T("npc.reset")) + 26,
@@ -60,8 +60,25 @@ namespace NpcTrackerMod.UI
         private int AvailableBtnW => MathHelper.Clamp(
             (int)MeasureSmall(T("npc.filter.available")) + 54, 110, BoxW - PAD * 2);
 
-        private string ModFilterLabel =>
-            T("npc.filter.mods", new { name = _npcModFilter ?? T("npc.filter.allMods") });
+        private string _modLabelCache;
+        private string _modLabelName;
+        private bool   _modLabelCached;
+
+        /// <summary>Подпись фильтра по моду тоже не пересобирается каждый кадр.</summary>
+        private string ModFilterLabel
+        {
+            get
+            {
+                if (_modLabelCached && _modLabelName == _npcModFilter)
+                    return _modLabelCache;
+
+                _modLabelCached = true;
+                _modLabelName   = _npcModFilter;
+                _modLabelCache  = T("npc.filter.mods",
+                    new { name = _npcModFilter ?? T("npc.filter.allMods") });
+                return _modLabelCache;
+            }
+        }
 
         private int ModBtnW => MathHelper.Clamp(
             (int)MeasureSmall(ModFilterLabel) + 46, 150,
@@ -118,11 +135,25 @@ namespace NpcTrackerMod.UI
             "npc.sort.name", "npc.sort.available", "npc.sort.location"
         };
 
-        private string NpcSortLabel =>
-            T("npc.sort.prefix", new { mode = T(NpcSortKeys[_npcSortMode]) });
+        private string _sortLabelCache;
+        private int    _sortLabelMode = -1;
+
+        /// <summary>Подпись сортировки собирается один раз на режим, а не каждый кадр.</summary>
+        private string NpcSortLabel
+        {
+            get
+            {
+                if (_sortLabelMode == _npcSortMode && _sortLabelCache != null)
+                    return _sortLabelCache;
+
+                _sortLabelMode  = _npcSortMode;
+                _sortLabelCache = T("npc.sort.prefix", new { mode = T(NpcSortKeys[_npcSortMode]) });
+                return _sortLabelCache;
+            }
+        }
 
         private int NpcSortBtnW =>
-            Math.Min((int)(Game1.dialogueFont.MeasureString(NpcSortLabel).X * 0.75f) + 34,
+            Math.Min((int)(UiMeasure.Width(Game1.dialogueFont, NpcSortLabel) * 0.75f) + 34,
                 BoxW - PAD * 2);
 
         private Rectangle NpcSortBtnRect()
@@ -137,8 +168,9 @@ namespace NpcTrackerMod.UI
         private Dictionary<string, Texture2D> _portraitCache
             = new Dictionary<string, Texture2D>();
 
-        private Dictionary<string, (string Location, int Time, NpcStatus Status)> _npcInfoCache
-            = new Dictionary<string, (string, int, NpcStatus)>();
+        // Label — готовая подпись правой колонки, чтобы не форматировать её каждый кадр.
+        private Dictionary<string, (string Location, int Time, NpcStatus Status, string Label)> _npcInfoCache
+            = new Dictionary<string, (string, int, NpcStatus, string)>();
 
         // Индекс по имени: поиск статуса больше не перебирает GameNpcs для каждого NPC.
         private readonly Dictionary<string, NPC> _npcByName =
@@ -301,15 +333,24 @@ namespace NpcTrackerMod.UI
             return cache;
         }
 
-        private Dictionary<string, (string Location, int Time, NpcStatus Status)> BuildNpcInfoCache()
+        private Dictionary<string, (string Location, int Time, NpcStatus Status, string Label)> BuildNpcInfoCache()
         {
-            var cache = new Dictionary<string, (string, int, NpcStatus)>();
+            var cache = new Dictionary<string, (string, int, NpcStatus, string)>();
             int time = _state.TimeFilter;
 
             foreach (string name in _registry.TotalNpcList)
             {
                 string loc = FindNpc(name)?.currentLocation?.Name ?? string.Empty;
-                cache[name] = (loc, time, GetNpcStatus(name, time));
+
+                // Подпись правой колонки собирается здесь раз на смену дня/времени/фильтра.
+                string label = string.Empty;
+                if (!string.IsNullOrEmpty(loc))
+                {
+                    label = DisplayLocationName(loc);
+                    if (time >= 0) label += "  " + FormatGameTime(time);
+                }
+
+                cache[name] = (loc, time, GetNpcStatus(name, time), label);
             }
             return cache;
         }
@@ -586,9 +627,7 @@ namespace NpcTrackerMod.UI
                 int rightReserve = NpcListScrollable ? SCROLLBAR_RESERVE : 4;
 
                 // Правую колонку меряем первой: имя не должно на неё заезжать.
-                string locFull = hasInfo ? DisplayLocationName(info.Location) : string.Empty;
-                if (!string.IsNullOrEmpty(locFull) && info.Time >= 0)
-                    locFull += "  " + FormatGameTime(info.Time);
+                string locFull = hasInfo ? info.Label : string.Empty;
 
                 float locMaxW = MathHelper.Clamp(listW * 0.42f, 70, Math.Max(70, listW - 200));
                 string locShown = string.IsNullOrEmpty(locFull)
