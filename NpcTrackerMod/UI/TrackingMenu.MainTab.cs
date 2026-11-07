@@ -358,7 +358,7 @@ namespace NpcTrackerMod.UI
         // ── Фильтр времени ────────────────────────────────────────────────────────────
 
         private Rectangle TimeSliderTrackRect() =>
-            new Rectangle(MainLeft, _mainGrid.Bounds.Bottom + 38, MainRight - MainLeft, 14);
+            new Rectangle(MainLeft, _mainGrid.Bounds.Bottom + 38, MainRight - MainLeft, 24);
 
         private Rectangle TimeSliderHitRect()
         {
@@ -395,7 +395,7 @@ namespace NpcTrackerMod.UI
 
             UiTheme.DrawSlider(b, track, TimeSliderThumbX(), hover);
 
-            float labelY = track.Bottom + 9;
+            float labelY = track.Bottom + 6;
             Utility.drawTextWithShadow(b, "00:00", Game1.smallFont,
                 new Vector2(track.X, labelY), new Color(126, 108, 86));
             var endSz = Game1.smallFont.MeasureString("02:00");
@@ -586,11 +586,10 @@ namespace NpcTrackerMod.UI
                 string label = key ?? T("main.variant.active");
 
                 var bgColor = isSelected
-                    ? new Color(226, 192, 140)
-                    : new Color(230, 216, 192);
+                    ? new Color(255, 214, 150)
+                    : new Color(255, 246, 230);
 
-                drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                    rect.X, rect.Y, rect.Width, rect.Height, bgColor, 0.85f, false);
+                UiTheme.DrawInkBox(b, rect, bgColor);
 
                 // Обрезаем текст по ширине чипа, чтобы не выходил за рамки.
                 string shown = TruncateToWidth(

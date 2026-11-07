@@ -138,34 +138,27 @@ namespace NpcTrackerMod.UI
                 textColor ?? Game1.textColor);
         }
 
-        /// <summary>Слайдер как в настройках игры: тёмная рамка, светлый трек и оранжевый ползунок.</summary>
+        /// <summary>Слайдер на настоящих спрайтах настроек игры: трек и ползунок из Cursors.</summary>
         public static void DrawSlider(SpriteBatch b, Rectangle track, int knobX, bool hover)
         {
-            var outer = new Rectangle(track.X - 2, track.Y - 6, track.Width + 4, track.Height + 12);
+            Color tint = hover ? new Color(255, 248, 232) : Color.White;
 
-            b.Draw(Game1.staminaRect, outer, new Color(70, 40, 18));
-            b.Draw(Game1.staminaRect,
-                new Rectangle(outer.X + 3, outer.Y + 3, outer.Width - 6, outer.Height - 6),
-                new Color(206, 196, 176));
-            b.Draw(Game1.staminaRect,
-                new Rectangle(outer.X + 3, outer.Y + 3, outer.Width - 6, 2),
-                new Color(236, 228, 212));
+            IClickableMenu.drawTextureBox(b, Game1.mouseCursors,
+                new Rectangle(403, 383, 6, 6),
+                track.X, track.Y, track.Width, track.Height, tint, 4f, false);
 
-            // Тёмный ограничитель у правого конца шкалы.
-            b.Draw(Game1.staminaRect,
-                new Rectangle(outer.Right - 15, outer.Y + outer.Height / 2 - 5, 9, 10),
-                new Color(70, 40, 18));
+            const int knobW = 40;
+            int kx = MathHelper.Clamp(knobX - knobW / 2, track.X - 10, track.Right - knobW + 10);
 
-            const int knobW = 22;
-            int knobH = outer.Height + 4;
-            int kx    = MathHelper.Clamp(knobX - knobW / 2, outer.X - 2, outer.Right - knobW - 16);
-            var knob  = new Rectangle(kx, outer.Y - 2, knobW, knobH);
-
-            b.Draw(Game1.staminaRect, knob, new Color(70, 40, 18));
-            b.Draw(Game1.staminaRect,
-                new Rectangle(knob.X + 3, knob.Y + 3, knob.Width - 6, knob.Height - 6),
-                hover ? new Color(232, 165, 60) : new Color(214, 143, 43));
+            b.Draw(Game1.mouseCursors, new Vector2(kx, track.Y),
+                new Rectangle(420, 441, 10, 6), Color.White, 0f, Vector2.Zero, 4f,
+                SpriteEffects.None, 0.9f);
         }
+
+        /// <summary>Плоская рамка из Cursors: тонкая обводка без деревянного узора, как у строк настроек.</summary>
+        public static void DrawInkBox(SpriteBatch b, Rectangle r, Color tint, bool shadow = false) =>
+            IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(403, 383, 6, 6),
+                r.X, r.Y, r.Width, r.Height, tint, 4f, shadow);
 
         /// <summary>Вкладка с вертикальной подписью на текстуре меню.</summary>
         public static void DrawTab(SpriteBatch b, Rectangle r, string label, SpriteFont font, bool active)
