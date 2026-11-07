@@ -316,6 +316,36 @@ namespace NpcTrackerMod.UI
                 new Rectangle(track.X, thumbY, track.Width, thumbH),
                 new Color(130, 100, 60, 200));
         }
+
+        /// <summary>Ванильная полоса прокрутки: стрелки сверху и снизу, деревянный трек и оранжевый бегунок.</summary>
+        public static void DrawVanillaScrollbar(SpriteBatch b, Rectangle up, Rectangle down,
+            Rectangle track, int thumbY, int thumbH, bool hoverUp, bool hoverDown)
+        {
+            if (hoverUp)
+                IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
+                    up.X, up.Y, up.Width, up.Height, new Color(255, 240, 200), 0.6f, false);
+            if (hoverDown)
+                IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
+                    down.X, down.Y, down.Width, down.Height, new Color(255, 240, 200), 0.6f, false);
+
+            b.Draw(Game1.mouseCursors,
+                new Rectangle(up.X + 1, up.Y + 4, 20, 16),
+                new Rectangle(421, 459, 11, 12), Color.White);
+            b.Draw(Game1.mouseCursors,
+                new Rectangle(down.X + 1, down.Y + 4, 20, 16),
+                new Rectangle(421, 472, 11, 12), Color.White);
+
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
+                track.X - 2, track.Y, track.Width + 4, track.Height,
+                new Color(238, 228, 208), 0.5f, false);
+
+            b.Draw(Game1.staminaRect,
+                new Rectangle(track.X, thumbY, track.Width, thumbH),
+                new Color(214, 143, 43));
+            b.Draw(Game1.staminaRect,
+                new Rectangle(track.X + 2, thumbY + 2, track.Width - 4, 2),
+                new Color(245, 190, 100));
+        }
     }
 
     /// <summary>Цвета текста на светлых карточках инспектора.</summary>

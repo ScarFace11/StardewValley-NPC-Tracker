@@ -36,6 +36,9 @@ All notable changes to this mod are documented in this file.
 ### Changed
 - The menu keeps the classic SDV look: panels, tabs, buttons, the time slider and the NPC scrollbar are drawn from `menuTexture`, and checkboxes use the game cursor textures. Only the layout is new; no parchment theme.
 - Main tab separates independent switches from either/or choices: the tracker, grid and step-by-step view are buttons, locations (current/all) and route (day/entire file) are two-segment switches that show the active side. The tracker starts on, "Tracking: ..." is gone, and step-by-step view cannot be enabled while the entire-file route is selected.
+- The NPC tab is rebuilt for readability: 46 px rows with names at 72% of the dialogue font and locations at 55% instead of the tiny small font, controls are 44 px tall, and clipped names, locations, sort modes and mod names show their full text in a hover tooltip.
+- Mod filter chips are now a drop-down list, sorting by source is gone (search already matches the mod name), and the scrollbar is the vanilla one: up/down arrows move one row and an orange thumb can be dragged.
+- Row highlighting is quieter: selected rows use a soft gold fill with a left accent bar, hover is a warm tint, and the gold keyboard frame appears only while the list is driven by the keyboard.
 
 ### Fixed
 - The "entire file" route is built from the whole schedule file - every day, season and variant, plus all modded patches regardless of today's `When` conditions - instead of only the entries that match today. NPCs whose schedule is empty for the day now get a route too.

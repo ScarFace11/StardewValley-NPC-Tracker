@@ -24,7 +24,7 @@ namespace NpcTrackerMod.UI
         private int _tabH = 110;
         private const int TAB_GAP   = 6;
         private const int PAD       = 22;
-        private const int NPC_ROW_H = 38;
+        private const int NPC_ROW_H = 46;
 
         // ── Зависимости ──────────────────────────────────────────────────────────────
         private readonly IMonitor            _monitor;
@@ -306,6 +306,7 @@ namespace NpcTrackerMod.UI
 
             _activeTab     = next;
             _searchFocused = false;
+            _modDropdownOpen = false;
             _rebindTarget  = null;
             _pickingColor  = null;
             RebuildTab();
@@ -361,14 +362,29 @@ namespace NpcTrackerMod.UI
 
                 case 1:
                     _interactive.Add((NpcSearchRect(), FocusNpcSearch));
+                    _interactive.Add((NpcModBtnRect(), ToggleModDropdown));
+                    _interactive.Add((NpcAvailableRect(), ToggleAvailableOnly));
+                    _interactive.Add((NpcSortBtnRect(), CycleNpcSort));
+                    _interactive.Add((NpcResetBtnRect(), ResetNpcSelection));
 
-                    foreach (var (_, mod, rect) in _modChips)
+                    if (_modDropdownOpen)
                     {
-                        string m = mod;
-                        _interactive.Add((rect, () => ToggleModFilter(m)));
+                        int rows = Math.Min(_modGroups.Count + 1, MOD_MAX_ROWS);
+                        for (int i = 0; i < rows; i++)
+                        {
+                            int idx = i + _modDropdownScroll;
+                            if (idx > _modGroups.Count) break;
+
+                            string m = idx == 0 ? null : _modGroups[idx - 1];
+                            _interactive.Add((NpcModItemRect(i), () => SetModFilter(m)));
+                        }
                     }
 
-                    _interactive.Add((NpcResetBtnRect(), ResetNpcSelection));
+                    if (NpcListScrollable)
+                    {
+                        _interactive.Add((NpcScrollUpRect(), () => ScrollNpc(-1)));
+                        _interactive.Add((NpcScrollDownRect(), () => ScrollNpc(1)));
+                    }
 
                     int listW = BoxW - PAD * 2;
                     for (int i = _npcScrollOffset;
@@ -610,6 +626,12 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
+            if (_modDropdownOpen && key == Microsoft.Xna.Framework.Input.Keys.Escape)
+            {
+                _modDropdownOpen = false;
+                return;
+            }
+
             if (_searchFocused)
             {
                 if (key == Microsoft.Xna.Framework.Input.Keys.Escape ||
@@ -678,6 +700,15 @@ namespace NpcTrackerMod.UI
             if (_activeTab == 1)
             {
                 int delta = direction > 0 ? -1 : 1;
+
+                // Открытый список модов прокручивается сам, список NPC при этом стоит.
+                if (_modDropdownOpen && NpcModListRect().Contains(Game1.getMouseX(), Game1.getMouseY()))
+                {
+                    int maxScroll = Math.Max(0, _modGroups.Count + 1 - MOD_MAX_ROWS);
+                    _modDropdownScroll = MathHelper.Clamp(_modDropdownScroll + delta, 0, maxScroll);
+                    return;
+                }
+
                 _npcScrollOffset = Math.Max(0,
                     Math.Min(_npcScrollOffset + delta,
                         Math.Max(0, _filteredNpcs.Count - NpcVisibleRows)));

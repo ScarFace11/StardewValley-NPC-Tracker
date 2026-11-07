@@ -45,7 +45,7 @@ status: watch
 | `_activeTab`, `_tabLabels` | текущая вкладка и её локализованные названия |
 | `_mainTracker`, `_mainGrid`, `_mainStep`, `_mainLocations`, `_mainRoute` | вкладка Main: кнопки-эффекты и переключатели из двух вариантов |
 | `_npcSearch`, `_searchFocused`, `_npcModFilter`, `_availableOnly`, `_npcScrollOffset`, `_filteredNpcs` | фильтры NPC |
-| `_modChips`, `_portraitCache`, `_npcInfoCache` | кэши вкладки NPC (пересобираются в `RebuildNpcFilter`) |
+| `_modGroups`, `_portraitCache`, `_npcInfoCache` | кэши вкладки NPC: группы модов для выпадающего фильтра, портреты и статусы (пересобираются в `RebuildNpcFilter`) |
 | `_rebindTarget` | ожидание новой клавиши |
 | `_timeFilterIndex`, `_routeColorIndex`, `_positionColorIndex`, `_customRouteColor/_customPosColor`, `_pickingColor` | UI-состояние настроек |
 | `_draggingSlider`, `_draggingAlpha`, `_draggingMenuScroll` | drag-состояния |

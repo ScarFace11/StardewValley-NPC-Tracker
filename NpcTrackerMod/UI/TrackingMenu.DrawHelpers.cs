@@ -79,6 +79,20 @@ namespace NpcTrackerMod.UI
             y += 26;
         }
 
+        /// <summary>Обрезает текст с учётом масштаба отрисовки.</summary>
+        private static string FitScaled(SpriteFont font, string text, float maxWidth, float scale) =>
+            UiTextFit.Fit(font, text, scale > 0f ? maxWidth / scale : maxWidth);
+
+        /// <summary>Рисует текст в заданном масштабе с тенью.</summary>
+        private static void DrawTextScaled(SpriteBatch b, SpriteFont font, string text,
+            Vector2 pos, float scale, Color color)
+        {
+            var shadow = new Color(70, 52, 32) * 0.65f;
+            b.DrawString(font, text, pos + new Vector2(2f, 2f), shadow, 0f,
+                Vector2.Zero, scale, SpriteEffects.None, 0.86f);
+            b.DrawString(font, text, pos, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
+        }
+
         /// <summary>Первый символ заглавным.</summary>
         private static string Capitalize(string s) =>
             string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
