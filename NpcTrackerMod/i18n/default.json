@@ -30,7 +30,7 @@
 
   "menu.title": "NPC Tracker",
 
-  "npc.search.placeholder": "Search by name, mod or location...",
+  "npc.search.placeholder": "Search: name or mod",
   "npc.search.clear": "Clear search",
   "npc.filter.all": "All",
   "npc.filter.mods": "Mod: {{name}}",

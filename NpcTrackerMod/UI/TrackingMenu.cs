@@ -40,11 +40,11 @@ namespace NpcTrackerMod.UI
         private int      _activeTab;
 
         // Главное
-        private ClickableToggle _mainTracker;
-        private ClickableToggle _mainGrid;
-        private ClickableToggle _mainStep;
-        private ClickableSwitch _mainLocations;
-        private ClickableSwitch _mainRoute;
+        private ClickableCheckbox    _mainTracker;
+        private ClickableCheckbox    _mainGrid;
+        private ClickableCheckbox    _mainStep;
+        private ClickableStateButton _mainLocations;
+        private ClickableStateButton _mainRoute;
 
         // NPC
         private string       _npcSearch      = string.Empty;
@@ -229,8 +229,8 @@ namespace NpcTrackerMod.UI
 
             // Кнопка закрытия внутри рамки, а не над верхней границей окна.
             _closeBtn = new ClickableTextureComponent(
-                new Rectangle(BX + BoxW - 52, BY + 6, 44, 44),
-                Game1.mouseCursors, new Rectangle(337, 494, 12, 12), 3.5f);
+                new Rectangle(BX + BoxW - 54, BY + 14, 38, 38),
+                Game1.mouseCursors, new Rectangle(337, 494, 12, 12), 3.1f);
         }
 
         // ── Прокрутка окна (когда оно выше вьюпорта) ─────────────────────────────────
@@ -330,13 +330,11 @@ namespace NpcTrackerMod.UI
                 case 0:
                     if (_mainTracker == null) break;
 
-                    _interactive.Add((_mainTracker.Bounds, () => _mainTracker.Activate()));
-                    _interactive.Add((_mainGrid.Bounds,    () => _mainGrid.Activate()));
-                    _interactive.Add((_mainLocations.FirstRect,  () => _mainLocations.Select(false)));
-                    _interactive.Add((_mainLocations.SecondRect, () => _mainLocations.Select(true)));
-                    _interactive.Add((_mainRoute.FirstRect,      () => _mainRoute.Select(false)));
-                    _interactive.Add((_mainRoute.SecondRect,     () => _mainRoute.Select(true)));
-                    _interactive.Add((_mainStep.Bounds,          () => _mainStep.Activate()));
+                    _interactive.Add((_mainTracker.Bounds,   () => _mainTracker.Toggle()));
+                    _interactive.Add((_mainGrid.Bounds,      () => _mainGrid.Toggle()));
+                    _interactive.Add((_mainLocations.Bounds, () => _mainLocations.Activate()));
+                    _interactive.Add((_mainRoute.Bounds,     () => _mainRoute.Activate()));
+                    _interactive.Add((_mainStep.Bounds,      () => _mainStep.Toggle()));
 
                     if (StepNavVisible())
                     {
@@ -386,7 +384,7 @@ namespace NpcTrackerMod.UI
                         _interactive.Add((NpcScrollDownRect(), () => ScrollNpc(1)));
                     }
 
-                    int listW = BoxW - PAD * 2;
+                    int listW = BoxW - PAD * 2 - (NpcListScrollable ? SCROLL_W + 8 : 0);
                     for (int i = _npcScrollOffset;
                          i < Math.Min(_npcScrollOffset + NpcVisibleRows, _filteredNpcs.Count);
                          i++)
@@ -494,7 +492,7 @@ namespace NpcTrackerMod.UI
 
                 var panel = new Rectangle(BX, BY, BoxW, BoxH);
                 UiTheme.DrawPanel(b, panel);
-                UiTheme.DrawHeader(b, panel, T("menu.title"), Game1.dialogueFont);
+                UiTheme.DrawHeaderBar(b, panel, T("menu.title"), Game1.dialogueFont);
 
                 DrawSideTabs(b);
 

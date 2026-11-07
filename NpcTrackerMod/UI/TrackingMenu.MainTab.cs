@@ -7,7 +7,7 @@ using StardewValley;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>Вкладка «Главное»: переключатели режимов, навигатор шагов и выбор варианта расписания.</summary>
+    /// <summary>Вкладка «Главное»: флажки режимов, переключатели состояния, навигатор шагов и выбор варианта расписания.</summary>
     public partial class TrackingMenu
     {
         // ── Позиции навигатора шагов ──────────────────────────────────────────────────
@@ -25,15 +25,18 @@ namespace NpcTrackerMod.UI
 
         private int MainLeft  => BX + PAD + 6;
         private int MainRight => BX + BoxW - PAD - 6;
+        private int MainRowW  => Math.Min(360, MainRight - MainLeft);
 
-        /// <summary>Кнопки постоянных эффектов и переключатели выбора из двух вариантов.</summary>
+        /// <summary>Флажки постоянных эффектов и одиночные переключатели выбора из двух вариантов.</summary>
         private void BuildMainControls()
         {
-            int x = MainLeft;
-            int y = BY + 90;
+            const int ROW_H = 44;
 
-            // Независимые эффекты — кнопки, а не чекбоксы.
-            _mainTracker = new ClickableToggle(new Rectangle(x, y, 300, 36),
+            int x = MainLeft;
+            int y = BY + 92;
+
+            // Независимые эффекты — флажки с подписью справа.
+            _mainTracker = new ClickableCheckbox(new Rectangle(x, y, MainRowW, ROW_H),
                 T("main.enable"),
                 () => _state.EnableDisplay,
                 v =>
@@ -42,9 +45,9 @@ namespace NpcTrackerMod.UI
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
                 });
-            y += 44;
+            y += ROW_H + 6;
 
-            _mainGrid = new ClickableToggle(new Rectangle(x, y, 300, 36),
+            _mainGrid = new ClickableCheckbox(new Rectangle(x, y, MainRowW, ROW_H),
                 T("main.grid"),
                 () => _state.DisplayGrid,
                 v =>
@@ -53,29 +56,31 @@ namespace NpcTrackerMod.UI
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
                 });
-            y += 44 + 28;
+            y += ROW_H + 28;
 
-            // Взаимоисключающие пары — переключатели, а не чекбоксы.
-            _mainLocations = new ClickableSwitch(MainRight, y, 36,
-                T("main.locations.current"), T("main.locations.all"),
+            // Взаимоисключающие пары — одна кнопка в положении «выключено» или «включено».
+            _mainLocations = new ClickableStateButton(
+                new Rectangle(x, y, StateButtonWidth(T("main.locations.current"), T("main.locations.all")), ROW_H - 4),
+                () => T(_state.SwitchTargetLocations ? "main.locations.all" : "main.locations.current"),
                 () => _state.SwitchTargetLocations,
-                v =>
+                () =>
                 {
-                    _state.SwitchTargetLocations = v;
+                    _state.SwitchTargetLocations = !_state.SwitchTargetLocations;
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
                     _registry.CurrentNpcList.Clear();
                     _state.SwitchListFull = false;
                 });
-            y += 44;
+            y += ROW_H + 6;
 
-            _mainRoute = new ClickableSwitch(MainRight, y, 36,
-                T("main.route.day"), T("main.route.file"),
+            _mainRoute = new ClickableStateButton(
+                new Rectangle(x, y, StateButtonWidth(T("main.route.day"), T("main.route.file")), ROW_H - 4),
+                () => T(_state.SwitchGlobalNpcPath ? "main.route.file" : "main.route.day"),
                 () => _state.SwitchGlobalNpcPath,
-                v =>
+                () =>
                 {
-                    _state.SwitchGlobalNpcPath = v;
-                    if (v)
+                    _state.SwitchGlobalNpcPath = !_state.SwitchGlobalNpcPath;
+                    if (_state.SwitchGlobalNpcPath)
                     {
                         // Пошаговый просмотр работает только с дневным маршрутом.
                         _state.RouteStepMode        = false;
@@ -86,10 +91,10 @@ namespace NpcTrackerMod.UI
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
                 });
-            y += 44;
+            y += ROW_H + 6;
 
             // Пошаговый просмотр недоступен в режиме «Весь файл».
-            _mainStep = new ClickableToggle(new Rectangle(x, y, 300, 36),
+            _mainStep = new ClickableCheckbox(new Rectangle(x, y, MainRowW, ROW_H),
                 T("main.stepMode"),
                 () => _state.RouteStepMode,
                 v =>
@@ -105,17 +110,33 @@ namespace NpcTrackerMod.UI
                 () => !_state.SwitchGlobalNpcPath);
         }
 
+        /// <summary>Ширина кнопки переключателя: по самой длинной из двух подписей, без прыжков при смене состояния.</summary>
+        private static int StateButtonWidth(string first, string second) =>
+            MathHelper.Clamp(
+                Math.Max((int)Game1.smallFont.MeasureString(first).X,
+                         (int)Game1.smallFont.MeasureString(second).X) + 46,
+                120, 210);
+
         /// <summary>Y навигатора шагов: сразу под последней строкой элементов управления.</summary>
         private int MainStepNavY() => _mainStep.Bounds.Bottom + 14;
 
-        /// <summary>Подпись строки слева от переключателя.</summary>
-        private void DrawControlRowLabel(SpriteBatch b, string label, int x, Rectangle control)
+        /// <summary>Подпись строки справа от переключателя — текст описывает сам переключатель.</summary>
+        private void DrawRowLabel(SpriteBatch b, string label, Rectangle control)
         {
-            string shown = UiTextFit.Fit(Game1.dialogueFont, label, control.X - x - 12);
+            int   left = control.Right + 14;
+            float maxW = MainRight - left;
+            if (maxW < 40) return;
+
+            string shown = UiTextFit.Fit(Game1.dialogueFont, label, maxW);
             var    sz    = Game1.dialogueFont.MeasureString(shown);
-            Utility.drawTextWithShadow(b, shown, Game1.dialogueFont,
-                new Vector2(x, control.Y + (control.Height - sz.Y) / 2f),
-                Game1.textColor);
+            float  scale = Math.Min(1f, Math.Min(maxW / Math.Max(1f, sz.X),
+                                                32f / Math.Max(1f, sz.Y)));
+            float  top   = control.Y + (control.Height - sz.Y * scale) / 2f;
+
+            b.DrawString(Game1.dialogueFont, shown, new Vector2(left + 2, top + 2),
+                new Color(70, 44, 20) * 0.35f, 0f, Vector2.Zero, scale, SpriteEffects.None, 0.88f);
+            b.DrawString(Game1.dialogueFont, shown, new Vector2(left, top),
+                new Color(72, 50, 28), 0f, Vector2.Zero, scale, SpriteEffects.None, 0.89f);
         }
 
         // ── Отрисовка ─────────────────────────────────────────────────────────────────
@@ -128,23 +149,23 @@ namespace NpcTrackerMod.UI
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
             DrawGroupHeader(b, T("main.group.display"), x, _mainTracker.Bounds.Y - 30);
-            _mainTracker.Draw(b, _mainTracker.ContainsPoint(mouse.X, mouse.Y));
-            _mainGrid.Draw(b, _mainGrid.ContainsPoint(mouse.X, mouse.Y));
+            _mainTracker.Draw(b);
+            _mainGrid.Draw(b);
 
-            DrawDivider(b, _mainGrid.Bounds.Bottom + 14);
+            DrawDivider(b, _mainGrid.Bounds.Bottom + 16);
 
             DrawGroupHeader(b, T("main.group.routes"), x, _mainLocations.Bounds.Y - 30);
-            DrawControlRowLabel(b, T("main.locations"), x, _mainLocations.Bounds);
-            _mainLocations.Draw(b, mouse);
-            DrawControlRowLabel(b, T("main.route"), x, _mainRoute.Bounds);
-            _mainRoute.Draw(b, mouse);
-            _mainStep.Draw(b, _mainStep.ContainsPoint(mouse.X, mouse.Y));
+            _mainLocations.Draw(b, _mainLocations.ContainsPoint(mouse.X, mouse.Y));
+            DrawRowLabel(b, T("main.locations"), _mainLocations.Bounds);
+            _mainRoute.Draw(b, _mainRoute.ContainsPoint(mouse.X, mouse.Y));
+            DrawRowLabel(b, T("main.route"), _mainRoute.Bounds);
+            _mainStep.Draw(b);
 
             // Hover-тултипы — только при наведении.
             if (_mainTracker.ContainsPoint(mouse.X, mouse.Y)) _hoverText = T("main.enable.tip");
             if (_mainGrid.ContainsPoint(mouse.X, mouse.Y))    _hoverText = T("main.grid.tip");
-            if (_mainLocations.Bounds.Contains(mouse))        _hoverText = T("main.locations.tip");
-            if (_mainRoute.Bounds.Contains(mouse))            _hoverText = T("main.route.tip");
+            if (_mainLocations.ContainsPoint(mouse.X, mouse.Y)) _hoverText = T("main.locations.tip");
+            if (_mainRoute.ContainsPoint(mouse.X, mouse.Y))     _hoverText = T("main.route.tip");
             if (_mainStep.ContainsPoint(mouse.X, mouse.Y))
                 _hoverText = T(_mainStep.IsEnabled ? "main.stepMode.tip" : "main.stepDisabled");
 
@@ -250,43 +271,31 @@ namespace NpcTrackerMod.UI
 
             if (_mainTracker.ContainsPoint(x, y))
             {
-                _mainTracker.Activate();
+                _mainTracker.Toggle();
                 if (playSound) Game1.playSound("drumkit6");
                 return;
             }
             if (_mainGrid.ContainsPoint(x, y))
             {
-                _mainGrid.Activate();
+                _mainGrid.Toggle();
                 if (playSound) Game1.playSound("drumkit6");
                 return;
             }
-            if (_mainLocations.FirstRect.Contains(x, y))
+            if (_mainLocations.ContainsPoint(x, y))
             {
-                _mainLocations.Select(false);
+                _mainLocations.Activate();
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }
-            if (_mainLocations.SecondRect.Contains(x, y))
+            if (_mainRoute.ContainsPoint(x, y))
             {
-                _mainLocations.Select(true);
-                if (playSound) Game1.playSound("smallSelect");
-                return;
-            }
-            if (_mainRoute.FirstRect.Contains(x, y))
-            {
-                _mainRoute.Select(false);
-                if (playSound) Game1.playSound("smallSelect");
-                return;
-            }
-            if (_mainRoute.SecondRect.Contains(x, y))
-            {
-                _mainRoute.Select(true);
+                _mainRoute.Activate();
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }
             if (_mainStep.ContainsPoint(x, y))
             {
-                _mainStep.Activate();
+                _mainStep.Toggle();
                 if (playSound) Game1.playSound("drumkit6");
                 return;
             }
@@ -475,7 +484,7 @@ namespace NpcTrackerMod.UI
             return result;
         }
 
-        /// <summary>Рисует чипы вариантов расписания. Выбранный чип подсвечивается жёлтым. За пределами нижней границы окна чипы не рисуются.</summary>
+        /// <summary>Рисует чипы вариантов расписания. Выбранный чип подсвечивается тёплым тоном. За пределами нижней границы окна чипы не рисуются.</summary>
         private void DrawVariantChips(SpriteBatch b, List<(string key, Rectangle rect)> chips)
         {
             foreach (var (key, rect) in chips)
@@ -489,8 +498,8 @@ namespace NpcTrackerMod.UI
                 string label = key ?? T("main.variant.active");
 
                 var bgColor = isSelected
-                    ? new Color(255, 215, 120)
-                    : new Color(215, 205, 188);
+                    ? new Color(226, 192, 140)
+                    : new Color(230, 216, 192);
 
                 drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
                     rect.X, rect.Y, rect.Width, rect.Height, bgColor, 0.85f, false);
@@ -501,7 +510,7 @@ namespace NpcTrackerMod.UI
                 var    sz    = Game1.smallFont.MeasureString(shown);
                 Utility.drawTextWithShadow(b, shown, Game1.smallFont,
                     new Vector2(rect.X + 8, rect.Y + (rect.Height - sz.Y) / 2f),
-                    isSelected ? new Color(110, 65, 15) : Game1.textColor);
+                    isSelected ? new Color(88, 54, 16) : Game1.textColor);
             }
         }
     }

@@ -30,7 +30,7 @@
 
   "menu.title": "NPC Tracker",
 
-  "npc.search.placeholder": "Поиск по имени, моду или локации...",
+  "npc.search.placeholder": "Поиск: имя или мод",
   "npc.search.clear": "Очистить поиск",
   "npc.filter.all": "Все",
   "npc.filter.mods": "Мод: {{name}}",
