@@ -16,9 +16,9 @@ namespace NpcTrackerMod.UI
         private const int MOD_BTN_H      = 40;
         private const int MOD_ITEM_H     = 30;
         private const int MOD_MAX_ROWS   = 8;
-        private const int INDICATOR_SIZE = 10;
-        private const float NAME_SCALE   = 0.72f;
-        private const float LOC_SCALE    = 0.55f;
+        private const int INDICATOR_SIZE = 12;
+        private const float NAME_SCALE   = 0.85f;
+        private const float LOC_SCALE    = 0.68f;
 
         // Место справа под стрелки и полоску прокрутки.
         private const int SCROLLBAR_RESERVE = 34;
@@ -54,7 +54,7 @@ namespace NpcTrackerMod.UI
         private int NpcFilterY  => NpcSearchRect().Bottom + 8;
         private int NpcDividerY => NpcFilterY + MOD_BTN_H + 8;
         private int NpcCountY   => NpcDividerY + 6;
-        private int NpcListY    => NpcCountY + 42;
+        private int NpcListY    => NpcCountY + 48;
         private int NpcListBottomY => NpcListY + NpcVisibleRows * NPC_ROW_H;
 
         private int AvailableBtnW => MathHelper.Clamp(
@@ -122,13 +122,13 @@ namespace NpcTrackerMod.UI
             T("npc.sort.prefix", new { mode = T(NpcSortKeys[_npcSortMode]) });
 
         private int NpcSortBtnW =>
-            Math.Min((int)(Game1.dialogueFont.MeasureString(NpcSortLabel).X * 0.6f) + 10,
+            Math.Min((int)(Game1.dialogueFont.MeasureString(NpcSortLabel).X * 0.72f) + 10,
                 BoxW - PAD * 2);
 
         private Rectangle NpcSortBtnRect()
         {
             int w = NpcSortBtnW;
-            return new Rectangle(BX + BoxW - PAD - w, NpcCountY + 9, w, 28);
+            return new Rectangle(BX + BoxW - PAD - w, NpcCountY + 12, w, 32);
         }
 
         // Кеши списка
@@ -378,12 +378,13 @@ namespace NpcTrackerMod.UI
             Color textColor = empty && !_searchFocused
                 ? new Color(122, 104, 82) : new Color(64, 46, 26);
 
-            float textY = rect.Y + (rect.Height - Game1.smallFont.MeasureString("A").Y) / 2f;
+            const float searchScale = 0.62f;
+            float textY = rect.Y + (rect.Height - Game1.dialogueFont.MeasureString("A").Y * searchScale) / 2f;
             // Текст не заезжает под крестик очистки.
             int textMax = rect.Width - 40 - (empty ? 14 : 38);
-            Utility.drawTextWithShadow(b,
-                UiTextFit.Fit(Game1.smallFont, display, textMax),
-                Game1.smallFont, new Vector2(rect.X + 40, textY), textColor);
+            DrawTextScaled(b, Game1.dialogueFont,
+                UiTextFit.Fit(Game1.dialogueFont, display, textMax / searchScale),
+                new Vector2(rect.X + 40, textY), searchScale, textColor);
 
             if (!empty)
                 b.Draw(Game1.mouseCursors, NpcSearchClearRect(),
@@ -397,8 +398,9 @@ namespace NpcTrackerMod.UI
 
             var btn  = NpcModBtnRect();
             var cell = new Rectangle(btn.Right - 30, btn.Y + 2, 28, btn.Height - 4);
+            const float modScale = 0.55f;
             string full  = ModFilterLabel;
-            string shown = UiTextFit.Fit(Game1.smallFont, full, btn.Width - 44);
+            string shown = UiTextFit.Fit(Game1.dialogueFont, full, (btn.Width - 44) / modScale);
 
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
                 btn.X, btn.Y, btn.Width, btn.Height,
@@ -406,11 +408,11 @@ namespace NpcTrackerMod.UI
             b.Draw(Game1.staminaRect,
                 new Rectangle(cell.X, cell.Y + 2, 1, cell.Height - 4), new Color(190, 158, 112));
 
-            float textY = btn.Y + (btn.Height - Game1.smallFont.MeasureString("A").Y) / 2f;
-            b.DrawString(Game1.smallFont, shown, new Vector2(btn.X + 13, textY + 2),
-                new Color(70, 44, 20) * 0.35f, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.88f);
-            b.DrawString(Game1.smallFont, shown, new Vector2(btn.X + 11, textY),
-                new Color(78, 58, 36), 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.89f);
+            float textY = btn.Y + (btn.Height - Game1.dialogueFont.MeasureString("A").Y * modScale) / 2f;
+            b.DrawString(Game1.dialogueFont, shown, new Vector2(btn.X + 13, textY + 1.5f),
+                new Color(70, 44, 20) * 0.3f, 0f, Vector2.Zero, modScale, SpriteEffects.None, 0.88f);
+            b.DrawString(Game1.dialogueFont, shown, new Vector2(btn.X + 11, textY),
+                UiColors.Ink, 0f, Vector2.Zero, modScale, SpriteEffects.None, 0.89f);
 
             if (btn.Contains(mouse) && shown != full) _hoverText = full;
 
@@ -423,18 +425,19 @@ namespace NpcTrackerMod.UI
             // «Только доступные» — флажок с подписью, как на вкладке «Главное».
             var avail  = NpcAvailableRect();
             bool hover = avail.Contains(mouse);
-            var box    = new Rectangle(avail.X, avail.Y + (avail.Height - 27) / 2, 27, 27);
+            var box    = new Rectangle(avail.X, avail.Y + (avail.Height - 31) / 2, 31, 31);
 
             CheckBoxDraw.Draw(b, box, _availableOnly, hover);
 
             string availFull = T("npc.filter.available");
-            string label = UiTextFit.Fit(Game1.smallFont, availFull,
-                avail.Right - (box.Right + 10));
+            const float availScale = 0.55f;
+            string label = UiTextFit.Fit(Game1.dialogueFont, availFull,
+                (avail.Right - (box.Right + 10)) / availScale);
 
-            Utility.drawTextWithShadow(b, label, Game1.smallFont,
+            DrawTextScaled(b, Game1.dialogueFont, label,
                 new Vector2(box.Right + 10,
-                            avail.Y + (avail.Height - Game1.smallFont.MeasureString("A").Y) / 2f),
-                _availableOnly ? new Color(64, 82, 36) : new Color(78, 58, 36));
+                            avail.Y + (avail.Height - Game1.dialogueFont.MeasureString("A").Y * availScale) / 2f),
+                availScale, _availableOnly ? new Color(64, 82, 36) : UiColors.Ink);
 
             if (hover && label != availFull) _hoverText = availFull;
         }
@@ -494,9 +497,9 @@ namespace NpcTrackerMod.UI
             // Счётчик — заголовок секции крупным шрифтом, как «Игрок:» в ванильных меню.
             int reserved = NpcSortBtnW + 12;
             string shownText = UiTextFit.Fit(Game1.dialogueFont, text,
-                (BoxW - PAD * 2 - reserved) / 0.78f);
+                (BoxW - PAD * 2 - reserved) / 0.9f);
             DrawTextScaled(b, Game1.dialogueFont, shownText,
-                new Vector2(BX + PAD, NpcCountY), 0.78f, UiColors.Ink);
+                new Vector2(BX + PAD, NpcCountY), 0.9f, UiColors.Ink);
         }
 
         private void DrawSortButton(SpriteBatch b)
@@ -506,7 +509,7 @@ namespace NpcTrackerMod.UI
             bool hover = rect.Contains(mouse);
 
             // Сортировка — строка текста без рамки: наведение подчёркивает её.
-            const float scale = 0.6f;
+            const float scale = 0.72f;
             string full  = NpcSortLabel;
             string label = UiTextFit.Fit(Game1.dialogueFont, full, rect.Width / scale);
             var    sz    = Game1.dialogueFont.MeasureString(label) * scale;
@@ -583,7 +586,7 @@ namespace NpcTrackerMod.UI
                 }
                 contentX += INDICATOR_SIZE + 10;
 
-                const int AVA = 30;
+                const int AVA = 36;
                 var avaRect = new Rectangle(contentX, row.Y + (row.Height - AVA) / 2, AVA, AVA);
 
                 if (_portraitCache.TryGetValue(npc, out Texture2D portrait) && portrait != null)

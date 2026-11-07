@@ -26,7 +26,7 @@ namespace NpcTrackerMod.UI
         private const int TAB_H   = 46;
         private const int TAB_GAP = 6;
         private const int PAD       = 22;
-        private const int NPC_ROW_H = 46;
+        private const int NPC_ROW_H = 54;
 
         // ── Зависимости ──────────────────────────────────────────────────────────────
         private readonly IMonitor            _monitor;
@@ -187,12 +187,13 @@ namespace NpcTrackerMod.UI
         private void MeasureTabs()
         {
             _tabWidths = new int[_tabLabels.Length];
-            int widest = 96;
+            int widest = 106;
 
             for (int i = 0; i < _tabLabels.Length; i++)
             {
                 _tabWidths[i] = MathHelper.Clamp(
-                    (int)Game1.smallFont.MeasureString(_tabLabels[i]).X + 34, 96, 210);
+                    (int)(Game1.dialogueFont.MeasureString(_tabLabels[i]).X * 0.62f) + 38,
+                    106, 230);
 
                 if (_tabWidths[i] > widest) widest = _tabWidths[i];
             }

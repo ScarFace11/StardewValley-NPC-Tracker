@@ -15,10 +15,10 @@ namespace NpcTrackerMod.UI
         private void DrawInfoTab(SpriteBatch b)
         {
             int x = BX + PAD + 6;
-            int y = BY + 62;
+            int y = BY + 44;
 
             // Текущее состояние
-            DrawSectionHeader(b, T("info.currentState"), x, y); y += 36;
+            DrawSectionHeader(b, T("info.currentState"), x, y); y += 54;
             if (Context.IsWorldReady)
             {
                 string season = Game1.currentSeason ?? "—";
@@ -29,15 +29,15 @@ namespace NpcTrackerMod.UI
             }
             else
             {
-                Utility.drawTextWithShadow(b, T("info.worldNotReady"), Game1.smallFont,
-                    new Vector2(x, y), Color.Gray);
-                y += 26;
+                DrawTextScaled(b, Game1.dialogueFont, T("info.worldNotReady"),
+                    new Vector2(x, y), 0.52f, UiColors.InkSoft);
+                y += 28;
             }
 
-            DrawDivider(b, y + 6); y += 26;
+            DrawDivider(b, y + 6); y += 34;
 
             // Статистика NPC
-            DrawSectionHeader(b, T("info.npcStats"), x, y); y += 36;
+            DrawSectionHeader(b, T("info.npcStats"), x, y); y += 54;
             DrawKV(b, T("info.tracked"), _registry.TotalNpcList.Count.ToString(), x, ref y);
             DrawKV(b, T("info.inLocation"), (Game1.currentLocation?.characters.Count ?? 0).ToString(), x, ref y);
             DrawKV(b, T("info.selected"),
@@ -55,10 +55,10 @@ namespace NpcTrackerMod.UI
                 }
             }
 
-            DrawDivider(b, y + 6); y += 26;
+            DrawDivider(b, y + 6); y += 34;
 
             // Источники NPC
-            DrawSectionHeader(b, T("info.bySource"), x, y); y += 36;
+            DrawSectionHeader(b, T("info.bySource"), x, y); y += 54;
 
             // Пересчитываем группировку только при изменении состава источников, а не каждый кадр пока открыто меню.
             if (_sourceGroupCache == null || _sourceGroupCacheCount != _registry.NpcModSource.Count)
@@ -69,9 +69,9 @@ namespace NpcTrackerMod.UI
 
             if (_sourceGroupCache.Count == 0)
             {
-                Utility.drawTextWithShadow(b, T("info.noData"), Game1.smallFont,
-                    new Vector2(x, y), Color.Gray);
-                y += 26;
+                DrawTextScaled(b, Game1.dialogueFont, T("info.noData"),
+                    new Vector2(x, y), 0.52f, UiColors.InkSoft);
+                y += 28;
             }
             else
             {
@@ -80,11 +80,11 @@ namespace NpcTrackerMod.UI
                     DrawKV(b, g.Item1, $"{g.Item2} NPC", x, ref y);
             }
 
-            DrawDivider(b, y + 8); y += 24;
+            DrawDivider(b, y + 8); y += 34;
 
-            DrawSectionHeader(b, T("info.tip"), x, y); y += 32;
-            Utility.drawTextWithShadow(b, T("info.tipText"), Game1.smallFont,
-                new Vector2(x, y), new Color(120, 110, 90));
+            DrawSectionHeader(b, T("info.tip"), x, y); y += 54;
+            DrawTextScaled(b, Game1.dialogueFont, T("info.tipText"),
+                new Vector2(x, y), 0.5f, UiColors.InkSoft);
         }
 
         /// <summary>Строит список пар (источник, количество NPC) для вкладки «Инфо». Вызывается только при изменении NpcModSource, а не каждый кадр.</summary>

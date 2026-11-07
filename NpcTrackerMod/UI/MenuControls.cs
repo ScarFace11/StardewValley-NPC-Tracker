@@ -56,15 +56,15 @@ namespace NpcTrackerMod.UI
             if (b == null) return;
 
             // Ванильный флажок: коричневый квадрат с зелёным крестом, подпись справа.
-            UiTheme.DrawCheckSprite(b, Bounds.X, Bounds.Y + (Bounds.Height - 27) / 2,
+            UiTheme.DrawCheckSprite(b, Bounds.X, Bounds.Y + (Bounds.Height - 31) / 2,
                 IsChecked, IsEnabled ? 1f : 0.45f);
 
-            int   textX = Bounds.X + 40;
+            int   textX = Bounds.X + 44;
             float maxW  = Bounds.Right - textX;
             if (maxW <= 8) return;
 
             var    font  = Game1.dialogueFont;
-            float  scale = Math.Min(0.78f, (Bounds.Height - 4f) / Math.Max(1f, font.MeasureString("A").Y));
+            float  scale = Math.Min(0.9f, (Bounds.Height - 2f) / Math.Max(1f, font.MeasureString("A").Y));
             string text  = UiTextFit.Fit(font, Label, maxW / scale);
             var    sz    = font.MeasureString(text);
 
@@ -117,8 +117,8 @@ namespace NpcTrackerMod.UI
             if (hover)
                 b.Draw(Game1.staminaRect, box, new Color(255, 240, 200, 90));
 
-            UiTheme.DrawCheckSprite(b, box.X + (box.Width - 27) / 2,
-                box.Y + (box.Height - 27) / 2, on);
+            UiTheme.DrawCheckSprite(b, box.X + (box.Width - 31) / 2,
+                box.Y + (box.Height - 31) / 2, on);
         }
     }
 }

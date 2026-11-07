@@ -15,6 +15,7 @@ All notable changes to this mod are documented in this file.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
 ### Changed
+- Type across the menu is larger and no longer collides with the frames: checkboxes, switches, tab labels, list rows, keybind buttons and Info values use the dialogue font at a readable scale, the time filter has room above its groove, and Info rows are spaced for the new size.
 - The NPC tab follows the same vanilla look: the counter is a section header, rows keep no table lines or separators, portraits sit in a thin dark frame, the status dot is smaller and the sort mode is a plain right-aligned label that underlines on hover.
 - The menu chrome is vanilla again: the title sits in its own wooden plate on the panel's top edge, tabs are horizontal plates the active one protrudes from, buttons and either/or switches are `MenuTiles` boxes, checkboxes are the game's own 27 px sprite with a green cross, and the time filter is one groove with the value beside it instead of a caption row over overlapping scale labels. Reset buttons are wooden with a dark red label.
 - Modded schedule `When` conditions are evaluated for the current day instead of being ignored: a patch matching today's season, day, day of week or weather now wins over an unconditional one, and unknown conditions remain a fallback. Custom schedules are re-registered every day, and global routes for NPCs whose selection changed are rebuilt.

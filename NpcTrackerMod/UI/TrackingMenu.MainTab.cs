@@ -30,10 +30,10 @@ namespace NpcTrackerMod.UI
         /// <summary>Флажки постоянных эффектов и одиночные переключатели выбора из двух вариантов.</summary>
         private void BuildMainControls()
         {
-            const int ROW_H = 44;
+            const int ROW_H = 54;
 
             int x = MainLeft;
-            int y = BY + 92;
+            int y = BY + 100;
 
             // Независимые эффекты — флажки с подписью справа.
             _mainTracker = new ClickableCheckbox(new Rectangle(x, y, MainRowW, ROW_H),
@@ -58,7 +58,7 @@ namespace NpcTrackerMod.UI
                 });
 
             // Фильтр времени живёт среди режимов отображения, а не в настройках.
-            y = _mainGrid.Bounds.Bottom + 130;
+            y = _mainGrid.Bounds.Bottom + 146;
 
             // Взаимоисключающие пары — одна кнопка в положении «выключено» или «включено».
             _mainLocations = new ClickableStateButton(
@@ -125,14 +125,14 @@ namespace NpcTrackerMod.UI
         /// <summary>Подпись строки справа от переключателя — текст описывает сам переключатель.</summary>
         private void DrawRowLabel(SpriteBatch b, string label, Rectangle control)
         {
-            int   left = control.Right + 14;
+            int   left = control.Right + 20;
             float maxW = MainRight - left;
             if (maxW < 40) return;
 
             string shown = UiTextFit.Fit(Game1.dialogueFont, label, maxW);
             var    sz    = Game1.dialogueFont.MeasureString(shown);
-            float  scale = Math.Min(1f, Math.Min(maxW / Math.Max(1f, sz.X),
-                                                32f / Math.Max(1f, sz.Y)));
+            float  scale = Math.Min(0.85f, Math.Min(maxW / Math.Max(1f, sz.X),
+                                                40f / Math.Max(1f, sz.Y)));
             float  top   = control.Y + (control.Height - sz.Y * scale) / 2f;
 
             b.DrawString(Game1.dialogueFont, shown, new Vector2(left + 2, top + 2),
@@ -150,14 +150,14 @@ namespace NpcTrackerMod.UI
             int x = MainLeft;
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
-            DrawGroupHeader(b, T("main.group.display"), x, _mainTracker.Bounds.Y - 46);
+            DrawGroupHeader(b, T("main.group.display"), x, _mainTracker.Bounds.Y - 52);
             _mainTracker.Draw(b);
             _mainGrid.Draw(b);
             DrawTimeFilter(b);
 
-            DrawDivider(b, _mainGrid.Bounds.Bottom + 58);
+            DrawDivider(b, _mainGrid.Bounds.Bottom + 84);
 
-            DrawGroupHeader(b, T("main.group.routes"), x, _mainLocations.Bounds.Y - 46);
+            DrawGroupHeader(b, T("main.group.routes"), x, _mainLocations.Bounds.Y - 52);
             _mainLocations.Draw(b, _mainLocations.ContainsPoint(mouse.X, mouse.Y));
             DrawRowLabel(b, T("main.locations"), _mainLocations.Bounds);
             _mainRoute.Draw(b, _mainRoute.ContainsPoint(mouse.X, mouse.Y));
@@ -358,13 +358,13 @@ namespace NpcTrackerMod.UI
         // ── Фильтр времени ────────────────────────────────────────────────────────────
 
         private Rectangle TimeSliderTrackRect() =>
-            new Rectangle(MainLeft, _mainGrid.Bounds.Bottom + 34,
-                Math.Max(140, MainRight - MainLeft - 104), 22);
+            new Rectangle(MainLeft, _mainGrid.Bounds.Bottom + 48,
+                Math.Max(140, MainRight - MainLeft - 120), 24);
 
         private Rectangle TimeSliderHitRect()
         {
             var track = TimeSliderTrackRect();
-            return new Rectangle(track.X - 4, track.Y - 12, track.Width + 8, 38);
+            return new Rectangle(track.X - 4, track.Y - 6, track.Width + 8, 36);
         }
 
         private int TimeSliderThumbX()
@@ -378,8 +378,8 @@ namespace NpcTrackerMod.UI
         /// <summary>Рисует фильтр времени: подпись сверху, жёлоб слайдера и значение справа.</summary>
         private void DrawTimeFilter(SpriteBatch b)
         {
-            Utility.drawTextWithShadow(b, T("settings.timeFilter"), Game1.smallFont,
-                new Vector2(MainLeft, _mainGrid.Bounds.Bottom + 8), UiColors.InkSoft);
+            DrawTextScaled(b, Game1.dialogueFont, T("settings.timeFilter"),
+                new Vector2(MainLeft, _mainGrid.Bounds.Bottom + 10), 0.55f, UiColors.Ink);
 
             var  track = TimeSliderTrackRect();
             bool hover = _draggingSlider || TimeSliderHitRect()
@@ -390,10 +390,10 @@ namespace NpcTrackerMod.UI
             string value = _state.TimeFilter < 0
                 ? T("settings.timeFilter.all")
                 : RouteRenderer.FormatTime(_state.TimeFilter);
-            var valueSz = Game1.smallFont.MeasureString(value);
-            Utility.drawTextWithShadow(b, value, Game1.smallFont,
+            var valueSz = Game1.dialogueFont.MeasureString(value) * 0.6f;
+            DrawTextScaled(b, Game1.dialogueFont, value,
                 new Vector2(MainRight - valueSz.X, track.Y + (track.Height - valueSz.Y) / 2f),
-                UiColors.Time);
+                0.6f, UiColors.Time);
 
             if (hover) _hoverText = T("settings.timeFilter.tip");
         }
@@ -530,14 +530,14 @@ namespace NpcTrackerMod.UI
 
             int cx     = startX;
             int cy     = startY;
-            int chipH  = 28;
+            int chipH  = 34;
             int chipGap = 5;
             int bottom  = BY + BoxH - PAD - 6;
 
             // Первый чип — активное дневное расписание
             string todayLabel = T("main.variant.active");
             int todayW = Math.Min(
-                (int)Game1.smallFont.MeasureString(todayLabel).X + 16, maxWidth);
+                (int)(Game1.dialogueFont.MeasureString(todayLabel).X * 0.5f) + 26, maxWidth);
             result.Add((null, new Rectangle(cx, cy, todayW, chipH)));
             cx += todayW + chipGap;
 
@@ -547,7 +547,7 @@ namespace NpcTrackerMod.UI
                 foreach (string key in keys)
                 {
                     int w = Math.Min(
-                        (int)Game1.smallFont.MeasureString(key).X + 16, maxWidth);
+                        (int)(Game1.dialogueFont.MeasureString(key).X * 0.5f) + 26, maxWidth);
                     if (cx + w > startX + maxWidth)
                     {
                         cx  = startX;

@@ -64,14 +64,16 @@ namespace NpcTrackerMod.UI
         /// <summary>Плашка с названием мода: сидит на верхней рамке панели, как у ванильных окон.</summary>
         public static void DrawTitlePlate(SpriteBatch b, Rectangle panel, string title)
         {
-            const float scale = 0.62f;
+            const float scale = 0.72f;
             var size = Game1.dialogueFont.MeasureString(title ?? string.Empty);
 
-            int w = (int)(size.X * scale) + 58;
-            var plate = new Rectangle(panel.X + (panel.Width - w) / 2, panel.Y - 22, w, 44);
+            int w = (int)(size.X * scale) + 64;
+            // У верхнего края экрана плашка остаётся видимой целиком.
+            var plate = new Rectangle(panel.X + (panel.Width - w) / 2,
+                Math.Max(2, panel.Y - 26), w, 52);
 
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
-                plate.X, plate.Y, plate.Width, plate.Height, Color.White, 0.7f, true);
+                plate.X, plate.Y, plate.Width, plate.Height, Color.White, 0.75f, true);
 
             DrawTextCentered(b, Game1.dialogueFont, title, plate, scale, UiColors.Ink);
         }
@@ -92,21 +94,23 @@ namespace NpcTrackerMod.UI
         public static void DrawButton(SpriteBatch b, Rectangle r, string label, bool hover,
             Color? textColor = null)
         {
-            float scale = MathHelper.Clamp(r.Height / 62f, 0.42f, 0.82f);
+            float scale = MathHelper.Clamp(r.Height / 58f, 0.5f, 0.85f);
+            float textScale = MathHelper.Clamp((r.Height - 10f) / 52f, 0.5f, 0.9f);
 
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
                 r.X, r.Y, r.Width, r.Height,
                 hover ? new Color(255, 242, 208) : Color.White, scale, false);
 
-            DrawTextCentered(b, Game1.smallFont, label, r, 1f,
-                textColor ?? UiColors.Ink, r.Width - 16);
+            DrawTextCentered(b, Game1.dialogueFont, label, r, textScale,
+                textColor ?? UiColors.Ink, r.Width - 18);
         }
 
         /// <summary>Кнопка-переключатель: светлая плашка для второго положения, тёмная для первого.</summary>
         public static void DrawStateButton(SpriteBatch b, Rectangle r, string label,
             bool on, bool hover)
         {
-            float scale = MathHelper.Clamp(r.Height / 62f, 0.42f, 0.82f);
+            float scale = MathHelper.Clamp(r.Height / 58f, 0.5f, 0.85f);
+            float textScale = MathHelper.Clamp((r.Height - 10f) / 52f, 0.5f, 0.9f);
 
             Color tint = on
                 ? (hover ? new Color(255, 240, 198) : new Color(255, 250, 236))
@@ -115,8 +119,8 @@ namespace NpcTrackerMod.UI
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
                 r.X, r.Y, r.Width, r.Height, tint, scale, false);
 
-            DrawTextCentered(b, Game1.smallFont, label, r, 1f,
-                on ? UiColors.Ink : UiColors.InkSoft, r.Width - 18);
+            DrawTextCentered(b, Game1.dialogueFont, label, r, textScale,
+                on ? UiColors.Ink : UiColors.InkSoft, r.Width - 20);
         }
 
         /// <summary>Вкладка с горизонтальной подписью: активная светлая и выступает из панели.</summary>
@@ -126,8 +130,8 @@ namespace NpcTrackerMod.UI
                 r.X, r.Y, r.Width, r.Height,
                 active ? Color.White : new Color(204, 186, 164), 0.6f, active);
 
-            DrawTextCentered(b, Game1.smallFont, label, r, 1f,
-                active ? UiColors.Ink : new Color(122, 96, 70), r.Width - 18);
+            DrawTextCentered(b, Game1.dialogueFont, label, r, 0.62f,
+                active ? UiColors.Ink : new Color(122, 96, 70), r.Width - 20);
         }
 
         // ── Флажок ───────────────────────────────────────────────────────────────────
@@ -138,7 +142,7 @@ namespace NpcTrackerMod.UI
             var src = on ? new Rectangle(236, 425, 9, 9) : new Rectangle(227, 425, 9, 9);
 
             b.Draw(Game1.mouseCursors, new Vector2(x, y), src, Color.White * alpha, 0f,
-                Vector2.Zero, 3f, SpriteEffects.None, 0.9f);
+                Vector2.Zero, 3.5f, SpriteEffects.None, 0.9f);
         }
 
         // ── Слайдер и полоса прокрутки ───────────────────────────────────────────────
@@ -234,7 +238,7 @@ namespace NpcTrackerMod.UI
             var pos = new Vector2(area.X + (area.Width - size.X) / 2f,
                                   area.Y + (area.Height - size.Y) / 2f);
 
-            b.DrawString(font, shown, pos + new Vector2(2f, 2f), new Color(70, 44, 20) * 0.35f,
+            b.DrawString(font, shown, pos + new Vector2(1.5f, 1.5f), new Color(70, 44, 20) * 0.3f,
                 0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
             b.DrawString(font, shown, pos, color,
                 0f, Vector2.Zero, scale, SpriteEffects.None, 0.88f);

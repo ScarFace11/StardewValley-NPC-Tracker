@@ -65,16 +65,18 @@ namespace NpcTrackerMod.UI
         /// <summary>Рисует пару «Ключ: Значение» и сдвигает y вниз на 26px.</summary>
         private void DrawKV(SpriteBatch b, string key, string value, int x, ref int y)
         {
-            Utility.drawTextWithShadow(b, key + ":", Game1.smallFont,
-                new Vector2(x, y), new Color(100, 90, 75));
-            float offset = Game1.smallFont.MeasureString(key + ":  ").X;
+            const float scale = 0.5f;
+            var font = Game1.dialogueFont;
+
+            DrawTextScaled(b, font, key + ":", new Vector2(x, y), scale, UiColors.InkSoft);
+
+            float offset = font.MeasureString(key + ":  ").X * scale;
 
             // Значение обрезается, чтобы не выходить за правую границу меню.
             float maxW = (BX + BoxW - PAD) - (x + offset);
-            string shown = TruncateToWidth(Game1.smallFont, value, maxW);
-            Utility.drawTextWithShadow(b, shown, Game1.smallFont,
-                new Vector2(x + offset, y), new Color(60, 50, 40));
-            y += 26;
+            string shown = TruncateToWidth(font, value, maxW / scale);
+            DrawTextScaled(b, font, shown, new Vector2(x + offset, y), scale, UiColors.Ink);
+            y += 28;
         }
 
         /// <summary>Обрезает текст с учётом масштаба отрисовки.</summary>
@@ -85,8 +87,8 @@ namespace NpcTrackerMod.UI
         private static void DrawTextScaled(SpriteBatch b, SpriteFont font, string text,
             Vector2 pos, float scale, Color color)
         {
-            var shadow = new Color(70, 52, 32) * 0.65f;
-            b.DrawString(font, text, pos + new Vector2(2f, 2f), shadow, 0f,
+            var shadow = new Color(70, 52, 32) * 0.3f;
+            b.DrawString(font, text, pos + new Vector2(1.5f, 1.5f), shadow, 0f,
                 Vector2.Zero, scale, SpriteEffects.None, 0.86f);
             b.DrawString(font, text, pos, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
         }

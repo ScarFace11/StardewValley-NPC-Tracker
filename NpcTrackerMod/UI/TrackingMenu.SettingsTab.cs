@@ -47,14 +47,14 @@ namespace NpcTrackerMod.UI
         private string _pickingColor;
 
         // ── Позиции горячих клавиш ────────────────────────────────────────────────────
-        private Rectangle MenuKeyBtnRect()      => new Rectangle(BX + BoxW - 185, BY + 103, 162, 34);
-        private Rectangle DebugKeyBtnRect()     => new Rectangle(BX + BoxW - 185, BY + 150, 162, 34);
-        private Rectangle SelectNpcKeyBtnRect() => new Rectangle(BX + BoxW - 185, BY + 197, 162, 34);
+        private Rectangle MenuKeyBtnRect()      => new Rectangle(BX + BoxW - 199, BY + 112, 176, 40);
+        private Rectangle DebugKeyBtnRect()     => new Rectangle(BX + BoxW - 199, BY + 162, 176, 40);
+        private Rectangle SelectNpcKeyBtnRect() => new Rectangle(BX + BoxW - 199, BY + 212, 176, 40);
 
         // ── Позиции секции «Внешний вид» ─────────────────────────────────────────────
-        private int AppearanceSectionY => BY + 264;
-        private int RouteColorRowY     => AppearanceSectionY + 38;
-        private int PosColorRowY       => RouteColorRowY + 38;
+        private int AppearanceSectionY => BY + 276;
+        private int RouteColorRowY     => AppearanceSectionY + 56;
+        private int PosColorRowY       => RouteColorRowY + 46;
 
         // Колонка цвета: [◄] [свотч] [название] [►], всё прижато к правому краю строки.
         private const int COLOR_NAME_W = 92;
@@ -77,17 +77,17 @@ namespace NpcTrackerMod.UI
                 Math.Max(180, (int)Game1.smallFont.MeasureString(T("settings.reset")).X + 44));
 
         private Rectangle ResetSettingsBtnRect() =>
-            new Rectangle(BX + (BoxW - ResetSettingsBtnW) / 2, BY + BoxH - 54,
-                ResetSettingsBtnW, 34);
+            new Rectangle(BX + (BoxW - ResetSettingsBtnW) / 2, BY + BoxH - 62,
+                ResetSettingsBtnW, 40);
 
         // ── Диагностика производительности ───────────────────────────────────────────
         private ClickableCheckbox _perfCheck;
-        private int PerfRowY => PosColorRowY + 40;
+        private int PerfRowY => PosColorRowY + 46;
 
         private void BuildSettingsChecks()
         {
             _perfCheck = new ClickableCheckbox(
-                new Rectangle(BX + PAD, PerfRowY, BoxW - PAD * 2, 36),
+                new Rectangle(BX + PAD, PerfRowY, BoxW - PAD * 2, 46),
                 T("settings.perf"),
                 _config.PerfDiagnostics,
                 v =>
@@ -100,7 +100,7 @@ namespace NpcTrackerMod.UI
 
         // ── Палитра цветов ────────────────────────────────────────────────────────────
         private Rectangle PalettePanelRect() =>
-            new Rectangle(BX + PAD, BY + 420, BoxW - PAD * 2, 118);
+            new Rectangle(BX + PAD, BY + 474, BoxW - PAD * 2, 118);
 
         private Rectangle PaletteCellRect(int index)
         {
@@ -118,16 +118,16 @@ namespace NpcTrackerMod.UI
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
             // Горячие клавиши
-            DrawSectionHeader(b, T("settings.keybinds"), x, BY + 62);
-            DrawKeybind(b, x, BY + 100, T("settings.keybind.menu"),      FormatKeyBinding(_config.MenuKey),      "menu",   MenuKeyBtnRect());
-            DrawKeybind(b, x, BY + 147, T("settings.keybind.debug"),     FormatKeyBinding(_config.DebugKey),     "debug",  DebugKeyBtnRect());
-            DrawKeybind(b, x, BY + 194, T("settings.keybind.selectNpc"), FormatKeyBinding(_config.SelectNpcKey), "select", SelectNpcKeyBtnRect());
+            DrawSectionHeader(b, T("settings.keybinds"), x, BY + 52);
+            DrawKeybind(b, x, BY + 112, T("settings.keybind.menu"),      FormatKeyBinding(_config.MenuKey),      "menu",   MenuKeyBtnRect());
+            DrawKeybind(b, x, BY + 162, T("settings.keybind.debug"),     FormatKeyBinding(_config.DebugKey),     "debug",  DebugKeyBtnRect());
+            DrawKeybind(b, x, BY + 212, T("settings.keybind.selectNpc"), FormatKeyBinding(_config.SelectNpcKey), "select", SelectNpcKeyBtnRect());
 
             TipIfHover(b, MenuKeyBtnRect(),      "settings.keybind.tip");
             TipIfHover(b, DebugKeyBtnRect(),     "settings.keybind.tip");
             TipIfHover(b, SelectNpcKeyBtnRect(), "settings.keybind.tip");
 
-            DrawDivider(b, BY + 248);
+            DrawDivider(b, BY + 262);
 
             // Внешний вид
             DrawDivider(b, AppearanceSectionY - 12);
@@ -171,18 +171,19 @@ namespace NpcTrackerMod.UI
             string colorName = ColorLabel(colorIdx);
 
             // Подпись строки не должна наезжать на колонку управления.
+            const float rowScale = 0.62f;
             int labelMax = ColorPrevX - 12 - (BX + PAD);
-            Utility.drawTextWithShadow(b,
-                TruncateToWidth(Game1.smallFont, label, labelMax), Game1.smallFont,
-                new Vector2(BX + PAD, rowY + 8), Game1.textColor);
+            DrawTextScaled(b, Game1.dialogueFont,
+                TruncateToWidth(Game1.dialogueFont, label, labelMax / rowScale),
+                new Vector2(BX + PAD, rowY + 4), rowScale, UiColors.Ink);
 
             DrawArrow(b, ColorPrevBtn(rowY), left: true);
 
             b.Draw(Game1.staminaRect, ColorSwatchRect(rowY), xnaColor);
 
-            float nameW = Math.Min(Game1.smallFont.MeasureString(colorName).X, COLOR_NAME_W);
-            Utility.drawTextWithShadow(b, colorName, Game1.smallFont,
-                new Vector2(ColorNameRight - nameW, rowY + 8), Game1.textColor);
+            float nameW = Math.Min(Game1.dialogueFont.MeasureString(colorName).X * rowScale, COLOR_NAME_W);
+            DrawTextScaled(b, Game1.dialogueFont, colorName,
+                new Vector2(ColorNameRight - nameW, rowY + 5), rowScale, UiColors.Ink);
 
             DrawArrow(b, ColorNextBtn(rowY), left: false);
         }
@@ -208,8 +209,8 @@ namespace NpcTrackerMod.UI
         {
             bool waiting = _rebindTarget == target;
 
-            Utility.drawTextWithShadow(b, label, Game1.smallFont,
-                new Vector2(x, y + 10), Game1.textColor);
+            DrawTextScaled(b, Game1.dialogueFont, label,
+                new Vector2(x, y + 6), 0.62f, UiColors.Ink);
 
             string keyText = waiting ? T("settings.keybind.waiting") : key;
             UiTheme.DrawButton(b, btnRect, keyText, waiting,
