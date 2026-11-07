@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
@@ -10,6 +11,50 @@ namespace NpcTrackerMod.UI
     internal static class PortraitDraw
     {
         private const int MaxFrame = 64;
+        private const int MinPortrait = 24;
+
+        // Вердикты по текстурам запоминаются: GetData для одной и той же картинки не повторяется.
+        private static readonly Dictionary<Texture2D, bool> Verdicts = new Dictionary<Texture2D, bool>();
+
+        /// <summary>Годится ли текстура как портрет или это заглушка мода.</summary>
+        public static bool IsUsable(Texture2D portrait)
+        {
+            if (portrait == null) return false;
+            if (portrait.Width < MinPortrait || portrait.Height < MinPortrait) return false;
+            if (Verdicts.TryGetValue(portrait, out bool cached)) return cached;
+
+            bool usable = !IsFlat(portrait);
+            Verdicts[portrait] = usable;
+            return usable;
+        }
+
+        /// <summary>Заглушка модов — один непрозрачный цвет; у портрета есть прозрачный фон.</summary>
+        private static bool IsFlat(Texture2D portrait)
+        {
+            try
+            {
+                var data = new Color[portrait.Width * portrait.Height];
+                portrait.GetData(data);
+
+                // Прозрачные пиксели — признак настоящего портрета, а не цветного квадрата.
+                for (int i = 0; i < data.Length; i++)
+                {
+                    if (data[i].A == 0) return false;
+                }
+
+                Color first = data[0];
+                for (int i = 1; i < data.Length; i++)
+                {
+                    if (data[i] != first) return false;
+                }
+                return true;
+            }
+            catch
+            {
+                // Текстура недоступна для чтения — считаем её настоящим портретом.
+                return false;
+            }
+        }
 
         /// <summary>Рисует первый кадр портрета в dest. У модов текстура бывает полосой из нескольких кадров анимации.</summary>
         public static void Draw(SpriteBatch b, Texture2D portrait, Rectangle dest)
@@ -112,26 +157,28 @@ namespace NpcTrackerMod.UI
             float scale = MathHelper.Clamp(r.Height / 58f, 0.5f, 0.85f);
             float textScale = MathHelper.Clamp((r.Height - 10f) / 52f, 0.5f, 0.9f);
 
+            // Оба положения светлые: подпись должна читаться в любом состоянии.
             Color tint = on
                 ? (hover ? new Color(255, 240, 198) : new Color(255, 250, 236))
-                : (hover ? new Color(240, 224, 198) : new Color(222, 204, 178));
+                : (hover ? new Color(246, 232, 206) : new Color(238, 222, 196));
 
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
                 r.X, r.Y, r.Width, r.Height, tint, scale, false);
 
             DrawTextCentered(b, Game1.dialogueFont, label, r, textScale,
-                on ? UiColors.Ink : UiColors.InkSoft, r.Width - 20);
+                UiColors.Ink, r.Width - 20);
         }
 
         /// <summary>Вкладка с горизонтальной подписью: активная светлая и выступает из панели.</summary>
         public static void DrawTab(SpriteBatch b, Rectangle r, string label, bool active)
         {
+            // Неактивная плашка остаётся светлой: на тёмном фоне вкладки иначе не читаются.
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
                 r.X, r.Y, r.Width, r.Height,
-                active ? Color.White : new Color(204, 186, 164), 0.6f, active);
+                active ? Color.White : new Color(238, 218, 186), 0.75f, active);
 
-            DrawTextCentered(b, Game1.dialogueFont, label, r, 0.62f,
-                active ? UiColors.Ink : new Color(122, 96, 70), r.Width - 20);
+            DrawTextCentered(b, Game1.dialogueFont, label, r, 0.68f,
+                active ? UiColors.Ink : UiColors.Neutral, r.Width - 20);
         }
 
         // ── Флажок ───────────────────────────────────────────────────────────────────
@@ -242,12 +289,22 @@ namespace NpcTrackerMod.UI
                 0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
             b.DrawString(font, shown, pos, color,
                 0f, Vector2.Zero, scale, SpriteEffects.None, 0.88f);
+
+            // Второй проход на пиксель правее: у ванильного шрифта слишком тонкие штрихи.
+            b.DrawString(font, shown, pos + new Vector2(MathHelper.Clamp(scale, 0.7f, 1f), 0f), color,
+                0f, Vector2.Zero, scale, SpriteEffects.None, 0.88f);
         }
     }
 
     /// <summary>Цвета текста на светлых карточках инспектора.</summary>
     internal static class UiColors
     {
+        // Природная палитра: дерево, золото, листва и пергамент ванильных меню.
+        public static readonly Color Wood      = new Color(149, 85, 14);
+        public static readonly Color Gold      = new Color(176, 135, 22);
+        public static readonly Color Leaf      = new Color(21, 84, 11);
+        public static readonly Color Parchment = new Color(246, 238, 219);
+
         public static readonly Color Ink      = new Color(72, 44, 20);
         public static readonly Color InkSoft  = new Color(126, 94, 56);
         public static readonly Color Time     = new Color(150, 99, 18);

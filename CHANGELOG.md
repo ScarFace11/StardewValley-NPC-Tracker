@@ -16,6 +16,8 @@ All notable changes to this mod are documented in this file.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
 ### Changed
+- Text is drawn one pixel wider so the game's thin font reads at small sizes, small labels were enlarged, and the menu now uses the natural palette: deep green section headers, wooden table frames with a gold inner line, parchment fills and warmer avatar plates.
+- The NPC tab is a table of its own: the counter, the sort mode and the list sit inside a parchment panel with a wooden frame, the sort mode is dark ink instead of grey, and portraits stand on a soft parchment plate instead of a hard outline.
 - Type across the menu is larger and no longer collides with the frames: checkboxes, switches, tab labels, list rows, keybind buttons and Info values use the dialogue font at a readable scale, the time filter has room above its groove, and Info rows are spaced for the new size.
 - The NPC tab follows the same vanilla look: the counter is a section header, rows keep no table lines or separators, portraits sit in a thin dark frame, the status dot is smaller and the sort mode is a plain right-aligned label that underlines on hover.
 - The menu chrome is vanilla again: the title sits in its own wooden plate on the panel's top edge, tabs are horizontal plates the active one protrudes from, buttons and either/or switches are `MenuTiles` boxes, checkboxes are the game's own 27 px sprite with a green cross, and the time filter is one groove with the value beside it instead of a caption row over overlapping scale labels. Reset buttons are wooden with a dark red label.
@@ -51,6 +53,8 @@ All notable changes to this mod are documented in this file.
 - Row highlighting is quieter: selected rows use a soft gold fill with a left accent bar, hover is a warm tint, and the gold keyboard frame appears only while the list is driven by the keyboard.
 
 ### Fixed
+- Inactive tabs were drawn as dark plates with grey labels and were hard to read; they are light plates with dark ink now, and the tab strip sizes itself to the new label scale so "Настройки" is no longer cut.
+- Modded NPCs whose portrait asset is a flat colour placeholder show a lettered plate instead of a dark square, while real portraits with a transparent background are kept.
 - UI bugs found by the interface audit: the time-filter slider could only be dragged while the Settings tab was open even though it lives on the Main tab, the NPC and inspector scrollbars drew a thumb of one height but dragged it with another, dragging the inspector scrollbar could divide by zero when the thumb filled the whole track, resetting settings left gamepad navigation pointing at the old controls, and an NPC with an empty name could break the inspector card.
 - The "entire file" route is built from the whole schedule file - every day, season and variant, plus all modded patches regardless of today's `When` conditions - instead of only the entries that match today. NPCs whose schedule is empty for the day now get a route too.
 - Day-start hitching: routes are no longer rebuilt for every NPC at once. The current location (plus selected NPCs) is built first, other locations are added when the player warps in, and whole-day routes are only built when the global-route mode is on. The queue also uses a 2 ms slice and pauses for two ticks after one NPC takes over 8 ms, so a heavy NPC no longer stutters every frame.

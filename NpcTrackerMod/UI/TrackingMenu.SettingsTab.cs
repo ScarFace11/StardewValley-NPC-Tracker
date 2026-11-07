@@ -210,7 +210,7 @@ namespace NpcTrackerMod.UI
             bool waiting = _rebindTarget == target;
 
             DrawTextScaled(b, Game1.dialogueFont, label,
-                new Vector2(x, y + 6), 0.62f, UiColors.Ink);
+                new Vector2(x, y + 4), 0.72f, UiColors.Ink);
 
             string keyText = waiting ? T("settings.keybind.waiting") : key;
             UiTheme.DrawButton(b, btnRect, keyText, waiting,

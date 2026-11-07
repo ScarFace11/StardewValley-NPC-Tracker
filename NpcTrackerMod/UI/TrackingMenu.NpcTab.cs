@@ -17,8 +17,8 @@ namespace NpcTrackerMod.UI
         private const int MOD_ITEM_H     = 30;
         private const int MOD_MAX_ROWS   = 8;
         private const int INDICATOR_SIZE = 12;
-        private const float NAME_SCALE   = 0.85f;
-        private const float LOC_SCALE    = 0.68f;
+        private const float NAME_SCALE   = 0.92f;
+        private const float LOC_SCALE    = 0.78f;
 
         // Место справа под стрелки и полоску прокрутки.
         private const int SCROLLBAR_RESERVE = 34;
@@ -348,6 +348,7 @@ namespace NpcTrackerMod.UI
             DrawModFilter(b);
             DrawResetButton(b);
             DrawDivider(b, NpcDividerY);
+            DrawTableFrame(b);
             DrawNpcCount(b);
             DrawSortButton(b);
             DrawNpcList(b);
@@ -356,6 +357,28 @@ namespace NpcTrackerMod.UI
 
             // Список модов рисуется последним, чтобы перекрывать строки NPC.
             if (_modDropdownOpen) DrawModDropdown(b);
+        }
+
+        /// <summary>Рамка таблицы вокруг счётчика, сортировки и списка.</summary>
+        private Rectangle NpcTableRect()
+        {
+            int rows   = Math.Min(NpcVisibleRows, Math.Max(1, _filteredNpcs.Count));
+            int top    = NpcCountY - 6;
+            int bottom = Math.Min(NpcListY + rows * NPC_ROW_H + 6, BY + BoxH - PAD - 4);
+
+            return new Rectangle(BX + PAD - 8, top, BoxW - PAD * 2 + 16,
+                Math.Max(60, bottom - top));
+        }
+
+        /// <summary>Пергаментная таблица в деревянной рамке: список отделён от общей панели.</summary>
+        private void DrawTableFrame(SpriteBatch b)
+        {
+            var r = NpcTableRect();
+
+            b.Draw(Game1.staminaRect, r, UiColors.Parchment);
+            UiTheme.Border(b, r, UiColors.Wood, 2);
+            UiTheme.Border(b, new Rectangle(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6),
+                UiColors.Gold, 1);
         }
 
         private void DrawSearchBox(SpriteBatch b)
@@ -377,7 +400,7 @@ namespace NpcTrackerMod.UI
             Color textColor = empty && !_searchFocused
                 ? new Color(122, 104, 82) : new Color(64, 46, 26);
 
-            const float searchScale = 0.62f;
+            const float searchScale = 0.72f;
             float textY = rect.Y + (rect.Height - Game1.dialogueFont.MeasureString("A").Y * searchScale) / 2f;
             // Текст не заезжает под крестик очистки.
             int textMax = rect.Width - 40 - (empty ? 14 : 38);
@@ -397,7 +420,7 @@ namespace NpcTrackerMod.UI
 
             var btn  = NpcModBtnRect();
             var cell = new Rectangle(btn.Right - 30, btn.Y + 2, 28, btn.Height - 4);
-            const float modScale = 0.55f;
+            const float modScale = 0.66f;
             string full  = ModFilterLabel;
             string shown = UiTextFit.Fit(Game1.dialogueFont, full, (btn.Width - 44) / modScale);
 
@@ -429,7 +452,7 @@ namespace NpcTrackerMod.UI
             CheckBoxDraw.Draw(b, box, _availableOnly, hover);
 
             string availFull = T("npc.filter.available");
-            const float availScale = 0.55f;
+            const float availScale = 0.66f;
             string label = UiTextFit.Fit(Game1.dialogueFont, availFull,
                 (avail.Right - (box.Right + 10)) / availScale);
 
@@ -469,11 +492,13 @@ namespace NpcTrackerMod.UI
                 else if (hover)
                     b.Draw(Game1.staminaRect, item, new Color(240, 224, 196));
 
-                string itemShown = UiTextFit.Fit(Game1.smallFont, label, item.Width - 12);
-                Utility.drawTextWithShadow(b, itemShown, Game1.smallFont,
+                const float itemScale = 0.64f;
+                string itemShown = UiTextFit.Fit(Game1.dialogueFont, label,
+                    (item.Width - 14) / itemScale);
+                DrawTextScaled(b, Game1.dialogueFont, itemShown,
                     new Vector2(item.X + 8,
-                        item.Y + (item.Height - Game1.smallFont.MeasureString("A").Y) / 2f),
-                    active ? new Color(80, 48, 14) : new Color(78, 58, 36));
+                        item.Y + (item.Height - Game1.dialogueFont.MeasureString("A").Y * itemScale) / 2f),
+                    itemScale, active ? UiColors.Leaf : new Color(78, 58, 36));
 
                 if (hover && itemShown != label) _hoverText = label;
             }
@@ -508,20 +533,21 @@ namespace NpcTrackerMod.UI
             bool hover = rect.Contains(mouse);
 
             // Сортировка — строка текста без рамки: наведение подчёркивает её.
-            const float scale = 0.72f;
+            const float scale = 0.8f;
             string full  = NpcSortLabel;
             string label = UiTextFit.Fit(Game1.dialogueFont, full, rect.Width / scale);
             var    sz    = Game1.dialogueFont.MeasureString(label) * scale;
             var    pos   = new Vector2(rect.Right - sz.X,
                                        rect.Y + (rect.Height - sz.Y) / 2f);
 
+            // Тёмные чернила вместо серого: подпись должна читаться как управляющий элемент.
             DrawTextScaled(b, Game1.dialogueFont, label, pos, scale,
-                hover ? new Color(150, 90, 20) : UiColors.InkSoft);
+                hover ? UiColors.Gold : UiColors.Ink);
 
             if (hover)
                 b.Draw(Game1.staminaRect,
-                    new Rectangle((int)pos.X, (int)(pos.Y + sz.Y), (int)sz.X, 1),
-                    new Color(150, 90, 20));
+                    new Rectangle((int)pos.X, (int)(pos.Y + sz.Y), (int)sz.X, 2),
+                    UiColors.Gold);
 
             if (hover && label != full) _hoverText = full;
         }
@@ -585,26 +611,36 @@ namespace NpcTrackerMod.UI
                 }
                 contentX += INDICATOR_SIZE + 10;
 
-                const int AVA = 36;
+                const int AVA = 40;
                 var avaRect = new Rectangle(contentX, row.Y + (row.Height - AVA) / 2, AVA, AVA);
 
-                if (_portraitCache.TryGetValue(npc, out Texture2D portrait) && portrait != null)
+                // Портрет на пергаментной плашке: жёсткая обводка спорила с деревянной панелью.
+                b.Draw(Game1.staminaRect, avaRect, UiColors.Parchment);
+
+                var  frame  = new Rectangle(avaRect.X + 3, avaRect.Y + 3, AVA - 6, AVA - 6);
+                bool hasArt = _portraitCache.TryGetValue(npc, out Texture2D portrait)
+                              && PortraitDraw.IsUsable(portrait);
+
+                if (hasArt)
                 {
                     // Берём только первый кадр: у модов портрет бывает полосой из нескольких кадров.
-                    PortraitDraw.Draw(b, portrait, avaRect);
+                    PortraitDraw.Draw(b, portrait, frame);
                 }
                 else
                 {
-                    b.Draw(Game1.staminaRect, avaRect, new Color(198, 178, 142));
                     string initial = npc.Length > 0 ? npc.Substring(0, 1).ToUpperInvariant() : "?";
-                    var insz = Game1.smallFont.MeasureString(initial);
-                    Utility.drawTextWithShadow(b, initial, Game1.smallFont,
-                        new Vector2(avaRect.X + (avaRect.Width - insz.X) / 2f,
-                                    avaRect.Y + (avaRect.Height - insz.Y) / 2f),
-                        new Color(110, 90, 65));
+                    var    label   = Game1.dialogueFont.MeasureString(initial) * 0.8f;
+                    DrawTextScaled(b, Game1.dialogueFont, initial,
+                        new Vector2(frame.X + (frame.Width - label.X) / 2f,
+                                    frame.Y + (frame.Height - label.Y) / 2f),
+                        0.8f, new Color(170, 132, 82));
                 }
 
-                UiTheme.Border(b, avaRect, new Color(118, 86, 48), 1);
+                // Мягкая рамка: светлая линия и тень снизу вместо жёсткого квадрата.
+                UiTheme.Border(b, avaRect, new Color(202, 170, 118), 1);
+                b.Draw(Game1.staminaRect,
+                    new Rectangle(avaRect.X + 1, avaRect.Bottom - 2, AVA - 2, 1),
+                    new Color(168, 132, 88));
                 contentX = avaRect.Right + 10;
 
                 float nameMaxW = row.Right - 10 - locW - contentX;
@@ -649,15 +685,15 @@ namespace NpcTrackerMod.UI
                 string msg = _registry.TotalNpcList.Count == 0
                     ? T("npc.empty.waitForDay")
                     : T("npc.empty.notFound");
-                DrawCentered(b, msg, Game1.smallFont, NpcListY + 60, UiColors.InkSoft);
+                DrawCentered(b, msg, Game1.dialogueFont, NpcListY + 60, UiColors.InkSoft, 0.72f);
             }
             else if (!(_state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0))
             {
                 int hintY = Math.Min(
                     NpcListY + Math.Min(NpcVisibleRows, _filteredNpcs.Count) * NPC_ROW_H + 10,
                     BY + BoxH - PAD - 26);
-                DrawCentered(b, T("npc.hint.noSelection"), Game1.smallFont,
-                    hintY, new Color(120, 110, 90));
+                DrawCentered(b, T("npc.hint.noSelection"), Game1.dialogueFont,
+                    hintY, UiColors.Neutral, 0.68f);
             }
         }
 

@@ -75,6 +75,10 @@ namespace NpcTrackerMod.UI
                 0f, Vector2.Zero, scale, SpriteEffects.None, 0.88f);
             b.DrawString(font, text, pos, ink,
                 0f, Vector2.Zero, scale, SpriteEffects.None, 0.89f);
+
+            // Второй проход утолщает штрихи подписи.
+            b.DrawString(font, text, pos + new Vector2(1f, 0f), ink,
+                0f, Vector2.Zero, scale, SpriteEffects.None, 0.89f);
         }
     }
 

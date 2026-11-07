@@ -377,7 +377,7 @@ namespace NpcTrackerMod.UI
         private void DrawTimeFilter(SpriteBatch b)
         {
             DrawTextScaled(b, Game1.dialogueFont, T("settings.timeFilter"),
-                new Vector2(MainLeft, _mainGrid.Bounds.Bottom + 10), 0.55f, UiColors.Ink);
+                new Vector2(MainLeft, _mainGrid.Bounds.Bottom + 10), 0.72f, UiColors.Ink);
 
             var  track = TimeSliderTrackRect();
             bool hover = _draggingSlider || TimeSliderHitRect()
@@ -388,10 +388,10 @@ namespace NpcTrackerMod.UI
             string value = _state.TimeFilter < 0
                 ? T("settings.timeFilter.all")
                 : RouteRenderer.FormatTime(_state.TimeFilter);
-            var valueSz = Game1.dialogueFont.MeasureString(value) * 0.6f;
+            var valueSz = Game1.dialogueFont.MeasureString(value) * 0.72f;
             DrawTextScaled(b, Game1.dialogueFont, value,
                 new Vector2(MainRight - valueSz.X, track.Y + (track.Height - valueSz.Y) / 2f),
-                0.6f, UiColors.Time);
+                0.72f, UiColors.Time);
 
             if (hover) _hoverText = T("settings.timeFilter.tip");
         }

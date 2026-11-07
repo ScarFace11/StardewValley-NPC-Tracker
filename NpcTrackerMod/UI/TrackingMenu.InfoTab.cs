@@ -30,7 +30,7 @@ namespace NpcTrackerMod.UI
             else
             {
                 DrawTextScaled(b, Game1.dialogueFont, T("info.worldNotReady"),
-                    new Vector2(x, y), 0.52f, UiColors.InkSoft);
+                    new Vector2(x, y), 0.62f, UiColors.InkSoft);
                 y += 28;
             }
 
@@ -70,7 +70,7 @@ namespace NpcTrackerMod.UI
             if (_sourceGroupCache.Count == 0)
             {
                 DrawTextScaled(b, Game1.dialogueFont, T("info.noData"),
-                    new Vector2(x, y), 0.52f, UiColors.InkSoft);
+                    new Vector2(x, y), 0.62f, UiColors.InkSoft);
                 y += 28;
             }
             else
@@ -84,7 +84,7 @@ namespace NpcTrackerMod.UI
 
             DrawSectionHeader(b, T("info.tip"), x, y); y += 54;
             DrawTextScaled(b, Game1.dialogueFont, T("info.tipText"),
-                new Vector2(x, y), 0.5f, UiColors.InkSoft);
+                new Vector2(x, y), 0.62f, UiColors.InkSoft);
         }
 
         /// <summary>Строит список пар (источник, количество NPC) для вкладки «Инфо». Вызывается только при изменении NpcModSource, а не каждый кадр.</summary>

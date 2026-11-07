@@ -492,9 +492,9 @@ namespace NpcTrackerMod.UI
 
             // ── Строка 1: портрет, имя, чип источника ──
             const int avatar = 40;
-            if (data.Portrait != null)
+            if (PortraitDraw.IsUsable(data.Portrait))
             {
-                PortraitDraw.Draw(b, data.Portrait, new Rectangle(px, py, avatar, avatar));
+                PortraitDraw.Draw(b, data.Portrait, new Rectangle(px + 2, py + 2, avatar - 4, avatar - 4));
             }
             else
             {

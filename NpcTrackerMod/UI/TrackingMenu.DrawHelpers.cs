@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
@@ -42,17 +43,20 @@ namespace NpcTrackerMod.UI
                 new Color(180, 155, 110, 150));
         }
 
-        /// <summary>Рисует текст, выровненный по центру ширины окна.</summary>
-        private void DrawCentered(SpriteBatch b, string text, SpriteFont font, int y, Color color)
+        /// <summary>Рисует текст по центру ширины окна.</summary>
+        private void DrawCentered(SpriteBatch b, string text, SpriteFont font, int y, Color color,
+            float scale = 1f)
         {
-            var sz = font.MeasureString(text);
-            Utility.drawTextWithShadow(b, text, font,
-                new Vector2(BX + (BoxW - sz.X) / 2f, y), color);
+            float fit   = Math.Max(0.1f, scale);
+            string shown = UiTextFit.Fit(font, text, (BoxW - PAD * 2) / fit);
+            var    sz    = font.MeasureString(shown) * fit;
+
+            DrawTextScaled(b, font, shown, new Vector2(BX + (BoxW - sz.X) / 2f, y), fit, color);
         }
 
         /// <summary>Рисует заголовок секции крупным шрифтом.</summary>
         private void DrawSectionHeader(SpriteBatch b, string text, int x, int y) =>
-            DrawTextScaled(b, Game1.dialogueFont, text, new Vector2(x, y), 1f, UiColors.Ink);
+            DrawTextScaled(b, Game1.dialogueFont, text, new Vector2(x, y), 1f, UiColors.Leaf);
 
         /// <summary>Заголовок группы — тот же крупный шрифт, но мельче, чем заголовок секции.</summary>
         private void DrawGroupHeader(SpriteBatch b, string text, int x, int y) =>
@@ -65,7 +69,7 @@ namespace NpcTrackerMod.UI
         /// <summary>Рисует пару «Ключ: Значение» и сдвигает y вниз на 26px.</summary>
         private void DrawKV(SpriteBatch b, string key, string value, int x, ref int y)
         {
-            const float scale = 0.5f;
+            const float scale = 0.66f;
             var font = Game1.dialogueFont;
 
             DrawTextScaled(b, font, key + ":", new Vector2(x, y), scale, UiColors.InkSoft);
@@ -83,7 +87,7 @@ namespace NpcTrackerMod.UI
         private static string FitScaled(SpriteFont font, string text, float maxWidth, float scale) =>
             UiTextFit.Fit(font, text, scale > 0f ? maxWidth / scale : maxWidth);
 
-        /// <summary>Рисует текст в заданном масштабе с тенью.</summary>
+        /// <summary>Рисует текст в заданном масштабе с тенью и утолщёнными штрихами.</summary>
         private static void DrawTextScaled(SpriteBatch b, SpriteFont font, string text,
             Vector2 pos, float scale, Color color)
         {
@@ -91,6 +95,10 @@ namespace NpcTrackerMod.UI
             b.DrawString(font, text, pos + new Vector2(1.5f, 1.5f), shadow, 0f,
                 Vector2.Zero, scale, SpriteEffects.None, 0.86f);
             b.DrawString(font, text, pos, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
+
+            // Второй проход: шрифт игры на мелком кегле выглядит слишком тонким.
+            b.DrawString(font, text, pos + new Vector2(MathHelper.Clamp(scale, 0.7f, 1f), 0f), color,
+                0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
         }
 
         /// <summary>Первый символ заглавным.</summary>

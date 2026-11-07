@@ -191,9 +191,10 @@ namespace NpcTrackerMod.UI
 
             for (int i = 0; i < _tabLabels.Length; i++)
             {
+                // Подпись рисуется в масштабе 0.68, поэтому ширина меряется с запасом.
                 _tabWidths[i] = MathHelper.Clamp(
-                    (int)(Game1.dialogueFont.MeasureString(_tabLabels[i]).X * 0.62f) + 38,
-                    106, 230);
+                    (int)(Game1.dialogueFont.MeasureString(_tabLabels[i]).X * 0.7f) + 48,
+                    118, 250);
 
                 if (_tabWidths[i] > widest) widest = _tabWidths[i];
             }
