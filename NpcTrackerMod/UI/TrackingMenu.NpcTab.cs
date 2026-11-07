@@ -688,7 +688,11 @@ namespace NpcTrackerMod.UI
             bool hover = NpcResetBtnRect().Contains(Game1.getMouseX(), Game1.getMouseY());
 
             // Действие — плоская кнопка: она не спорит с полями и флажками.
-            UiTheme.DrawFlatAction(b, NpcResetBtnRect(), T("npc.reset"), hover, hasSelection);
+            UiTheme.DrawFlatAction(b, NpcResetBtnRect(), T("npc.reset"), hover, hasSelection, border: false);
+
+            // Сброс подписан красной рамкой; пока сбрасывать нечего, рамка приглушена.
+            UiTheme.DrawStateFrame(b, NpcResetBtnRect(),
+                hasSelection ? UiColors.StateReset : UiColors.StateMuted, 0.55f);
         }
 
         // ── Click handling ──────────────────────────────────────────────────────────

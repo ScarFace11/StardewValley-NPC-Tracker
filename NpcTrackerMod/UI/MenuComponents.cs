@@ -50,6 +50,44 @@ namespace NpcTrackerMod.UI
     {
         public static Rectangle BoxSource => new Rectangle(0, 256, 60, 60);
 
+        // Неокрашенные тайлы меню: те же формы, что у menuTexture, но без цвета — их тонируют под состояние.
+        private static Texture2D _stateTiles;
+        private static bool _stateTilesLoaded;
+
+        private static Texture2D StateTiles()
+        {
+            if (_stateTilesLoaded) return _stateTiles;
+            _stateTilesLoaded = true;
+
+            try
+            {
+                _stateTiles = Game1.content.Load<Texture2D>("Maps/MenuTilesUncolored");
+            }
+            catch (Exception)
+            {
+                // Без этого файла остаётся плоская рамка из Cursors.
+                _stateTiles = null;
+            }
+
+            return _stateTiles;
+        }
+
+        /// <summary>Рамка состояния из MenuTilesUncolored: тонируется в зелёный для включённого и красный для сброса.</summary>
+        public static void DrawStateFrame(SpriteBatch b, Rectangle r, Color tint, float scale = 0.55f)
+        {
+            if (r.Width <= 2 || r.Height <= 2) return;
+
+            var tiles = StateTiles();
+            if (tiles != null)
+            {
+                IClickableMenu.drawTextureBox(b, tiles, BoxSource,
+                    r.X, r.Y, r.Width, r.Height, tint, scale, false);
+                return;
+            }
+
+            DrawInkBox(b, r, tint, true);
+        }
+
         /// <summary>Вдавленное поле ввода: тёмный верх и светлый низ вместо деревянной рамки.</summary>
         public static void DrawInsetField(SpriteBatch b, Rectangle r, bool active)
         {
@@ -83,12 +121,13 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Плоская кнопка действия: заливка и тонкая рамка без деревянного узора.</summary>
         public static void DrawFlatAction(SpriteBatch b, Rectangle r, string label,
-            bool hover, bool enabled)
+            bool hover, bool enabled, bool border = true)
         {
             b.Draw(Game1.staminaRect, r,
                 !enabled ? new Color(232, 220, 202, 150)
                 : hover ? new Color(250, 232, 198) : new Color(242, 224, 190));
-            Border(b, r, !enabled ? new Color(178, 158, 128) : new Color(158, 100, 58), 2);
+            if (border)
+                Border(b, r, !enabled ? new Color(178, 158, 128) : new Color(158, 100, 58), 2);
 
             string shown = UiTextFit.Fit(Game1.smallFont, label, r.Width - 12);
             var sz = Game1.smallFont.MeasureString(shown);
@@ -231,6 +270,12 @@ namespace NpcTrackerMod.UI
         public static readonly Color Neutral  = new Color(116, 78, 40);
         public static readonly Color Positive = new Color(64, 132, 46);
         public static readonly Color Negative = new Color(178, 56, 38);
+
+        // Рамки состояний из неокрашенных тайлов меню.
+        public static readonly Color StateOn    = new Color(104, 176, 66);
+        public static readonly Color StateOff   = new Color(178, 142, 96);
+        public static readonly Color StateReset = new Color(198, 82, 64);
+        public static readonly Color StateMuted = new Color(186, 158, 136);
     }
 
     /// <summary>Кнопка, ширина которой считается по подписи.</summary>

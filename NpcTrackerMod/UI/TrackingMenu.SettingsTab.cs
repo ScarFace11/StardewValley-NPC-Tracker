@@ -221,16 +221,9 @@ namespace NpcTrackerMod.UI
             var  rect = ResetSettingsBtnRect();
             bool hov  = rect.Contains(Game1.getMouseX(), Game1.getMouseY());
 
-            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                rect.X, rect.Y, rect.Width, rect.Height,
-                hov ? new Color(190, 140, 90) : new Color(160, 120, 80), 0.85f, false);
-
-            string label = T("settings.reset");
-            var sz = Game1.smallFont.MeasureString(label);
-            Utility.drawTextWithShadow(b, label, Game1.smallFont,
-                new Vector2(rect.X + (rect.Width - sz.X) / 2f,
-                            rect.Y + (rect.Height - sz.Y) / 2f),
-                Color.White);
+            // Сброс — такое же действие, как на вкладке NPC: плоская кнопка с красной рамкой.
+            UiTheme.DrawFlatAction(b, rect, T("settings.reset"), hov, true, border: false);
+            UiTheme.DrawStateFrame(b, rect, UiColors.StateReset, 0.5f);
 
             if (hov) _hoverText = T("settings.reset.tip");
         }

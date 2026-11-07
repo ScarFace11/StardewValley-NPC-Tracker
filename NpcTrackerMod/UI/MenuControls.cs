@@ -55,6 +55,10 @@ namespace NpcTrackerMod.UI
         {
             if (b == null) return;
 
+            // Включённый флажок обводится зелёной рамкой из неокрашенных тайлов меню.
+            if (IsChecked && IsEnabled)
+                UiTheme.DrawStateFrame(b, Bounds, UiColors.StateOn, 0.5f);
+
             float box   = Math.Min(34f, Bounds.Height - 4f);
             float scale = Math.Max(1f, box / 9f);
             var   src   = IsChecked ? new Rectangle(291, 253, 9, 9) : new Rectangle(273, 253, 9, 9);
@@ -115,25 +119,20 @@ namespace NpcTrackerMod.UI
         {
             bool on = _state != null && _state();
 
-            b.Draw(Game1.staminaRect, Bounds,
+            // Заливка держит подпись читаемой, состояние показывает рамка: зелёная для второго положения.
+            var fill = Bounds;
+            fill.Inflate(-4, -4);
+            b.Draw(Game1.staminaRect, fill,
                 hover ? new Color(252, 238, 208) : new Color(244, 228, 196));
-            UiTheme.Border(b, Bounds, hover ? new Color(168, 120, 56) : new Color(150, 110, 64), 2);
-
-            // Маркер положения: пустой в первом состоянии, зелёный во втором.
-            var marker = new Rectangle(Bounds.X + 12, Bounds.Y + (Bounds.Height - 14) / 2, 14, 14);
-            b.Draw(Game1.staminaRect, marker, new Color(236, 220, 190));
-            UiTheme.Border(b, marker, on ? new Color(74, 116, 42) : new Color(140, 112, 74), 2);
-            if (on)
-                b.Draw(Game1.staminaRect,
-                    new Rectangle(marker.X + 4, marker.Y + 4, 6, 6), new Color(96, 148, 56));
+            UiTheme.DrawStateFrame(b, Bounds, on ? UiColors.StateOn : UiColors.StateOff, 0.55f);
 
             string text = UiTextFit.Fit(Game1.smallFont, _label?.Invoke() ?? string.Empty,
-                Bounds.Width - 44);
+                Bounds.Width - 32);
             var sz = Game1.smallFont.MeasureString(text);
 
             Utility.drawTextWithShadow(b, text, Game1.smallFont,
-                new Vector2(Bounds.X + 36, Bounds.Y + (Bounds.Height - sz.Y) / 2f),
-                on ? new Color(70, 92, 36) : new Color(78, 58, 36));
+                new Vector2(Bounds.X + 17, Bounds.Y + (Bounds.Height - sz.Y) / 2f),
+                on ? new Color(64, 92, 32) : new Color(78, 58, 36));
         }
     }
 
