@@ -180,8 +180,7 @@ namespace NpcTrackerMod.UI
             }
 
             _filteredNpcs = SortNpcs(all).ToList();
-            _npcScrollOffset = Math.Max(0,
-                Math.Min(_npcScrollOffset, Math.Max(0, _filteredNpcs.Count - NpcVisibleRows)));
+            _npcScrollOffset = UiMath.ClampScroll(_npcScrollOffset, _filteredNpcs.Count, NpcVisibleRows);
             // Подсветка клавиатуры не включается сама: рамка появляется после первой стрелки.
             _npcKeyboardIndex = _filteredNpcs.Count == 0 || _npcKeyboardIndex < 0
                 ? -1
@@ -669,10 +668,9 @@ namespace NpcTrackerMod.UI
             var down  = NpcScrollDownRect();
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
-            int count   = Math.Max(1, _filteredNpcs.Count);
-            int thumbH  = Math.Max(24, track.Height * NpcVisibleRows / count);
-            int maxOff  = Math.Max(1, _filteredNpcs.Count - NpcVisibleRows);
-            int thumbY  = track.Y + (track.Height - thumbH) * _npcScrollOffset / maxOff;
+            int thumbH = NpcScrollThumbH(track);
+            int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH,
+                _npcScrollOffset, MaxNpcScroll);
 
             UiTheme.DrawVanillaScrollbar(b, up, down, track, thumbY, thumbH,
                 up.Contains(mouse), down.Contains(mouse));
@@ -821,12 +819,9 @@ namespace NpcTrackerMod.UI
             Game1.playSound("smallSelect");
         }
 
-        private void ScrollNpc(int delta)
-        {
-            _npcScrollOffset = MathHelper.Clamp(
-                _npcScrollOffset + delta, 0,
-                Math.Max(0, _filteredNpcs.Count - NpcVisibleRows));
-        }
+        private void ScrollNpc(int delta) =>
+            _npcScrollOffset = UiMath.ClampScroll(
+                _npcScrollOffset + delta, _filteredNpcs.Count, NpcVisibleRows);
 
         private void ActivateNpcSelection()
         {
@@ -835,19 +830,20 @@ namespace NpcTrackerMod.UI
             Game1.playSound("drumkit6");
         }
 
+        // Предел прокрутки списка NPC.
+        private int MaxNpcScroll => UiMath.ScrollMax(_filteredNpcs.Count, NpcVisibleRows);
+
+        // Высота бегунка одна и та же при отрисовке и перетаскивании.
+        private int NpcScrollThumbH(Rectangle track) =>
+            UiMath.ThumbHeight(track.Height, _filteredNpcs.Count, NpcVisibleRows, 24);
+
         private void ApplyNpcScrollFromY(int y)
         {
-            int maxOff = _filteredNpcs.Count - NpcVisibleRows;
-            if (maxOff <= 0) return;
+            if (MaxNpcScroll <= 0) return;
 
             var track = NpcScrollTrackRect();
-            int thumbH = Math.Max(20, track.Height * NpcVisibleRows /
-                                      Math.Max(1, _filteredNpcs.Count));
-            int range = Math.Max(1, track.Height - thumbH);
-
-            float t = MathHelper.Clamp(
-                (float)(y - track.Y - thumbH / 2f) / range, 0f, 1f);
-            _npcScrollOffset = (int)Math.Round(t * maxOff);
+            _npcScrollOffset = UiMath.ScrollFromThumbY(y, track.Y, track.Height,
+                NpcScrollThumbH(track), MaxNpcScroll);
         }
 
         // ── Operations ──────────────────────────────────────────────────────────────
@@ -865,7 +861,7 @@ namespace NpcTrackerMod.UI
 
         private void CycleNpcSort()
         {
-            _npcSortMode = (_npcSortMode + 1) % NpcSortKeys.Length;
+            _npcSortMode = UiMath.WrapIndex(_npcSortMode, 1, NpcSortKeys.Length);
             RebuildNpcFilter();
         }
 

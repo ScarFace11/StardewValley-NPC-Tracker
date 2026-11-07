@@ -321,8 +321,7 @@ namespace NpcTrackerMod.UI
 
         private void CycleRouteColor(int dir)
         {
-            _routeColorIndex = (_routeColorIndex + dir + CUSTOM_COLOR_INDEX + 1)
-                               % (CUSTOM_COLOR_INDEX + 1);
+            _routeColorIndex = UiMath.WrapIndex(_routeColorIndex, dir, CUSTOM_COLOR_INDEX + 1);
 
             _config.RouteColor = _routeColorIndex >= CUSTOM_COLOR_INDEX
                 ? ColorToHex(_customRouteColor)
@@ -335,8 +334,7 @@ namespace NpcTrackerMod.UI
 
         private void CyclePosColor(int dir)
         {
-            _positionColorIndex = (_positionColorIndex + dir + CUSTOM_COLOR_INDEX + 1)
-                                  % (CUSTOM_COLOR_INDEX + 1);
+            _positionColorIndex = UiMath.WrapIndex(_positionColorIndex, dir, CUSTOM_COLOR_INDEX + 1);
 
             _config.PositionColor = _positionColorIndex >= CUSTOM_COLOR_INDEX
                 ? ColorToHex(_customPosColor)
@@ -385,6 +383,7 @@ namespace NpcTrackerMod.UI
             _state.SwitchGetNpcPath = true;
 
             BuildSettingsChecks();
+            RebuildInteractive();
         }
 
         // ── Слайдер-логика ────────────────────────────────────────────────────────────

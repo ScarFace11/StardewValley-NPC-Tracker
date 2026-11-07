@@ -96,7 +96,7 @@ namespace NpcTrackerMod.UI
 
         // Сколько строк NPC влезает между шапкой списка и нижней подсказкой.
         private int NpcVisibleRows =>
-            MathHelper.Clamp((BY + BoxH - PAD - 36 - NpcListY) / NPC_ROW_H, 3, 14);
+            UiMath.VisibleRows(NpcListY, BY + BoxH - PAD - 36, NPC_ROW_H, 3, 14);
 
         // ── Конструктор ───────────────────────────────────────────────────────────────
 
@@ -204,8 +204,9 @@ namespace NpcTrackerMod.UI
         private void InitPosition()
         {
             // Панель и полоса вкладок должны помещаться целиком даже в узком окне.
-            int available = Math.Max(240, Game1.viewport.Width - _tabW - 20);
-            width  = Math.Min(BOX_W_MAX, Math.Min(available, Game1.viewport.Width - 12));
+            // Полоса вкладок слева не должна отнимать у панели больше, чем позволяет вьюпорт.
+            width = Math.Min(Game1.viewport.Width - 12,
+                Math.Max(240, UiMath.PanelWidth(Game1.viewport.Width, _tabW, BOX_W_MAX, 20)));
             height = BOX_H_MAX;
 
             // Вкладки живут слева от панели: leftX — минимальный отступ для них.
@@ -238,7 +239,7 @@ namespace NpcTrackerMod.UI
         // ── Прокрутка окна (когда оно выше вьюпорта) ─────────────────────────────────
 
         /// <summary>Насколько окно выше вьюпорта (0 — помещается целиком).</summary>
-        private int MaxMenuScroll => Math.Max(0, BoxH - (Game1.viewport.Height - 16));
+        private int MaxMenuScroll => UiMath.ScrollMax(BoxH, Game1.viewport.Height - 16);
 
         /// <summary>Полоска прокрутки справа от окна, фиксирована на экране.</summary>
         private Rectangle MenuScrollTrackRect()
@@ -250,15 +251,13 @@ namespace NpcTrackerMod.UI
         private int MenuScrollThumbH()
         {
             var track = MenuScrollTrackRect();
-            return Math.Max(20, track.Height * track.Height / BoxH);
+            return UiMath.ThumbHeight(track.Height, BoxH, track.Height, 20);
         }
 
         private int MenuScrollThumbY()
         {
             var track = MenuScrollTrackRect();
-            int max   = MaxMenuScroll;
-            if (max <= 0) return track.Y;
-            return track.Y + (track.Height - MenuScrollThumbH()) * _menuScroll / max;
+            return UiMath.ThumbY(track.Y, track.Height, MenuScrollThumbH(), _menuScroll, MaxMenuScroll);
         }
 
         private void DrawMenuScrollbar(SpriteBatch b)
@@ -275,13 +274,9 @@ namespace NpcTrackerMod.UI
             int max = MaxMenuScroll;
             if (max <= 0) return;
 
-            var  track  = MenuScrollTrackRect();
-            int  thumbH = MenuScrollThumbH();
-            int  range  = Math.Max(1, track.Height - thumbH);
-            float t = MathHelper.Clamp(
-                (float)(y - track.Y - thumbH / 2f) / range, 0f, 1f);
-
-            _menuScroll = (int)Math.Round(t * max);
+            var track = MenuScrollTrackRect();
+            _menuScroll = UiMath.ScrollFromThumbY(y, track.Y, track.Height,
+                MenuScrollThumbH(), max);
             yPositionOnScreen = 8 - _menuScroll;
         }
 
@@ -309,6 +304,7 @@ namespace NpcTrackerMod.UI
             _activeTab     = next;
             _searchFocused = false;
             _modDropdownOpen = false;
+            _draggingSlider = false;
             _rebindTarget  = null;
             _pickingColor  = null;
             RebuildTab();
@@ -417,7 +413,7 @@ namespace NpcTrackerMod.UI
         private void MoveSnap(int delta)
         {
             if (_interactive.Count == 0) return;
-            _snapIndex = (_snapIndex + delta + _interactive.Count) % _interactive.Count;
+            _snapIndex = UiMath.WrapIndex(_snapIndex, delta, _interactive.Count);
             Game1.playSound("smallSelect");
         }
 
@@ -478,8 +474,7 @@ namespace NpcTrackerMod.UI
         private Rectangle TabRect(int i)
         {
             int w = _tabWidths != null && i < _tabWidths.Length ? _tabWidths[i] : _tabW;
-            int blockH = _tabLabels.Length * TAB_H + (_tabLabels.Length - 1) * TAB_GAP;
-            int startY = BY + Math.Max(8, (BoxH - blockH) / 2);
+            int startY = UiMath.TabBlockTop(BY, BoxH, _tabLabels.Length, TAB_H, TAB_GAP, 8);
 
             // Правый край вкладки уходит под рамку панели, как у ванильных меню.
             int tabX = Math.Max(8, BX - 6 - w);
@@ -607,10 +602,9 @@ namespace NpcTrackerMod.UI
         {
             if (_draggingMenuScroll) ApplyMenuScrollFromY(y);
             if (_npcScrollbarDragging) ApplyNpcScrollFromY(y);
-            if (_activeTab == 2)
-            {
-                if (_draggingSlider) ApplyTimeSliderX(x);
-            }
+
+            // Слайдер времени живёт на вкладке «Главное», а не в настройках.
+            if (_activeTab == 0 && _draggingSlider) ApplyTimeSliderX(x);
             base.leftClickHeld(x, y);
         }
 
@@ -721,9 +715,8 @@ namespace NpcTrackerMod.UI
                     return;
                 }
 
-                _npcScrollOffset = Math.Max(0,
-                    Math.Min(_npcScrollOffset + delta,
-                        Math.Max(0, _filteredNpcs.Count - NpcVisibleRows)));
+                _npcScrollOffset = UiMath.ClampScroll(
+                    _npcScrollOffset + delta, _filteredNpcs.Count, NpcVisibleRows);
                 return;
             }
 

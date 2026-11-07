@@ -35,6 +35,8 @@
              Link="Core/RouteSnapshot.cs" />
     <Compile Include="../NpcTrackerMod/Multiplayer/RouteSyncEnvelope.cs"
              Link="Multiplayer/RouteSyncEnvelope.cs" />
+    <Compile Include="../NpcTrackerMod/UI/UiMath.cs"
+             Link="UI/UiMath.cs" />
   </ItemGroup>
 
 </Project>

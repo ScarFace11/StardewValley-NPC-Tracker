@@ -369,10 +369,8 @@ namespace NpcTrackerMod.UI
 
         private int TimeSliderThumbX()
         {
-            var   track = TimeSliderTrackRect();
-            int   steps = TimeSteps.Length - 1;
-            float t     = (float)_timeFilterIndex / Math.Max(1, steps);
-            return track.X + (int)(t * track.Width);
+            var track = TimeSliderTrackRect();
+            return UiMath.SliderThumbX(track.X, track.Width, _timeFilterIndex, TimeSteps.Length - 1);
         }
 
         /// <summary>Рисует фильтр времени: подпись сверху, жёлоб слайдера и значение справа.</summary>
@@ -401,11 +399,8 @@ namespace NpcTrackerMod.UI
         /// <summary>Ставит фильтр по позиции мыши на треке.</summary>
         private void ApplyTimeSliderX(int mouseX)
         {
-            var   track  = TimeSliderTrackRect();
-            float t      = MathHelper.Clamp((float)(mouseX - track.X) / track.Width, 0f, 1f);
-            int   steps  = TimeSteps.Length - 1;
-            int   newIdx = (int)(t * steps + 0.5f);
-            newIdx = MathHelper.Clamp(newIdx, 0, TimeSteps.Length - 1);
+            var track  = TimeSliderTrackRect();
+            int newIdx = UiMath.SliderIndex(mouseX, track.X, track.Width, TimeSteps.Length - 1);
             if (newIdx == _timeFilterIndex) return;
 
             _timeFilterIndex        = newIdx;
@@ -448,13 +443,9 @@ namespace NpcTrackerMod.UI
             return StepNavVisible() ? navY + STEP_NAV_H + 8 : navY + 8;
         }
 
-        /// <summary>X бегунка таймлайна для шага .</summary>
-        private int TimelineStepX(int stepIndex, Rectangle track)
-        {
-            if (_state.RouteStepTotal <= 1) return track.X + track.Width / 2;
-            float t = (float)stepIndex / (_state.RouteStepTotal - 1);
-            return track.X + (int)(t * track.Width);
-        }
+        /// <summary>X бегунка таймлайна для шага.</summary>
+        private int TimelineStepX(int stepIndex, Rectangle track) =>
+            UiMath.TimelineX(track.X, track.Width, stepIndex, _state.RouteStepTotal);
 
         /// <summary>Переключает шаг маршрута и инициирует перерисовку тайлов.</summary>
         private void ChangeStep(int delta)
@@ -483,13 +474,9 @@ namespace NpcTrackerMod.UI
         private void ChangeStepFromX(int mouseX, int navY)
         {
             if (_state.RouteStepTotal <= 0) return;
+
             var track = TimelineRect(navY);
-            float t = MathHelper.Clamp(
-                (float)(mouseX - track.X) / track.Width, 0f, 1f);
-            int idx = _state.RouteStepTotal <= 1
-                ? 0
-                : (int)Math.Round(t * (_state.RouteStepTotal - 1));
-            ChangeStepTo(idx);
+            ChangeStepTo(UiMath.SliderIndex(mouseX, track.X, track.Width, _state.RouteStepTotal - 1));
         }
 
         /// <summary>Применяет выбор варианта расписания. null = вернуться к активному дневному расписанию.</summary>
@@ -526,40 +513,32 @@ namespace NpcTrackerMod.UI
         private List<(string key, Rectangle rect)> ComputeVariantChipRects(
             int startX, int startY, int maxWidth)
         {
-            var result = new List<(string key, Rectangle rect)>();
-
-            int cx     = startX;
-            int cy     = startY;
-            int chipH  = 34;
-            int chipGap = 5;
-            int bottom  = BY + BoxH - PAD - 6;
-
-            // Первый чип — активное дневное расписание
-            string todayLabel = T("main.variant.active");
-            int todayW = Math.Min(
-                (int)(Game1.dialogueFont.MeasureString(todayLabel).X * 0.5f) + 26, maxWidth);
-            result.Add((null, new Rectangle(cx, cy, todayW, chipH)));
-            cx += todayW + chipGap;
-
-            // Остальные ключи
-            if (_registry.NpcVariantKeys.TryGetValue(_registry.CurrentNpcName ?? "", out var keys))
+            var keys = new List<string> { null };
+            var widths = new List<int>
             {
-                foreach (string key in keys)
+                Math.Min((int)(Game1.dialogueFont.MeasureString(T("main.variant.active")).X * 0.5f) + 26,
+                    maxWidth)
+            };
+
+            if (_registry.NpcVariantKeys.TryGetValue(_registry.CurrentNpcName ?? "", out var variants))
+            {
+                foreach (string key in variants)
                 {
-                    int w = Math.Min(
-                        (int)(Game1.dialogueFont.MeasureString(key).X * 0.5f) + 26, maxWidth);
-                    if (cx + w > startX + maxWidth)
-                    {
-                        cx  = startX;
-                        cy += chipH + chipGap;
-                    }
-
-                    // Не плодим кликабельные чипы за нижней границей окна.
-                    if (cy + chipH > bottom) return result;
-
-                    result.Add((key, new Rectangle(cx, cy, w, chipH)));
-                    cx += w + chipGap;
+                    keys.Add(key);
+                    widths.Add(Math.Min(
+                        (int)(Game1.dialogueFont.MeasureString(key).X * 0.5f) + 26, maxWidth));
                 }
+            }
+
+            // Чипы не должны вылезать за нижнюю границу окна.
+            var placed = UiMath.LayoutChips(startX, startY, maxWidth, BY + BoxH - PAD - 6,
+                34, 5, widths);
+
+            var result = new List<(string key, Rectangle rect)>(placed.Count);
+            for (int i = 0; i < placed.Count; i++)
+            {
+                result.Add((keys[i],
+                    new Rectangle(placed[i].X, placed[i].Y, placed[i].Width, placed[i].Height)));
             }
 
             return result;

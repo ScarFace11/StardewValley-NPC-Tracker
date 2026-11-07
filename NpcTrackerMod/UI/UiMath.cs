@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+
+namespace NpcTrackerMod.UI
+{
+    /// <summary>Прямоугольник без XNA: используется чистой геометрией интерфейса.</summary>
+    public readonly struct UiRect
+    {
+        public UiRect(int x, int y, int width, int height)
+        {
+            X = x;
+            Y = y;
+            Width = width;
+            Height = height;
+        }
+
+        public int X { get; }
+        public int Y { get; }
+        public int Width { get; }
+        public int Height { get; }
+        public int Right => X + Width;
+        public int Bottom => Y + Height;
+
+        /// <summary>Полуоткрытая проверка попадания: правая и нижняя границы не входят.</summary>
+        public bool Contains(int x, int y) =>
+            x >= X && x < Right && y >= Y && y < Bottom;
+    }
+
+    /// <summary>Целочисленная геометрия меню: ползунки, прокрутка, чипы и размеры окна.</summary>
+    public static class UiMath
+    {
+        /// <summary>Зажимает значение в отрезок; при перевёрнутых границах возвращает min.</summary>
+        public static int Clamp(int value, int min, int max) =>
+            max < min ? min : Math.Min(Math.Max(value, min), max);
+
+        /// <summary>Индекс положения ползунка по координате X внутри жёлоба.</summary>
+        public static int SliderIndex(int x, int trackX, int trackWidth, int steps)
+        {
+            if (steps <= 0 || trackWidth <= 0) return 0;
+
+            float t = (float)(x - trackX) / trackWidth;
+            if (t < 0f) t = 0f;
+            else if (t > 1f) t = 1f;
+
+            return Clamp((int)(t * steps + 0.5f), 0, steps);
+        }
+
+        /// <summary>Координата бегунка ползунка по индексу шага.</summary>
+        public static int SliderThumbX(int trackX, int trackWidth, int index, int steps)
+        {
+            if (steps <= 0 || trackWidth <= 0) return trackX;
+
+            int i = Clamp(index, 0, steps);
+            return trackX + (int)((long)i * trackWidth / steps);
+        }
+
+        /// <summary>Сколько позиций прокрутки есть при данном числе строк и видимых строк.</summary>
+        public static int ScrollMax(int itemCount, int visible) =>
+            Math.Max(0, itemCount - Math.Max(1, visible));
+
+        /// <summary>Зажимает смещение прокрутки в допустимый диапазон.</summary>
+        public static int ClampScroll(int offset, int itemCount, int visible) =>
+            Clamp(offset, 0, ScrollMax(itemCount, visible));
+
+        /// <summary>Высота бегунка пропорциональна видимой части, но не меньше minThumb.</summary>
+        public static int ThumbHeight(int trackHeight, int itemCount, int visible, int minThumb)
+        {
+            if (trackHeight <= 0) return 0;
+            if (itemCount <= 0) return trackHeight;
+
+            int h = (int)((long)trackHeight * Math.Max(1, visible) / itemCount);
+            return Math.Min(trackHeight, Math.Max(minThumb, h));
+        }
+
+        /// <summary>Смещение бегунка внутри полосы прокрутки.</summary>
+        public static int ThumbY(int trackY, int trackHeight, int thumbHeight, int offset, int maxOffset)
+        {
+            if (maxOffset <= 0) return trackY;
+
+            int range = Math.Max(0, trackHeight - thumbHeight);
+            return trackY + (int)((long)range * Clamp(offset, 0, maxOffset) / maxOffset);
+        }
+
+        /// <summary>Позиция прокрутки по Y курсора: центр бегунка идёт за мышью.</summary>
+        public static int ScrollFromThumbY(int y, int trackY, int trackHeight, int thumbHeight, int maxOffset)
+        {
+            if (maxOffset <= 0) return 0;
+
+            int range = trackHeight - thumbHeight;
+            if (range <= 0) return 0;
+
+            float t = (y - trackY - thumbHeight / 2f) / range;
+            if (t < 0f) t = 0f;
+            else if (t > 1f) t = 1f;
+
+            return Clamp((int)Math.Round(t * maxOffset), 0, maxOffset);
+        }
+
+        /// <summary>Сколько строк помещается между верхом списка и нижней границей.</summary>
+        public static int VisibleRows(int listTop, int listBottom, int rowHeight, int minRows, int maxRows)
+        {
+            if (rowHeight <= 0) return minRows;
+
+            int rows = (listBottom - listTop) / rowHeight;
+            return Clamp(rows, minRows, Math.Max(minRows, maxRows));
+        }
+
+        /// <summary>Координата отметки на шкале из total позиций.</summary>
+        public static int TimelineX(int trackX, int trackWidth, int index, int total)
+        {
+            if (total <= 1 || trackWidth <= 0) return trackX + trackWidth / 2;
+
+            int i = Clamp(index, 0, total - 1);
+            return trackX + (int)((long)i * trackWidth / (total - 1));
+        }
+
+        /// <summary>Ширина окна меню: не шире предела и не шире места слева от вкладок.</summary>
+        public static int PanelWidth(int viewportWidth, int tabWidth, int maxWidth, int padding)
+        {
+            int available = viewportWidth - tabWidth - padding;
+            return Math.Max(0, Math.Min(maxWidth, available));
+        }
+
+        /// <summary>Верх блока вкладок по центру панели, но не выше minOffset.</summary>
+        public static int TabBlockTop(int panelTop, int panelHeight, int count, int tabHeight, int gap, int minOffset)
+        {
+            int blockHeight = count * tabHeight + Math.Max(0, count - 1) * gap;
+            return panelTop + Math.Max(minOffset, (panelHeight - blockHeight) / 2);
+        }
+
+        /// <summary>Индекс по кругу для любого направления сдвига.</summary>
+        public static int WrapIndex(int index, int delta, int count) =>
+            count <= 0 ? 0 : ((index + delta) % count + count) % count;
+
+        /// <summary>Раскладка чипов по строкам с переносом и отбрасыванием не влезших по высоте.</summary>
+        public static List<UiRect> LayoutChips(int startX, int startY, int maxWidth, int bottomY,
+            int chipHeight, int gap, IReadOnlyList<int> widths)
+        {
+            var result = new List<UiRect>();
+            if (widths == null || chipHeight <= 0 || maxWidth <= 0) return result;
+
+            int x = startX;
+            int y = startY;
+            int rightEdge = startX + maxWidth;
+
+            for (int i = 0; i < widths.Count; i++)
+            {
+                int w = Math.Min(Math.Max(0, widths[i]), maxWidth);
+
+                // Чип не влезает в остаток строки — переносим, кроме случая первого в строке.
+                if (x > startX && x + w > rightEdge)
+                {
+                    x = startX;
+                    y += chipHeight + gap;
+                }
+
+                if (y + chipHeight > bottomY) break;
+
+                result.Add(new UiRect(x, y, w, chipHeight));
+                x += w + gap;
+            }
+
+            return result;
+        }
+    }
+}

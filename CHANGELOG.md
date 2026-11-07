@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- 66 unit tests for the new `UiMath` helper: slider mapping in both directions, scroll limits and thumb geometry, visible-row counts, timeline positions, panel and tab sizing and chip wrapping, so menu geometry is checked without launching the game.
 - 27 unit tests for the `When` evaluator: season, day, day of week and weather matching, arrays, tokens, unknown keys and combined conditions.
 - `PerfDiagnostics` config flag: writes average and worst draw time plus route-build time to the SMAPI log, so lag can be measured on a real modded save instead of guessed.
 - Unit tests for `TilePoint` value semantics: equality, hashing, `ToString`, use as `HashSet` element and `Dictionary` key.
@@ -50,6 +51,7 @@ All notable changes to this mod are documented in this file.
 - Row highlighting is quieter: selected rows use a soft gold fill with a left accent bar, hover is a warm tint, and the gold keyboard frame appears only while the list is driven by the keyboard.
 
 ### Fixed
+- UI bugs found by the interface audit: the time-filter slider could only be dragged while the Settings tab was open even though it lives on the Main tab, the NPC and inspector scrollbars drew a thumb of one height but dragged it with another, dragging the inspector scrollbar could divide by zero when the thumb filled the whole track, resetting settings left gamepad navigation pointing at the old controls, and an NPC with an empty name could break the inspector card.
 - The "entire file" route is built from the whole schedule file - every day, season and variant, plus all modded patches regardless of today's `When` conditions - instead of only the entries that match today. NPCs whose schedule is empty for the day now get a route too.
 - Day-start hitching: routes are no longer rebuilt for every NPC at once. The current location (plus selected NPCs) is built first, other locations are added when the player warps in, and whole-day routes are only built when the global-route mode is on. The queue also uses a 2 ms slice and pauses for two ticks after one NPC takes over 8 ms, so a heavy NPC no longer stutters every frame.
 - The SMAPI log is quiet by default: per-file schedule-loader details, per-NPC variant choices and empty-route notices appear only when the `PerfDiagnostics` toggle is on, and load results are reported as one summary line. The perf line also reports the slowest NPC and the remaining queue.

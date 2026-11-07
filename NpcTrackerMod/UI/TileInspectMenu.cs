@@ -137,8 +137,7 @@ namespace NpcTrackerMod.UI
                 Math.Min((Game1.viewport.Height - height) / 2,
                          Math.Max(8, Game1.viewport.Height - height - 8)));
 
-            _scrollOffset = MathHelper.Clamp(_scrollOffset, 0,
-                Math.Max(0, _npcData.Count - VisibleCards));
+            _scrollOffset = UiMath.ClampScroll(_scrollOffset, _npcData.Count, VisibleCards);
 
             _closeBtn = new ClickableTextureComponent(
                 new Rectangle(BX + width - 50, BY + 8, 44, 44),
@@ -157,6 +156,9 @@ namespace NpcTrackerMod.UI
 
             foreach (var (npcName, timeInfo) in owners)
             {
+                // Пустое имя сломало бы карточку: SeekByName вернул бы первого NPC без имени.
+                if (string.IsNullOrEmpty(npcName)) continue;
+
                 var npc = gameNpcs.FirstOrDefault(n => n?.Name == npcName);
 
                 _registry.NpcModSource.TryGetValue(npcName, out string source);
@@ -401,7 +403,7 @@ namespace NpcTrackerMod.UI
         {
             if (_interactive.Count == 0) return;
             _snapVisible = true;
-            _snapIndex = (_snapIndex + delta + _interactive.Count) % _interactive.Count;
+            _snapIndex = UiMath.WrapIndex(_snapIndex, delta, _interactive.Count);
             Game1.playSound("smallSelect");
         }
 
@@ -734,16 +736,13 @@ namespace NpcTrackerMod.UI
             new Rectangle(BX + BoxW - PAD - 8, ScrollTrackTop, 6, ScrollTrackH);
 
         private int ScrollThumbH =>
-            Math.Max(20, ScrollTrackH * VisibleCards / Math.Max(1, _npcData.Count));
+            UiMath.ThumbHeight(ScrollTrackH, _npcData.Count, VisibleCards, 20);
 
-        private int ScrollThumbY
-        {
-            get
-            {
-                int maxOff = Math.Max(1, _npcData.Count - VisibleCards);
-                return ScrollTrackTop + (ScrollTrackH - ScrollThumbH) * _scrollOffset / maxOff;
-            }
-        }
+        private int ScrollMaxOffset => UiMath.ScrollMax(_npcData.Count, VisibleCards);
+
+        private int ScrollThumbY =>
+            UiMath.ThumbY(ScrollTrackTop, ScrollTrackH, ScrollThumbH,
+                _scrollOffset, ScrollMaxOffset);
 
         private void DrawScrollbar(SpriteBatch b)
         {
@@ -752,13 +751,10 @@ namespace NpcTrackerMod.UI
 
         private void ApplyScrollFromY(int y)
         {
-            int maxOff = _npcData.Count - VisibleCards;
-            if (maxOff <= 0) return;
+            if (ScrollMaxOffset <= 0) return;
 
-            float t = MathHelper.Clamp(
-                (float)(y - ScrollTrackTop - ScrollThumbH / 2f) / (ScrollTrackH - ScrollThumbH),
-                0f, 1f);
-            _scrollOffset = (int)Math.Round(t * maxOff);
+            _scrollOffset = UiMath.ScrollFromThumbY(y, ScrollTrackTop, ScrollTrackH,
+                ScrollThumbH, ScrollMaxOffset);
             RebuildInteractive();
         }
 
@@ -843,7 +839,7 @@ namespace NpcTrackerMod.UI
 
         public override void receiveScrollWheelAction(int direction)
         {
-            int maxOff = Math.Max(0, _npcData.Count - VisibleCards);
+            int maxOff = ScrollMaxOffset;
             if (maxOff == 0) return;
 
             if (direction > 0 && _scrollOffset > 0)
