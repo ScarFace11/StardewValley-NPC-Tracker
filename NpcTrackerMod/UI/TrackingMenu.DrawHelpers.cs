@@ -91,14 +91,13 @@ namespace NpcTrackerMod.UI
         private static void DrawTextScaled(SpriteBatch b, SpriteFont font, string text,
             Vector2 pos, float scale, Color color)
         {
-            var shadow = new Color(70, 52, 32) * 0.3f;
-            b.DrawString(font, text, pos + new Vector2(1.5f, 1.5f), shadow, 0f,
-                Vector2.Zero, scale, SpriteEffects.None, 0.86f);
-            b.DrawString(font, text, pos, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
+            // Целые координаты и один проход: второй проход размывал глифы.
+            var    anchor = new Vector2((int)Math.Round(pos.X), (int)Math.Round(pos.Y));
+            var    shadow = new Color(70, 52, 32) * 0.25f;
 
-            // Второй проход: шрифт игры на мелком кегле выглядит слишком тонким.
-            b.DrawString(font, text, pos + new Vector2(MathHelper.Clamp(scale, 0.7f, 1f), 0f), color,
-                0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
+            b.DrawString(font, text, anchor + new Vector2(1f, 1f), shadow, 0f,
+                Vector2.Zero, scale, SpriteEffects.None, 0.86f);
+            b.DrawString(font, text, anchor, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
         }
 
         /// <summary>Первый символ заглавным.</summary>

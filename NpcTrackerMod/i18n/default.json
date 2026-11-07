@@ -25,6 +25,11 @@
   "main.stepNoNpc": "Select an NPC on the NPC tab to enable step mode",
   "main.stepNoData": "No step data for the selected NPC",
   "main.stepOf": "Step {{index}} of {{total}} · {{time}}",
+  "main.enable.desc": "NPC routes and positions in the world",
+  "main.grid.desc": "grid over the route tiles",
+  "main.locations.desc": "this location only or all of them",
+  "main.route.desc": "today or the whole schedule file",
+  "main.stepMode.desc": "walk the day slot by slot",
   "main.variant.label": "Schedule variant",
   "main.variant.active": "Today",
 

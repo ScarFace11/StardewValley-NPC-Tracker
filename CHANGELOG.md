@@ -16,8 +16,10 @@ All notable changes to this mod are documented in this file.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
 ### Changed
-- Text is drawn one pixel wider so the game's thin font reads at small sizes, small labels were enlarged, and the menu now uses the natural palette: deep green section headers, wooden table frames with a gold inner line, parchment fills and warmer avatar plates.
-- The NPC tab is a table of its own: the counter, the sort mode and the list sit inside a parchment panel with a wooden frame, the sort mode is dark ink instead of grey, and portraits stand on a soft parchment plate instead of a hard outline.
+- Text is drawn in a single pass at whole-pixel coordinates, so glyphs stay sharp; the extra bold pass that smeared them was removed and small labels were enlarged instead.
+- The menu uses the game's natural palette: deep green section headers, wooden frames with a gold inner line, warm parchment fills and softer avatar plates.
+- Main tab controls explain themselves: every switch and either/or row carries a short description of what it changes.
+- The NPC tab is a table of its own: the counter, the sort mode and the list sit in a warm parchment panel with a wooden frame, a tinted header and striped rows, and the sort mode is a wooden button instead of grey text.
 - Type across the menu is larger and no longer collides with the frames: checkboxes, switches, tab labels, list rows, keybind buttons and Info values use the dialogue font at a readable scale, the time filter has room above its groove, and Info rows are spaced for the new size.
 - The NPC tab follows the same vanilla look: the counter is a section header, rows keep no table lines or separators, portraits sit in a thin dark frame, the status dot is smaller and the sort mode is a plain right-aligned label that underlines on hover.
 - The menu chrome is vanilla again: the title sits in its own wooden plate on the panel's top edge, tabs are horizontal plates the active one protrudes from, buttons and either/or switches are `MenuTiles` boxes, checkboxes are the game's own 27 px sprite with a green cross, and the time filter is one groove with the value beside it instead of a caption row over overlapping scale labels. Reset buttons are wooden with a dark red label.

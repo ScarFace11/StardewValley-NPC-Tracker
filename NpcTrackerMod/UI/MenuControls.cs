@@ -68,16 +68,14 @@ namespace NpcTrackerMod.UI
             string text  = UiTextFit.Fit(font, Label, maxW / scale);
             var    sz    = font.MeasureString(text);
 
-            var pos = new Vector2(textX, Bounds.Y + (Bounds.Height - sz.Y * scale) / 2f);
+            // Целые координаты: дробный сдвиг размывает штрихи.
+            var pos = new Vector2((int)textX,
+                (int)Math.Round(Bounds.Y + (Bounds.Height - sz.Y * scale) / 2f));
             var ink = IsEnabled ? UiColors.Ink : new Color(148, 132, 112);
 
-            b.DrawString(font, text, pos + new Vector2(2f, 2f), new Color(70, 44, 20) * 0.35f,
+            b.DrawString(font, text, pos + new Vector2(1f, 1f), new Color(70, 44, 20) * 0.25f,
                 0f, Vector2.Zero, scale, SpriteEffects.None, 0.88f);
             b.DrawString(font, text, pos, ink,
-                0f, Vector2.Zero, scale, SpriteEffects.None, 0.89f);
-
-            // Второй проход утолщает штрихи подписи.
-            b.DrawString(font, text, pos + new Vector2(1f, 0f), ink,
                 0f, Vector2.Zero, scale, SpriteEffects.None, 0.89f);
         }
     }

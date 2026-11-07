@@ -25,6 +25,11 @@
   "main.stepNoNpc": "Выберите NPC на вкладке «NPC», чтобы включить пошаговый режим",
   "main.stepNoData": "У выбранного NPC нет данных для пошагового просмотра",
   "main.stepOf": "Шаг {{index}} из {{total}} · {{time}}",
+  "main.enable.desc": "маршруты и позиции NPC в мире",
+  "main.grid.desc": "сетка по тайлам маршрута",
+  "main.locations.desc": "текущая локация или все сразу",
+  "main.route.desc": "день или весь файл расписания",
+  "main.stepMode.desc": "день по временным слотам",
   "main.variant.label": "Вариант расписания",
   "main.variant.active": "Сегодня",
 

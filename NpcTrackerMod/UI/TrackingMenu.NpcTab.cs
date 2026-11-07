@@ -122,13 +122,13 @@ namespace NpcTrackerMod.UI
             T("npc.sort.prefix", new { mode = T(NpcSortKeys[_npcSortMode]) });
 
         private int NpcSortBtnW =>
-            Math.Min((int)(Game1.dialogueFont.MeasureString(NpcSortLabel).X * 0.72f) + 10,
+            Math.Min((int)(Game1.dialogueFont.MeasureString(NpcSortLabel).X * 0.75f) + 34,
                 BoxW - PAD * 2);
 
         private Rectangle NpcSortBtnRect()
         {
             int w = NpcSortBtnW;
-            return new Rectangle(BX + BoxW - PAD - w, NpcCountY + 12, w, 32);
+            return new Rectangle(BX + BoxW - PAD - w, NpcCountY + 6, w, 36);
         }
 
         // Кеши списка
@@ -375,10 +375,16 @@ namespace NpcTrackerMod.UI
         {
             var r = NpcTableRect();
 
-            b.Draw(Game1.staminaRect, r, UiColors.Parchment);
+            // Тёплый пергамент и полосатая шапка — список читается как игровая таблица.
+            b.Draw(Game1.staminaRect, r, new Color(250, 231, 188));
             UiTheme.Border(b, r, UiColors.Wood, 2);
             UiTheme.Border(b, new Rectangle(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6),
                 UiColors.Gold, 1);
+
+            int headH = NpcListY - r.Y - 6;
+            if (headH > 0)
+                b.Draw(Game1.staminaRect, new Rectangle(r.X + 4, r.Y + 4, r.Width - 8, headH),
+                    new Color(234, 204, 148));
         }
 
         private void DrawSearchBox(SpriteBatch b)
@@ -532,22 +538,12 @@ namespace NpcTrackerMod.UI
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             bool hover = rect.Contains(mouse);
 
-            // Сортировка — строка текста без рамки: наведение подчёркивает её.
-            const float scale = 0.8f;
+            // Сортировка — такая же деревянная кнопка, как остальные элементы меню.
             string full  = NpcSortLabel;
-            string label = UiTextFit.Fit(Game1.dialogueFont, full, rect.Width / scale);
-            var    sz    = Game1.dialogueFont.MeasureString(label) * scale;
-            var    pos   = new Vector2(rect.Right - sz.X,
-                                       rect.Y + (rect.Height - sz.Y) / 2f);
+            string label = UiTextFit.Fit(Game1.dialogueFont, full, (rect.Width - 28) / 0.7f);
 
-            // Тёмные чернила вместо серого: подпись должна читаться как управляющий элемент.
-            DrawTextScaled(b, Game1.dialogueFont, label, pos, scale,
-                hover ? UiColors.Gold : UiColors.Ink);
-
-            if (hover)
-                b.Draw(Game1.staminaRect,
-                    new Rectangle((int)pos.X, (int)(pos.Y + sz.Y), (int)sz.X, 2),
-                    UiColors.Gold);
+            UiTheme.DrawButton(b, rect, label, hover,
+                hover ? UiColors.Gold : UiColors.Ink, 0.7f);
 
             if (hover && label != full) _hoverText = full;
         }
@@ -575,6 +571,11 @@ namespace NpcTrackerMod.UI
                 else if (hovered)
                 {
                     b.Draw(Game1.staminaRect, row, new Color(150, 96, 44, 34));
+                }
+                else if ((i - _npcScrollOffset) % 2 == 1)
+                {
+                    // Чересстрочная подложка: строки читаются как таблица.
+                    b.Draw(Game1.staminaRect, row, new Color(255, 243, 210, 120));
                 }
 
                 // Рамку показывает только клавиатура: после клика мышью она не остаётся.

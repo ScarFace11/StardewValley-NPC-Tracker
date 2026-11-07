@@ -122,23 +122,47 @@ namespace NpcTrackerMod.UI
         /// <summary>Y навигатора шагов: сразу под последней строкой элементов управления.</summary>
         private int MainStepNavY() => _mainStep.Bounds.Bottom + 14;
 
-        /// <summary>Подпись строки справа от переключателя — текст описывает сам переключатель.</summary>
-        private void DrawRowLabel(SpriteBatch b, string label, Rectangle control)
+        /// <summary>Подпись переключателя и его описание справа от кнопки.</summary>
+        private void DrawRowLabel(SpriteBatch b, string label, Rectangle control, string description)
         {
-            int   left = control.Right + 20;
+            int   left = control.Right + 18;
             float maxW = MainRight - left;
-            if (maxW < 40) return;
+            if (maxW < 60) return;
 
-            string shown = UiTextFit.Fit(Game1.dialogueFont, label, maxW);
-            var    sz    = Game1.dialogueFont.MeasureString(shown);
-            float  scale = Math.Min(0.85f, Math.Min(maxW / Math.Max(1f, sz.X),
-                                                40f / Math.Max(1f, sz.Y)));
-            float  top   = control.Y + (control.Height - sz.Y * scale) / 2f;
+            const float scale = 0.8f;
+            string shown = UiTextFit.Fit(Game1.dialogueFont, label, maxW * 0.45f);
+            var    sz    = Game1.dialogueFont.MeasureString(shown) * scale;
+            int    top   = (int)Math.Round(control.Y + (control.Height - sz.Y) / 2f);
 
-            b.DrawString(Game1.dialogueFont, shown, new Vector2(left + 2, top + 2),
-                new Color(70, 44, 20) * 0.35f, 0f, Vector2.Zero, scale, SpriteEffects.None, 0.88f);
-            b.DrawString(Game1.dialogueFont, shown, new Vector2(left, top),
-                new Color(72, 50, 28), 0f, Vector2.Zero, scale, SpriteEffects.None, 0.89f);
+            DrawTextScaled(b, Game1.dialogueFont, shown, new Vector2(left, top), scale, UiColors.Ink);
+
+            if (string.IsNullOrEmpty(description)) return;
+
+            int   descX = left + (int)sz.X + 12;
+            float room  = MainRight - descX;
+            if (room < 60) return;
+
+            // Описание мельче имени и тише по цвету, чтобы не спорить с ним.
+            string desc = UiTextFit.Fit(Game1.dialogueFont, description, room / 0.62f);
+            DrawTextScaled(b, Game1.dialogueFont, desc, new Vector2(descX, top + 2),
+                0.62f, UiColors.InkSoft);
+        }
+
+        /// <summary>Описание режима справа от подписи флажка.</summary>
+        private void DrawControlHint(SpriteBatch b, string hint, ClickableCheckbox box)
+        {
+            if (box == null) return;
+
+            float labelW = Game1.dialogueFont.MeasureString(box.Label).X * 0.9f;
+            int   x      = box.Bounds.X + 48 + (int)labelW + 12;
+            float room   = MainRight - x;
+            if (room < 60) return;
+
+            string shown = UiTextFit.Fit(Game1.dialogueFont, hint, room / 0.62f);
+            int    y     = box.Bounds.Y + box.Bounds.Height / 2 - 11;
+
+            DrawTextScaled(b, Game1.dialogueFont, shown, new Vector2(x, y),
+                0.62f, UiColors.InkSoft);
         }
 
         // ── Отрисовка ─────────────────────────────────────────────────────────────────
@@ -152,17 +176,20 @@ namespace NpcTrackerMod.UI
 
             DrawGroupHeader(b, T("main.group.display"), x, _mainTracker.Bounds.Y - 52);
             _mainTracker.Draw(b);
+            DrawControlHint(b, T("main.enable.desc"), _mainTracker);
             _mainGrid.Draw(b);
+            DrawControlHint(b, T("main.grid.desc"), _mainGrid);
             DrawTimeFilter(b);
 
             DrawDivider(b, _mainGrid.Bounds.Bottom + 84);
 
             DrawGroupHeader(b, T("main.group.routes"), x, _mainLocations.Bounds.Y - 52);
             _mainLocations.Draw(b, _mainLocations.ContainsPoint(mouse.X, mouse.Y));
-            DrawRowLabel(b, T("main.locations"), _mainLocations.Bounds);
+            DrawRowLabel(b, T("main.locations"), _mainLocations.Bounds, T("main.locations.desc"));
             _mainRoute.Draw(b, _mainRoute.ContainsPoint(mouse.X, mouse.Y));
-            DrawRowLabel(b, T("main.route"), _mainRoute.Bounds);
+            DrawRowLabel(b, T("main.route"), _mainRoute.Bounds, T("main.route.desc"));
             _mainStep.Draw(b);
+            DrawControlHint(b, T("main.stepMode.desc"), _mainStep);
 
             // Hover-тултипы — только при наведении.
             if (_mainTracker.ContainsPoint(mouse.X, mouse.Y)) _hoverText = T("main.enable.tip");

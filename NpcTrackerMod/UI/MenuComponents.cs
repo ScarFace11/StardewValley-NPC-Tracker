@@ -137,10 +137,10 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Деревянная кнопка с подписью по центру.</summary>
         public static void DrawButton(SpriteBatch b, Rectangle r, string label, bool hover,
-            Color? textColor = null)
+            Color? textColor = null, float? labelScale = null)
         {
             float scale = MathHelper.Clamp(r.Height / 58f, 0.5f, 0.85f);
-            float textScale = MathHelper.Clamp((r.Height - 10f) / 52f, 0.5f, 0.9f);
+            float textScale = labelScale ?? MathHelper.Clamp((r.Height - 10f) / 52f, 0.5f, 0.9f);
 
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
                 r.X, r.Y, r.Width, r.Height,
@@ -282,16 +282,13 @@ namespace NpcTrackerMod.UI
             string shown = maxWidth > 0f ? UiTextFit.Fit(font, text, maxWidth / scale) : text;
             var size = font.MeasureString(shown) * scale;
 
-            var pos = new Vector2(area.X + (area.Width - size.X) / 2f,
-                                  area.Y + (area.Height - size.Y) / 2f);
+            // Целые координаты: дробный сдвиг и второй проход размывали пиксельный шрифт.
+            var pos = new Vector2((int)Math.Round(area.X + (area.Width - size.X) / 2f),
+                                  (int)Math.Round(area.Y + (area.Height - size.Y) / 2f));
 
-            b.DrawString(font, shown, pos + new Vector2(1.5f, 1.5f), new Color(70, 44, 20) * 0.3f,
+            b.DrawString(font, shown, pos + new Vector2(1f, 1f), new Color(70, 44, 20) * 0.25f,
                 0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
             b.DrawString(font, shown, pos, color,
-                0f, Vector2.Zero, scale, SpriteEffects.None, 0.88f);
-
-            // Второй проход на пиксель правее: у ванильного шрифта слишком тонкие штрихи.
-            b.DrawString(font, shown, pos + new Vector2(MathHelper.Clamp(scale, 0.7f, 1f), 0f), color,
                 0f, Vector2.Zero, scale, SpriteEffects.None, 0.88f);
         }
     }
