@@ -225,10 +225,6 @@ namespace NpcTrackerMod.Rendering
                 _state.RouteStepScheduleKey = _state.SelectedVariantKey;
                 if (useVariant) return;
 
-                _monitor.Log(
-                    $"[StepRoute] {npc.Name}: TimedDayPaths пуст, показываем DayPath целиком.",
-                    LogLevel.Debug);
-
                 if (!_store.DayPaths.TryGetValue(npc.Name, out var fallback) || fallback == null)
                     return;
 

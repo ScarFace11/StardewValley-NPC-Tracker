@@ -480,7 +480,6 @@ namespace NpcTrackerMod
 
             // Выбранные вручную NPC ограничивают работу: остальные не рисуются.
             bool selectedOnly = _state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0;
-            bool allLocations = (_state.SwitchTargetLocations || buildGlobal) && !selectedOnly;
 
             List<string> globalNames = null;
 
@@ -500,7 +499,8 @@ namespace NpcTrackerMod
                     _routeBuildQueue.Enqueue(() => _scheduleProcessor.BuildDayRoutes(target));
                 }
 
-                if (!buildGlobal || !(allLocations || selected)) continue;
+                // Глобальные маршруты нужны только рисуемым NPC: остальные — чистая потеря времени.
+                if (!buildGlobal || !needDayRoute) continue;
                 if (!_globalRoutesQueued.Add(npc.Name)) continue;
 
                 (globalNames ??= new List<string>()).Add(npc.Name);
@@ -516,22 +516,31 @@ namespace NpcTrackerMod
 
             foreach (string name in names)
             {
-                var npc = _registry.GameNpcs?.FirstOrDefault(
-                    n => string.Equals(n?.Name, name, StringComparison.Ordinal));
-                if (npc == null) continue;
+                string npcName = name;
 
-                NPC target  = npc;
-                string key  = name;
-
-                if (allVariants.TryGetValue(name, out var entries) && entries.Count > 0)
+                // Запись за записью: кадр получает один ключ расписания, а не весь файл NPC.
+                if (allVariants.TryGetValue(name, out var entries) && entries?.Count > 0)
                 {
-                    _routeBuildQueue.Enqueue(
-                        () => _scheduleProcessor.BuildGlobalRouteFromVariants(key, entries));
+                    for (int i = 0; i < entries.Count; i++)
+                    {
+                        string entryKey = entries[i].Key + "#" + i;
+                        string entryRaw = entries[i].Raw;
+                        _routeBuildQueue.Enqueue(
+                            () => _scheduleProcessor.BuildGlobalRouteEntry(npcName, entryKey, entryRaw));
+                    }
                     continue;
                 }
 
-                _routeBuildQueue.Enqueue(
-                    () => _scheduleProcessor.BuildGlobalRoute(target, null, null, null));
+                var prepared = _scheduleProcessor.PrepareGlobalEntries(name);
+                if (prepared == null) continue;
+
+                foreach (var entry in prepared)
+                {
+                    string entryKey = entry.Key;
+                    string entryRaw = entry.Value;
+                    _routeBuildQueue.Enqueue(
+                        () => _scheduleProcessor.BuildGlobalRouteEntry(npcName, entryKey, entryRaw));
+                }
             }
         }
 

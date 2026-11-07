@@ -68,11 +68,8 @@ namespace NpcTrackerMod.Scheduling
                     timedPath[entry.Key] = segments;
             }
 
-            if (totalPath.Count == 0)
-            {
-                BuildGlobalRoute(npc, null, null, null);
-                return;
-            }
+            // Дневного маршрута нет: глобальный строится отдельно, без тяжёлого фолбэка здесь.
+            if (totalPath.Count == 0) return;
 
             _registry.TotalNpcList.Add(npc.Name);
             _store.TimedDayPaths[npc.Name] = timedPath;
@@ -260,17 +257,8 @@ namespace NpcTrackerMod.Scheduling
             var masterSchedule = new Dictionary<string, string>(rawData.Count);
             foreach (var kvp in rawData)
             {
-                string val = kvp.Value;
-                int redirects = 0;
-                while (val != null && val.StartsWith("GOTO ") && redirects < 10)
-                {
-                    string tgt = val.Substring(5).Trim();
-                    if (!rawData.TryGetValue(tgt, out val))
-                        val = null;
-                    redirects++;
-                }
-
-                if (!string.IsNullOrEmpty(val) && !val.StartsWith("GOTO "))
+                string val = ResolveGoto(rawData, kvp.Value);
+                if (val != null)
                     masterSchedule[kvp.Key] = val;
             }
 
@@ -288,6 +276,81 @@ namespace NpcTrackerMod.Scheduling
                 masterSchedule[entries[i].Key + "#" + i] = entries[i].Raw;
 
             BuildGlobalRouteCore(npc, masterSchedule);
+        }
+
+        /// <summary>Готовит записи файла расписания по одной, чтобы очередь не строила весь файл за кадр.</summary>
+        public List<KeyValuePair<string, string>> PrepareGlobalEntries(string npcName)
+        {
+            NPC npc = FindNpcByName(npcName);
+            if (npc == null) return null;
+
+            var rawData = npc.getMasterScheduleRawData();
+            if (rawData != null && rawData.Count > 0)
+            {
+                var entries = new List<KeyValuePair<string, string>>(rawData.Count);
+                foreach (var kvp in rawData)
+                {
+                    string val = ResolveGoto(rawData, kvp.Value);
+                    if (val != null)
+                        entries.Add(new KeyValuePair<string, string>(kvp.Key, val));
+                }
+                return entries;
+            }
+
+            // Кастомный NPC без rawData: берём всё, что зарегистрировали моды.
+            if (!_customSchedules.TryGetValue(npc.Name, out var custom) || custom.Count == 0)
+                return null;
+
+            var fallback = new List<KeyValuePair<string, string>>();
+            foreach (var key in custom.Keys)
+            {
+                var values = custom[key];
+                if (values == null) continue;
+                for (int i = 0; i < values.Count; i++)
+                    fallback.Add(new KeyValuePair<string, string>(key + "#" + i, values[i]));
+            }
+            return fallback;
+        }
+
+        /// <summary>Строит одну запись глобального маршрута и добавляет её к маршруту NPC.</summary>
+        public void BuildGlobalRouteEntry(string npcName, string key, string raw)
+        {
+            NPC npc = FindNpcByName(npcName);
+            if (npc == null || string.IsNullOrEmpty(key) || string.IsNullOrEmpty(raw)) return;
+            if (!ScheduleEntryParser.IsValid(key, raw)) return;
+
+            var totalPath = new Dictionary<string, HashSet<TilePoint>>();
+            string lastLocationName = null;
+            string endLocationName  = null;
+
+            try
+            {
+                ProcessMasterScheduleEntry(npc, key, raw, totalPath,
+                    ref lastLocationName, ref endLocationName);
+            }
+            catch (Exception ex)
+            {
+                _monitor.Log($"Ошибка обработки ключа '{key}' для '{npc.Name}': {ex.Message}", LogLevel.Error);
+                return;
+            }
+
+            _registry.TotalNpcList.Add(npc.Name);
+            _store.AddPath(npc, _store.GlobalPaths, totalPath);
+        }
+
+        /// <summary>Разрешает цепочку GOTO до реального значения расписания.</summary>
+        private static string ResolveGoto(Dictionary<string, string> rawData, string value)
+        {
+            int redirects = 0;
+            while (value != null && value.StartsWith("GOTO ") && redirects < 10)
+            {
+                string target = value.Substring(5).Trim();
+                if (!rawData.TryGetValue(target, out value))
+                    value = null;
+                redirects++;
+            }
+
+            return string.IsNullOrEmpty(value) || value.StartsWith("GOTO ") ? null : value;
         }
 
         /// <summary>Объединяет маршруты всех переданных записей расписания в один глобальный маршрут.</summary>
