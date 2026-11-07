@@ -138,22 +138,33 @@ namespace NpcTrackerMod.UI
                 textColor ?? Game1.textColor);
         }
 
-        /// <summary>Ползунок с золотой заливкой, как в прежней версии.</summary>
+        /// <summary>Слайдер как в настройках игры: тёмная рамка, светлый трек и оранжевый ползунок.</summary>
         public static void DrawSlider(SpriteBatch b, Rectangle track, int knobX, bool hover)
         {
-            b.Draw(Game1.staminaRect, track, new Color(180, 155, 100, 150));
+            var outer = new Rectangle(track.X - 2, track.Y - 6, track.Width + 4, track.Height + 12);
 
-            int fillW = knobX - track.X;
-            if (fillW > 0)
-            {
-                b.Draw(Game1.staminaRect,
-                    new Rectangle(track.X, track.Y, fillW, track.Height),
-                    new Color(200, 160, 30, 180));
-            }
-
+            b.Draw(Game1.staminaRect, outer, new Color(70, 40, 18));
             b.Draw(Game1.staminaRect,
-                new Rectangle(knobX - 5, track.Y - 5, 10, track.Height + 10),
-                hover ? new Color(240, 195, 40) : new Color(210, 165, 28));
+                new Rectangle(outer.X + 3, outer.Y + 3, outer.Width - 6, outer.Height - 6),
+                new Color(206, 196, 176));
+            b.Draw(Game1.staminaRect,
+                new Rectangle(outer.X + 3, outer.Y + 3, outer.Width - 6, 2),
+                new Color(236, 228, 212));
+
+            // Тёмный ограничитель у правого конца шкалы.
+            b.Draw(Game1.staminaRect,
+                new Rectangle(outer.Right - 15, outer.Y + outer.Height / 2 - 5, 9, 10),
+                new Color(70, 40, 18));
+
+            const int knobW = 22;
+            int knobH = outer.Height + 4;
+            int kx    = MathHelper.Clamp(knobX - knobW / 2, outer.X - 2, outer.Right - knobW - 16);
+            var knob  = new Rectangle(kx, outer.Y - 2, knobW, knobH);
+
+            b.Draw(Game1.staminaRect, knob, new Color(70, 40, 18));
+            b.Draw(Game1.staminaRect,
+                new Rectangle(knob.X + 3, knob.Y + 3, knob.Width - 6, knob.Height - 6),
+                hover ? new Color(232, 165, 60) : new Color(214, 143, 43));
         }
 
         /// <summary>Вкладка с вертикальной подписью на текстуре меню.</summary>

@@ -21,7 +21,7 @@ status: watch
 | `TrackingMenu.DrawHelpers.cs` | палитра цветов SDV, `DrawArrow`, `DrawDivider`, `DrawCentered`, `TruncateToWidth`, `DrawKV`, `GetNpcStatus`, `FormatGameTime` |
 | `TrackingMenu.MainTab.cs` | чекбоксы режимов, навигатор шагов, таймлайн, чипы вариантов |
 | `TrackingMenu.NpcTab.cs` | поиск, фильтры-чипы, список NPC, сброс выбора |
-| `TrackingMenu.SettingsTab.cs` | клавиши, фильтр времени, цвета, прозрачность, палитра, сброс |
+| `TrackingMenu.SettingsTab.cs` | клавиши, цвета, прозрачность, палитра, сброс |
 | `TrackingMenu.InfoTab.cs` | состояние мира, статистика, источники, подсказка |
 
 > [!warning] `partial` ≠ независимые компоненты
@@ -47,7 +47,7 @@ status: watch
 | `_npcSearch`, `_searchFocused`, `_npcModFilter`, `_availableOnly`, `_npcScrollOffset`, `_filteredNpcs` | фильтры NPC |
 | `_modGroups`, `_portraitCache`, `_npcInfoCache` | кэши вкладки NPC: группы модов для выпадающего фильтра, портреты и статусы (пересобираются в `RebuildNpcFilter`) |
 | `_rebindTarget` | ожидание новой клавиши |
-| `_timeFilterIndex`, `_routeColorIndex`, `_positionColorIndex`, `_customRouteColor/_customPosColor`, `_pickingColor` | UI-состояние настроек |
+| `_timeFilterIndex` (фильтр времени на «Главном»), `_routeColorIndex`, `_positionColorIndex`, `_customRouteColor/_customPosColor`, `_pickingColor` | UI-состояние настроек |
 | `_draggingSlider`, `_draggingAlpha`, `_draggingMenuScroll` | drag-состояния |
 | `_interactive`, `_snapIndex`, `_gamepadActive` | фокус геймпада |
 | `_hoverText` | тултип текущего кадра |

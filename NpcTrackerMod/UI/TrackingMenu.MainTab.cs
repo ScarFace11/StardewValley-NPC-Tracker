@@ -56,7 +56,9 @@ namespace NpcTrackerMod.UI
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
                 });
-            y += ROW_H + 28;
+
+            // Фильтр времени живёт среди режимов отображения, а не в настройках.
+            y = _mainGrid.Bounds.Bottom + 130;
 
             // Взаимоисключающие пары — одна кнопка в положении «выключено» или «включено».
             _mainLocations = new ClickableStateButton(
@@ -151,8 +153,9 @@ namespace NpcTrackerMod.UI
             DrawGroupHeader(b, T("main.group.display"), x, _mainTracker.Bounds.Y - 30);
             _mainTracker.Draw(b);
             _mainGrid.Draw(b);
+            DrawTimeFilter(b);
 
-            DrawDivider(b, _mainGrid.Bounds.Bottom + 16);
+            DrawDivider(b, _mainGrid.Bounds.Bottom + 88);
 
             DrawGroupHeader(b, T("main.group.routes"), x, _mainLocations.Bounds.Y - 30);
             _mainLocations.Draw(b, _mainLocations.ContainsPoint(mouse.X, mouse.Y));
@@ -300,6 +303,15 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
+            // Слайдер времени: клик по треку сразу ставит значение.
+            if (TimeSliderHitRect().Contains(x, y))
+            {
+                _draggingSlider = true;
+                ApplyTimeSliderX(x);
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
             // Навигатор шагов — обрабатываем только когда данные загружены
             if (StepNavVisible())
             {
@@ -341,6 +353,82 @@ namespace NpcTrackerMod.UI
                     return;
                 }
             }
+        }
+
+        // ── Фильтр времени ────────────────────────────────────────────────────────────
+
+        private Rectangle TimeSliderTrackRect() =>
+            new Rectangle(MainLeft, _mainGrid.Bounds.Bottom + 38, MainRight - MainLeft, 14);
+
+        private Rectangle TimeSliderHitRect()
+        {
+            var track = TimeSliderTrackRect();
+            return new Rectangle(track.X - 4, track.Y - 12, track.Width + 8, 38);
+        }
+
+        private int TimeSliderThumbX()
+        {
+            var   track = TimeSliderTrackRect();
+            int   steps = TimeSteps.Length - 1;
+            float t     = (float)_timeFilterIndex / Math.Max(1, steps);
+            return track.X + (int)(t * track.Width);
+        }
+
+        /// <summary>Рисует строку фильтра времени: подпись, значение, ванильный слайдер и границы шкалы.</summary>
+        private void DrawTimeFilter(SpriteBatch b)
+        {
+            int y = _mainGrid.Bounds.Bottom + 10;
+
+            Utility.drawTextWithShadow(b, T("settings.timeFilter"), Game1.smallFont,
+                new Vector2(MainLeft, y), new Color(88, 64, 40));
+
+            string value = _state.TimeFilter < 0
+                ? T("settings.timeFilter.all")
+                : RouteRenderer.FormatTime(_state.TimeFilter);
+            var valueSz = Game1.smallFont.MeasureString(value);
+            Utility.drawTextWithShadow(b, value, Game1.smallFont,
+                new Vector2(MainRight - valueSz.X, y), new Color(150, 99, 18));
+
+            var  track = TimeSliderTrackRect();
+            bool hover = _draggingSlider || TimeSliderHitRect()
+                .Contains(Game1.getMouseX(), Game1.getMouseY());
+
+            UiTheme.DrawSlider(b, track, TimeSliderThumbX(), hover);
+
+            float labelY = track.Bottom + 9;
+            Utility.drawTextWithShadow(b, "00:00", Game1.smallFont,
+                new Vector2(track.X, labelY), new Color(126, 108, 86));
+            var endSz = Game1.smallFont.MeasureString("02:00");
+            Utility.drawTextWithShadow(b, "02:00", Game1.smallFont,
+                new Vector2(track.Right - endSz.X, labelY), new Color(126, 108, 86));
+
+            if (hover) _hoverText = T("settings.timeFilter.tip");
+        }
+
+        /// <summary>Ставит фильтр по позиции мыши на треке.</summary>
+        private void ApplyTimeSliderX(int mouseX)
+        {
+            var   track  = TimeSliderTrackRect();
+            float t      = MathHelper.Clamp((float)(mouseX - track.X) / track.Width, 0f, 1f);
+            int   steps  = TimeSteps.Length - 1;
+            int   newIdx = (int)(t * steps + 0.5f);
+            newIdx = MathHelper.Clamp(newIdx, 0, TimeSteps.Length - 1);
+            if (newIdx == _timeFilterIndex) return;
+
+            _timeFilterIndex        = newIdx;
+            _state.TimeFilter       = TimeSteps[_timeFilterIndex];
+            _tiles.Clear();
+            _state.SwitchGetNpcPath = true;
+        }
+
+        /// <summary>Геймпад: следующее значение фильтра по кругу.</summary>
+        private void CycleTimeFilter()
+        {
+            int next = _timeFilterIndex + 1;
+            _timeFilterIndex        = next >= TimeSteps.Length ? 0 : next;
+            _state.TimeFilter       = TimeSteps[_timeFilterIndex];
+            _tiles.Clear();
+            _state.SwitchGetNpcPath = true;
         }
 
         // ── Утилиты ───────────────────────────────────────────────────────────────────

@@ -51,26 +51,8 @@ namespace NpcTrackerMod.UI
         private Rectangle DebugKeyBtnRect()     => new Rectangle(BX + BoxW - 185, BY + 150, 162, 34);
         private Rectangle SelectNpcKeyBtnRect() => new Rectangle(BX + BoxW - 185, BY + 197, 162, 34);
 
-        // ── Позиции фильтра времени ───────────────────────────────────────────────────
-        private int TimeRowY => BY + 331;
-
-        private Rectangle SliderTrackRect() =>
-            new Rectangle(BX + PAD, TimeRowY + 44, BoxW - PAD * 2, 8);
-
-        private Rectangle TimeTrackHitRect() =>
-            new Rectangle(SliderTrackRect().X, SliderTrackRect().Y - 10,
-                SliderTrackRect().Width, SliderTrackRect().Height + 20);
-
-        private int SliderThumbX()
-        {
-            var   track = SliderTrackRect();
-            int   steps = TimeSteps.Length - 1;
-            float t     = (float)_timeFilterIndex / Math.Max(1, steps);
-            return track.X + (int)(t * track.Width);
-        }
-
         // ── Позиции секции «Внешний вид» ─────────────────────────────────────────────
-        private int AppearanceSectionY => TimeRowY + 44 + 8 + 22 + 40;  // ~BY + 449
+        private int AppearanceSectionY => BY + 264;
         private int RouteColorRowY     => AppearanceSectionY + 38;
         private int PosColorRowY       => RouteColorRowY + 38;
 
@@ -118,7 +100,7 @@ namespace NpcTrackerMod.UI
 
         // ── Палитра цветов ────────────────────────────────────────────────────────────
         private Rectangle PalettePanelRect() =>
-            new Rectangle(BX + PAD, BY + 478, BoxW - PAD * 2, 118);
+            new Rectangle(BX + PAD, BY + 420, BoxW - PAD * 2, 118);
 
         private Rectangle PaletteCellRect(int index)
         {
@@ -146,26 +128,6 @@ namespace NpcTrackerMod.UI
             TipIfHover(b, SelectNpcKeyBtnRect(), "settings.keybind.tip");
 
             DrawDivider(b, BY + 248);
-
-            // Фильтр по времени
-            DrawSectionHeader(b, T("settings.timeFilter"), x, BY + 264);
-
-            string timeText = _state.TimeFilter < 0
-                ? T("settings.timeFilter.all")
-                : RouteRenderer.FormatTime(_state.TimeFilter);
-            DrawCentered(b, timeText, Game1.dialogueFont, TimeRowY + 2, new Color(200, 160, 30));
-
-            DrawTimeSlider(b);
-            TipIfHover(b, TimeTrackHitRect(), "settings.timeFilter.tip");
-
-            // У трека только границы шкалы: текущее значение уже написано выше.
-            var   track  = SliderTrackRect();
-            float labelY = track.Bottom + 5;
-            Utility.drawTextWithShadow(b, "00:00", Game1.smallFont,
-                new Vector2(track.X, labelY), Color.Gray);
-            var endSz = Game1.smallFont.MeasureString("02:00");
-            Utility.drawTextWithShadow(b, "02:00", Game1.smallFont,
-                new Vector2(track.Right - endSz.X, labelY), Color.Gray);
 
             // Внешний вид
             DrawDivider(b, AppearanceSectionY - 12);
@@ -199,14 +161,6 @@ namespace NpcTrackerMod.UI
             if (_hoverText != null) return;
             if (rect.Contains(Game1.getMouseX(), Game1.getMouseY()))
                 _hoverText = T(key);
-        }
-
-        private void DrawTimeSlider(SpriteBatch b)
-        {
-            bool hover = _draggingSlider || TimeTrackHitRect()
-                .Contains(Game1.getMouseX(), Game1.getMouseY());
-
-            UiTheme.DrawSlider(b, SliderTrackRect(), SliderThumbX(), hover);
         }
 
         /// <summary>Рисует строку выбора цвета: [Метка] [◄] [▓] [Name] [►] (свотч кликабелен).</summary>
@@ -332,15 +286,6 @@ namespace NpcTrackerMod.UI
             if (DebugKeyBtnRect().Contains(x, y))     { StartRebind("debug");  if (playSound) Game1.playSound("smallSelect"); return; }
             if (SelectNpcKeyBtnRect().Contains(x, y)) { StartRebind("select"); if (playSound) Game1.playSound("smallSelect"); return; }
 
-            // Слайдер времени
-            if (TimeTrackHitRect().Contains(x, y))
-            {
-                _draggingSlider = true;
-                ApplyTimeSliderX(x);
-                if (playSound) Game1.playSound("smallSelect");
-                return;
-            }
-
             // Цвет маршрута
             if (ColorPrevBtn(RouteColorRowY).Contains(x, y)) { CycleRouteColor(-1); if (playSound) Game1.playSound("smallSelect"); return; }
             if (ColorNextBtn(RouteColorRowY).Contains(x, y)) { CycleRouteColor(+1); if (playSound) Game1.playSound("smallSelect"); return; }
@@ -450,28 +395,6 @@ namespace NpcTrackerMod.UI
         }
 
         // ── Слайдер-логика ────────────────────────────────────────────────────────────
-
-        private void ApplyTimeSliderX(int mouseX)
-        {
-            var   track  = SliderTrackRect();
-            float t      = MathHelper.Clamp((float)(mouseX - track.X) / track.Width, 0f, 1f);
-            int   steps  = TimeSteps.Length - 1;
-            int   newIdx = (int)(t * steps + 0.5f);
-            newIdx = MathHelper.Clamp(newIdx, 0, TimeSteps.Length - 1);
-            if (newIdx == _timeFilterIndex) return;
-            _timeFilterIndex      = newIdx;
-            _state.TimeFilter     = TimeSteps[_timeFilterIndex];
-            _tiles.Clear();
-            _state.SwitchGetNpcPath = true;
-        }
-
-        private void ChangeTimeFilter(int delta)
-        {
-            _timeFilterIndex    = MathHelper.Clamp(_timeFilterIndex + delta, 0, TimeSteps.Length - 1);
-            _state.TimeFilter   = TimeSteps[_timeFilterIndex];
-            _tiles.Clear();
-            _state.SwitchGetNpcPath = true;
-        }
 
         // ── Утилиты ───────────────────────────────────────────────────────────────────
 

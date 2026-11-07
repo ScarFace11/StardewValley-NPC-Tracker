@@ -335,6 +335,7 @@ namespace NpcTrackerMod.UI
                     _interactive.Add((_mainLocations.Bounds, () => _mainLocations.Activate()));
                     _interactive.Add((_mainRoute.Bounds,     () => _mainRoute.Activate()));
                     _interactive.Add((_mainStep.Bounds,      () => _mainStep.Toggle()));
+                    _interactive.Add((TimeSliderHitRect(),   () => CycleTimeFilter()));
 
                     if (StepNavVisible())
                     {
@@ -400,7 +401,6 @@ namespace NpcTrackerMod.UI
                     _interactive.Add((MenuKeyBtnRect(),      () => StartRebind("menu")));
                     _interactive.Add((DebugKeyBtnRect(),     () => StartRebind("debug")));
                     _interactive.Add((SelectNpcKeyBtnRect(), () => StartRebind("select")));
-                    _interactive.Add((TimeTrackHitRect(), () => ApplyTimeSliderX(SliderThumbX())));
                     _interactive.Add((ColorPrevBtn(RouteColorRowY), () => CycleRouteColor(-1)));
                     _interactive.Add((ColorNextBtn(RouteColorRowY), () => CycleRouteColor(+1)));
                     _interactive.Add((ColorPrevBtn(PosColorRowY),   () => CyclePosColor(-1)));
