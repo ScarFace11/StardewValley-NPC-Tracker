@@ -20,9 +20,11 @@ namespace NpcTrackerMod.UI
         private const int BOX_H_MAX = 660;
         private const int BOX_W_MIN = 440;
         // Размер полосы вкладок считается по подписям: длинное имя вкладки не должно резаться.
-        private int _tabW = 58;
-        private int _tabH = 110;
-        private const int TAB_GAP   = 6;
+        // Вкладки — горизонтальные плашки слева от панели, ширина по подписи.
+        private int[] _tabWidths = new int[4];
+        private int   _tabW = 150;
+        private const int TAB_H   = 46;
+        private const int TAB_GAP = 6;
         private const int PAD       = 22;
         private const int NPC_ROW_H = 46;
 
@@ -181,22 +183,21 @@ namespace NpcTrackerMod.UI
             base.cleanupBeforeExit();
         }
 
-        /// <summary>Подгоняет ширину и высоту вкладок под самые длинные подписи интерфейса.</summary>
+        /// <summary>Подгоняет ширину каждой вкладки под её подпись.</summary>
         private void MeasureTabs()
         {
-            float maxLength = 0f;
-            float maxGlyphH = 0f;
+            _tabWidths = new int[_tabLabels.Length];
+            int widest = 96;
 
-            foreach (string label in _tabLabels)
+            for (int i = 0; i < _tabLabels.Length; i++)
             {
-                var size = Game1.smallFont.MeasureString(label);
-                if (size.X > maxLength) maxLength = size.X;
-                if (size.Y > maxGlyphH) maxGlyphH = size.Y;
+                _tabWidths[i] = MathHelper.Clamp(
+                    (int)Game1.smallFont.MeasureString(_tabLabels[i]).X + 34, 96, 210);
+
+                if (_tabWidths[i] > widest) widest = _tabWidths[i];
             }
 
-            // Высота вкладки = длина самой длинной подписи, ширина = высота строки шрифта.
-            _tabH = (int)MathHelper.Clamp(maxLength + 26f, 96f, 172f);
-            _tabW = (int)MathHelper.Clamp(maxGlyphH + 22f, 50f, 80f);
+            _tabW = widest;
         }
 
         private void InitPosition()
@@ -207,7 +208,7 @@ namespace NpcTrackerMod.UI
             height = BOX_H_MAX;
 
             // Вкладки живут слева от панели: leftX — минимальный отступ для них.
-            int leftX   = _tabW + 8;
+            int leftX   = _tabW + 16;
             int maxX    = Math.Max(8, Game1.viewport.Width - width - 8);
             int centered = leftX + Math.Max(0, (Game1.viewport.Width - _tabW - 20 - width) / 2);
             xPositionOnScreen = MathHelper.Clamp(centered, Math.Min(leftX, maxX), Math.Max(leftX, maxX));
@@ -475,11 +476,13 @@ namespace NpcTrackerMod.UI
 
         private Rectangle TabRect(int i)
         {
-            int startY = BY + (BoxH - (_tabLabels.Length * _tabH + (_tabLabels.Length - 1) * TAB_GAP)) / 2;
+            int w = _tabWidths != null && i < _tabWidths.Length ? _tabWidths[i] : _tabW;
+            int blockH = _tabLabels.Length * TAB_H + (_tabLabels.Length - 1) * TAB_GAP;
+            int startY = BY + Math.Max(8, (BoxH - blockH) / 2);
 
-            // Вкладки никогда не уходят за левый край, даже если окно уже панели с вкладками.
-            int tabX = Math.Max(8, BX - _tabW);
-            return new Rectangle(tabX, startY + i * (_tabH + TAB_GAP), _tabW, _tabH);
+            // Правый край вкладки уходит под рамку панели, как у ванильных меню.
+            int tabX = Math.Max(8, BX - 6 - w);
+            return new Rectangle(tabX, startY + i * (TAB_H + TAB_GAP), w, TAB_H);
         }
 
         // ── Отрисовка ─────────────────────────────────────────────────────────────────
@@ -492,7 +495,7 @@ namespace NpcTrackerMod.UI
 
                 var panel = new Rectangle(BX, BY, BoxW, BoxH);
                 UiTheme.DrawPanel(b, panel);
-                UiTheme.DrawHeaderBar(b, panel, T("menu.title"), Game1.dialogueFont);
+                UiTheme.DrawTitlePlate(b, panel, T("menu.title"));
 
                 DrawSideTabs(b);
 
@@ -541,8 +544,18 @@ namespace NpcTrackerMod.UI
 
         private void DrawSideTabs(SpriteBatch b)
         {
+            // Сначала неактивные, затем активная: она выступает и лежит поверх соседних.
             for (int i = 0; i < _tabLabels.Length; i++)
-                UiTheme.DrawTab(b, TabRect(i), _tabLabels[i], Game1.smallFont, i == _activeTab);
+                if (i != _activeTab) UiTheme.DrawTab(b, TabRect(i), _tabLabels[i], false);
+
+            for (int i = 0; i < _tabLabels.Length; i++)
+            {
+                if (i != _activeTab) continue;
+
+                var r = TabRect(i);
+                UiTheme.DrawTab(b, new Rectangle(r.X - 12, r.Y - 3, r.Width + 12, r.Height + 6),
+                    _tabLabels[i], true);
+            }
         }
 
         // ── Обработка ввода ───────────────────────────────────────────────────────────

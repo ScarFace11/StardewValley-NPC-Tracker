@@ -15,7 +15,7 @@ All notable changes to this mod are documented in this file.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
 ### Changed
-- Control states read at a glance: enabled checkboxes and the active side of an either/or switch get a green frame drawn from the game's uncolored menu tiles, and both reset buttons get a red one, so the mod no longer needs its own flat colored borders.
+- The menu chrome is vanilla again: the title sits in its own wooden plate on the panel's top edge, tabs are horizontal plates the active one protrudes from, buttons and either/or switches are `MenuTiles` boxes, checkboxes are the game's own 27 px sprite with a green cross, and the time filter is one groove with the value beside it instead of a caption row over overlapping scale labels. Reset buttons are wooden with a dark red label.
 - Modded schedule `When` conditions are evaluated for the current day instead of being ignored: a patch matching today's season, day, day of week or weather now wins over an unconditional one, and unknown conditions remain a fallback. Custom schedules are re-registered every day, and global routes for NPCs whose selection changed are rebuilt.
 - The NPC tab keeps portrait and status caches until the NPC set, the day or the game time changes, so typing in the search box no longer rebuilds every portrait and status on each keystroke; status lookup goes through a name index instead of scanning `GameNpcs`.
 - Route building on `DayStarted` is spread across ticks with a 4 ms budget per tick instead of one long pass over every NPC.

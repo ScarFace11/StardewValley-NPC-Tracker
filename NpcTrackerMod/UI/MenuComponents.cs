@@ -45,48 +45,155 @@ namespace NpcTrackerMod.UI
         }
     }
 
-    /// <summary>Классические элементы меню SDV: текстура menuTexture, галочки из курсоров, золотой ползунок.</summary>
+    /// <summary>Классические элементы меню SDV: рамки из menuTexture, флажок и ползунок из курсоров.</summary>
     internal static class UiTheme
     {
+        /// <summary>Источник 9-slice рамки меню: деревянная панель с оранжевой фаской.</summary>
         public static Rectangle BoxSource => new Rectangle(0, 256, 60, 60);
 
-        // Неокрашенные тайлы меню: те же формы, что у menuTexture, но без цвета — их тонируют под состояние.
-        private static Texture2D _stateTiles;
-        private static bool _stateTilesLoaded;
+        /// <summary>Тёплый оттенок пустой панели меню.</summary>
+        private static readonly Color FieldTint = new Color(246, 238, 222);
 
-        private static Texture2D StateTiles()
+        // ── Панель и название ─────────────────────────────────────────────────────────
+
+        /// <summary>Стандартная панель меню с деревянной рамкой.</summary>
+        public static void DrawPanel(SpriteBatch b, Rectangle r) =>
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
+                r.X, r.Y, r.Width, r.Height, Color.White, 1f, true);
+
+        /// <summary>Плашка с названием мода: сидит на верхней рамке панели, как у ванильных окон.</summary>
+        public static void DrawTitlePlate(SpriteBatch b, Rectangle panel, string title)
         {
-            if (_stateTilesLoaded) return _stateTiles;
-            _stateTilesLoaded = true;
+            const float scale = 0.62f;
+            var size = Game1.dialogueFont.MeasureString(title ?? string.Empty);
 
-            try
-            {
-                _stateTiles = Game1.content.Load<Texture2D>("Maps/MenuTilesUncolored");
-            }
-            catch (Exception)
-            {
-                // Без этого файла остаётся плоская рамка из Cursors.
-                _stateTiles = null;
-            }
+            int w = (int)(size.X * scale) + 58;
+            var plate = new Rectangle(panel.X + (panel.Width - w) / 2, panel.Y - 22, w, 44);
 
-            return _stateTiles;
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
+                plate.X, plate.Y, plate.Width, plate.Height, Color.White, 0.7f, true);
+
+            DrawTextCentered(b, Game1.dialogueFont, title, plate, scale, UiColors.Ink);
         }
 
-        /// <summary>Рамка состояния из MenuTilesUncolored: тонируется в зелёный для включённого и красный для сброса.</summary>
-        public static void DrawStateFrame(SpriteBatch b, Rectangle r, Color tint, float scale = 0.55f)
+        /// <summary>Заголовок по центру верхней части панели.</summary>
+        public static void DrawHeader(SpriteBatch b, Rectangle panel, string title, SpriteFont font)
         {
-            if (r.Width <= 2 || r.Height <= 2) return;
-
-            var tiles = StateTiles();
-            if (tiles != null)
-            {
-                IClickableMenu.drawTextureBox(b, tiles, BoxSource,
-                    r.X, r.Y, r.Width, r.Height, tint, scale, false);
-                return;
-            }
-
-            DrawInkBox(b, r, tint, true);
+            string shown = UiTextFit.Fit(font, title, panel.Width - 40);
+            var sz = font.MeasureString(shown);
+            Utility.drawTextWithShadow(b, shown, font,
+                new Vector2(panel.X + (panel.Width - sz.X) / 2f, panel.Y + 10),
+                UiColors.Ink);
         }
+
+        // ── Кнопки и вкладки ──────────────────────────────────────────────────────────
+
+        /// <summary>Деревянная кнопка с подписью по центру.</summary>
+        public static void DrawButton(SpriteBatch b, Rectangle r, string label, bool hover,
+            Color? textColor = null)
+        {
+            float scale = MathHelper.Clamp(r.Height / 62f, 0.42f, 0.82f);
+
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
+                r.X, r.Y, r.Width, r.Height,
+                hover ? new Color(255, 242, 208) : Color.White, scale, false);
+
+            DrawTextCentered(b, Game1.smallFont, label, r, 1f,
+                textColor ?? UiColors.Ink, r.Width - 16);
+        }
+
+        /// <summary>Кнопка-переключатель: светлая плашка для второго положения, тёмная для первого.</summary>
+        public static void DrawStateButton(SpriteBatch b, Rectangle r, string label,
+            bool on, bool hover)
+        {
+            float scale = MathHelper.Clamp(r.Height / 62f, 0.42f, 0.82f);
+
+            Color tint = on
+                ? (hover ? new Color(255, 240, 198) : new Color(255, 250, 236))
+                : (hover ? new Color(240, 224, 198) : new Color(222, 204, 178));
+
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
+                r.X, r.Y, r.Width, r.Height, tint, scale, false);
+
+            DrawTextCentered(b, Game1.smallFont, label, r, 1f,
+                on ? UiColors.Ink : UiColors.InkSoft, r.Width - 18);
+        }
+
+        /// <summary>Вкладка с горизонтальной подписью: активная светлая и выступает из панели.</summary>
+        public static void DrawTab(SpriteBatch b, Rectangle r, string label, bool active)
+        {
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
+                r.X, r.Y, r.Width, r.Height,
+                active ? Color.White : new Color(204, 186, 164), 0.6f, active);
+
+            DrawTextCentered(b, Game1.smallFont, label, r, 1f,
+                active ? UiColors.Ink : new Color(122, 96, 70), r.Width - 18);
+        }
+
+        // ── Флажок ───────────────────────────────────────────────────────────────────
+
+        /// <summary>Ванильный флажок: коричневая рамка и зелёный крест у выбранного.</summary>
+        public static void DrawCheckSprite(SpriteBatch b, int x, int y, bool on, float alpha = 1f)
+        {
+            var src = on ? new Rectangle(236, 425, 9, 9) : new Rectangle(227, 425, 9, 9);
+
+            b.Draw(Game1.mouseCursors, new Vector2(x, y), src, Color.White * alpha, 0f,
+                Vector2.Zero, 3f, SpriteEffects.None, 0.9f);
+        }
+
+        // ── Слайдер и полоса прокрутки ───────────────────────────────────────────────
+
+        /// <summary>Слайдер на спрайтах настроек игры: серый жёлоб и оранжевый ползунок.</summary>
+        public static void DrawSlider(SpriteBatch b, Rectangle track, int knobX, bool hover)
+        {
+            IClickableMenu.drawTextureBox(b, Game1.mouseCursors,
+                new Rectangle(403, 383, 6, 6),
+                track.X, track.Y, track.Width, track.Height, Color.White, 4f, false);
+
+            const int knobW = 30;
+            const int knobH = 18;
+            int kx = MathHelper.Clamp(knobX - knobW / 2, track.X - 8, track.Right - knobW + 8);
+            int ky = track.Y + (track.Height - knobH) / 2;
+
+            b.Draw(Game1.mouseCursors, new Vector2(kx, ky),
+                new Rectangle(420, 441, 10, 6),
+                hover ? new Color(255, 236, 200) : Color.White,
+                0f, Vector2.Zero, 3f, SpriteEffects.None, 0.9f);
+        }
+
+        /// <summary>Ванильная полоса прокрутки: стрелки и тёплый бегунок без белой подложки.</summary>
+        public static void DrawVanillaScrollbar(SpriteBatch b, Rectangle up, Rectangle down,
+            Rectangle track, int thumbY, int thumbH, bool hoverUp, bool hoverDown)
+        {
+            if (hoverUp)
+                b.Draw(Game1.staminaRect, up, new Color(255, 244, 214, 110));
+            if (hoverDown)
+                b.Draw(Game1.staminaRect, down, new Color(255, 244, 214, 110));
+
+            b.Draw(Game1.mouseCursors, new Rectangle(up.X + 4, up.Y + 4, 20, 16),
+                new Rectangle(421, 459, 11, 12), Color.White);
+            b.Draw(Game1.mouseCursors, new Rectangle(down.X + 4, down.Y + 4, 20, 16),
+                new Rectangle(421, 472, 11, 12), Color.White);
+
+            var thumb = new Rectangle(track.X + 3, thumbY, Math.Max(8, track.Width - 6), thumbH);
+            b.Draw(Game1.staminaRect, thumb, new Color(206, 137, 40));
+            Border(b, thumb, new Color(124, 72, 22), 1);
+            b.Draw(Game1.staminaRect,
+                new Rectangle(thumb.X + 1, thumb.Y + 1, thumb.Width - 2, 2),
+                new Color(246, 196, 108));
+        }
+
+        /// <summary>Тонкая полоса прокрутки для карточек инспектора.</summary>
+        public static void DrawScrollbar(SpriteBatch b, Rectangle track, int thumbY, int thumbH)
+        {
+            b.Draw(Game1.staminaRect, track, new Color(180, 165, 140, 80));
+
+            var thumb = new Rectangle(track.X, thumbY, track.Width, thumbH);
+            b.Draw(Game1.staminaRect, thumb, new Color(206, 137, 40));
+            Border(b, thumb, new Color(124, 72, 22), 1);
+        }
+
+        // ── Поля и рамки ─────────────────────────────────────────────────────────────
 
         /// <summary>Вдавленное поле ввода: тёмный верх и светлый низ вместо деревянной рамки.</summary>
         public static void DrawInsetField(SpriteBatch b, Rectangle r, bool active)
@@ -101,56 +208,10 @@ namespace NpcTrackerMod.UI
                 Border(b, r, new Color(205, 155, 45), 1);
         }
 
-        /// <summary>Шапка окна: отдельная полоса под название мода и крестик закрытия.</summary>
-        public static void DrawHeaderBar(SpriteBatch b, Rectangle panel, string title, SpriteFont font)
-        {
-            var bar = new Rectangle(panel.X + 12, panel.Y + 8, panel.Width - 24, 46);
-
-            b.Draw(Game1.staminaRect, bar, new Color(238, 214, 176));
-            Border(b, bar, new Color(150, 104, 54), 2);
-            b.Draw(Game1.staminaRect,
-                new Rectangle(bar.X + 2, bar.Bottom - 6, bar.Width - 4, 1), new Color(198, 164, 116));
-
-            string shown = UiTextFit.Fit(font, title, bar.Width - 120);
-            var sz = font.MeasureString(shown);
-
-            Utility.drawTextWithShadow(b, shown, font,
-                new Vector2(bar.X + (bar.Width - sz.X) / 2f, bar.Y + (bar.Height - sz.Y) / 2f - 3f),
-                new Color(72, 44, 20));
-        }
-
-        /// <summary>Плоская кнопка действия: заливка и тонкая рамка без деревянного узора.</summary>
-        public static void DrawFlatAction(SpriteBatch b, Rectangle r, string label,
-            bool hover, bool enabled, bool border = true)
-        {
-            b.Draw(Game1.staminaRect, r,
-                !enabled ? new Color(232, 220, 202, 150)
-                : hover ? new Color(250, 232, 198) : new Color(242, 224, 190));
-            if (border)
-                Border(b, r, !enabled ? new Color(178, 158, 128) : new Color(158, 100, 58), 2);
-
-            string shown = UiTextFit.Fit(Game1.smallFont, label, r.Width - 12);
-            var sz = Game1.smallFont.MeasureString(shown);
-
-            Utility.drawTextWithShadow(b, shown, Game1.smallFont,
-                new Vector2(r.X + (r.Width - sz.X) / 2f, r.Y + (r.Height - sz.Y) / 2f),
-                !enabled ? new Color(146, 132, 114) : new Color(120, 52, 34));
-        }
-
-        /// <summary>Стандартная панель меню с деревянной рамкой.</summary>
-        public static void DrawPanel(SpriteBatch b, Rectangle r) =>
-            IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
-                r.X, r.Y, r.Width, r.Height, Color.White, 1f, true);
-
-        /// <summary>Заголовок по центру верхней части панели.</summary>
-        public static void DrawHeader(SpriteBatch b, Rectangle panel, string title, SpriteFont font)
-        {
-            string shown = UiTextFit.Fit(font, title, panel.Width - 40);
-            var sz = font.MeasureString(shown);
-            Utility.drawTextWithShadow(b, shown, font,
-                new Vector2(panel.X + (panel.Width - sz.X) / 2f, panel.Y + 10),
-                Game1.textColor);
-        }
+        /// <summary>Плоская рамка из Cursors: тонкая обводка без деревянного узора.</summary>
+        public static void DrawInkBox(SpriteBatch b, Rectangle r, Color tint, bool shadow = false) =>
+            IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(403, 383, 6, 6),
+                r.X, r.Y, r.Width, r.Height, tint, 4f, shadow);
 
         /// <summary>Прямоугольная рамка заданной толщины по краям rect.</summary>
         public static void Border(SpriteBatch b, Rectangle r, Color color, int thickness)
@@ -161,121 +222,35 @@ namespace NpcTrackerMod.UI
             b.Draw(Game1.staminaRect, new Rectangle(r.Right - thickness, r.Y, thickness, r.Height), color);
         }
 
-        /// <summary>Кнопка в стиле меню: светлая рамка, текст по центру.</summary>
-        public static void DrawButton(SpriteBatch b, Rectangle r, string label, bool hover,
-            Color? textColor = null)
+        // ── Текст ────────────────────────────────────────────────────────────────────
+
+        /// <summary>Текст по центру области с мягкой тенью.</summary>
+        public static void DrawTextCentered(SpriteBatch b, SpriteFont font, string text,
+            Rectangle area, float scale, Color color, float maxWidth = 0f)
         {
-            IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
-                r.X, r.Y, r.Width, r.Height,
-                hover ? new Color(255, 240, 200) : Color.White, 0.8f, false);
+            string shown = maxWidth > 0f ? UiTextFit.Fit(font, text, maxWidth / scale) : text;
+            var size = font.MeasureString(shown) * scale;
 
-            string shown = UiTextFit.Fit(Game1.smallFont, label, r.Width - 12);
-            var sz = Game1.smallFont.MeasureString(shown);
-            Utility.drawTextWithShadow(b, shown, Game1.smallFont,
-                new Vector2(r.X + (r.Width - sz.X) / 2f,
-                            r.Y + (r.Height - sz.Y) / 2f),
-                textColor ?? Game1.textColor);
-        }
+            var pos = new Vector2(area.X + (area.Width - size.X) / 2f,
+                                  area.Y + (area.Height - size.Y) / 2f);
 
-        /// <summary>Слайдер на настоящих спрайтах настроек игры: трек и ползунок из Cursors.</summary>
-        public static void DrawSlider(SpriteBatch b, Rectangle track, int knobX, bool hover)
-        {
-            Color tint = hover ? new Color(255, 248, 232) : Color.White;
-
-            IClickableMenu.drawTextureBox(b, Game1.mouseCursors,
-                new Rectangle(403, 383, 6, 6),
-                track.X, track.Y, track.Width, track.Height, tint, 4f, false);
-
-            const int knobW = 40;
-            int kx = MathHelper.Clamp(knobX - knobW / 2, track.X - 10, track.Right - knobW + 10);
-
-            b.Draw(Game1.mouseCursors, new Vector2(kx, track.Y),
-                new Rectangle(420, 441, 10, 6), Color.White, 0f, Vector2.Zero, 4f,
-                SpriteEffects.None, 0.9f);
-        }
-
-        /// <summary>Плоская рамка из Cursors: тонкая обводка без деревянного узора, как у строк настроек.</summary>
-        public static void DrawInkBox(SpriteBatch b, Rectangle r, Color tint, bool shadow = false) =>
-            IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(403, 383, 6, 6),
-                r.X, r.Y, r.Width, r.Height, tint, 4f, shadow);
-
-        /// <summary>Вкладка с вертикальной подписью на текстуре меню.</summary>
-        public static void DrawTab(SpriteBatch b, Rectangle r, string label, SpriteFont font, bool active)
-        {
-            IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
-                r.X, r.Y, r.Width, r.Height,
-                active ? Color.White : new Color(190, 180, 165), 1f, false);
-
-            var sz = font.MeasureString(label);
-            float scale = Math.Min(1f,
-                Math.Min((r.Width - 12f) / Math.Max(1f, sz.Y),
-                         (r.Height - 14f) / Math.Max(1f, sz.X)));
-            scale = Math.Max(0.7f, scale);
-
-            var origin = new Vector2(sz.X / 2f, sz.Y / 2f);
-            var pos = new Vector2(r.X + r.Width / 2f, r.Y + r.Height / 2f);
-
-            b.DrawString(font, label, pos,
-                active ? Game1.textColor : new Color(100, 90, 75),
-                MathHelper.PiOver2, origin, scale, SpriteEffects.None, 0.86f);
-        }
-
-        /// <summary>Полоска прокрутки прежних цветов.</summary>
-        public static void DrawScrollbar(SpriteBatch b, Rectangle track, int thumbY, int thumbH)
-        {
-            b.Draw(Game1.staminaRect, track, new Color(180, 165, 140, 100));
-            b.Draw(Game1.staminaRect,
-                new Rectangle(track.X, thumbY, track.Width, thumbH),
-                new Color(130, 100, 60, 200));
-        }
-
-        /// <summary>Ванильная полоса прокрутки: стрелки сверху и снизу, деревянный трек и оранжевый бегунок.</summary>
-        public static void DrawVanillaScrollbar(SpriteBatch b, Rectangle up, Rectangle down,
-            Rectangle track, int thumbY, int thumbH, bool hoverUp, bool hoverDown)
-        {
-            if (hoverUp)
-                IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
-                    up.X, up.Y, up.Width, up.Height, new Color(255, 240, 200), 0.6f, false);
-            if (hoverDown)
-                IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
-                    down.X, down.Y, down.Width, down.Height, new Color(255, 240, 200), 0.6f, false);
-
-            b.Draw(Game1.mouseCursors,
-                new Rectangle(up.X + 1, up.Y + 4, 20, 16),
-                new Rectangle(421, 459, 11, 12), Color.White);
-            b.Draw(Game1.mouseCursors,
-                new Rectangle(down.X + 1, down.Y + 4, 20, 16),
-                new Rectangle(421, 472, 11, 12), Color.White);
-
-            IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
-                track.X - 2, track.Y, track.Width + 4, track.Height,
-                new Color(238, 228, 208), 0.5f, false);
-
-            b.Draw(Game1.staminaRect,
-                new Rectangle(track.X, thumbY, track.Width, thumbH),
-                new Color(214, 143, 43));
-            b.Draw(Game1.staminaRect,
-                new Rectangle(track.X + 2, thumbY + 2, track.Width - 4, 2),
-                new Color(245, 190, 100));
+            b.DrawString(font, shown, pos + new Vector2(2f, 2f), new Color(70, 44, 20) * 0.35f,
+                0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
+            b.DrawString(font, shown, pos, color,
+                0f, Vector2.Zero, scale, SpriteEffects.None, 0.88f);
         }
     }
 
     /// <summary>Цвета текста на светлых карточках инспектора.</summary>
     internal static class UiColors
     {
-        public static readonly Color Ink      = new Color(72, 50, 28);
+        public static readonly Color Ink      = new Color(72, 44, 20);
         public static readonly Color InkSoft  = new Color(126, 94, 56);
         public static readonly Color Time     = new Color(150, 99, 18);
         public static readonly Color Dim      = new Color(158, 142, 118);
         public static readonly Color Neutral  = new Color(116, 78, 40);
         public static readonly Color Positive = new Color(64, 132, 46);
         public static readonly Color Negative = new Color(178, 56, 38);
-
-        // Рамки состояний из неокрашенных тайлов меню.
-        public static readonly Color StateOn    = new Color(104, 176, 66);
-        public static readonly Color StateOff   = new Color(178, 142, 96);
-        public static readonly Color StateReset = new Color(198, 82, 64);
-        public static readonly Color StateMuted = new Color(186, 158, 136);
     }
 
     /// <summary>Кнопка, ширина которой считается по подписи.</summary>

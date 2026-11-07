@@ -52,13 +52,11 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Рисует заголовок секции крупным шрифтом.</summary>
         private void DrawSectionHeader(SpriteBatch b, string text, int x, int y) =>
-            Utility.drawTextWithShadow(b, text, Game1.dialogueFont,
-                new Vector2(x, y), new Color(90, 70, 50));
+            DrawTextScaled(b, Game1.dialogueFont, text, new Vector2(x, y), 1f, UiColors.Ink);
 
-        /// <summary>Рисует заголовок группы мелким шрифтом.</summary>
+        /// <summary>Заголовок группы — тот же крупный шрифт, но мельче, чем заголовок секции.</summary>
         private void DrawGroupHeader(SpriteBatch b, string text, int x, int y) =>
-            Utility.drawTextWithShadow(b, text, Game1.smallFont,
-                new Vector2(x, y), new Color(110, 90, 65));
+            DrawTextScaled(b, Game1.dialogueFont, text, new Vector2(x, y), 0.8f, UiColors.Ink);
 
         /// <summary>Обрезает строку с многоточием, чтобы она помещалась в maxWidth пикселей шрифта font.</summary>
         private static string TruncateToWidth(SpriteFont font, string text, float maxWidth) =>

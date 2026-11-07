@@ -55,41 +55,26 @@ namespace NpcTrackerMod.UI
         {
             if (b == null) return;
 
-            // Включённый флажок обводится зелёной рамкой из неокрашенных тайлов меню.
-            if (IsChecked && IsEnabled)
-                UiTheme.DrawStateFrame(b, Bounds, UiColors.StateOn, 0.5f);
+            // Ванильный флажок: коричневый квадрат с зелёным крестом, подпись справа.
+            UiTheme.DrawCheckSprite(b, Bounds.X, Bounds.Y + (Bounds.Height - 27) / 2,
+                IsChecked, IsEnabled ? 1f : 0.45f);
 
-            float box   = Math.Min(34f, Bounds.Height - 4f);
-            float scale = Math.Max(1f, box / 9f);
-            var   src   = IsChecked ? new Rectangle(291, 253, 9, 9) : new Rectangle(273, 253, 9, 9);
-            var   boxAt = new Vector2(Bounds.X, Bounds.Y + (Bounds.Height - box) / 2f);
-
-            b.Draw(Game1.mouseCursors_1_6, boxAt, src,
-                IsEnabled ? Color.White : new Color(205, 195, 180),
-                0f, Vector2.Zero, scale, SpriteEffects.None, 0.9f);
-
-            float maxW = Bounds.Right - (Bounds.X + box + 14);
+            int   textX = Bounds.X + 40;
+            float maxW  = Bounds.Right - textX;
             if (maxW <= 8) return;
 
-            var    font = Game1.dialogueFont;
-            string text = Label;
-            var    sz   = font.MeasureString(text);
-            float  textScale = Math.Min(1f, (Bounds.Height - 6f) / Math.Max(1f, sz.Y));
+            var    font  = Game1.dialogueFont;
+            float  scale = Math.Min(0.78f, (Bounds.Height - 4f) / Math.Max(1f, font.MeasureString("A").Y));
+            string text  = UiTextFit.Fit(font, Label, maxW / scale);
+            var    sz    = font.MeasureString(text);
 
-            if (sz.X * textScale > maxW)
-            {
-                text = UiTextFit.Fit(font, text, maxW / textScale);
-                sz   = font.MeasureString(text);
-            }
-
-            var pos = new Vector2(Bounds.X + box + 14,
-                Bounds.Y + (Bounds.Height - sz.Y * textScale) / 2f);
-            var ink = IsEnabled ? new Color(72, 50, 28) : new Color(142, 130, 114);
+            var pos = new Vector2(textX, Bounds.Y + (Bounds.Height - sz.Y * scale) / 2f);
+            var ink = IsEnabled ? UiColors.Ink : new Color(148, 132, 112);
 
             b.DrawString(font, text, pos + new Vector2(2f, 2f), new Color(70, 44, 20) * 0.35f,
-                0f, Vector2.Zero, textScale, SpriteEffects.None, 0.88f);
+                0f, Vector2.Zero, scale, SpriteEffects.None, 0.88f);
             b.DrawString(font, text, pos, ink,
-                0f, Vector2.Zero, textScale, SpriteEffects.None, 0.89f);
+                0f, Vector2.Zero, scale, SpriteEffects.None, 0.89f);
         }
     }
 
@@ -119,20 +104,8 @@ namespace NpcTrackerMod.UI
         {
             bool on = _state != null && _state();
 
-            // Заливка держит подпись читаемой, состояние показывает рамка: зелёная для второго положения.
-            var fill = Bounds;
-            fill.Inflate(-4, -4);
-            b.Draw(Game1.staminaRect, fill,
-                hover ? new Color(252, 238, 208) : new Color(244, 228, 196));
-            UiTheme.DrawStateFrame(b, Bounds, on ? UiColors.StateOn : UiColors.StateOff, 0.55f);
-
-            string text = UiTextFit.Fit(Game1.smallFont, _label?.Invoke() ?? string.Empty,
-                Bounds.Width - 32);
-            var sz = Game1.smallFont.MeasureString(text);
-
-            Utility.drawTextWithShadow(b, text, Game1.smallFont,
-                new Vector2(Bounds.X + 17, Bounds.Y + (Bounds.Height - sz.Y) / 2f),
-                on ? new Color(64, 92, 32) : new Color(78, 58, 36));
+            // Подпись показывает текущее положение, плашка различает два состояния.
+            UiTheme.DrawStateButton(b, Bounds, _label?.Invoke() ?? string.Empty, on, hover);
         }
     }
 
@@ -141,15 +114,11 @@ namespace NpcTrackerMod.UI
     {
         public static void Draw(SpriteBatch b, Rectangle box, bool on, bool hover)
         {
-            b.Draw(Game1.staminaRect, box, new Color(238, 224, 198));
-            UiTheme.Border(b, box, hover ? new Color(172, 122, 50) : new Color(150, 118, 74), 2);
+            if (hover)
+                b.Draw(Game1.staminaRect, box, new Color(255, 240, 200, 90));
 
-            if (!on) return;
-
-            float scale = Math.Max(1f, (box.Width - 6) / 9f);
-            b.Draw(Game1.mouseCursors_1_6,
-                new Vector2(box.X + 3, box.Y + 3), new Rectangle(291, 253, 9, 9),
-                Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 0.89f);
+            UiTheme.DrawCheckSprite(b, box.X + (box.Width - 27) / 2,
+                box.Y + (box.Height - 27) / 2, on);
         }
     }
 }

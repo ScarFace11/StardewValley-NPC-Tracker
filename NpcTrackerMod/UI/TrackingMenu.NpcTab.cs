@@ -362,8 +362,10 @@ namespace NpcTrackerMod.UI
         {
             var rect = NpcSearchRect();
 
-            // Поле поиска — вдавленное поле, а не кнопка: у каждого элемента свой стиль.
-            UiTheme.DrawInsetField(b, rect, _searchFocused);
+            // Поле поиска — светлая плашка меню, как у полей ввода игры.
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
+                rect.X, rect.Y, rect.Width, rect.Height,
+                _searchFocused ? Color.White : new Color(244, 236, 220), 0.72f, false);
 
             DrawSearchIcon(b, rect.X + 10, rect.Y + (rect.Height - 22) / 2, 22);
 
@@ -397,9 +399,11 @@ namespace NpcTrackerMod.UI
             string full  = ModFilterLabel;
             string shown = UiTextFit.Fit(Game1.smallFont, full, btn.Width - 44);
 
-            UiTheme.DrawInsetField(b, btn, _modDropdownOpen);
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
+                btn.X, btn.Y, btn.Width, btn.Height,
+                _modDropdownOpen ? Color.White : new Color(244, 236, 220), 0.66f, false);
             b.Draw(Game1.staminaRect,
-                new Rectangle(cell.X, cell.Y + 2, 1, cell.Height - 4), new Color(176, 142, 96));
+                new Rectangle(cell.X, cell.Y + 2, 1, cell.Height - 4), new Color(190, 158, 112));
 
             float textY = btn.Y + (btn.Height - Game1.smallFont.MeasureString("A").Y) / 2f;
             b.DrawString(Game1.smallFont, shown, new Vector2(btn.X + 13, textY + 2),
@@ -418,7 +422,7 @@ namespace NpcTrackerMod.UI
             // «Только доступные» — флажок с подписью, как на вкладке «Главное».
             var avail  = NpcAvailableRect();
             bool hover = avail.Contains(mouse);
-            var box    = new Rectangle(avail.X, avail.Y + (avail.Height - 26) / 2, 26, 26);
+            var box    = new Rectangle(avail.X, avail.Y + (avail.Height - 27) / 2, 27, 27);
 
             CheckBoxDraw.Draw(b, box, _availableOnly, hover);
 
@@ -687,12 +691,9 @@ namespace NpcTrackerMod.UI
             bool hasSelection = _state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0;
             bool hover = NpcResetBtnRect().Contains(Game1.getMouseX(), Game1.getMouseY());
 
-            // Действие — плоская кнопка: она не спорит с полями и флажками.
-            UiTheme.DrawFlatAction(b, NpcResetBtnRect(), T("npc.reset"), hover, hasSelection, border: false);
-
-            // Сброс подписан красной рамкой; пока сбрасывать нечего, рамка приглушена.
-            UiTheme.DrawStateFrame(b, NpcResetBtnRect(),
-                hasSelection ? UiColors.StateReset : UiColors.StateMuted, 0.55f);
+            // Сброс — деревянная кнопка с тёмно-красной подписью; без выбора она бледнеет.
+            UiTheme.DrawButton(b, NpcResetBtnRect(), T("npc.reset"), hover,
+                hasSelection ? new Color(146, 44, 30) : new Color(158, 136, 114));
         }
 
         // ── Click handling ──────────────────────────────────────────────────────────

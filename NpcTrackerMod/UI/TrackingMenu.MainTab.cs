@@ -150,14 +150,14 @@ namespace NpcTrackerMod.UI
             int x = MainLeft;
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
-            DrawGroupHeader(b, T("main.group.display"), x, _mainTracker.Bounds.Y - 30);
+            DrawGroupHeader(b, T("main.group.display"), x, _mainTracker.Bounds.Y - 46);
             _mainTracker.Draw(b);
             _mainGrid.Draw(b);
             DrawTimeFilter(b);
 
-            DrawDivider(b, _mainGrid.Bounds.Bottom + 88);
+            DrawDivider(b, _mainGrid.Bounds.Bottom + 58);
 
-            DrawGroupHeader(b, T("main.group.routes"), x, _mainLocations.Bounds.Y - 30);
+            DrawGroupHeader(b, T("main.group.routes"), x, _mainLocations.Bounds.Y - 46);
             _mainLocations.Draw(b, _mainLocations.ContainsPoint(mouse.X, mouse.Y));
             DrawRowLabel(b, T("main.locations"), _mainLocations.Bounds);
             _mainRoute.Draw(b, _mainRoute.ContainsPoint(mouse.X, mouse.Y));
@@ -358,7 +358,8 @@ namespace NpcTrackerMod.UI
         // ── Фильтр времени ────────────────────────────────────────────────────────────
 
         private Rectangle TimeSliderTrackRect() =>
-            new Rectangle(MainLeft, _mainGrid.Bounds.Bottom + 38, MainRight - MainLeft, 24);
+            new Rectangle(MainLeft, _mainGrid.Bounds.Bottom + 34,
+                Math.Max(140, MainRight - MainLeft - 104), 22);
 
         private Rectangle TimeSliderHitRect()
         {
@@ -374,20 +375,11 @@ namespace NpcTrackerMod.UI
             return track.X + (int)(t * track.Width);
         }
 
-        /// <summary>Рисует строку фильтра времени: подпись, значение, ванильный слайдер и границы шкалы.</summary>
+        /// <summary>Рисует фильтр времени: подпись сверху, жёлоб слайдера и значение справа.</summary>
         private void DrawTimeFilter(SpriteBatch b)
         {
-            int y = _mainGrid.Bounds.Bottom + 10;
-
             Utility.drawTextWithShadow(b, T("settings.timeFilter"), Game1.smallFont,
-                new Vector2(MainLeft, y), new Color(88, 64, 40));
-
-            string value = _state.TimeFilter < 0
-                ? T("settings.timeFilter.all")
-                : RouteRenderer.FormatTime(_state.TimeFilter);
-            var valueSz = Game1.smallFont.MeasureString(value);
-            Utility.drawTextWithShadow(b, value, Game1.smallFont,
-                new Vector2(MainRight - valueSz.X, y), new Color(150, 99, 18));
+                new Vector2(MainLeft, _mainGrid.Bounds.Bottom + 8), UiColors.InkSoft);
 
             var  track = TimeSliderTrackRect();
             bool hover = _draggingSlider || TimeSliderHitRect()
@@ -395,12 +387,13 @@ namespace NpcTrackerMod.UI
 
             UiTheme.DrawSlider(b, track, TimeSliderThumbX(), hover);
 
-            float labelY = track.Bottom + 6;
-            Utility.drawTextWithShadow(b, "00:00", Game1.smallFont,
-                new Vector2(track.X, labelY), new Color(126, 108, 86));
-            var endSz = Game1.smallFont.MeasureString("02:00");
-            Utility.drawTextWithShadow(b, "02:00", Game1.smallFont,
-                new Vector2(track.Right - endSz.X, labelY), new Color(126, 108, 86));
+            string value = _state.TimeFilter < 0
+                ? T("settings.timeFilter.all")
+                : RouteRenderer.FormatTime(_state.TimeFilter);
+            var valueSz = Game1.smallFont.MeasureString(value);
+            Utility.drawTextWithShadow(b, value, Game1.smallFont,
+                new Vector2(MainRight - valueSz.X, track.Y + (track.Height - valueSz.Y) / 2f),
+                UiColors.Time);
 
             if (hover) _hoverText = T("settings.timeFilter.tip");
         }
@@ -585,19 +578,11 @@ namespace NpcTrackerMod.UI
 
                 string label = key ?? T("main.variant.active");
 
-                var bgColor = isSelected
-                    ? new Color(255, 214, 150)
-                    : new Color(255, 246, 230);
-
-                UiTheme.DrawInkBox(b, rect, bgColor);
-
-                // Обрезаем текст по ширине чипа, чтобы не выходил за рамки.
+                // Выбранный чип — светлая плашка, остальные затемнены, как неактивные вкладки.
                 string shown = TruncateToWidth(
-                    Game1.smallFont, label, rect.Width - 16);
-                var    sz    = Game1.smallFont.MeasureString(shown);
-                Utility.drawTextWithShadow(b, shown, Game1.smallFont,
-                    new Vector2(rect.X + 8, rect.Y + (rect.Height - sz.Y) / 2f),
-                    isSelected ? new Color(88, 54, 16) : Game1.textColor);
+                    Game1.smallFont, label, rect.Width - 18);
+                UiTheme.DrawButton(b, rect, shown, isSelected,
+                    isSelected ? UiColors.Ink : UiColors.InkSoft);
             }
         }
     }
