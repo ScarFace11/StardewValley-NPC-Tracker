@@ -16,7 +16,7 @@ namespace NpcTrackerMod.UI
         private const int MOD_BTN_H      = 40;
         private const int MOD_ITEM_H     = 30;
         private const int MOD_MAX_ROWS   = 8;
-        private const int INDICATOR_SIZE = 12;
+        private const int INDICATOR_SIZE = 10;
         private const float NAME_SCALE   = 0.72f;
         private const float LOC_SCALE    = 0.55f;
 
@@ -53,8 +53,8 @@ namespace NpcTrackerMod.UI
 
         private int NpcFilterY  => NpcSearchRect().Bottom + 8;
         private int NpcDividerY => NpcFilterY + MOD_BTN_H + 8;
-        private int NpcCountY   => NpcDividerY + 8;
-        private int NpcListY    => NpcCountY + 34;
+        private int NpcCountY   => NpcDividerY + 6;
+        private int NpcListY    => NpcCountY + 42;
         private int NpcListBottomY => NpcListY + NpcVisibleRows * NPC_ROW_H;
 
         private int AvailableBtnW => MathHelper.Clamp(
@@ -122,12 +122,13 @@ namespace NpcTrackerMod.UI
             T("npc.sort.prefix", new { mode = T(NpcSortKeys[_npcSortMode]) });
 
         private int NpcSortBtnW =>
-            Math.Min((int)MeasureSmall(NpcSortLabel) + 10, BoxW - PAD * 2);
+            Math.Min((int)(Game1.dialogueFont.MeasureString(NpcSortLabel).X * 0.6f) + 10,
+                BoxW - PAD * 2);
 
         private Rectangle NpcSortBtnRect()
         {
             int w = NpcSortBtnW;
-            return new Rectangle(BX + BoxW - PAD - w, NpcCountY + 2, w, 24);
+            return new Rectangle(BX + BoxW - PAD - w, NpcCountY + 9, w, 28);
         }
 
         // Кеши списка
@@ -490,10 +491,12 @@ namespace NpcTrackerMod.UI
                 text += "   ·   " + T("npc.selectedCount",
                     new { count = _registry.SelectedNpcNames.Count });
 
+            // Счётчик — заголовок секции крупным шрифтом, как «Игрок:» в ванильных меню.
             int reserved = NpcSortBtnW + 12;
-            string shownText = UiTextFit.Fit(Game1.smallFont, text, BoxW - PAD * 2 - reserved);
-            Utility.drawTextWithShadow(b, shownText, Game1.smallFont,
-                new Vector2(BX + PAD, NpcCountY + 6), new Color(96, 78, 58));
+            string shownText = UiTextFit.Fit(Game1.dialogueFont, text,
+                (BoxW - PAD * 2 - reserved) / 0.78f);
+            DrawTextScaled(b, Game1.dialogueFont, shownText,
+                new Vector2(BX + PAD, NpcCountY), 0.78f, UiColors.Ink);
         }
 
         private void DrawSortButton(SpriteBatch b)
@@ -502,15 +505,16 @@ namespace NpcTrackerMod.UI
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             bool hover = rect.Contains(mouse);
 
-            // Сортировка — текстовый переключатель без рамки, чтобы не спорить с кнопками.
+            // Сортировка — строка текста без рамки: наведение подчёркивает её.
+            const float scale = 0.6f;
             string full  = NpcSortLabel;
-            string label = UiTextFit.Fit(Game1.smallFont, full, rect.Width);
-            var    sz    = Game1.smallFont.MeasureString(label);
+            string label = UiTextFit.Fit(Game1.dialogueFont, full, rect.Width / scale);
+            var    sz    = Game1.dialogueFont.MeasureString(label) * scale;
             var    pos   = new Vector2(rect.Right - sz.X,
                                        rect.Y + (rect.Height - sz.Y) / 2f);
 
-            Utility.drawTextWithShadow(b, label, Game1.smallFont, pos,
-                hover ? new Color(150, 90, 20) : new Color(96, 72, 44));
+            DrawTextScaled(b, Game1.dialogueFont, label, pos, scale,
+                hover ? new Color(150, 90, 20) : UiColors.InkSoft);
 
             if (hover)
                 b.Draw(Game1.staminaRect,
@@ -525,17 +529,6 @@ namespace NpcTrackerMod.UI
             int listW = BoxW - PAD * 2 - (NpcListScrollable ? SCROLL_W + 8 : 0);
             int end = Math.Min(_npcScrollOffset + NpcVisibleRows, _filteredNpcs.Count);
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
-
-            // Лёгкая подложка и верхняя линия отделяют список от шапки.
-            if (_filteredNpcs.Count > 0)
-            {
-                int rowsShown = Math.Min(NpcVisibleRows, _filteredNpcs.Count - _npcScrollOffset);
-                var area = new Rectangle(BX + PAD, NpcListY, listW, rowsShown * NPC_ROW_H);
-
-                b.Draw(Game1.staminaRect, area, new Color(255, 250, 238, 90));
-                b.Draw(Game1.staminaRect, new Rectangle(area.X, area.Y, area.Width, 1),
-                    new Color(176, 142, 100, 150));
-            }
 
             for (int i = _npcScrollOffset; i < end; i++)
             {
@@ -555,11 +548,6 @@ namespace NpcTrackerMod.UI
                 {
                     b.Draw(Game1.staminaRect, row, new Color(150, 96, 44, 34));
                 }
-
-                // Тонкий разделитель: список читается как таблица, а не как набор плашек.
-                b.Draw(Game1.staminaRect,
-                    new Rectangle(row.X + 6, row.Bottom, row.Width - 12, 1),
-                    new Color(186, 152, 108, 120));
 
                 // Рамку показывает только клавиатура: после клика мышью она не остаётся.
                 if (_npcKeyboardActive && i == _npcKeyboardIndex)
@@ -595,7 +583,7 @@ namespace NpcTrackerMod.UI
                 }
                 contentX += INDICATOR_SIZE + 10;
 
-                const int AVA = 34;
+                const int AVA = 30;
                 var avaRect = new Rectangle(contentX, row.Y + (row.Height - AVA) / 2, AVA, AVA);
 
                 if (_portraitCache.TryGetValue(npc, out Texture2D portrait) && portrait != null)
@@ -614,6 +602,7 @@ namespace NpcTrackerMod.UI
                         new Color(110, 90, 65));
                 }
 
+                UiTheme.Border(b, avaRect, new Color(118, 86, 48), 1);
                 contentX = avaRect.Right + 10;
 
                 float nameMaxW = row.Right - 10 - locW - contentX;
@@ -625,7 +614,7 @@ namespace NpcTrackerMod.UI
 
                 DrawTextScaled(b, Game1.dialogueFont, nameShown,
                     new Vector2(contentX, nameY), NAME_SCALE,
-                    selected ? new Color(72, 42, 14) : new Color(72, 52, 30));
+                    selected ? new Color(64, 36, 10) : UiColors.Ink);
 
                 if (!string.IsNullOrEmpty(locShown))
                 {
@@ -658,7 +647,7 @@ namespace NpcTrackerMod.UI
                 string msg = _registry.TotalNpcList.Count == 0
                     ? T("npc.empty.waitForDay")
                     : T("npc.empty.notFound");
-                DrawCentered(b, msg, Game1.smallFont, NpcListY + 60, Color.Gray);
+                DrawCentered(b, msg, Game1.smallFont, NpcListY + 60, UiColors.InkSoft);
             }
             else if (!(_state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0))
             {
