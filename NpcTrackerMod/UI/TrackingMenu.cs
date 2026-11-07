@@ -40,7 +40,11 @@ namespace NpcTrackerMod.UI
         private int      _activeTab;
 
         // Главное
-        private readonly List<ClickableCheckbox> _mainChecks = new List<ClickableCheckbox>();
+        private ClickableToggle _mainTracker;
+        private ClickableToggle _mainGrid;
+        private ClickableToggle _mainStep;
+        private ClickableSwitch _mainLocations;
+        private ClickableSwitch _mainRoute;
 
         // NPC
         private string       _npcSearch      = string.Empty;
@@ -281,9 +285,13 @@ namespace NpcTrackerMod.UI
 
         private void RebuildTab()
         {
-            _mainChecks.Clear();
+            _mainTracker   = null;
+            _mainGrid      = null;
+            _mainStep      = null;
+            _mainLocations = null;
+            _mainRoute     = null;
 
-            if (_activeTab == 0) BuildMainChecks();
+            if (_activeTab == 0) BuildMainControls();
             if (_activeTab == 1) RebuildNpcFilter();
             if (_activeTab == 2) BuildSettingsChecks();
 
@@ -319,23 +327,27 @@ namespace NpcTrackerMod.UI
             switch (_activeTab)
             {
                 case 0:
-                    for (int i = 0; i < _mainChecks.Count; i++)
-                    {
-                        int idx = i;
-                        _interactive.Add((_mainChecks[i].Bounds, () => ToggleMainCheck(idx)));
-                    }
+                    if (_mainTracker == null) break;
 
-                    if (StepNavVisible() && _mainChecks.Count >= 5)
+                    _interactive.Add((_mainTracker.Bounds, () => _mainTracker.Activate()));
+                    _interactive.Add((_mainGrid.Bounds,    () => _mainGrid.Activate()));
+                    _interactive.Add((_mainLocations.FirstRect,  () => _mainLocations.Select(false)));
+                    _interactive.Add((_mainLocations.SecondRect, () => _mainLocations.Select(true)));
+                    _interactive.Add((_mainRoute.FirstRect,      () => _mainRoute.Select(false)));
+                    _interactive.Add((_mainRoute.SecondRect,     () => _mainRoute.Select(true)));
+                    _interactive.Add((_mainStep.Bounds,          () => _mainStep.Activate()));
+
+                    if (StepNavVisible())
                     {
-                        int navY = _mainChecks[4].Bounds.Bottom + 14;
+                        int navY = MainStepNavY();
                         _interactive.Add((StepPrevBtn(navY), () => ChangeStep(-1)));
                         _interactive.Add((StepNextBtn(navY), () => ChangeStep(+1)));
                         _interactive.Add((TimelineRect(navY), () => ChangeStepToNext()));
                     }
 
-                    if (VariantsVisible() && _mainChecks.Count >= 5)
+                    if (VariantsVisible())
                     {
-                        int chipStartX = BX + PAD + 6;
+                        int chipStartX = MainLeft;
                         int chipStartY = VariantsBlockY() + 34;
                         int chipMaxW   = BoxW - PAD * 2 - 12;
 

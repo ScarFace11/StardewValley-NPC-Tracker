@@ -43,7 +43,7 @@ status: watch
 | Поле | Назначение |
 | --- | --- |
 | `_activeTab`, `_tabLabels` | текущая вкладка и её локализованные названия |
-| `_mainChecks` | 5 чекбоксов вкладки Main |
+| `_mainTracker`, `_mainGrid`, `_mainStep`, `_mainLocations`, `_mainRoute` | вкладка Main: кнопки-эффекты и переключатели из двух вариантов |
 | `_npcSearch`, `_searchFocused`, `_npcModFilter`, `_availableOnly`, `_npcScrollOffset`, `_filteredNpcs` | фильтры NPC |
 | `_modChips`, `_portraitCache`, `_npcInfoCache` | кэши вкладки NPC (пересобираются в `RebuildNpcFilter`) |
 | `_rebindTarget` | ожидание новой клавиши |

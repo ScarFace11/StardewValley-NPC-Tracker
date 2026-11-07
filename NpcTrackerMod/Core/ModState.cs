@@ -6,8 +6,8 @@ namespace NpcTrackerMod.Core
     /// <summary>Единственное место хранения глобального состояния мода. Передаётся через конструкторы — никакого статического синглтона.</summary>
     public class ModState
     {
-        /// <summary>Отображать пути NPC на экране.</summary>
-        public bool EnableDisplay { get; set; }
+        /// <summary>Отображать пути NPC на экране. По умолчанию трекер включён.</summary>
+        public bool EnableDisplay { get; set; } = true;
 
         /// <summary>Отображать тайловую сетку.</summary>
         public bool DisplayGrid { get; set; }

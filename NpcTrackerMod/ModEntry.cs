@@ -509,35 +509,27 @@ namespace NpcTrackerMod
             if (globalNames != null) QueueGlobalRoutes(globalNames);
         }
 
-        /// <summary>Ставит глобальные маршруты в очередь: сначала кастомные расписания, остальное — из игровых данных.</summary>
+        /// <summary>Ставит глобальные маршруты в очередь по всему файлу расписаний, а не по вариантам на сегодня.</summary>
         private void QueueGlobalRoutes(List<string> names)
         {
-            var handled = new HashSet<string>(StringComparer.Ordinal);
-
-            if (_lastTransfer != null)
-            {
-                foreach (var (npcName, key, path) in _lastTransfer.GlobalWork)
-                {
-                    if (!names.Contains(npcName)) continue;
-
-                    string name = npcName;
-                    string variantKey = key;
-                    string rawPath = path;
-                    handled.Add(name);
-                    _routeBuildQueue.Enqueue(
-                        () => _scheduleProcessor.BuildGlobalRoute(null, name, rawPath, variantKey));
-                }
-            }
+            var allVariants = _scheduleLoader.GetAllVariants();
 
             foreach (string name in names)
             {
-                if (handled.Contains(name)) continue;
-
                 var npc = _registry.GameNpcs?.FirstOrDefault(
                     n => string.Equals(n?.Name, name, StringComparison.Ordinal));
                 if (npc == null) continue;
 
-                NPC target = npc;
+                NPC target  = npc;
+                string key  = name;
+
+                if (allVariants.TryGetValue(name, out var entries) && entries.Count > 0)
+                {
+                    _routeBuildQueue.Enqueue(
+                        () => _scheduleProcessor.BuildGlobalRouteFromVariants(key, entries));
+                    continue;
+                }
+
                 _routeBuildQueue.Enqueue(
                     () => _scheduleProcessor.BuildGlobalRoute(target, null, null, null));
             }

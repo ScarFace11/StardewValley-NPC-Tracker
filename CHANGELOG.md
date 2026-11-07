@@ -35,8 +35,10 @@ All notable changes to this mod are documented in this file.
 
 ### Changed
 - The menu keeps the classic SDV look: panels, tabs, buttons, the time slider and the NPC scrollbar are drawn from `menuTexture`, and checkboxes use the game cursor textures. Only the layout is new; no parchment theme.
+- Main tab separates independent switches from either/or choices: the tracker, grid and step-by-step view are buttons, locations (current/all) and route (day/entire file) are two-segment switches that show the active side. The tracker starts on, "Tracking: ..." is gone, and step-by-step view cannot be enabled while the entire-file route is selected.
 
 ### Fixed
+- The "entire file" route is built from the whole schedule file - every day, season and variant, plus all modded patches regardless of today's `When` conditions - instead of only the entries that match today. NPCs whose schedule is empty for the day now get a route too.
 - Day-start hitching: routes are no longer rebuilt for every NPC at once. The current location (plus selected NPCs) is built first, other locations are added when the player warps in, and whole-day routes are only built when the global-route mode is on. The queue also uses a 2 ms slice and pauses for two ticks after one NPC takes over 8 ms, so a heavy NPC no longer stutters every frame.
 - The SMAPI log is quiet by default: per-file schedule-loader details, per-NPC variant choices and empty-route notices appear only when the `PerfDiagnostics` toggle is on, and load results are reported as one summary line. The perf line also reports the slowest NPC and the remaining queue.
 - The tab strip now sizes itself to the localized labels and shrinks the caption to fit, so "Главное" and "Настройки" are never cut off.

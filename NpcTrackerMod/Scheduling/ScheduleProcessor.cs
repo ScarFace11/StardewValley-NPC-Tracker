@@ -217,7 +217,7 @@ namespace NpcTrackerMod.Scheduling
             PopulateVariantKeys(npc);
         }
 
-        /// <summary>Строит глобальный маршрут NPC по всем записям сырого расписания. Используется как для built-in NPC (первый день), так и для кастомных (из модов).</summary>
+        /// <summary>Строит глобальный маршрут NPC по всему файлу расписания: все дни, сезоны и варианты.</summary>
         public void BuildGlobalRoute(NPC currentNpc, string npcName, string customPath, string customPathKey)
         {
             NPC npc = currentNpc ?? FindNpcByName(npcName);
@@ -228,36 +228,73 @@ namespace NpcTrackerMod.Scheduling
                 return;
             }
 
-            if (customPath == null && npc.Schedule?.Any() != true)
-                return;
-
-            // Для глобального маршрута берём ВСЕ записи из rawData, а не только активный вариант — чтобы показать полный набор
-            Dictionary<string, string> masterSchedule;
             if (customPath != null)
             {
-                masterSchedule = new Dictionary<string, string> { [customPathKey] = customPath };
+                BuildGlobalRouteCore(npc,
+                    new Dictionary<string, string> { [customPathKey] = customPath });
+                return;
             }
-            else
+
+            var rawData = npc.getMasterScheduleRawData();
+            if (rawData == null || rawData.Count == 0)
             {
-                var rawData = npc.getMasterScheduleRawData();
-                if (rawData == null || rawData.Count == 0)
+                // Кастомный NPC без rawData: берём всё, что зарегистрировали моды.
+                if (!_customSchedules.TryGetValue(npc.Name, out var custom) || custom.Count == 0)
                     return;
-                masterSchedule = new Dictionary<string, string>(rawData.Count);
-                foreach (var kvp in rawData)
+
+                var fallback = new Dictionary<string, string>();
+                foreach (var key in custom.Keys)
                 {
-                    string val = kvp.Value;
-                    int redirects = 0;
-                    while (val != null && val.StartsWith("GOTO ") && redirects < 10)
-                    {
-                        string tgt = val.Substring(5).Trim();
-                        if (!rawData.TryGetValue(tgt, out val))
-                            val = null;
-                        redirects++;
-                    }
-                    if (!string.IsNullOrEmpty(val) && !val.StartsWith("GOTO "))
-                        masterSchedule[kvp.Key] = val;
+                    var values = custom[key];
+                    if (values == null) continue;
+
+                    for (int i = 0; i < values.Count; i++)
+                        fallback[key + "#" + i] = values[i];
                 }
+
+                BuildGlobalRouteCore(npc, fallback);
+                return;
             }
+
+            // Все записи файла, а не только активный вариант сегодняшнего дня.
+            var masterSchedule = new Dictionary<string, string>(rawData.Count);
+            foreach (var kvp in rawData)
+            {
+                string val = kvp.Value;
+                int redirects = 0;
+                while (val != null && val.StartsWith("GOTO ") && redirects < 10)
+                {
+                    string tgt = val.Substring(5).Trim();
+                    if (!rawData.TryGetValue(tgt, out val))
+                        val = null;
+                    redirects++;
+                }
+
+                if (!string.IsNullOrEmpty(val) && !val.StartsWith("GOTO "))
+                    masterSchedule[kvp.Key] = val;
+            }
+
+            BuildGlobalRouteCore(npc, masterSchedule);
+        }
+
+        /// <summary>Строит глобальный маршрут из всех вариантов расписания файла, включая не действующие сегодня.</summary>
+        public void BuildGlobalRouteFromVariants(string npcName, List<(string Key, string Raw)> entries)
+        {
+            NPC npc = FindNpcByName(npcName);
+            if (npc == null || entries == null || entries.Count == 0) return;
+
+            var masterSchedule = new Dictionary<string, string>(entries.Count);
+            for (int i = 0; i < entries.Count; i++)
+                masterSchedule[entries[i].Key + "#" + i] = entries[i].Raw;
+
+            BuildGlobalRouteCore(npc, masterSchedule);
+        }
+
+        /// <summary>Объединяет маршруты всех переданных записей расписания в один глобальный маршрут.</summary>
+        private void BuildGlobalRouteCore(NPC npc, Dictionary<string, string> masterSchedule)
+        {
+            if (masterSchedule == null || masterSchedule.Count == 0) return;
+
             _registry.TotalNpcList.Add(npc.Name);
 
             var totalPath = new Dictionary<string, HashSet<TilePoint>>();
@@ -272,8 +309,8 @@ namespace NpcTrackerMod.Scheduling
                 {
                     if (!ScheduleEntryParser.IsValid(kvp.Key, kvp.Value))
                     {
-                        _monitor.Log($"NPC {npc.Name}: пропуск невалидного ключа '{kvp.Key}'", LogLevel.Warn);
-                        _monitor.Log(kvp.Value, LogLevel.Debug);
+                        if (LogSettings.Verbose)
+                            _monitor.Log($"NPC {npc.Name}: пропуск невалидного ключа '{kvp.Key}'", LogLevel.Trace);
                         continue;
                     }
 
@@ -297,6 +334,11 @@ namespace NpcTrackerMod.Scheduling
             }
 
             _store.AddPath(npc, _store.GlobalPaths, totalPath);
+
+            if (LogSettings.Verbose)
+                _monitor.Log(
+                    $"[GlobalRoute] {npc.Name}: ключей {masterSchedule.Count}, локаций {totalPath.Count}",
+                    LogLevel.Trace);
         }
 
         /// <summary>Сбрасывает зарегистрированные кастомные расписания: они пересобираются каждый день с учётом условий When.</summary>

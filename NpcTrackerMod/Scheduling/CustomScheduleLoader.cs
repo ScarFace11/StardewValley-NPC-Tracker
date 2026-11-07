@@ -159,6 +159,31 @@ namespace NpcTrackerMod.Scheduling
             return result;
         }
 
+        /// <summary>Возвращает все варианты расписаний из файлов модов без отбора по условиям When.</summary>
+        public Dictionary<string, List<(string Key, string Raw)>> GetAllVariants()
+        {
+            var result = new Dictionary<string, List<(string Key, string Raw)>>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var npcEntry in _rawPaths)
+            {
+                var list = new List<(string Key, string Raw)>();
+
+                foreach (var keyEntry in npcEntry.Value)
+                {
+                    if (keyEntry.Value == null) continue;
+
+                    foreach (var patch in keyEntry.Value)
+                        if (!string.IsNullOrEmpty(patch.Raw))
+                            list.Add((keyEntry.Key, patch.Raw));
+                }
+
+                if (list.Count > 0)
+                    result[npcEntry.Key] = list;
+            }
+
+            return result;
+        }
+
         // ── Выбор патча на день ───────────────────────────────────────────────────
 
         /// <summary>Выбирает самый приоритетный действующий патч: подходящий по условию важнее неопределённого, поздний в файле важнее раннего.</summary>

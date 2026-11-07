@@ -53,6 +53,138 @@ namespace NpcTrackerMod.UI
         }
     }
 
+    /// <summary>Кнопка постоянного эффекта: включена — утоплена и подсвечена, выключена — обычная.</summary>
+    internal class ClickableToggle
+    {
+        public Rectangle Bounds { get; }
+        public string    Label  { get; }
+
+        private readonly Func<bool>   _get;
+        private readonly Action<bool> _set;
+        private readonly Func<bool>   _enabled;
+
+        public ClickableToggle(Rectangle bounds, string label,
+            Func<bool> get, Action<bool> set, Func<bool> enabled = null)
+        {
+            Bounds   = bounds;
+            Label    = label ?? string.Empty;
+            _get     = get;
+            _set     = set;
+            _enabled = enabled;
+        }
+
+        public bool IsOn      => _get != null && _get();
+        public bool IsEnabled => _enabled == null || _enabled();
+
+        public bool ContainsPoint(int x, int y) => Bounds.Contains(x, y);
+
+        /// <summary>Переключает состояние; выключенная кнопка не реагирует.</summary>
+        public void Activate()
+        {
+            if (!IsEnabled) return;
+            _set?.Invoke(!IsOn);
+        }
+
+        public void Draw(SpriteBatch b, bool hover)
+        {
+            bool on      = IsOn;
+            bool enabled = IsEnabled;
+
+            var fill = !enabled ? new Color(206, 199, 187)
+                     : on ? new Color(255, 233, 176)
+                     : hover ? new Color(255, 248, 228) : Color.White;
+
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
+                Bounds.X, Bounds.Y, Bounds.Width, Bounds.Height, fill, 0.8f, false);
+
+            // Нажатое состояние: тёмная линия у верхнего края.
+            if (on && enabled)
+                b.Draw(Game1.staminaRect,
+                    new Rectangle(Bounds.X + 10, Bounds.Y + 8, Bounds.Width - 20, 2),
+                    new Color(150, 110, 40, 130));
+
+            string shown = UiTextFit.Fit(Game1.smallFont, Label, Bounds.Width - 16);
+            var    sz    = Game1.smallFont.MeasureString(shown);
+            var    color = !enabled ? new Color(140, 132, 118)
+                         : on ? new Color(96, 60, 18) : Game1.textColor;
+
+            Utility.drawTextWithShadow(b, shown, Game1.smallFont,
+                new Vector2(Bounds.X + (Bounds.Width - sz.X) / 2f,
+                            Bounds.Y + (Bounds.Height - sz.Y) / 2f), color);
+        }
+    }
+
+    /// <summary>Переключатель одного из двух вариантов: активный сегмент подсвечен.</summary>
+    internal class ClickableSwitch
+    {
+        public string FirstLabel  { get; }
+        public string SecondLabel { get; }
+
+        private readonly Rectangle    _first;
+        private readonly Rectangle    _second;
+        private readonly Func<bool>   _get;
+        private readonly Action<bool> _set;
+
+        public ClickableSwitch(int right, int y, int height,
+            string firstLabel, string secondLabel,
+            Func<bool> get, Action<bool> set)
+        {
+            FirstLabel  = firstLabel ?? string.Empty;
+            SecondLabel = secondLabel ?? string.Empty;
+            _get = get;
+            _set = set;
+
+            int w1 = Math.Max(84, (int)Game1.smallFont.MeasureString(FirstLabel).X + 24);
+            int w2 = Math.Max(84, (int)Game1.smallFont.MeasureString(SecondLabel).X + 24);
+
+            _first  = new Rectangle(right - w1 - w2, y, w1, height);
+            _second = new Rectangle(right - w2, y, w2, height);
+        }
+
+        public Rectangle Bounds =>
+            new Rectangle(_first.X, _first.Y, _first.Width + _second.Width, _first.Height);
+
+        public Rectangle FirstRect  => _first;
+        public Rectangle SecondRect => _second;
+
+        public bool IsSecond => _get != null && _get();
+
+        /// <summary>Выбирает первый или второй вариант; повторный клик по активному ничего не меняет.</summary>
+        public void Select(bool second)
+        {
+            if (second == IsSecond) return;
+            _set?.Invoke(second);
+        }
+
+        public void Draw(SpriteBatch b, Point mouse)
+        {
+            bool second = IsSecond;
+            DrawSegment(b, _first,  FirstLabel,  !second, _first.Contains(mouse));
+            DrawSegment(b, _second, SecondLabel, second,  _second.Contains(mouse));
+        }
+
+        private static void DrawSegment(SpriteBatch b, Rectangle r, string label,
+            bool active, bool hover)
+        {
+            var fill = active ? new Color(255, 233, 176)
+                     : hover ? new Color(255, 248, 228) : Color.White;
+
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
+                r.X, r.Y, r.Width, r.Height, fill, 0.8f, false);
+
+            if (active)
+                b.Draw(Game1.staminaRect,
+                    new Rectangle(r.X + 8, r.Y + 8, r.Width - 16, 2),
+                    new Color(150, 110, 40, 130));
+
+            string shown = UiTextFit.Fit(Game1.smallFont, label, r.Width - 12);
+            var    sz    = Game1.smallFont.MeasureString(shown);
+            Utility.drawTextWithShadow(b, shown, Game1.smallFont,
+                new Vector2(r.X + (r.Width - sz.X) / 2f, r.Y + (r.Height - sz.Y) / 2f),
+                active ? new Color(96, 60, 18) : Game1.textColor);
+        }
+    }
+
     /// <summary>Рисует портрет NPC: из текстуры берётся только первый кадр.</summary>
     internal static class PortraitDraw
     {
@@ -95,7 +227,7 @@ namespace NpcTrackerMod.UI
     /// <summary>Классические элементы меню SDV: текстура menuTexture, галочки из курсоров, золотой ползунок.</summary>
     internal static class UiTheme
     {
-        private static Rectangle BoxSource => new Rectangle(0, 256, 60, 60);
+        public static Rectangle BoxSource => new Rectangle(0, 256, 60, 60);
 
         /// <summary>Стандартная панель меню с деревянной рамкой.</summary>
         public static void DrawPanel(SpriteBatch b, Rectangle r) =>

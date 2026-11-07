@@ -21,33 +21,45 @@ namespace NpcTrackerMod.UI
         // Высота навигатора шагов: подпись (30) + ключ расписания (22) + таймлайн (20).
         private const int STEP_NAV_H = 88;
 
-        // Ключи тултипов для чекбоксов (порядок совпадает с _mainChecks).
-        private static readonly string[] MainCheckTips =
-        {
-            "main.enable.tip",
-            "main.grid.tip",
-            "main.allLocations.tip",
-            "main.globalRoute.tip",
-            "main.stepMode.tip"
-        };
+        // ── Построение элементов ─────────────────────────────────────────────────────
 
-        // ── Построение чекбоксов ──────────────────────────────────────────────────────
+        private int MainLeft  => BX + PAD + 6;
+        private int MainRight => BX + BoxW - PAD - 6;
 
-        private void BuildMainChecks()
+        /// <summary>Кнопки постоянных эффектов и переключатели выбора из двух вариантов.</summary>
+        private void BuildMainControls()
         {
-            int x = BX + PAD + 6;
+            int x = MainLeft;
             int y = BY + 90;
 
-            AddCheck(ref y, x, T("main.enable"),
-                () => _state.EnableDisplay, v => _state.EnableDisplay = v);
-            AddCheck(ref y, x, T("main.grid"),
-                () => _state.DisplayGrid, v => _state.DisplayGrid = v);
+            // Независимые эффекты — кнопки, а не чекбоксы.
+            _mainTracker = new ClickableToggle(new Rectangle(x, y, 300, 36),
+                T("main.enable"),
+                () => _state.EnableDisplay,
+                v =>
+                {
+                    _state.EnableDisplay = v;
+                    _tiles.Clear();
+                    _state.SwitchGetNpcPath = true;
+                });
+            y += 44;
 
-            y += 36;
-            y += 28;
+            _mainGrid = new ClickableToggle(new Rectangle(x, y, 300, 36),
+                T("main.grid"),
+                () => _state.DisplayGrid,
+                v =>
+                {
+                    _state.DisplayGrid = v;
+                    _tiles.Clear();
+                    _state.SwitchGetNpcPath = true;
+                });
+            y += 44 + 28;
 
-            AddCheck(ref y, x, T("main.allLocations"),
-                () => _state.SwitchTargetLocations, v =>
+            // Взаимоисключающие пары — переключатели, а не чекбоксы.
+            _mainLocations = new ClickableSwitch(MainRight, y, 36,
+                T("main.locations.current"), T("main.locations.all"),
+                () => _state.SwitchTargetLocations,
+                v =>
                 {
                     _state.SwitchTargetLocations = v;
                     _tiles.Clear();
@@ -55,13 +67,17 @@ namespace NpcTrackerMod.UI
                     _registry.CurrentNpcList.Clear();
                     _state.SwitchListFull = false;
                 });
-            AddCheck(ref y, x, T("main.globalRoute"),
-                () => _state.SwitchGlobalNpcPath, v =>
+            y += 44;
+
+            _mainRoute = new ClickableSwitch(MainRight, y, 36,
+                T("main.route.day"), T("main.route.file"),
+                () => _state.SwitchGlobalNpcPath,
+                v =>
                 {
                     _state.SwitchGlobalNpcPath = v;
                     if (v)
                     {
-                        // Пошаговый режим работает только с дневным маршрутом.
+                        // Пошаговый просмотр работает только с дневным маршрутом.
                         _state.RouteStepMode        = false;
                         _state.RouteStepIndex       = 0;
                         _state.RouteStepScheduleKey = null;
@@ -70,83 +86,71 @@ namespace NpcTrackerMod.UI
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
                 });
-            AddCheck(ref y, x, T("main.stepMode"),
-                () => _state.RouteStepMode, v =>
+            y += 44;
+
+            // Пошаговый просмотр недоступен в режиме «Весь файл».
+            _mainStep = new ClickableToggle(new Rectangle(x, y, 300, 36),
+                T("main.stepMode"),
+                () => _state.RouteStepMode,
+                v =>
                 {
                     _state.RouteStepMode        = v;
                     _state.RouteStepIndex       = 0;
                     _state.RouteStepScheduleKey = null;
                     _state.SelectedVariantKey   = null;
                     _state.SwitchBuildVariant   = false;
-                    if (v)
-                        _state.SwitchGlobalNpcPath = false;
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
-                });
+                },
+                () => !_state.SwitchGlobalNpcPath);
         }
 
-        private void AddCheck(ref int y, int x, string label,
-            Func<bool> getter, Action<bool> setter)
+        /// <summary>Y навигатора шагов: сразу под последней строкой элементов управления.</summary>
+        private int MainStepNavY() => _mainStep.Bounds.Bottom + 14;
+
+        /// <summary>Подпись строки слева от переключателя.</summary>
+        private void DrawControlRowLabel(SpriteBatch b, string label, int x, Rectangle control)
         {
-            _mainChecks.Add(new ClickableCheckbox(
-                new Rectangle(x, y, 400, 36), label, getter(), setter));
-            y += 44;
+            string shown = UiTextFit.Fit(Game1.dialogueFont, label, control.X - x - 12);
+            var    sz    = Game1.dialogueFont.MeasureString(shown);
+            Utility.drawTextWithShadow(b, shown, Game1.dialogueFont,
+                new Vector2(x, control.Y + (control.Height - sz.Y) / 2f),
+                Game1.textColor);
         }
 
         // ── Отрисовка ─────────────────────────────────────────────────────────────────
 
         private void DrawMainTab(SpriteBatch b)
         {
-            if (_mainChecks.Count < 5) return;
+            if (_mainTracker == null) return;
 
-            int x = BX + PAD + 6;
+            int x = MainLeft;
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
-            int g1Y = _mainChecks[0].Bounds.Y - 30;
-            DrawGroupHeader(b, T("main.group.display"), x, g1Y);
+            DrawGroupHeader(b, T("main.group.display"), x, _mainTracker.Bounds.Y - 30);
+            _mainTracker.Draw(b, _mainTracker.ContainsPoint(mouse.X, mouse.Y));
+            _mainGrid.Draw(b, _mainGrid.ContainsPoint(mouse.X, mouse.Y));
 
-            // Кого отслеживаем — видно сразу, без перехода на вкладку NPC.
-            string tracked;
-            if (_state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0)
-            {
-                var names = new List<string>(_registry.SelectedNpcNames);
-                names.Sort(StringComparer.Ordinal);
-                tracked = names.Count <= 2
-                    ? string.Join(", ", names)
-                    : T("main.selectedMany", new { count = names.Count });
-            }
-            else
-            {
-                tracked = T("main.selectedAll");
-            }
+            DrawDivider(b, _mainGrid.Bounds.Bottom + 14);
 
-            string trackedLine = UiTextFit.Fit(Game1.smallFont,
-                T("main.selected", new { name = tracked }), BoxW / 2 - PAD);
-            var trackedSz = Game1.smallFont.MeasureString(trackedLine);
-            Utility.drawTextWithShadow(b, trackedLine, Game1.smallFont,
-                new Vector2(BX + BoxW - PAD - trackedSz.X, g1Y), new Color(110, 95, 70));
-            _mainChecks[0].Draw(b);
-            _mainChecks[1].Draw(b);
+            DrawGroupHeader(b, T("main.group.routes"), x, _mainLocations.Bounds.Y - 30);
+            DrawControlRowLabel(b, T("main.locations"), x, _mainLocations.Bounds);
+            _mainLocations.Draw(b, mouse);
+            DrawControlRowLabel(b, T("main.route"), x, _mainRoute.Bounds);
+            _mainRoute.Draw(b, mouse);
+            _mainStep.Draw(b, _mainStep.ContainsPoint(mouse.X, mouse.Y));
 
-            int divY = _mainChecks[1].Bounds.Bottom + 14;
-            DrawDivider(b, divY);
+            // Hover-тултипы — только при наведении.
+            if (_mainTracker.ContainsPoint(mouse.X, mouse.Y)) _hoverText = T("main.enable.tip");
+            if (_mainGrid.ContainsPoint(mouse.X, mouse.Y))    _hoverText = T("main.grid.tip");
+            if (_mainLocations.Bounds.Contains(mouse))        _hoverText = T("main.locations.tip");
+            if (_mainRoute.Bounds.Contains(mouse))            _hoverText = T("main.route.tip");
+            if (_mainStep.ContainsPoint(mouse.X, mouse.Y))
+                _hoverText = T(_mainStep.IsEnabled ? "main.stepMode.tip" : "main.stepDisabled");
 
-            int g2Y = _mainChecks[2].Bounds.Y - 30;
-            DrawGroupHeader(b, T("main.group.routes"), x, g2Y);
-            _mainChecks[2].Draw(b);
-            _mainChecks[3].Draw(b);
-            _mainChecks[4].Draw(b);
+            int navY = MainStepNavY();
 
-            // Hover-тултипы чекбоксов — только при наведении.
-            for (int i = 0; i < _mainChecks.Count; i++)
-            {
-                if (_mainChecks[i].ContainsPoint(mouse.X, mouse.Y))
-                    _hoverText = T(MainCheckTips[i]);
-            }
-
-            int navY = _mainChecks[4].Bounds.Bottom + 14;
-
-            // Пошаговый режим: навигатор или дружелюбная подсказка, что мешает.
+            // Пошаговый режим: навигатор или подсказка, что мешает.
             if (_state.RouteStepMode)
             {
                 if (StepNavVisible())
@@ -173,7 +177,6 @@ namespace NpcTrackerMod.UI
 
                     DrawTimeline(b, navY);
 
-                    // Тултип таймлайна.
                     if (StepPrevBtn(navY).Contains(mouse.X, mouse.Y) ||
                         StepNextBtn(navY).Contains(mouse.X, mouse.Y) ||
                         TimelineRect(navY).Contains(mouse.X, mouse.Y))
@@ -183,19 +186,14 @@ namespace NpcTrackerMod.UI
                 }
                 else
                 {
-                    string hint;
-                    if (!_state.SwitchTargetNPC)
-                        hint = T("main.stepNoNpc");
-                    else if (_state.SwitchGlobalNpcPath)
-                        hint = T("main.stepNoGlobal");
-                    else
-                        hint = T("main.stepNoData");
-
+                    string hint = !_state.SwitchTargetNPC
+                        ? T("main.stepNoNpc")
+                        : T("main.stepNoData");
                     DrawCentered(b, hint, Game1.smallFont, navY, new Color(120, 110, 90));
                 }
             }
 
-            // Селектор вариантов — когда пошаговый режим включён, выбран NPC и у него есть несколько вариантов расписания.
+            // Селектор вариантов — пошаговый режим, выбранный NPC и несколько вариантов расписания.
             if (!VariantsVisible()) return;
 
             int variantBlockY = VariantsBlockY();
@@ -248,18 +246,55 @@ namespace NpcTrackerMod.UI
 
         private void ClickMain(int x, int y, bool playSound)
         {
-            for (int i = 0; i < _mainChecks.Count; i++)
+            if (_mainTracker == null) return;
+
+            if (_mainTracker.ContainsPoint(x, y))
             {
-                if (!_mainChecks[i].ContainsPoint(x, y)) continue;
-                ToggleMainCheck(i);
+                _mainTracker.Activate();
+                if (playSound) Game1.playSound("drumkit6");
+                return;
+            }
+            if (_mainGrid.ContainsPoint(x, y))
+            {
+                _mainGrid.Activate();
+                if (playSound) Game1.playSound("drumkit6");
+                return;
+            }
+            if (_mainLocations.FirstRect.Contains(x, y))
+            {
+                _mainLocations.Select(false);
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+            if (_mainLocations.SecondRect.Contains(x, y))
+            {
+                _mainLocations.Select(true);
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+            if (_mainRoute.FirstRect.Contains(x, y))
+            {
+                _mainRoute.Select(false);
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+            if (_mainRoute.SecondRect.Contains(x, y))
+            {
+                _mainRoute.Select(true);
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+            if (_mainStep.ContainsPoint(x, y))
+            {
+                _mainStep.Activate();
                 if (playSound) Game1.playSound("drumkit6");
                 return;
             }
 
             // Навигатор шагов — обрабатываем только когда данные загружены
-            if (StepNavVisible() && _mainChecks.Count >= 5)
+            if (StepNavVisible())
             {
-                int navY = _mainChecks[4].Bounds.Bottom + 14;
+                int navY = MainStepNavY();
                 if (StepPrevBtn(navY).Contains(x, y))
                 {
                     ChangeStep(-1);
@@ -281,9 +316,9 @@ namespace NpcTrackerMod.UI
             }
 
             // Чипы выбора варианта расписания
-            if (VariantsVisible() && _mainChecks.Count >= 5)
+            if (VariantsVisible())
             {
-                int chipStartX = BX + PAD + 6;
+                int chipStartX = MainLeft;
                 int chipStartY = VariantsBlockY() + 34;
                 int chipMaxW   = BoxW - PAD * 2 - 12;
 
@@ -318,8 +353,8 @@ namespace NpcTrackerMod.UI
         /// <summary>Y верхней границы блока вариантов (зависит от видимости навигатора).</summary>
         private int VariantsBlockY()
         {
-            if (_mainChecks.Count < 5) return 0;
-            int navY = _mainChecks[4].Bounds.Bottom + 14;
+            if (_mainStep == null) return 0;
+            int navY = MainStepNavY();
             return StepNavVisible() ? navY + STEP_NAV_H + 8 : navY + 8;
         }
 
@@ -329,13 +364,6 @@ namespace NpcTrackerMod.UI
             if (_state.RouteStepTotal <= 1) return track.X + track.Width / 2;
             float t = (float)stepIndex / (_state.RouteStepTotal - 1);
             return track.X + (int)(t * track.Width);
-        }
-
-        /// <summary>Переключает чекбокс по индексу (общий путь для мыши и геймпада).</summary>
-        private void ToggleMainCheck(int index)
-        {
-            if (index < 0 || index >= _mainChecks.Count) return;
-            _mainChecks[index].Toggle();
         }
 
         /// <summary>Переключает шаг маршрута и инициирует перерисовку тайлов.</summary>
