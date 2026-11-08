@@ -104,6 +104,9 @@ namespace NpcTrackerMod.UI
         private OptionsDropDown _modDropdown;
         private List<string> _modDropdownValues = new List<string>();
 
+        // Полные названия модов: подписи в списке усечены, а подсказка должна их расшифровывать.
+        private List<string> _modDropdownFull = new List<string>();
+
         private static readonly string[] NpcSortKeys =
         {
             "npc.sort.name", "npc.sort.available", "npc.sort.location"
@@ -382,6 +385,7 @@ namespace NpcTrackerMod.UI
                     dropDownDisplayOptions = new List<string>(values)
                 };
                 _modDropdownValues = values;
+                _modDropdownFull   = values;
             }
 
             _modDropdown.selectedOption = Math.Min(selected, _modDropdown.dropDownOptions.Count - 1);
@@ -455,6 +459,8 @@ namespace NpcTrackerMod.UI
             // Пока список открыт, поле фильтра остаётся видимым; сам список рисуется поверх строк NPC.
             if (_modDropdownOpen) DrawModField(b);
             _modDropdown?.draw(b, 0, 0);
+
+            SetModDropdownHover();
         }
 
         private void DrawSearchBox(SpriteBatch b)
@@ -494,6 +500,29 @@ namespace NpcTrackerMod.UI
                 _hoverText = T("npc.search.tip");
         }
 
+        /// <summary>Подсказка с полным названием мода, если подпись в открытом списке обрезана.</summary>
+        private void SetModDropdownHover()
+        {
+            var dd = _modDropdown;
+            if (!_modDropdownOpen || dd == null) return;
+
+            var list = dd.dropDownBounds;
+            int count = dd.dropDownDisplayOptions?.Count ?? 0;
+            if (count == 0 || list.Height <= 0) return;
+
+            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            if (!list.Contains(mouse)) return;
+
+            // Ванильный список раскладывает пункты равными долями своей высоты.
+            int rowH  = Math.Max(1, list.Height / count);
+            int index = (mouse.Y - list.Y) / rowH;
+            if (index < 0 || index >= count) return;
+
+            string shown = dd.dropDownDisplayOptions[index];
+            string full  = index < _modDropdownFull.Count ? _modDropdownFull[index] : shown;
+            if (full != shown) _hoverText = full;
+        }
+
         /// <summary>Поле фильтра в открытом состоянии: ванильный компонент рисует только список.</summary>
         private void DrawModField(SpriteBatch b)
         {
@@ -523,7 +552,9 @@ namespace NpcTrackerMod.UI
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             var avail = NpcAvailableRect();
             bool hover = avail.Contains(mouse);
-            var box = new Rectangle(avail.X, avail.Y + (avail.Height - 31) / 2, 31, 31);
+
+            // +2 — оптический центр галочки: рамка спрайта толще сверху, без сдвига галочка смотрит выше подписи.
+            var box = new Rectangle(avail.X, avail.Y + (avail.Height - 31) / 2 + 2, 31, 31);
 
             CheckBoxDraw.Draw(b, box, _availableOnly, hover);
 

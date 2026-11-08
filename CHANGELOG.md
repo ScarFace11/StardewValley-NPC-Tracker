@@ -16,6 +16,9 @@ All notable changes to this mod are documented in this file.
 - Unit tests for the extracted `ScheduleVariantSelector`: day-of-week mapping, marriage and rain priorities, heart tiers, `spring` fallback, first-match lookup and `null` inputs.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
+- The map preview logs each location's tile sheets once: sheet id, `ImageSource`, declared grid and tile size, loaded texture size, spacing and margin, and how many tiles fell outside the texture, so a mismatched sheet can be identified from the SMAPI log.
+- Hovering an entry in the mod filter's open list shows the full mod name when the entry is truncated.
+
 ### Changed
 - The tile inspector shows as many cards as the screen height allows - up to five instead of a hard three - so a 1440p or 4K window is no longer a small three-card box.
 - The step navigator no longer depends on route rendering: `RouteStepInfo` computes the step count, time and schedule key and `ModEntry` refreshes them every tick, so switching map display off leaves the timeline, the arrows and the schedule label working.
