@@ -549,6 +549,9 @@ namespace NpcTrackerMod.UI
         {
             try
             {
+                // Мышь перехватывает управление: золотая рамка геймпада больше не актуальна.
+                _gamepadActive = false;
+
                 base.receiveLeftClick(x, y, playSound);
 
                 if (_closeBtn.containsPoint(x, y))
@@ -704,6 +707,9 @@ namespace NpcTrackerMod.UI
 
                 _npcScrollOffset = UiMath.ClampScroll(
                     _npcScrollOffset + delta, _filteredNpcs.Count, NpcVisibleRows);
+
+                // Регионы строк сдвинулись вместе со списком — иначе геймпад выберет соседа.
+                RebuildInteractive();
                 return;
             }
 

@@ -127,8 +127,6 @@ namespace NpcTrackerMod.UI
             TipIfHover(b, DebugKeyBtnRect(),     "settings.keybind.tip");
             TipIfHover(b, SelectNpcKeyBtnRect(), "settings.keybind.tip");
 
-            DrawDivider(b, BY + 262);
-
             // Внешний вид
             DrawDivider(b, AppearanceSectionY - 12);
             DrawSectionHeader(b, T("settings.appearance"), x, AppearanceSectionY);

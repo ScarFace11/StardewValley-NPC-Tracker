@@ -469,7 +469,8 @@ namespace NpcTrackerMod.UI
         {
             if (_mainStep == null) return 0;
             int navY = MainStepNavY();
-            return StepNavVisible() ? navY + STEP_NAV_H + 8 : navY + 8;
+            // Без навигатора на его месте висит подсказка «нет шагов» — чипы идут под ней, а не поверх.
+            return StepNavVisible() ? navY + STEP_NAV_H + 8 : navY + 34;
         }
 
         /// <summary>X бегунка таймлайна для шага.</summary>

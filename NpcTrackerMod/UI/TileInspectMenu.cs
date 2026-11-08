@@ -243,7 +243,11 @@ namespace NpcTrackerMod.UI
 
                 // Заголовок и строка координат — внутри панели, над карточками.
                 int contentW = BoxW - PAD * 2;
-                UiTheme.DrawHeader(b, panel, T("inspect.title"), Game1.dialogueFont);
+                // Заголовок живёт между кнопкой «только актуальные» и иконкой карты, иначе на узком окне они наезжают.
+                int titleX = ActualBtnRect().Right + 10;
+                var titleArea = new Rectangle(titleX, BY,
+                    Math.Max(80, MapIconRect().X - 10 - titleX), HEADER_H);
+                UiTheme.DrawHeader(b, titleArea, T("inspect.title"), Game1.dialogueFont);
                 DrawHeaderButtons(b);
 
                 string coords = UiTextFit.Fit(Game1.smallFont, T("inspect.coords", new
@@ -566,7 +570,9 @@ namespace NpcTrackerMod.UI
 
             var inner = new Rectangle(x + 12, y + 12, innerW, innerH);
 
-            if (texture != null && source.Right <= mapW && source.Bottom <= mapH)
+            if (texture != null
+                && LocationMapPreview.BuiltLocation == _previewLocation
+                && source.Right <= mapW && source.Bottom <= mapH)
             {
                 b.Draw(texture, inner, source, Color.White);
 
@@ -892,6 +898,9 @@ namespace NpcTrackerMod.UI
         {
             try
             {
+                // Мышь снимает фокус клавиатуры: золотая рамка не должна оставаться после клика.
+                _snapVisible = false;
+
                 if (_closeBtn.containsPoint(x, y))
                 {
                     CloseInspector();

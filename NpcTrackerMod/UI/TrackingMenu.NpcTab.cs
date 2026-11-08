@@ -409,7 +409,10 @@ namespace NpcTrackerMod.UI
             if (_modDropdown == null) return;
 
             int index = _modDropdown.selectedOption;
-            string mod = index <= 0 || index > _modGroups.Count ? null : _modGroups[index - 1];
+            // -1 = отпустили кнопку вне списка: фильтр не меняем.
+            if (index < 0) return;
+
+            string mod = index == 0 || index > _modGroups.Count ? null : _modGroups[index - 1];
             if (mod == _npcModFilter) return;
 
             _npcModFilter = mod;
@@ -868,12 +871,18 @@ namespace NpcTrackerMod.UI
             else if (_npcKeyboardIndex >= _npcScrollOffset + NpcVisibleRows)
                 _npcScrollOffset = _npcKeyboardIndex - NpcVisibleRows + 1;
 
+            RebuildInteractive();
             Game1.playSound("smallSelect");
         }
 
-        private void ScrollNpc(int delta) =>
+        private void ScrollNpc(int delta)
+        {
             _npcScrollOffset = UiMath.ClampScroll(
                 _npcScrollOffset + delta, _filteredNpcs.Count, NpcVisibleRows);
+
+            // Строки переехали: регионы для геймпада нужно пересобрать.
+            RebuildInteractive();
+        }
 
         private void ActivateNpcSelection()
         {
@@ -896,6 +905,8 @@ namespace NpcTrackerMod.UI
             var track = NpcScrollTrackRect();
             _npcScrollOffset = UiMath.ScrollFromThumbY(y, track.Y, track.Height,
                 NpcScrollThumbH(track), MaxNpcScroll);
+
+            RebuildInteractive();
         }
 
         // ── Operations ──────────────────────────────────────────────────────────────

@@ -25,6 +25,9 @@ namespace NpcTrackerMod.UI
         /// <summary>Готовая текстура превью (null, пока карта не построена).</summary>
         public static Texture2D Texture => _target;
 
+        /// <summary>Локация, чья карта лежит в текстуре: по ней проверяется, что рисуется нужный участок.</summary>
+        public static string BuiltLocation { get; private set; }
+
         /// <summary>Ширина карты в пикселях текстуры.</summary>
         public static int MapWidth => _width;
 
@@ -73,8 +76,9 @@ namespace NpcTrackerMod.UI
                     : null);
 
                 _target?.Dispose();
-                _target = target;
-                _key    = key;
+                _target        = target;
+                _key           = key;
+                BuiltLocation  = locationName;
                 _width  = pixelW;
                 _height = pixelH;
             }

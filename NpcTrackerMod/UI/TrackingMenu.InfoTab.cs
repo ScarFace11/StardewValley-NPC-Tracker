@@ -81,11 +81,18 @@ namespace NpcTrackerMod.UI
             else
             {
                 // Счётчик берётся из i18n: подпись отличается в разных языках.
+                // Длинный список модов не должен рисоваться за нижней границей панели.
                 foreach (var g in _sourceGroupCache)
+                {
+                    if (y > BY + BoxH - 60) break;
                     DrawKV(b, g.Item1, T("info.sourceCount", new { count = g.Item2 }), x, ref y);
+                }
             }
 
             DrawDivider(b, y + 8); y += 34;
+
+            // Подсказка влезает только если под список источников осталось место.
+            if (y + 54 > BY + BoxH - PAD) return;
 
             DrawSectionHeader(b, T("info.tip"), x, y); y += 54;
             b.DrawString(Game1.smallFont, T("info.tipText"),

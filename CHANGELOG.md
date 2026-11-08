@@ -65,6 +65,13 @@ All notable changes to this mod are documented in this file.
 - Row highlighting is quieter: selected rows use a soft gold fill with a left accent bar, hover is a warm tint, and the gold keyboard frame appears only while the list is driven by the keyboard.
 
 ### Fixed
+- The inspector's map preview no longer shows another location's map: when the target location's map is not built yet, the window says the map is unavailable instead of drawing the previous location under a new caption.
+- The inspector's title is clamped between the "only upcoming" button and the map icon, so they no longer overlap on a narrow window.
+- Schedule variant chips no longer sit on top of the "no step data" hint when an NPC has variants but no route steps.
+- The NPC list rebuilds its gamepad regions after scrolling with the wheel, the scrollbar or the keyboard, so pressing A no longer activates a neighbouring row; the gold focus frame also disappears as soon as the mouse is used.
+- The Info tab's source list stops at the panel's bottom edge instead of drawing over the world, and the tip block is skipped when there is no room left.
+- Settings lost one of two dividers that were drawn 2 px apart under the keybinds.
+- Releasing the mod dropdown drag outside the list no longer resets the filter to "All mods".
 - The tile inspector's map preview now zooms to a small area around the NPC instead of squeezing the whole location into the window, and it follows the NPC's current location rather than the location the inspector was opened in.
 - Inactive tabs were drawn as dark plates with grey labels and were hard to read; they are light plates with dark ink now, and the tab strip sizes itself to the new label scale so "Настройки" is no longer cut.
 - Modded NPCs whose portrait asset is a flat colour placeholder show a lettered plate instead of a dark square, while real portraits with a transparent background are kept.
