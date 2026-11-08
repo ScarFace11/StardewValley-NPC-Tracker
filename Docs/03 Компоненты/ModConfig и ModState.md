@@ -65,7 +65,6 @@ status: stable
 | `SwitchGlobalNpcPath` | показывать глобальный маршрут вместо дневного |
 | `SwitchTargetNPC` | режим «только выбранные NPC» |
 | `SwitchGetNpcPath` | требуется пересобрать/перерисовать тайлы |
-| `SwitchListFull` | список NPC текущей локации уже собран |
 | `NpcCount` | число NPC в локации (детектор изменений) |
 | `NpcSelected` | индекс выбранного NPC в `CurrentNpcList` |
 | `TimeFilter` | `-1` = весь день, иначе граница `HHmm` |
@@ -76,9 +75,9 @@ status: stable
 | --- | --- |
 | `RouteStepMode` | режим включён |
 | `RouteStepIndex` | текущий шаг (0-based) |
-| `RouteStepTotal` | всего шагов — **обновляет `RouteRenderer` при отрисовке** |
-| `RouteStepTime` | игровое время шага — обновляет рендерер |
-| `RouteStepScheduleKey` | ключ отображаемого расписания — обновляет рендерер |
+| `RouteStepTotal` | всего шагов — **считает `Core.RouteStepInfo`** |
+| `RouteStepTime` | игровое время шага — тоже `RouteStepInfo` |
+| `RouteStepScheduleKey` | ключ отображаемого расписания — тоже `RouteStepInfo` |
 
 ### Варианты расписания
 
@@ -92,8 +91,8 @@ status: stable
 - `NpcPreviousPositions: Dictionary<string, Point>` — предыдущий тайл NPC, чтобы стереть синий тайл после движения.
 - `LocationSet: bool` — варп-таблица построена.
 
-> [!important] Контракт «рендерер пишет, UI читает»
-> `RouteStepTotal`, `RouteStepTime`, `RouteStepScheduleKey` заполняются в `RouteRenderer.DrawStepRoute` и читаются `TrackingMenu` для навигатора. Если отрисовка выключена (`EnableDisplay == false`), значения не обновляются — это известное поведение.
+> [!important] Контракт «данные пишут, UI читает»
+> `RouteStepTotal`, `RouteStepTime`, `RouteStepScheduleKey` заполняет `Core/RouteStepInfo.Refresh`: его вызывают `RouteRenderer.DrawStepRoute` (для тайлов шага) и `ModEntry.OnUpdateTicked` (каждый тик, пока включён пошаговый режим). Поэтому навигатор в меню работает и при выключенной отрисовке (`EnableDisplay == false`).
 
 ## Куда добавлять новое
 

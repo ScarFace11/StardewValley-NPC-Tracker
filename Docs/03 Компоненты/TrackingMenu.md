@@ -44,7 +44,7 @@ status: watch
 | --- | --- |
 | `_activeTab`, `_tabLabels` | текущая вкладка и её локализованные названия |
 | `_mainTracker`, `_mainGrid`, `_mainStep`, `_mainLocations`, `_mainRoute` | вкладка Main: кнопки-эффекты и переключатели из двух вариантов |
-| `_npcSearch`, `_searchFocused`, `_npcModFilter`, `_availableOnly`, `_npcScrollOffset`, `_filteredNpcs` | фильтры NPC |
+| `_npcSearch`, `_searchFocused`, `_npcModFilter`, `_availableOnly`, `_npcScrollOffset`, `_filteredNpcs` | фильтры NPC; курсор в поле поиска мигает раз в полсекунды |
 | `_modGroups`, `_portraitCache`, `_npcInfoCache` | кэши вкладки NPC: группы модов для выпадающего фильтра, портреты и статусы (пересобираются в `RebuildNpcFilter`) |
 | `_rebindTarget` | ожидание новой клавиши |
 | `_timeFilterIndex` (фильтр времени на «Главном»), `_routeColorIndex`, `_positionColorIndex`, `_customRouteColor/_customPosColor`, `_pickingColor` | UI-состояние настроек |
@@ -67,7 +67,7 @@ status: watch
 
 При включении/выключении режимов выполняется сброс: `TileRenderer.Clear()`, `SwitchGetNpcPath = true`, сброс выбора/варианта (для step mode).
 
-Навигатор шагов виден при `RouteStepTotal > 0`, выбранном NPC и выключенном global route:
+Навигатор шагов виден при `RouteStepTotal > 0`, выбранном NPC и выключенном global route (значение заполняет `RouteStepInfo.Refresh`, а не рендерер — работает и при выключенном отображении):
 
 - стрелки ◄ ► — `ChangeStep(±1)`;
 - таймлайн (`TimelineRect`) — клик по позиции → `ChangeStepTo(idx)`;

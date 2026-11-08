@@ -469,9 +469,11 @@ namespace NpcTrackerMod.UI
             DrawSearchIcon(b, rect.X + 10, rect.Y + (rect.Height - 22) / 2, 22);
 
             bool empty = string.IsNullOrEmpty(_npcSearch);
+            // Курсор мигает раз в полсекунды — как в текстовых полях самой игры.
+            bool cursorOn = (int)(Game1.currentGameTime.TotalGameTime.TotalMilliseconds / 500) % 2 == 0;
             string display = empty && !_searchFocused
                 ? T("npc.search.placeholder")
-                : _npcSearch + (_searchFocused ? "|" : "");
+                : _npcSearch + (_searchFocused && cursorOn ? "|" : "");
 
             Color textColor = empty && !_searchFocused
                 ? new Color(122, 104, 82) : new Color(64, 46, 26);
@@ -965,7 +967,6 @@ namespace NpcTrackerMod.UI
             _tiles.Clear();
             _state.CurrentNpcList.Clear();
             _state.SwitchGetNpcPath = true;
-            _state.SwitchListFull = false;
         }
 
         private void ToggleNpcRow(int index)
@@ -996,7 +997,6 @@ namespace NpcTrackerMod.UI
             _tiles.Clear();
             _state.CurrentNpcList.Clear();
             _state.SwitchGetNpcPath = true;
-            _state.SwitchListFull = false;
         }
 
         // ── Utilities ───────────────────────────────────────────────────────────────

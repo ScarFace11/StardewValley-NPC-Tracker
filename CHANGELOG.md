@@ -17,6 +17,10 @@ All notable changes to this mod are documented in this file.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
 ### Changed
+- The tile inspector shows as many cards as the screen height allows - up to five instead of a hard three - so a 1440p or 4K window is no longer a small three-card box.
+- The step navigator no longer depends on route rendering: `RouteStepInfo` computes the step count, time and schedule key and `ModEntry` refreshes them every tick, so switching map display off leaves the timeline, the arrows and the schedule label working.
+- The caret in the NPC search field blinks like a vanilla text box.
+- Removed the unused `ModState.SwitchListFull` flag.
 - The NPC tab is easier to read: clipped names and locations end in three dots instead of a glyph the game fonts lack (which is why a long location looked chopped off with no ellipsis at all), locations use a darker brown, the sort button carries only the mode and is centred against the counter instead of hanging below it, and the search field says just "Search...".
 - The NPC tab explains itself on hover: the search field lists what it matches, the reset button says it clears the selection rather than the search, the scrollbar arrows - the one that looked like a bell - say which way they scroll, and row tooltips add the NPC's next schedule stop. The mod filter is called "In this location" with a hint, and portraits with a baked-in background get a thin frame while transparent ones stay unframed.
 - The mod filter drop-down opens on click and stays open until an item or an outside click is chosen; its items sit below the field so the first entry ("All mods") can be selected, and long mod names are truncated with an ellipsis instead of overflowing the box.

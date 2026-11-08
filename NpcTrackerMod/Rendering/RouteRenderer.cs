@@ -209,30 +209,20 @@ namespace NpcTrackerMod.Rendering
         /// <summary>Отображает один временной слот маршрута NPC. Если выбран вариант расписания — использует VariantTimedPaths.</summary>
         private void DrawStepRoute(NPC npc)
         {
-            bool useVariant = !string.IsNullOrEmpty(_state.SelectedVariantKey)
-                              && _store.VariantTimedPaths.TryGetValue(npc.Name, out var variantPaths)
-                              && variantPaths.ContainsKey(_state.SelectedVariantKey);
+            // Шаги считает RouteStepInfo: навигатор в меню не должен зависеть от того, включена ли отрисовка.
+            bool useVariant = RouteStepInfo.UseVariant(_store, _state, npc.Name);
+            List<int> keys  = RouteStepInfo.Refresh(_store, _state, npc.Name);
 
-            List<int> keys;
             Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timedPath;
 
             if (useVariant)
-            {
-                keys = _store.GetVariantStepKeys(npc.Name, _state.SelectedVariantKey);
                 _store.VariantTimedPaths[npc.Name].TryGetValue(_state.SelectedVariantKey, out timedPath);
-            }
             else
-            {
-                keys = _store.GetStepKeys(npc.Name);
                 _store.TimedDayPaths.TryGetValue(npc.Name, out timedPath);
-            }
-
-            _state.RouteStepTotal = keys.Count;
 
             if (keys.Count == 0)
             {
                 // Тайминговых данных нет — для варианта просто ждём построения;
-                _state.RouteStepScheduleKey = _state.SelectedVariantKey;
                 if (useVariant) return;
 
                 if (!_store.DayPaths.TryGetValue(npc.Name, out var fallback) || fallback == null)
@@ -255,21 +245,9 @@ namespace NpcTrackerMod.Rendering
                 return;
             }
 
-            // Зажимаем индекс на случай смены NPC или перезагрузки данных.
-            int idx = Math.Max(0, Math.Min(_state.RouteStepIndex, keys.Count - 1));
-            _state.RouteStepIndex = idx;
-
-            int timeKey = keys[idx];
-            _state.RouteStepTime = timeKey;
-
-            // Обновляем ключ отображаемого расписания.
-            if (useVariant)
-                _state.RouteStepScheduleKey = _state.SelectedVariantKey;
-            else
-            {
-                _store.ActiveScheduleKeys.TryGetValue(npc.Name, out string schedKey);
-                _state.RouteStepScheduleKey = schedKey;
-            }
+            // Индекс, время и ключ расписания уже посчитаны и зажаты в RouteStepInfo.Refresh.
+            int idx     = _state.RouteStepIndex;
+            int timeKey = _state.RouteStepTime;
 
             if (timedPath == null || !timedPath.TryGetValue(timeKey, out var stepPath))
                 return;

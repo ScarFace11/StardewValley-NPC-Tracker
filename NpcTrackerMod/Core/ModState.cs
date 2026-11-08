@@ -39,9 +39,6 @@ namespace NpcTrackerMod.Core
         /// <summary>Варп-карта локаций уже заполнена.</summary>
         public bool LocationSet { get; set; }
 
-        /// <summary>Список NPC текущей локации был сформирован для режима «один NPC».</summary>
-        public bool SwitchListFull { get; set; }
-
         /// <summary>Режим «один NPC» (вместо всех).</summary>
         public bool SwitchTargetNPC { get; set; }
 

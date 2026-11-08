@@ -71,7 +71,6 @@ namespace NpcTrackerMod.UI
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
                     _state.CurrentNpcList.Clear();
-                    _state.SwitchListFull = false;
                 });
             y += ROW_H + 6;
 

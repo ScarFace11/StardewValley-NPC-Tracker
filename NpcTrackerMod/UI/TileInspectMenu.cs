@@ -21,7 +21,8 @@ namespace NpcTrackerMod.UI
         private const int PAD       = 20;
         private const int HEADER_H  = 92;
         private const int CARD_H    = 190;
-        private const int CARD_MAX  = 3;
+        // На 1440p и выше окно не должно оставаться трёхкарточным: потолок выше, низ окна всё равно держит VisibleCards.
+        private const int CARD_MAX  = 5;
         private const int BTN_H     = 32;
 
         // Место справа под полоску прокрутки, чтобы карточки не упирались в неё.

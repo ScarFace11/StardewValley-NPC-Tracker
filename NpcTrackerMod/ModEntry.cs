@@ -373,6 +373,10 @@ namespace NpcTrackerMod
                 if (e.IsMultipleOf(600)) LogPerf();
             }
 
+            // Навигатор шагов живёт на данных, а не на отрисовке: при выключенном отображении рендерер не работает.
+            if (_state.RouteStepMode && !_state.SwitchGlobalNpcPath && _state.SwitchTargetNPC)
+                RouteStepInfo.Refresh(_pathStore, _state, _state.CurrentNpcName);
+
             // Обработка запроса на построение маршрута выбранного варианта расписания.
             if (_state.SwitchBuildVariant)
             {
@@ -447,7 +451,6 @@ namespace NpcTrackerMod
             _tileRenderer.Clear();
             _state.CurrentNpcList.Clear();
             _state.SwitchGetNpcPath = true;
-            _state.SwitchListFull   = false;
         }
 
         /// <summary>Закрывает инспектор и открывает главное меню с выбранным NPC. Вызывается из TileInspectMenu кнопкой «Меню».</summary>
@@ -463,7 +466,6 @@ namespace NpcTrackerMod
             _tileRenderer.Clear();
             _state.CurrentNpcList.Clear();
             _state.SwitchGetNpcPath = true;
-            _state.SwitchListFull   = false;
 
             Game1.activeClickableMenu?.exitThisMenu();
             OpenMenu();
