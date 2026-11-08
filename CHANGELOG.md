@@ -64,6 +64,9 @@ All notable changes to this mod are documented in this file.
 - Mod filter chips are now a drop-down list, sorting by source is gone (search already matches the mod name), and the scrollbar is the vanilla one: up/down arrows move one row and an orange thumb can be dragged.
 - Row highlighting is quieter: selected rows use a soft gold fill with a left accent bar, hover is a warm tint, and the gold keyboard frame appears only while the list is driven by the keyboard.
 
+- The inspector's preview shows the resident themselves: their live sprite is drawn in place of the red frame that marked the tile, the window opens closer (13×8 tiles instead of 21×13) and zooms with the mouse wheel over the map icon, clamped to 7–33 tiles across so it cannot become an unreadable close-up or the whole map again.
+- The preview bakes only the map's own layers (Back, Buildings, Paths, Front), so the always-front overlay layer no longer puts extra art over the picture.
+
 ### Fixed
 - The inspector's map preview no longer shows another location's map: when the target location's map is not built yet, the window says the map is unavailable instead of drawing the previous location under a new caption.
 - The inspector's title is clamped between the "only upcoming" button and the map icon, so they no longer overlap on a narrow window.

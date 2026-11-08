@@ -80,6 +80,12 @@ namespace NpcTrackerMod.UI
         private string _previewLocation;
         private Point  _previewTile;
 
+        // Ширина кадра превью в тайлах: колесо мыши приближает и отдаляет в этих пределах.
+        private const int PREVIEW_TILES_MIN  = 7;
+        private const int PREVIEW_TILES_MAX  = 33;
+        private const int PREVIEW_TILE_STEP  = 2;
+        private int _previewTilesW = 13;
+
         // ── Кнопка закрытия ───────────────────────────────────────────────────────
         private ClickableTextureComponent _closeBtn;
 
@@ -529,32 +535,13 @@ namespace NpcTrackerMod.UI
             b.Draw(Game1.staminaRect, new Rectangle(page.X + 7, page.Y + 9, 3, 3), new Color(190, 60, 40));
         }
 
-        /// <summary>Окно превью: небольшой участок карты вокруг NPC и подпись его локации.</summary>
-        private void DrawMapPreview(SpriteBatch b)
+        /// <summary>Окно превью под иконкой карты; высота считается из числа тайлов по ширине.</summary>
+        private Rectangle MapPreviewPanelRect()
         {
-            UpdatePreviewTarget();
-
-            var texture = LocationMapPreview.Texture;
-            int mapW = LocationMapPreview.MapWidth;
-            int mapH = LocationMapPreview.MapHeight;
-
             int panelW = Math.Min(320, Game1.uiViewport.Width - 16);
             int innerW = panelW - 24;
-
-            // Кадрируем карту вокруг NPC: весь город или интерьер в окно не влезают.
-            const int cropTilesX = 21;
-            const int cropTilesY = 13;
-            int mapTilesW = Math.Max(1, mapW / 16);
-            int mapTilesH = Math.Max(1, mapH / 16);
-            int cropW = Math.Min(mapTilesW, cropTilesX);
-            int cropH = Math.Min(mapTilesH, cropTilesY);
-            int cropX = Math.Clamp(_previewTile.X - cropW / 2, 0, Math.Max(0, mapTilesW - cropW));
-            int cropY = Math.Clamp(_previewTile.Y - cropH / 2, 0, Math.Max(0, mapTilesH - cropH));
-            var source = new Rectangle(cropX * 16, cropY * 16, cropW * 16, cropH * 16);
-
-            int innerH = mapW > 0 && mapH > 0
-                ? MathHelper.Clamp((int)(innerW * (float)cropH / cropW), 96, 260)
-                : 120;
+            int innerH = MathHelper.Clamp(
+                (int)Math.Round(innerW * (float)PreviewTilesH() / _previewTilesW), 96, 260);
             int panelH = innerH + 24 + 34;
 
             var icon = MapIconRect();
@@ -564,11 +551,38 @@ namespace NpcTrackerMod.UI
             if (y + panelH > Game1.uiViewport.Height - 8)
                 y = Math.Max(8, icon.Y - panelH - 8);
 
-            var panel = new Rectangle(x, y, panelW, panelH);
+            return new Rectangle(x, y, panelW, panelH);
+        }
+
+        /// <summary>Высота кадра в тайлах: те же пропорции, что у окна превью.</summary>
+        private int PreviewTilesH() => Math.Max(4, (int)Math.Round(_previewTilesW * 5f / 8f));
+
+        /// <summary>Окно превью: небольшой участок карты вокруг NPC, сам NPC и подпись его локации.</summary>
+        private void DrawMapPreview(SpriteBatch b)
+        {
+            UpdatePreviewTarget();
+
+            var texture = LocationMapPreview.Texture;
+            int mapW = LocationMapPreview.MapWidth;
+            int mapH = LocationMapPreview.MapHeight;
+
+            var panel = MapPreviewPanelRect();
+            var inner = new Rectangle(panel.X + 12, panel.Y + 12,
+                panel.Width - 24, panel.Height - 24 - 34);
+
+            int mapTilesW = Math.Max(1, mapW / 16);
+            int mapTilesH = Math.Max(1, mapH / 16);
+
+            // Кадр следует масштабу колеса; тайл NPC держим в центре, у краёв карты кадр прижимается к границе.
+            int cropW = Math.Min(mapTilesW, _previewTilesW);
+            int cropH = Math.Min(mapTilesH,
+                Math.Max(3, (int)Math.Round(cropW * (float)inner.Height / Math.Max(1, inner.Width))));
+            int cropX = Math.Clamp(_previewTile.X - cropW / 2, 0, Math.Max(0, mapTilesW - cropW));
+            int cropY = Math.Clamp(_previewTile.Y - cropH / 2, 0, Math.Max(0, mapTilesH - cropH));
+            var source = new Rectangle(cropX * 16, cropY * 16, cropW * 16, cropH * 16);
+
             drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
                 panel.X, panel.Y, panel.Width, panel.Height, Color.White, 1f, false);
-
-            var inner = new Rectangle(x + 12, y + 12, innerW, innerH);
 
             if (texture != null
                 && LocationMapPreview.BuiltLocation == _previewLocation
@@ -576,16 +590,8 @@ namespace NpcTrackerMod.UI
             {
                 b.Draw(texture, inner, source, Color.White);
 
-                // Рамка вокруг тайла NPC в масштабе вырезанного участка.
-                float scaleX = inner.Width  / (float)source.Width;
-                float scaleY = inner.Height / (float)source.Height;
-                int markSize = Math.Max(5, (int)(16 * Math.Min(scaleX, scaleY)));
-                var mark = new Rectangle(
-                    inner.X + (int)((_previewTile.X * 16 - source.X) * scaleX),
-                    inner.Y + (int)((_previewTile.Y * 16 - source.Y) * scaleY),
-                    markSize, markSize);
-
-                UiTheme.Border(b, mark, new Color(210, 45, 30), 2);
+                // Техническую рамку заменил сам житель: в превью видно NPC, а не метку его тайла.
+                DrawPreviewNpc(b, inner, source);
             }
             else
             {
@@ -608,6 +614,44 @@ namespace NpcTrackerMod.UI
                 new Vector2(strip.X + (strip.Width - captionSize.X) / 2f,
                             strip.Y + (strip.Height - captionSize.Y) / 2f),
                 UiColors.Ink);
+        }
+
+        /// <summary>Рисует NPC в кадре превью тем же кадром спрайта, что видит игрок в мире.</summary>
+        private void DrawPreviewNpc(SpriteBatch b, Rectangle inner, Rectangle source)
+        {
+            var sprite = PreviewNpc()?.Npc?.Sprite;
+            if (sprite?.Texture == null) return;
+
+            var frame = sprite.SourceRect;
+            if (frame.Width <= 0 || frame.Height <= 0) return;
+
+            float scale = inner.Width / (float)source.Width;
+
+            // Спрайт стоит по центру тайла и прижат низом к его нижней границе, как в игре.
+            int mapX = _previewTile.X * 16 + (16 - frame.Width) / 2;
+            int mapY = _previewTile.Y * 16 + 16 - frame.Height;
+
+            var dest = new Rectangle(
+                inner.X + (int)Math.Round((mapX - source.X) * scale),
+                inner.Y + (int)Math.Round((mapY - source.Y) * scale),
+                Math.Max(4, (int)Math.Round(frame.Width * scale)),
+                Math.Max(6, (int)Math.Round(frame.Height * scale)));
+
+            // Спрайт у края кадра обрезаем: рисовать его поверх рамки окна нельзя.
+            var visible = Rectangle.Intersect(dest, inner);
+            if (visible.Width <= 0 || visible.Height <= 0) return;
+
+            var srcPart = new Rectangle(
+                Math.Max(0, frame.X + (int)((visible.X - dest.X) / scale)),
+                Math.Max(0, frame.Y + (int)((visible.Y - dest.Y) / scale)),
+                Math.Max(1, (int)Math.Round(visible.Width / scale)),
+                Math.Max(1, (int)Math.Round(visible.Height / scale)));
+
+            srcPart.Width  = Math.Min(srcPart.Width,  sprite.Texture.Width  - srcPart.X);
+            srcPart.Height = Math.Min(srcPart.Height, sprite.Texture.Height - srcPart.Y);
+            if (srcPart.Width <= 0 || srcPart.Height <= 0) return;
+
+            b.Draw(sprite.Texture, visible, srcPart, Color.White);
         }
 
         private void DrawCard(SpriteBatch b, NpcCardData data, int cardTop)
@@ -975,6 +1019,13 @@ namespace NpcTrackerMod.UI
 
         public override void receiveScrollWheelAction(int direction)
         {
+            // Колесо над иконкой карты меняет масштаб превью, а не прокручивает карточки.
+            if (MapIconRect().Contains(Game1.getMouseX(), Game1.getMouseY()))
+            {
+                ZoomPreview(direction > 0 ? -PREVIEW_TILE_STEP : PREVIEW_TILE_STEP);
+                return;
+            }
+
             int maxOff = ScrollMaxOffset;
             if (maxOff == 0) return;
 
@@ -986,6 +1037,16 @@ namespace NpcTrackerMod.UI
                 return;
 
             RebuildInteractive();
+        }
+
+        /// <summary>Масштаб превью колесом мыши: меньше тайлов в кадре — ближе, в пределах PREVIEW_TILES_MIN..MAX.</summary>
+        private void ZoomPreview(int deltaTiles)
+        {
+            int next = Math.Clamp(_previewTilesW + deltaTiles, PREVIEW_TILES_MIN, PREVIEW_TILES_MAX);
+            if (next == _previewTilesW) return;
+
+            _previewTilesW = next;
+            Game1.playSound("shwip");
         }
 
         public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds)

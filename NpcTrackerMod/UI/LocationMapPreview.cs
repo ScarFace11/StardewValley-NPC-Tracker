@@ -17,6 +17,10 @@ namespace NpcTrackerMod.UI
         private static readonly Dictionary<string, Texture2D> SheetCache
             = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
 
+        // Слои самой карты: остальное (AlwaysFront) — наложения поверх игрока, в превью они лишние.
+        private static readonly HashSet<string> WorldLayers
+            = new HashSet<string>(StringComparer.Ordinal) { "Back", "Buildings", "Paths", "Front" };
+
         private static RenderTarget2D _target;
         private static string _key;
         private static int _width;
@@ -92,6 +96,8 @@ namespace NpcTrackerMod.UI
         {
             foreach (Layer layer in map.Layers)
             {
+                if (!WorldLayers.Contains(layer.Id)) continue;
+
                 for (int x = 0; x < layer.LayerWidth; x++)
                 {
                     for (int y = 0; y < layer.LayerHeight; y++)
