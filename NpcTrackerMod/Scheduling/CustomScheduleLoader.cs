@@ -211,6 +211,10 @@ namespace NpcTrackerMod.Scheduling
                 bestRank = rank;
             }
 
+            // Выбран патч с непроверяемым условием — маршрут может не совпасть с тем, что делает игра.
+            if (best != null && bestRank == 1)
+                _registry.ApproximatePaths.Add(npcName);
+
             if (best == null && skipped && LogSettings.Verbose)
             {
                 _monitor.Log(

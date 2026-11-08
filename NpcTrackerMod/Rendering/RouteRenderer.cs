@@ -24,6 +24,7 @@ namespace NpcTrackerMod.Rendering
         // Цвета стартового и конечного тайла пошагового маршрута.
         private static readonly Color StepStartColor = new Color(30, 185, 215);  // холодный — откуда стартует
         private static readonly Color StepEndColor   = new Color(215, 100, 0);   // тёплый — куда придёт
+        private static readonly Color BreakColor     = new Color(220, 50, 40);   // обрыв маршрута в отладке
 
         // Кеш распарсенных цветов из конфига — пересчитывается только при смене строки конфига, а не при каждом вызове ParseColor() на каждый тайл…
         private string _cachedRouteColorName;
@@ -168,10 +169,28 @@ namespace NpcTrackerMod.Rendering
                         _tiles.RegisterOwner(tile, npc.Name, timeLabel);
                     }
                 }
+
+                if (_config.DebugRouteBreaks)
+                    DrawBreaks(npc, drawLocation);
             }
             catch (Exception ex)
             {
                 _monitor.Log($"Ошибка отрисовки маршрута {npc?.Name}: {ex.Message}", LogLevel.Error);
+            }
+        }
+
+        /// <summary>Красные кресты там, где дневной маршрут обрывается без перехода: видно, где расписание ломается.</summary>
+        private void DrawBreaks(NPC npc, string location)
+        {
+            if (!_store.Breaks.TryGetValue(npc.Name, out var breaks) || breaks == null) return;
+
+            foreach (var (loc, tile) in breaks)
+            {
+                if (!string.Equals(loc, location, StringComparison.Ordinal)) continue;
+
+                var point = new Point(tile.X, tile.Y);
+                _tiles.MarkTile(point, BreakColor, 3);
+                _tiles.RegisterOwner(point, npc.Name, T("route.break"));
             }
         }
 

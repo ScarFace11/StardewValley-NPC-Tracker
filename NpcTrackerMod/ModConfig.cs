@@ -33,6 +33,9 @@ namespace NpcTrackerMod
         /// <summary>Показывать карту локации при наведении на портрет NPC в инспекторе тайла.</summary>
         public bool ShowMapPreview { get; set; } = true;
 
+        /// <summary>Помечать красным места, где дневной маршрут обрывается без перехода между локациями (отладка расписаний).</summary>
+        public bool DebugRouteBreaks { get; set; } = false;
+
         // ── Утилиты ───────────────────────────────────────────────────────────────
 
         /// <summary>Восстанавливает значения по умолчанию (кнопка сброса в настройках).</summary>
@@ -44,6 +47,7 @@ namespace NpcTrackerMod
             RouteColor    = "Green";
             PositionColor = "Blue";
             ShowMapPreview = true;
+            DebugRouteBreaks = false;
         }
 
         /// <summary>Преобразует строку цвета в XNA Color. Поддерживаются именованные цвета и HEX-строка "#RRGGBB". При неверном значении возвращает .</summary>

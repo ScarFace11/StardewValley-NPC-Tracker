@@ -16,6 +16,10 @@ All notable changes to this mod are documented in this file.
 - Unit tests for the extracted `ScheduleVariantSelector`: day-of-week mapping, marriage and rain priorities, heart tiers, `spring` fallback, first-match lookup and `null` inputs.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
+- Multiplayer shows where the routes came from: the Main tab says whether it is waiting for the host, synced, or running on the local fallback (`RouteSyncState`, set by `RouteSync`).
+- NPCs whose custom schedule depends on a `When` condition the mod cannot evaluate carry an amber "?" and an explanation in the row tooltip; NPCs with no route data at all carry a grey one.
+- `DebugRouteBreaks` in `config.json` marks the last tile before a day route jumps without an adjacent tile, so a broken schedule can be found on the map instead of in the log.
+- Debug builds log missing translation keys once per key (`LocalizationHelper.Init`), so forgotten `i18n` entries show up while clicking through the menu.
 - The map preview logs each location's tile sheets once: sheet id, `ImageSource`, declared grid and tile size, loaded texture size, spacing and margin, and how many tiles fell outside the texture, so a mismatched sheet can be identified from the SMAPI log.
 - Hovering an entry in the mod filter's open list shows the full mod name when the entry is truncated.
 

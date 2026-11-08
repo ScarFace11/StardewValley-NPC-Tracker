@@ -110,6 +110,7 @@ namespace NpcTrackerMod
 
             // Превью карты пишет в лог листы каждой локации один раз — по ним видно, почему тайлы кривые.
             LocationMapPreview.Init(Monitor);
+            LocalizationHelper.Init(Monitor);
 
             // Scheduling
             _locationMapper = new LocationMapper(Monitor);
@@ -689,7 +690,8 @@ namespace NpcTrackerMod
             Game1.activeClickableMenu = new TrackingMenu(
                 Monitor, _state, _registry, _tileRenderer, _config,
                 () => Helper.WriteConfig(_config),
-                Helper.Translation);
+                Helper.Translation,
+                () => _routeSync?.State ?? RouteSyncState.Singleplayer);
         }
 
         /// <summary>Обновляет список NPC текущей локации для экрана игрока.</summary>

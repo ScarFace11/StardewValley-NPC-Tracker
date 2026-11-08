@@ -62,7 +62,7 @@ namespace NpcTrackerMod.Scheduling
 
             foreach (var entry in npc.Schedule)
             {
-                var segments = FilterRouteByLocation(npc.currentLocation.Name, entry.Value.route, ref lastLocationName);
+                var segments = FilterRouteByLocation(npc.currentLocation.Name, entry.Value.route, ref lastLocationName, npc.Name);
                 NpcPathStore.MergeSegments(totalPath, segments);
                 if (segments.Count > 0)
                     timedPath[entry.Key] = segments;
@@ -688,7 +688,7 @@ namespace NpcTrackerMod.Scheduling
 
         /// <summary>Разбивает стек точек маршрута на сегменты по локациям. Разрыв смежности (> 1 тайл) = переход через варп в новую локацию.</summary>
         public Dictionary<string, HashSet<TilePoint>> FilterRouteByLocation(
-            string startLocation, Stack<Point> points, ref string lastLocationName)
+            string startLocation, Stack<Point> points, ref string lastLocationName, string npcName = null)
         {
             var result = new Dictionary<string, HashSet<TilePoint>>();
 
@@ -730,6 +730,8 @@ namespace NpcTrackerMod.Scheduling
                 }
                 else
                 {
+                    // Прыжок без соседства: ожидаемый варп это или ошибка расписания — покажет отладочный режим.
+                    _store.AddBreak(npcName, lastLocationName, prevCoord);
                     AppendSegment(result, lastLocationName, currentSegment);
                     currentSegment = new HashSet<TilePoint>();
                     string dest = _mapper.GetDestination(

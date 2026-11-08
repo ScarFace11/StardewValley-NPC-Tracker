@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NpcTrackerMod.Core;
@@ -28,6 +29,9 @@ namespace NpcTrackerMod.Tracking
         public Dictionary<string, List<string>> NpcVariantKeys { get; }
             = new Dictionary<string, List<string>>();
 
+        /// <summary>NPC, чьё расписание зависит от непроверяемых условий: маршрут приблизительный.</summary>
+        public HashSet<string> ApproximatePaths { get; } = new HashSet<string>(StringComparer.Ordinal);
+
         public NpcRegistry(IMonitor monitor, NpcPathStore store)
         {
             _monitor = monitor;
@@ -53,6 +57,7 @@ namespace NpcTrackerMod.Tracking
         {
             TotalNpcList.Clear();
             NpcVariantKeys.Clear();
+            ApproximatePaths.Clear();
         }
 
         /// <summary>Дополняет список NPC хоста и заменяет ключи вариантов, сохраняя выбор NPC игрока.</summary>

@@ -88,6 +88,8 @@ status: stable
 
 ### Прочее
 
+- `ModConfig.DebugRouteBreaks` — красные кресты на точках обрыва дневного маршрута (`NpcPathStore.Breaks`); по умолчанию выключено.
+
 - `NpcPreviousPositions: Dictionary<string, Point>` — предыдущий тайл NPC, чтобы стереть синий тайл после движения.
 - `LocationSet: bool` — варп-таблица построена.
 

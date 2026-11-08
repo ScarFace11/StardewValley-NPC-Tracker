@@ -17,6 +17,9 @@ namespace NpcTrackerMod.Multiplayer
         // Сколько тиков ждать снапшот хоста, прежде чем строить маршруты локально (~5 сек).
         private const int FallbackTicks = 300;
 
+        /// <summary>Текущее состояние синхронизации — по нему меню показывает, откуда маршруты.</summary>
+        public RouteSyncState State { get; private set; } = RouteSyncState.Singleplayer;
+
         private readonly IMonitor _monitor;
         private readonly IModHelper _helper;
         private readonly string _modId;
@@ -73,6 +76,7 @@ namespace NpcTrackerMod.Multiplayer
 
             _awaitingSync = true;
             _fallbackTicksLeft = FallbackTicks;
+            State = RouteSyncState.WaitingForHost;
             _monitor.Log("Ожидание маршрутов от хоста...", LogLevel.Trace);
         }
 
@@ -81,6 +85,9 @@ namespace NpcTrackerMod.Multiplayer
         {
             if (!Context.IsMultiplayer) return;
             _dayActive = true;
+
+            // У хоста маршруты всегда свои — они и рассылаются остальным.
+            State = RouteSyncState.Synced;
             SendSnapshot(RouteSnapshot.Capture(_store, _registry, includeGlobalPaths: false), null);
         }
 
@@ -90,6 +97,7 @@ namespace NpcTrackerMod.Multiplayer
             _dayActive = false;
             _awaitingSync = false;
             _fallbackBuild = null;
+            State = Context.IsMultiplayer ? RouteSyncState.WaitingForHost : RouteSyncState.Singleplayer;
         }
 
         /// <summary>Хост: отправляет игроку, подключившемуся посреди дня, ПОЛНЫЙ снапшот (с глобальными путями) — в ежедневной рассылке их нет, и у новичка без полного…</summary>
@@ -190,6 +198,7 @@ namespace NpcTrackerMod.Multiplayer
                 _awaitingSync = false;
                 _fallbackBuild = null;
                 _pendingSnapshot = null;
+                State = RouteSyncState.Synced;
 
                 _monitor.Log("Маршруты хоста применены.", LogLevel.Debug);
             }
@@ -205,6 +214,7 @@ namespace NpcTrackerMod.Multiplayer
             if (!_awaitingSync || _fallbackBuild == null) return;
 
             _awaitingSync = false;
+            State = RouteSyncState.Fallback;
             var build = _fallbackBuild;
             _fallbackBuild = null;
 

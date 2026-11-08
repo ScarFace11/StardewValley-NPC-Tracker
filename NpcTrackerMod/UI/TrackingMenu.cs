@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using NpcTrackerMod.Core;
+using NpcTrackerMod.Multiplayer;
 using NpcTrackerMod.Rendering;
 using NpcTrackerMod.Tracking;
 using StardewModdingAPI;
@@ -36,6 +37,7 @@ namespace NpcTrackerMod.UI
         private readonly ModConfig           _config;
         private readonly Action              _saveConfig;
         private readonly ITranslationHelper  _i18n;
+        private readonly Func<RouteSyncState> _syncState;
 
         // ── Состояние вкладок ─────────────────────────────────────────────────────────
         private string[] _tabLabels;
@@ -107,7 +109,8 @@ namespace NpcTrackerMod.UI
             TileRenderer        tiles,
             ModConfig           config,
             Action              saveConfig,
-            ITranslationHelper  i18n = null)
+            ITranslationHelper  i18n = null,
+            Func<RouteSyncState> syncState = null)
             : base(0, 0, BOX_W_MAX, BOX_H_MAX)
         {
             _monitor    = monitor    ?? throw new ArgumentNullException(nameof(monitor));
@@ -117,6 +120,7 @@ namespace NpcTrackerMod.UI
             _config     = config     ?? throw new ArgumentNullException(nameof(config));
             _saveConfig = saveConfig ?? throw new ArgumentNullException(nameof(saveConfig));
             _i18n       = i18n;
+            _syncState  = syncState;
 
             _tabLabels = new[]
             {

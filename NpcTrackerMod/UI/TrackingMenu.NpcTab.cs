@@ -643,6 +643,12 @@ namespace NpcTrackerMod.UI
                 bool hasInfo = _npcInfoCache.TryGetValue(npc, out var info);
                 int rightReserve = NpcListScrollable ? SCROLLBAR_RESERVE : 4;
 
+                // Метки: приблизительное расписание и полностью отсутствующий маршрут.
+                bool approx = _registry.ApproximatePaths.Contains(npc);
+                bool noRoute = !_registry.Store.DayPaths.ContainsKey(npc)
+                               && !_registry.Store.TimedDayPaths.ContainsKey(npc)
+                               && !_registry.Store.GlobalPaths.ContainsKey(npc);
+
                 // Правую колонку меряем первой: имя не должно на неё заезжать.
                 string locFull = hasInfo ? info.Label : string.Empty;
 
@@ -699,6 +705,7 @@ namespace NpcTrackerMod.UI
                 contentX = avaRect.Right + 10;
 
                 float nameMaxW = row.Right - 10 - locW - contentX;
+                if (approx || noRoute) nameMaxW -= 18;
                 if (nameMaxW < 70) nameMaxW = 70;
 
                 string nameShown = UiTextFit.Fit(Game1.dialogueFont, npc, nameMaxW);
@@ -709,6 +716,17 @@ namespace NpcTrackerMod.UI
                     new Vector2((int)contentX, (int)nameY),
                     selected ? new Color(64, 36, 10) : UiColors.Ink,
                     0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
+
+                // Вопросик после имени: янтарный — условие непроверяемое, серый — маршрута нет.
+                if (approx || noRoute)
+                {
+                    float markX = contentX + Game1.dialogueFont.MeasureString(nameShown).X + 6;
+                    b.DrawString(Game1.smallFont, "?",
+                        new Vector2((int)markX, row.Y +
+                            (row.Height - Game1.smallFont.MeasureString("A").Y) / 2f),
+                        approx ? new Color(176, 120, 20) : new Color(120, 104, 88),
+                        0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
+                }
 
                 if (!string.IsNullOrEmpty(locShown))
                 {
@@ -724,7 +742,7 @@ namespace NpcTrackerMod.UI
                 }
 
                 // Обрезанные строки: полный текст показывается в тултипе.
-                if (hovered && (nameShown != npc || locShown != locFull))
+                if (hovered && (nameShown != npc || locShown != locFull || approx || noRoute))
                 {
                     string source = _registry.NpcModSource.TryGetValue(npc, out string src) ? src : null;
                     string next = ScheduleDisplayHelper.GetNextDestinationLabel(FindNpc(npc), _i18n);
@@ -733,6 +751,9 @@ namespace NpcTrackerMod.UI
                         + (source != null ? " · " + source : string.Empty)
                         + (string.IsNullOrEmpty(locFull) ? string.Empty : " · " + locFull)
                         + (next != null ? "\n" + next : string.Empty);
+
+                    if (approx)  _hoverText += "\n" + T("npc.approx.tip");
+                    if (noRoute) _hoverText += "\n" + T("npc.noRoute.tip");
                 }
 
                 // Подсказка по точке важнее подсказки строки.

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using NpcTrackerMod.Multiplayer;
 using NpcTrackerMod.Rendering;
 using StardewValley;
 
@@ -148,6 +149,34 @@ namespace NpcTrackerMod.UI
                 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
         }
 
+        /// <summary>Откуда взялись маршруты: в мультиплеере видно, ждём ли мы хост.</summary>
+        private void DrawSyncState(SpriteBatch b)
+        {
+            var state = _syncState?.Invoke() ?? RouteSyncState.Singleplayer;
+            if (state == RouteSyncState.Singleplayer) return;
+
+            string text;
+            switch (state)
+            {
+                case RouteSyncState.WaitingForHost: text = T("main.sync.waiting");  break;
+                case RouteSyncState.Fallback:       text = T("main.sync.fallback"); break;
+                case RouteSyncState.Synced:         text = T("main.sync.synced");   break;
+                default: return;
+            }
+
+            // Строка живёт справа от заголовка группы и не сдвигает элементы управления.
+            int room = MainRight - MainLeft - 140;
+            if (room < 80) return;
+
+            string shown = UiTextFit.Fit(Game1.smallFont, text, room);
+            int w = (int)Game1.smallFont.MeasureString(shown).X;
+            int y = _mainTracker.Bounds.Y - 34;
+
+            b.DrawString(Game1.smallFont, shown, new Vector2(MainRight - w, y),
+                state == RouteSyncState.Fallback ? new Color(146, 44, 30) : UiColors.InkSoft,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.86f);
+        }
+
         /// <summary>Описание режима справа от подписи флажка.</summary>
         private void DrawControlHint(SpriteBatch b, string hint, ClickableCheckbox box)
         {
@@ -175,6 +204,7 @@ namespace NpcTrackerMod.UI
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
             DrawGroupHeader(b, T("main.group.display"), x, _mainTracker.Bounds.Y - 52);
+            DrawSyncState(b);
             _mainTracker.Draw(b);
             DrawControlHint(b, T("main.enable.desc"), _mainTracker);
             _mainGrid.Draw(b);
