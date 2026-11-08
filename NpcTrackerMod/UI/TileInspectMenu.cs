@@ -76,6 +76,10 @@ namespace NpcTrackerMod.UI
         private List<(int Time, string Location)> _hoverEntries;
         private string _hoverTitle;
 
+        // ── Превью карты ──────────────────────────────────────────────────────────
+        private string _previewLocation;
+        private Point  _previewTile;
+
         // ── Кнопка закрытия ───────────────────────────────────────────────────────
         private ClickableTextureComponent _closeBtn;
 
@@ -297,11 +301,8 @@ namespace NpcTrackerMod.UI
                     DrawScheduleHover(b);
 
                 // Превью карты рисуется поверх карточек и только при наведении на иконку.
-                if (!string.IsNullOrEmpty(_locationName) &&
-                    MapIconRect().Contains(Game1.getMouseX(), Game1.getMouseY()))
-                {
+                if (MapIconRect().Contains(Game1.getMouseX(), Game1.getMouseY()))
                     DrawMapPreview(b);
-                }
 
                 drawMouse(b);
             }
@@ -472,11 +473,41 @@ namespace NpcTrackerMod.UI
         {
             base.update(time);
 
-            if (!string.IsNullOrEmpty(_locationName) &&
-                MapIconRect().Contains(Game1.getMouseX(), Game1.getMouseY()))
+            if (MapIconRect().Contains(Game1.getMouseX(), Game1.getMouseY()))
             {
-                LocationMapPreview.Ensure(_locationName);
+                UpdatePreviewTarget();
+                LocationMapPreview.Ensure(_previewLocation);
             }
+        }
+
+        /// <summary>Превью показывает живую позицию NPC, а не локацию, где открыт инспектор.</summary>
+        private void UpdatePreviewTarget()
+        {
+            NPC npc = PreviewNpc()?.Npc;
+
+            if (npc?.currentLocation != null)
+            {
+                _previewLocation = npc.currentLocation.Name;
+                _previewTile = new Point((int)(npc.Position.X / Game1.tileSize),
+                                         (int)(npc.Position.Y / Game1.tileSize));
+                return;
+            }
+
+            // Живого NPC нет — показываем тайл, на котором открыт инспектор.
+            _previewLocation = _locationName;
+            _previewTile = _tile;
+        }
+
+        /// <summary>NPC для превью: выбранный в трекере, иначе первый живой из карточек.</summary>
+        private NpcCardData PreviewNpc()
+        {
+            if (!string.IsNullOrEmpty(_state.CurrentNpcName))
+            {
+                var selected = _npcData.FirstOrDefault(c => c.Name == _state.CurrentNpcName);
+                if (selected?.Npc != null) return selected;
+            }
+
+            return _npcData.FirstOrDefault(c => c.Npc != null);
         }
 
         /// <summary>Иконка карты: маленькая ванильная плашка с нарисованной картой.</summary>
@@ -494,17 +525,31 @@ namespace NpcTrackerMod.UI
             b.Draw(Game1.staminaRect, new Rectangle(page.X + 7, page.Y + 9, 3, 3), new Color(190, 60, 40));
         }
 
-        /// <summary>Окно превью: карта локации, рамка вокруг тайла NPC и подпись локации.</summary>
+        /// <summary>Окно превью: небольшой участок карты вокруг NPC и подпись его локации.</summary>
         private void DrawMapPreview(SpriteBatch b)
         {
+            UpdatePreviewTarget();
+
             var texture = LocationMapPreview.Texture;
             int mapW = LocationMapPreview.MapWidth;
             int mapH = LocationMapPreview.MapHeight;
 
             int panelW = Math.Min(320, Game1.uiViewport.Width - 16);
             int innerW = panelW - 24;
+
+            // Кадрируем карту вокруг NPC: весь город или интерьер в окно не влезают.
+            const int cropTilesX = 21;
+            const int cropTilesY = 13;
+            int mapTilesW = Math.Max(1, mapW / 16);
+            int mapTilesH = Math.Max(1, mapH / 16);
+            int cropW = Math.Min(mapTilesW, cropTilesX);
+            int cropH = Math.Min(mapTilesH, cropTilesY);
+            int cropX = Math.Clamp(_previewTile.X - cropW / 2, 0, Math.Max(0, mapTilesW - cropW));
+            int cropY = Math.Clamp(_previewTile.Y - cropH / 2, 0, Math.Max(0, mapTilesH - cropH));
+            var source = new Rectangle(cropX * 16, cropY * 16, cropW * 16, cropH * 16);
+
             int innerH = mapW > 0 && mapH > 0
-                ? MathHelper.Clamp(innerW * mapH / mapW, 96, 240)
+                ? MathHelper.Clamp((int)(innerW * (float)cropH / cropW), 96, 260)
                 : 120;
             int panelH = innerH + 24 + 34;
 
@@ -521,17 +566,17 @@ namespace NpcTrackerMod.UI
 
             var inner = new Rectangle(x + 12, y + 12, innerW, innerH);
 
-            if (texture != null)
+            if (texture != null && source.Right <= mapW && source.Bottom <= mapH)
             {
-                b.Draw(texture, inner, Color.White);
+                b.Draw(texture, inner, source, Color.White);
 
-                // Рамка вокруг тайла NPC считается в том же масштабе, что и карта.
-                float scaleX = inner.Width  / (float)mapW;
-                float scaleY = inner.Height / (float)mapH;
-                int markSize = Math.Max(4, (int)(16 * Math.Min(scaleX, scaleY)));
+                // Рамка вокруг тайла NPC в масштабе вырезанного участка.
+                float scaleX = inner.Width  / (float)source.Width;
+                float scaleY = inner.Height / (float)source.Height;
+                int markSize = Math.Max(5, (int)(16 * Math.Min(scaleX, scaleY)));
                 var mark = new Rectangle(
-                    inner.X + (int)(_tile.X * 16 * scaleX),
-                    inner.Y + (int)(_tile.Y * 16 * scaleY),
+                    inner.X + (int)((_previewTile.X * 16 - source.X) * scaleX),
+                    inner.Y + (int)((_previewTile.Y * 16 - source.Y) * scaleY),
                     markSize, markSize);
 
                 UiTheme.Border(b, mark, new Color(210, 45, 30), 2);
@@ -546,12 +591,12 @@ namespace NpcTrackerMod.UI
                     UiColors.InkSoft);
             }
 
-            // Подпись локации в нижней полосе, как на ванильных табличках.
+            // Подпись локации NPC в нижней полосе, как на ванильных табличках.
             var strip = new Rectangle(inner.X, inner.Bottom + 2, inner.Width, 28);
             b.Draw(Game1.staminaRect, strip, new Color(246, 233, 200));
 
             string caption = UiTextFit.Fit(Game1.smallFont,
-                DisplayLocation(_locationName), strip.Width - 10);
+                DisplayLocation(_previewLocation), strip.Width - 10);
             var captionSize = Game1.smallFont.MeasureString(caption);
             Utility.drawTextWithShadow(b, caption, Game1.smallFont,
                 new Vector2(strip.X + (strip.Width - captionSize.X) / 2f,

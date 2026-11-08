@@ -65,6 +65,7 @@ All notable changes to this mod are documented in this file.
 - Row highlighting is quieter: selected rows use a soft gold fill with a left accent bar, hover is a warm tint, and the gold keyboard frame appears only while the list is driven by the keyboard.
 
 ### Fixed
+- The tile inspector's map preview now zooms to a small area around the NPC instead of squeezing the whole location into the window, and it follows the NPC's current location rather than the location the inspector was opened in.
 - Inactive tabs were drawn as dark plates with grey labels and were hard to read; they are light plates with dark ink now, and the tab strip sizes itself to the new label scale so "Настройки" is no longer cut.
 - Modded NPCs whose portrait asset is a flat colour placeholder show a lettered plate instead of a dark square, while real portraits with a transparent background are kept.
 - UI bugs found by the interface audit: the time-filter slider could only be dragged while the Settings tab was open even though it lives on the Main tab, the NPC and inspector scrollbars drew a thumb of one height but dragged it with another, dragging the inspector scrollbar could divide by zero when the thumb filled the whole track, resetting settings left gamepad navigation pointing at the old controls, and an NPC with an empty name could break the inspector card.
