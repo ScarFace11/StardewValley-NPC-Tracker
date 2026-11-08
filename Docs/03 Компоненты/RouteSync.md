@@ -21,7 +21,7 @@ status: stable
 | --- | --- | --- |
 | `MessageType` | `"RouteSnapshot"` | тип сообщения SMAPI |
 | `FallbackTicks` | `300` | ~5 секунд ожидания снимка (60 тиков/с) |
-| `State` | `Singleplayer` / `WaitingForHost` / `Synced` / `Fallback` | откуда взялись маршруты — читает меню |
+| `State` | `Singleplayer` / `WaitingForHost` / `Synced` / `Fallback` / `SendFailed` | откуда взялись маршруты — читает меню; `SendFailed` ставится, если отправка снапшота упала |
 
 ## Состояние
 

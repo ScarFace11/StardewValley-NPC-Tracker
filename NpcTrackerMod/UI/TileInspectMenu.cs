@@ -354,28 +354,29 @@ namespace NpcTrackerMod.UI
             b.Draw(Game1.staminaRect, new Rectangle(r.Right, r.Y - 2, 2, r.Height + 4), Color.Gold);
         }
 
-        /// <summary>Пересобирает интерактивные регионы: кнопки видимых карточек + закрытие.</summary>
+        /// <summary>Пересобирает интерактивные регионы: кнопки всех карточек + закрытие.</summary>
         private void RebuildInteractive()
         {
+            int keep = _snapIndex;
             _interactive.Clear();
-            _snapIndex = 0;
 
-            int cardTop = BY + HEADER_H;
-            int end = Math.Min(_scrollOffset + VisibleCards, _npcData.Count);
-
-            for (int i = _scrollOffset; i < end; i++)
+            // Регистрируются все карточки, включая прокрученные: иначе геймпад до них не доходит.
+            for (int i = 0; i < _npcData.Count; i++)
             {
-                int idx = i;
+                int idx     = i;
+                int cardTop = BY + HEADER_H + (i - _scrollOffset) * CARD_H;
+
                 _interactive.Add((MenuBtnRect(cardTop),
                     (Action)(() => OpenInMenu(_npcData[idx].Name, playSound: true))));
                 _interactive.Add((SelectBtnRect(cardTop),
                     (Action)(() => ToggleNpc(_npcData[idx].Name, playSound: true))));
-                cardTop += CARD_H;
             }
 
             _interactive.Add((ActualBtnRect(), (Action)ToggleActualOnly));
             _interactive.Add((new Rectangle(BX + BoxW - 50, BY + 8, 44, 44),
                 (Action)CloseInspector));
+
+            _snapIndex = _interactive.Count == 0 ? 0 : Math.Min(keep, _interactive.Count - 1);
         }
 
         public override void receiveGamePadButton(Buttons b)
@@ -425,7 +426,30 @@ namespace NpcTrackerMod.UI
             if (_interactive.Count == 0) return;
             _snapVisible = true;
             _snapIndex = UiMath.WrapIndex(_snapIndex, delta, _interactive.Count);
+            EnsureSnapCardVisible();
             Game1.playSound("smallSelect");
+        }
+
+        /// <summary>Прокручивает карточки вслед за фокусом, чтобы он не уезжал за пределы окна.</summary>
+        private void EnsureSnapCardVisible()
+        {
+            // Служебные кнопки идут после карточек — для них прокрутка не нужна.
+            if (_npcData.Count == 0 || _snapIndex >= _npcData.Count * 2) return;
+
+            int card      = _snapIndex / 2;
+            int maxOffset = Math.Max(0, _npcData.Count - VisibleCards);
+            int newOffset = _scrollOffset;
+
+            if (card < _scrollOffset)
+                newOffset = card;
+            else if (card >= _scrollOffset + VisibleCards)
+                newOffset = card - VisibleCards + 1;
+
+            newOffset = MathHelper.Clamp(newOffset, 0, maxOffset);
+            if (newOffset == _scrollOffset) return;
+
+            _scrollOffset = newOffset;
+            RebuildInteractive();
         }
 
         private void ActivateSnapped()

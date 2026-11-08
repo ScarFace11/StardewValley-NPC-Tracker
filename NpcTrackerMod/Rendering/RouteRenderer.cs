@@ -184,14 +184,38 @@ namespace NpcTrackerMod.Rendering
         {
             if (!_store.Breaks.TryGetValue(npc.Name, out var breaks) || breaks == null) return;
 
-            foreach (var (loc, tile) in breaks)
+            foreach (var (loc, from, to, noWarp) in breaks)
             {
                 if (!string.Equals(loc, location, StringComparison.Ordinal)) continue;
 
-                var point = new Point(tile.X, tile.Y);
-                _tiles.MarkTile(point, BreakColor, 3);
-                _tiles.RegisterOwner(point, npc.Name, T("route.break"));
+                MarkBreak(from, npc.Name, T("route.break"));
+
+                // Варп не найден — показываем линию до следующей точки, а не один крест.
+                if (!noWarp || (from.X == to.X && from.Y == to.Y)) continue;
+
+                int dx = Math.Abs(to.X - from.X), sx = from.X < to.X ? 1 : -1;
+                int dy = -Math.Abs(to.Y - from.Y), sy = from.Y < to.Y ? 1 : -1;
+                int err = dx + dy;
+                int x = from.X, y = from.Y;
+
+                for (int guard = 0; guard < 512; guard++)
+                {
+                    MarkBreak(new TilePoint(x, y), npc.Name, T("route.gap"));
+                    if (x == to.X && y == to.Y) break;
+
+                    int e2 = 2 * err;
+                    if (e2 >= dy) { err += dy; x += sx; }
+                    if (e2 <= dx) { err += dx; y += sy; }
+                }
             }
+        }
+
+        /// <summary>Помечает тайл обрыва и подписывает его для тултипа.</summary>
+        private void MarkBreak(TilePoint tile, string npcName, string label)
+        {
+            var point = new Point(tile.X, tile.Y);
+            _tiles.MarkTile(point, BreakColor, 3);
+            _tiles.RegisterOwner(point, npcName, label);
         }
 
         /// <summary>Рисует синий тайл на текущей позиции NPC и убирает его с предыдущей.</summary>

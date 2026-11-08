@@ -77,19 +77,19 @@ namespace NpcTrackerMod.Core
                 GlobalPaths.Remove(npcName);
         }
 
-        /// <summary>Обрывы дневного маршрута: локация и последний тайл перед прыжком без перехода.</summary>
-        public Dictionary<string, List<(string Location, TilePoint Tile)>> Breaks { get; }
-            = new Dictionary<string, List<(string Location, TilePoint Tile)>>();
+        /// <summary>Обрывы дневного маршрута: локация, точки до и после прыжка и признак «варп не найден».</summary>
+        public Dictionary<string, List<(string Location, TilePoint From, TilePoint To, bool NoWarp)>> Breaks { get; }
+            = new Dictionary<string, List<(string Location, TilePoint From, TilePoint To, bool NoWarp)>>();
 
         /// <summary>Запоминает обрыв маршрута NPC, чтобы отладочный режим мог его показать.</summary>
-        public void AddBreak(string npcName, string location, TilePoint tile)
+        public void AddBreak(string npcName, string location, TilePoint from, TilePoint to, bool noWarp)
         {
             if (string.IsNullOrEmpty(npcName) || string.IsNullOrEmpty(location)) return;
 
             if (!Breaks.TryGetValue(npcName, out var list))
-                Breaks[npcName] = list = new List<(string, TilePoint)>();
+                Breaks[npcName] = list = new List<(string, TilePoint, TilePoint, bool)>();
 
-            list.Add((location, tile));
+            list.Add((location, from, to, noWarp));
         }
 
         /// <summary>Объединяет сегменты source в target (без дубликатов тайлов).</summary>

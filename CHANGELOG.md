@@ -16,6 +16,9 @@ All notable changes to this mod are documented in this file.
 - Unit tests for the extracted `ScheduleVariantSelector`: day-of-week mapping, marriage and rain priorities, heart tiers, `spring` fallback, first-match lookup and `null` inputs.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
+- The tile inspector's D-pad navigation reaches every card now: all cards are focusable and the list scrolls to follow the focus, instead of stopping at the cards that happened to be visible.
+- A failed route snapshot is visible: `RouteSyncState.SendFailed` and a red line on the Main tab, instead of a silent `Error` in the log.
+- With `DebugRouteBreaks` on, a jump that `LocationMapper` could not explain is drawn as a red line to the next tile rather than a single cross.
 - Multiplayer shows where the routes came from: the Main tab says whether it is waiting for the host, synced, or running on the local fallback (`RouteSyncState`, set by `RouteSync`).
 - NPCs whose custom schedule depends on a `When` condition the mod cannot evaluate carry an amber "?" and an explanation in the row tooltip; NPCs with no route data at all carry a grey one.
 - `DebugRouteBreaks` in `config.json` marks the last tile before a day route jumps without an adjacent tile, so a broken schedule can be found on the map instead of in the log.

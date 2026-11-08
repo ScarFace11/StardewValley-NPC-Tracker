@@ -160,6 +160,7 @@ namespace NpcTrackerMod.UI
             {
                 case RouteSyncState.WaitingForHost: text = T("main.sync.waiting");  break;
                 case RouteSyncState.Fallback:       text = T("main.sync.fallback"); break;
+                case RouteSyncState.SendFailed:     text = T("main.sync.sendFailed"); break;
                 case RouteSyncState.Synced:         text = T("main.sync.synced");   break;
                 default: return;
             }
@@ -173,7 +174,9 @@ namespace NpcTrackerMod.UI
             int y = _mainTracker.Bounds.Y - 34;
 
             b.DrawString(Game1.smallFont, shown, new Vector2(MainRight - w, y),
-                state == RouteSyncState.Fallback ? new Color(146, 44, 30) : UiColors.InkSoft,
+                state == RouteSyncState.Fallback || state == RouteSyncState.SendFailed
+                    ? new Color(146, 44, 30)
+                    : UiColors.InkSoft,
                 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.86f);
         }
 

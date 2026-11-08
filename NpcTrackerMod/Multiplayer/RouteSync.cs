@@ -182,6 +182,7 @@ namespace NpcTrackerMod.Multiplayer
             {
                 // Например, превышение лимита размера пакета на очень больших модпаках.
                 _monitor.Log($"Не удалось отправить снапшот маршрутов: {ex.Message}", LogLevel.Error);
+                State = RouteSyncState.SendFailed;
             }
         }
 

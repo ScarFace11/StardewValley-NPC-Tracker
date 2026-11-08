@@ -730,12 +730,14 @@ namespace NpcTrackerMod.Scheduling
                 }
                 else
                 {
-                    // Прыжок без соседства: ожидаемый варп это или ошибка расписания — покажет отладочный режим.
-                    _store.AddBreak(npcName, lastLocationName, prevCoord);
-                    AppendSegment(result, lastLocationName, currentSegment);
-                    currentSegment = new HashSet<TilePoint>();
                     string dest = _mapper.GetDestination(
                         lastLocationName, new Point(prevCoord.X, prevCoord.Y));
+
+                    // Прыжок без соседства: варп найден или нет — решает отладочный режим.
+                    _store.AddBreak(npcName, lastLocationName, prevCoord, tile, dest == null);
+
+                    AppendSegment(result, lastLocationName, currentSegment);
+                    currentSegment = new HashSet<TilePoint>();
                     if (dest != null) lastLocationName = dest;
                     prevCoord = tile;
                 }
