@@ -70,7 +70,7 @@ namespace NpcTrackerMod.UI
                     _state.SwitchTargetLocations = !_state.SwitchTargetLocations;
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
-                    _registry.CurrentNpcList.Clear();
+                    _state.CurrentNpcList.Clear();
                     _state.SwitchListFull = false;
                 });
             y += ROW_H + 6;
@@ -530,7 +530,7 @@ namespace NpcTrackerMod.UI
         /// <summary>Возвращает true, если у текущего NPC есть хотя бы один ключ варианта расписания.</summary>
         private bool HasVariantKeys()
         {
-            string npcName = _registry.CurrentNpcName;
+            string npcName = _state.CurrentNpcName;
             if (string.IsNullOrEmpty(npcName)) return false;
             return _registry.NpcVariantKeys.TryGetValue(npcName, out var keys)
                    && keys != null && keys.Count > 0;
@@ -547,7 +547,7 @@ namespace NpcTrackerMod.UI
                     maxWidth)
             };
 
-            if (_registry.NpcVariantKeys.TryGetValue(_registry.CurrentNpcName ?? "", out var variants))
+            if (_registry.NpcVariantKeys.TryGetValue(_state.CurrentNpcName ?? "", out var variants))
             {
                 foreach (string key in variants)
                 {

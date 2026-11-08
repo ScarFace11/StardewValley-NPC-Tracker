@@ -22,9 +22,7 @@ namespace NpcTrackerMod.Multiplayer
         private readonly string _modId;
         private readonly NpcPathStore _store;
         private readonly NpcRegistry _registry;
-        private readonly ModState _state;
-        private readonly TileRenderer _tileRenderer;
-        private readonly NpcTracker _tracker;
+        private readonly Action _refreshScreenVisuals;
         private readonly Action _populateModSources;
 
         // Снапшот, полученный до готовности мира/рендереров — применяется в DayStarted.
@@ -44,9 +42,7 @@ namespace NpcTrackerMod.Multiplayer
             string modId,
             NpcPathStore store,
             NpcRegistry registry,
-            ModState state,
-            TileRenderer tileRenderer,
-            NpcTracker tracker,
+            Action refreshScreenVisuals,
             Action populateModSources)
         {
             _monitor = monitor;
@@ -54,9 +50,7 @@ namespace NpcTrackerMod.Multiplayer
             _modId = modId;
             _store = store;
             _registry = registry;
-            _state = state;
-            _tileRenderer = tileRenderer;
-            _tracker = tracker;
+            _refreshScreenVisuals = refreshScreenVisuals;
             _populateModSources = populateModSources;
         }
 
@@ -149,7 +143,7 @@ namespace NpcTrackerMod.Multiplayer
             }
 
             // Сообщение может прийти до готовности мира, до DayStarted (например, при подключении посреди дня — иначе ClearDay сотрёт его данные)
-            if (!Context.IsWorldReady || !_dayActive || _tracker == null)
+            if (!Context.IsWorldReady || !_dayActive)
             {
                 _pendingSnapshot = snapshot;
                 return;
@@ -190,10 +184,8 @@ namespace NpcTrackerMod.Multiplayer
                 snapshot.ApplyTo(_store, _registry);
                 _populateModSources?.Invoke();
 
-                _tileRenderer.Clear();
-                _state.SwitchGetNpcPath = true;
-                _registry.RefreshCurrentNpcList();
-                _tracker.InvalidateNpcCache();
+                // Снапшот общий для мира: обновляем кеши каждого экрана.
+                _refreshScreenVisuals?.Invoke();
 
                 _awaitingSync = false;
                 _fallbackBuild = null;

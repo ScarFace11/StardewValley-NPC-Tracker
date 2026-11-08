@@ -64,7 +64,7 @@ snapshot.ApplyTo(NpcPathStore store, NpcRegistry registry)
 > [!note] Почему `ClearDay`, а не `ClearAll`
 > Со 2-го дня в снимке нет глобальных путей — если их стереть, режим «Global route» у фарм-хэнда станет пустым.
 
-Пользовательский выбор NPC при этом **сохраняется**: `SyncFromSnapshot` меняет только `TotalNpcList` и `NpcVariantKeys`, не трогая `SelectedNpcNames`/`CurrentNpcName`/`CurrentNpcList`.
+Пользовательский выбор NPC при этом **сохраняется**: `SyncFromSnapshot` меняет только `TotalNpcList` и `NpcVariantKeys`. Выбор и текущий список локации хранятся в `ModState` каждого экрана и снимком не затрагиваются.
 
 ## Конверсии
 

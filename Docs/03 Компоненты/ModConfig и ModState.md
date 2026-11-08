@@ -42,6 +42,19 @@ status: stable
 
 Единый контейнер runtime-состояния. Передаётся через конструкторы — **никаких статиков и синглтонов**.
 
+> [!note] Один экземпляр на экран
+> `ModEntry` хранит `PerScreen<ScreenRuntime>`; каждый экран сплитскрина получает собственный `ModState`, `TileRenderer`, `RouteRenderer`, `TooltipRenderer` и `NpcTracker`. Общими остаются только мир и маршруты: `NpcPathStore`, `NpcRegistry` и очередь построения.
+
+### Экранное состояние
+
+| Свойство | Смысл |
+| --- | --- |
+| `SelectedNpcNames` | выбранные на этом экране NPC |
+| `CurrentNpcName` | последний выбранный NPC этого экрана |
+| `CurrentNpcList` | NPC текущей локации игрока этого экрана |
+| `PreviousLocationName` | локация последнего перестроения тайлов |
+| `LastEnableDisplay`, `LastGlobalMode`, `LastAllLocations` | предыдущие значения режимов для их отслеживания |
+
 ### Отображение
 
 | Свойство | Смысл |

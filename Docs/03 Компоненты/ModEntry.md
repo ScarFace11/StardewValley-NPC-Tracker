@@ -24,28 +24,26 @@ status: stable
 | `_registry` | `NpcRegistry` | NPC |
 | `_scheduleProcessor` | `ScheduleProcessor` | построение маршрутов |
 | `_scheduleLoader` | `CustomScheduleLoader` | расписания модов |
-| `_tileRenderer` | `TileRenderer` | тайлы |
-| `_routeRenderer` | `RouteRenderer` | маршруты |
-| `_tooltipRenderer` | `TooltipRenderer` | тултипы |
-| `_tracker` | `NpcTracker` | оркестрация кадра |
+| `_runtimes` | `PerScreen<ScreenRuntime>` | на каждый экран: `ModState`, `TileRenderer`, `RouteRenderer`, `TooltipRenderer`, `NpcTracker` |
 | `_config` | `ModConfig` | настройки |
 | `_routeSync` | `RouteSync` | мультиплеер |
 | `_globalRoutesBuilt` | `bool` | глобальные маршруты построены за сессию; сбрасывается в `OnSaveLoaded` |
 | `_dayActive` | `bool` | день активен |
-| `_previousLocationName` | `string` | защита от повторного `Warped` |
+
+Свойства `_state`, `_tileRenderer`, `_routeRenderer`, `_tooltipRenderer` и `_tracker` — сокращения к `Runtime` (экземпляру текущего экрана).
 
 ## Методы
 
 | Метод | Что делает |
 | --- | --- |
 | `Entry(IModHelper)` | читает конфиг, создаёт Core/Scheduling, подписывает `GameLaunched`, `SaveLoaded`, `DayStarted`, `DayEnding`, `UpdateTicked`, вызывает `_scheduleLoader.LoadAll()` |
-| `OnGameLaunched` | создаёт рендеринг (нужен `GraphicsDevice`), `NpcTracker`, `RouteSync`; подписывает `ButtonPressed`, `RenderedWorld`, `Warped`, `ModMessageReceived`, `PeerConnected` |
-| `OnDayStarted` | `ClearDay` → `LocationMapper` → `RefreshGameNpcs` → host/farmhand ветка |
+| `OnGameLaunched` | создаёт `RouteSync`; экранные рендереры — лениво в `Runtime` (нужен `GraphicsDevice`); подписывает `ButtonPressed`, `RenderedWorld`, `Warped`, `ModMessageReceived`, `PeerConnected` |
+| `OnDayStarted` | `ClearDay` → `LocationMapper` → `RefreshGameNpcs` → host/farmhand ветка; мир строит только экран 0, остальные сбрасывают свои флаги |
 | `OnDayEnding` | `_dayActive = false`, `_routeSync.OnDayEnding()` |
 | `OnSaveLoaded` | сбрасывает «сессионные» данные при загрузке сохранения: `_globalRoutesBuilt`, `LocationSet`, кэши рендера, `NpcPathStore.ClearAll()`, `NpcRegistry.ClearDay()` |
-| `OnUpdateTicked` | `RouteSync.Tick()`, обработка `SwitchBuildVariant`, раз в 60 тиков — проверка состава NPC |
+| `OnUpdateTicked` | `RouteSync.Tick()` и очередь маршрутов — только на экране 0; режимы и раз в 60 тиков проверка состава NPC — на каждом экране |
 | `OnRenderedWorld` | `DrawPaths` → грид → тултип, всё в `try/catch` |
-| `OnPlayerWarped` | сброс тайлов и кэша NPC при смене локации |
+| `OnPlayerWarped` | сброс тайлов и кэша NPC при смене локации (`ModState.PreviousLocationName`); работает на своём экране |
 | `OnButtonPressed` | подавление ввода при фокусе поиска; меню / debug / инспектор тайла |
 | `OnModMessageReceived` | делегирует в `RouteSync` |
 | `OnPeerConnected` | хосту: отправить полный снимок новому игроку |
@@ -65,7 +63,7 @@ if (_routeSync.ShouldSkipLocalBuild)
         StartRouteBuild();
         _tileRenderer.Clear();
         _state.SwitchGetNpcPath = true;
-        _registry.RefreshCurrentNpcList();
+        RefreshCurrentNpcList(_state);
         _tracker.InvalidateNpcCache();
     });
 }

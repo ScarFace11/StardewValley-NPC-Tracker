@@ -55,7 +55,7 @@ flowchart TD
     C -- да --> D["ReadAs<RouteSyncEnvelope>"]
     D --> E{"TryUnpack OK?"}
     E -- нет --> F["Warn + TriggerFallback()"]
-    E -- да --> G{"IsWorldReady && _dayActive && tracker != null?"}
+    E -- да --> G{"IsWorldReady && _dayActive?"}
     G -- нет --> H["_pendingSnapshot = snapshot"]
     G -- да --> I["ApplySnapshot()"]
 ```
@@ -68,10 +68,7 @@ flowchart TD
 ```csharp
 snapshot.ApplyTo(_store, _registry);   // атомарно (см. RouteSnapshot)
 _populateModSources();
-_tileRenderer.Clear();
-_state.SwitchGetNpcPath = true;
-_registry.RefreshCurrentNpcList();
-_tracker.InvalidateNpcCache();
+_refreshScreenVisuals();              // ModEntry.RefreshAllScreens(): кеши каждого экрана
 ```
 
 При исключении — `LogLevel.Error` и `TriggerFallback()`.

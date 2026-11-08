@@ -50,7 +50,7 @@ namespace NpcTrackerMod.Tracking
 
             foreach (var npc in _cachedNpcs)
             {
-                if (!_state.SwitchTargetNPC || _registry.SelectedNpcNames.Contains(npc.Name))
+                if (!_state.SwitchTargetNPC || _state.SelectedNpcNames.Contains(npc.Name))
                 {
                     _routeRenderer.DrawRoute(npc);
                     _routeRenderer.DrawPositionTile(npc);

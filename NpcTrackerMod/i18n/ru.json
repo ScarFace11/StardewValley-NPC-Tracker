@@ -101,6 +101,7 @@
   "info.selected": "Выбрано NPC",
   "info.noneSelected": "не выбраны",
   "info.bySource": "По источнику",
+  "info.sourceCount": "{{count}} NPC",
   "info.noData": "Данные появятся после начала дня",
   "info.tip": "Подсказка",
   "info.tipText": "Наведите курсор на тайл маршрута,\nчтобы увидеть имя NPC и время посещения.\nКликните — откроется инспектор тайла.",

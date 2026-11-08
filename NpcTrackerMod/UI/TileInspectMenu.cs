@@ -31,7 +31,7 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Сколько карточек влезает по высоте окна: на маленьком экране показываем меньше.</summary>
         private int VisibleCards =>
-            MathHelper.Clamp((Game1.viewport.Height - HEADER_H - 44) / CARD_H, 1, CARD_MAX);
+            MathHelper.Clamp((Game1.uiViewport.Height - HEADER_H - 44) / CARD_H, 1, CARD_MAX);
 
         /// <summary>Высота меню зависит от числа NPC и от высоты окна.</summary>
         private int BoxH =>
@@ -127,15 +127,15 @@ namespace NpcTrackerMod.UI
 
         private void InitPosition()
         {
-            width  = Math.Min(BOX_W_MAX, Math.Max(300, Game1.viewport.Width - 16));
+            width  = Math.Min(BOX_W_MAX, Math.Max(300, Game1.uiViewport.Width - 16));
             height = BoxH;
 
             xPositionOnScreen = Math.Max(8,
-                Math.Min((Game1.viewport.Width - width) / 2,
-                         Math.Max(8, Game1.viewport.Width - width - 8)));
+                Math.Min((Game1.uiViewport.Width - width) / 2,
+                         Math.Max(8, Game1.uiViewport.Width - width - 8)));
             yPositionOnScreen = Math.Max(8,
-                Math.Min((Game1.viewport.Height - height) / 2,
-                         Math.Max(8, Game1.viewport.Height - height - 8)));
+                Math.Min((Game1.uiViewport.Height - height) / 2,
+                         Math.Max(8, Game1.uiViewport.Height - height - 8)));
 
             _scrollOffset = UiMath.ClampScroll(_scrollOffset, _npcData.Count, VisibleCards);
 
@@ -480,7 +480,7 @@ namespace NpcTrackerMod.UI
         {
             var card = CardRect(cardTop);
             bool selected = _state.SwitchTargetNPC &&
-                            _registry.SelectedNpcNames.Contains(data.Name);
+                            _state.SelectedNpcNames.Contains(data.Name);
 
             drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
                 card.X, card.Y, card.Width, card.Height,
@@ -677,12 +677,12 @@ namespace NpcTrackerMod.UI
                 if (tw > maxW) maxW = tw;
             }
 
-            int w = Math.Min((int)maxW + pad * 2 + 12, Math.Max(160, Game1.viewport.Width - 16));
+            int w = Math.Min((int)maxW + pad * 2 + 12, Math.Max(160, Game1.uiViewport.Width - 16));
             int h = (_hoverEntries.Count + (_hoverTitle != null ? 1 : 0)) * lineH + pad * 2 + 8;
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
-            int x = Math.Max(8, Math.Min(mouse.X + 18, Game1.viewport.Width  - w - 8));
-            int y = Math.Max(8, Math.Min(mouse.Y + 18, Game1.viewport.Height - h - 8));
+            int x = Math.Max(8, Math.Min(mouse.X + 18, Game1.uiViewport.Width  - w - 8));
+            int y = Math.Max(8, Math.Min(mouse.Y + 18, Game1.uiViewport.Height - h - 8));
 
             var hoverPanel = new Rectangle(x, y, w, h);
             drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),

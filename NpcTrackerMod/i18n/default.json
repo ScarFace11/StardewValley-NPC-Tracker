@@ -101,6 +101,7 @@
   "info.selected": "Selected NPC",
   "info.noneSelected": "none",
   "info.bySource": "By source",
+  "info.sourceCount": "{{count}} NPC",
   "info.noData": "Data will appear after day starts",
   "info.tip": "Tip",
   "info.tipText": "Hover over a route tile to see the NPC name\nand visit time. Click to open the tile inspector.",

@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Split-screen support: each player on a shared screen gets their own tracker state, tile and route caches, NPC selection and menu, while the world and its routes are still built once.
 - 66 unit tests for the new `UiMath` helper: slider mapping in both directions, scroll limits and thumb geometry, visible-row counts, timeline positions, panel and tab sizing and chip wrapping, so menu geometry is checked without launching the game.
 - 27 unit tests for the `When` evaluator: season, day, day of week and weather matching, arrays, tokens, unknown keys and combined conditions.
 - `PerfDiagnostics` config flag: writes average and worst draw time plus route-build time to the SMAPI log, so lag can be measured on a real modded save instead of guessed.
@@ -16,6 +17,8 @@ All notable changes to this mod are documented in this file.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
 ### Changed
+- The menu and the tile inspector now size and place themselves from `Game1.uiViewport`, so the interface lines up with the game view when it is zoomed or split instead of drifting with the world camera.
+- The Info tab shows the date through the game's own localized `SDate` formatting, cleans raw map names into location names, and takes the NPC source counter from a new `info.sourceCount` translation key.
 - Text is drawn in a single pass at whole-pixel coordinates, so glyphs stay sharp; the extra bold pass that smeared them was removed and small labels were enlarged instead.
 - The menu uses the game's natural palette: deep green section headers, wooden frames with a gold inner line, warm parchment fills and softer avatar plates.
 - Main tab controls explain themselves: every switch and either/or row carries a short description of what it changes.

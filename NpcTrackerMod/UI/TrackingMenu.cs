@@ -206,23 +206,23 @@ namespace NpcTrackerMod.UI
         {
             // Панель и полоса вкладок должны помещаться целиком даже в узком окне.
             // Полоса вкладок слева не должна отнимать у панели больше, чем позволяет вьюпорт.
-            width = Math.Min(Game1.viewport.Width - 12,
-                Math.Max(240, UiMath.PanelWidth(Game1.viewport.Width, _tabW, BOX_W_MAX, 20)));
+            width = Math.Min(Game1.uiViewport.Width - 12,
+                Math.Max(240, UiMath.PanelWidth(Game1.uiViewport.Width, _tabW, BOX_W_MAX, 20)));
             height = BOX_H_MAX;
 
             // Вкладки живут слева от панели: leftX — минимальный отступ для них.
             int leftX   = _tabW + 16;
-            int maxX    = Math.Max(8, Game1.viewport.Width - width - 8);
-            int centered = leftX + Math.Max(0, (Game1.viewport.Width - _tabW - 20 - width) / 2);
+            int maxX    = Math.Max(8, Game1.uiViewport.Width - width - 8);
+            int centered = leftX + Math.Max(0, (Game1.uiViewport.Width - _tabW - 20 - width) / 2);
             xPositionOnScreen = MathHelper.Clamp(centered, Math.Min(leftX, maxX), Math.Max(leftX, maxX));
 
             // По вертикали: если окно помещается целиком — центрируем;
-            int visibleH = Game1.viewport.Height - 16;
+            int visibleH = Game1.uiViewport.Height - 16;
             if (height <= visibleH)
             {
                 _menuScroll = 0;
                 yPositionOnScreen = Math.Max(8,
-                    Math.Min(Game1.viewport.Height / 2 - height / 2,
+                    Math.Min(Game1.uiViewport.Height / 2 - height / 2,
                              Math.Max(8, visibleH - height + 8)));
             }
             else
@@ -240,13 +240,13 @@ namespace NpcTrackerMod.UI
         // ── Прокрутка окна (когда оно выше вьюпорта) ─────────────────────────────────
 
         /// <summary>Насколько окно выше вьюпорта (0 — помещается целиком).</summary>
-        private int MaxMenuScroll => UiMath.ScrollMax(BoxH, Game1.viewport.Height - 16);
+        private int MaxMenuScroll => UiMath.ScrollMax(BoxH, Game1.uiViewport.Height - 16);
 
         /// <summary>Полоска прокрутки справа от окна, фиксирована на экране.</summary>
         private Rectangle MenuScrollTrackRect()
         {
-            int x = Math.Min(BX + BoxW + 6, Game1.viewport.Width - 14);
-            return new Rectangle(x, 8, 8, Game1.viewport.Height - 16);
+            int x = Math.Min(BX + BoxW + 6, Game1.uiViewport.Width - 14);
+            return new Rectangle(x, 8, 8, Game1.uiViewport.Height - 16);
         }
 
         private int MenuScrollThumbH()

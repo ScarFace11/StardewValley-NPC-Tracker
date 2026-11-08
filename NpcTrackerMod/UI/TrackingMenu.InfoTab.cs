@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using StardewModdingAPI;
+using StardewModdingAPI.Utilities;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
@@ -21,11 +22,13 @@ namespace NpcTrackerMod.UI
             DrawSectionHeader(b, T("info.currentState"), x, y); y += 54;
             if (Context.IsWorldReady)
             {
-                string season = Game1.currentSeason ?? "—";
+                // Дата форматируется игрой, поэтому сезон и порядок слов локализованы.
                 DrawKV(b, T("info.date"),
-                    $"{Capitalize(season)}, {Game1.dayOfMonth}, {Game1.year}", x, ref y);
+                    SDate.From(Game1.Date).ToLocaleString(withYear: true), x, ref y);
+
+                string location = Game1.currentLocation?.Name;
                 DrawKV(b, T("info.location"),
-                    Game1.currentLocation?.Name ?? "—", x, ref y);
+                    string.IsNullOrEmpty(location) ? "—" : DisplayLocationName(location), x, ref y);
             }
             else
             {
@@ -41,14 +44,14 @@ namespace NpcTrackerMod.UI
             DrawKV(b, T("info.tracked"), _registry.TotalNpcList.Count.ToString(), x, ref y);
             DrawKV(b, T("info.inLocation"), (Game1.currentLocation?.characters.Count ?? 0).ToString(), x, ref y);
             DrawKV(b, T("info.selected"),
-                _state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0
-                    ? _registry.SelectedNpcNames.Count.ToString()
+                _state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0
+                    ? _state.SelectedNpcNames.Count.ToString()
                     : T("info.noneSelected"),
                 x, ref y);
 
-            if (_state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0)
+            if (_state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0)
             {
-                foreach (var sn in _registry.SelectedNpcNames.OrderBy(n => n))
+                foreach (var sn in _state.SelectedNpcNames.OrderBy(n => n))
                 {
                     DrawKV(b, "  •", sn, x, ref y);
                     if (y > BY + BoxH - 60) break;
@@ -75,9 +78,9 @@ namespace NpcTrackerMod.UI
             }
             else
             {
-                // Используем Item1 и Item2 для доступа к полям кортежа
+                // Счётчик берётся из i18n: подпись отличается в разных языках.
                 foreach (var g in _sourceGroupCache)
-                    DrawKV(b, g.Item1, $"{g.Item2} NPC", x, ref y);
+                    DrawKV(b, g.Item1, T("info.sourceCount", new { count = g.Item2 }), x, ref y);
             }
 
             DrawDivider(b, y + 8); y += 34;

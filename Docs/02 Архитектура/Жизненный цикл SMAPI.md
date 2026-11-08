@@ -131,7 +131,7 @@ flowchart TD
 
 | Что | Частота | Почему так |
 | --- | --- | --- |
-| `RouteSync.Tick()` | каждый тик | нужен точный таймаут fallback |
+| `RouteSync.Tick()` | каждый тик, только экран 0 | нужен точный таймаут fallback |
 | `SwitchBuildVariant` | каждый тик | минимальная задержка после клика по чипу варианта |
 | Проверка числа NPC | раз в 60 тиков (~1 с) | дешёвая эвристика изменения состава |
 
@@ -159,13 +159,22 @@ catch (Exception ex) → Monitor.Log(Error)
 ## Смена локации — `Warped`
 
 ```text
-if (currentLocation.Name == _previousLocationName) return
+if (currentLocation.Name == _state.PreviousLocationName) return
 TileRenderer.Clear()
-_previousLocationName = ...
+_state.PreviousLocationName = ...
 SwitchGetNpcPath = true
 NpcCount = characters.Count()
 NpcTracker.InvalidateNpcCache()
+RefreshCurrentNpcList(_state)
 ```
+
+## Сплитскрин
+
+- `ModEntry` держит `PerScreen<ScreenRuntime>`: у каждого экрана свои `ModState`, тайлы, маршруты, тултипы, кэш NPC и меню.
+- Общие данные остаются одними на процесс: `NpcPathStore`, `NpcRegistry`, очередь маршрутов и `RouteSync`.
+- Мировые события (`DayStarted`, `DayEnding`, `SaveLoaded`) и очередь построения обслуживает только экран 0; остальные сбрасывают свои флаги дня и не дублируют построение.
+- `Warped`, `ButtonPressed`, `RenderedWorld` и `UpdateTicked` приходят на каждый экран и работают с его `Runtime`, поэтому выбор NPC и вкладки не перетекают между игроками.
+- Ограничение: `ModConfig` общий, поэтому последняя вкладка и настройки сохраняются на всех экранах одинаково.
 
 ## Сеть — `ModMessageReceived` / `PeerConnected`
 

@@ -23,7 +23,7 @@ updated: 2026-11-06
 
 | Тип | Ключевые члены |
 | --- | --- |
-| `ModState` | `EnableDisplay`, `DisplayGrid`, `SwitchTargetNPC`, `SwitchGetNpcPath`, `SwitchGlobalNpcPath`, `SwitchTargetLocations`, `TimeFilter`, `RouteStep*`, `SelectedVariantKey`, `SwitchBuildVariant`, `NpcPreviousPositions`, `LocationSet` |
+| `ModState` | `EnableDisplay`, `DisplayGrid`, `SwitchTargetNPC`, `SwitchGetNpcPath`, `SwitchGlobalNpcPath`, `SwitchTargetLocations`, `TimeFilter`, `RouteStep*`, `SelectedVariantKey`, `SwitchBuildVariant`, `NpcPreviousPositions`, `LocationSet`, `SelectedNpcNames`, `CurrentNpcName`, `CurrentNpcList`, `PreviousLocationName` |
 | `NpcPathStore` | `DayPaths`, `GlobalPaths`, `TimedDayPaths`, `VariantTimedPaths`, `ActiveScheduleKeys`, `AddPath`, `MergeSegments`, `ClearDay`, `ClearAll`, `GetStepKeys`, `GetVariantStepKeys` |
 | `RouteSnapshot` | `CurrentVersion = 2`, `Capture`, `ApplyTo`, `ToList*`, `ToSet*` |
 | `TilePoint` | `X`, `Y`, `Equals`, `GetHashCode`, `ToString` |
@@ -34,7 +34,7 @@ updated: 2026-11-06
 
 | Тип | Ключевые члены |
 | --- | --- |
-| `NpcRegistry` | `TotalNpcList`, `CurrentNpcList`, `GameNpcs`, `CurrentNpcName`, `SelectedNpcNames`, `NpcModSource`, `NpcVariantKeys`, `Store`, `RefreshGameNpcs`, `RefreshCurrentNpcList`, `ClearDay`, `SyncFromSnapshot`, `GetSelectedNpcName` |
+| `NpcRegistry` | `TotalNpcList`, `GameNpcs`, `NpcModSource`, `NpcVariantKeys`, `Store`, `RefreshGameNpcs`, `ClearDay`, `SyncFromSnapshot` |
 | `NpcTracker` | `DrawPaths`, `InvalidateNpcCache` |
 
 ## Scheduling

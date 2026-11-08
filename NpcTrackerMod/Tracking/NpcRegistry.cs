@@ -1,13 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
-using Microsoft.Xna.Framework;
 using NpcTrackerMod.Core;
 using StardewModdingAPI;
 using StardewValley;
 
 namespace NpcTrackerMod.Tracking
 {
-    /// <summary>Хранит списки NPC и управляет выбором / чёрным списком. Не содержит данных о путях — только о персонажах.</summary>
+    /// <summary>Хранит общие для всех экранов списки NPC и источники. Не содержит данных о путях и выборе игрока.</summary>
     public class NpcRegistry
     {
         private readonly IMonitor _monitor;
@@ -16,22 +15,13 @@ namespace NpcTrackerMod.Tracking
         /// <summary>Все отслеживаемые NPC (O(1) Contains).</summary>
         public HashSet<string> TotalNpcList { get; } = new HashSet<string>();
 
-        /// <summary>NPC текущей локации в алфавитном порядке.</summary>
-        public List<string> CurrentNpcList { get; private set; } = new List<string>();
-
         /// <summary>Все NPC игры (обновляется в начале дня).</summary>
         public List<NPC> GameNpcs { get; private set; }
-
-        /// <summary>Имя последнего выбранного NPC (сохраняется при RefreshCurrentNpcList).</summary>
-        public string CurrentNpcName { get; set; }
 
         /// <summary>Доступ к хранилищу путей (нужен UI для тайминговых данных маршрутов).</summary>
         public NpcPathStore Store => _store;
 
-        /// <summary>Множество NPC, выбранных для одновременного отслеживания.</summary>
-        public HashSet<string> SelectedNpcNames { get; } = new HashSet<string>();
-
-        /// <summary>Источник каждого NPC: "Жители деревни" или название мода.</summary>
+        /// <summary>Источник каждого NPC: \"Жители деревни\" или название мода.</summary>
         public Dictionary<string, string> NpcModSource { get; } = new Dictionary<string, string>();
 
         /// <summary>Все ключи вариантов расписания для каждого NPC. Заполняется ScheduleProcessor при построении дневного маршрута.</summary>
@@ -56,66 +46,16 @@ namespace NpcTrackerMod.Tracking
                 .ToList();
         }
 
-        /// <summary>Обновляет CurrentNpcList под текущую локацию игрока. Сохраняет выбранный NPC, если он остался в списке.</summary>
-        public void RefreshCurrentNpcList()
-        {
-            var prevName = CurrentNpcName;
-
-            // Защита от null: Game1.currentLocation может быть null в загрузочном экране
-            var characters = Game1.currentLocation?.characters;
-            if (characters == null || characters.Count == 0)
-            {
-                CurrentNpcList = new List<string>();
-                CurrentNpcName = null;
-                return;
-            }
-
-            var inLocation = new HashSet<string>(
-                characters.Select(n => n.Name));
-
-            CurrentNpcList = TotalNpcList
-                .Where(n => inLocation.Contains(n))
-                .OrderBy(n => n)
-                .ToList();
-
-            CurrentNpcName = CurrentNpcList.Contains(prevName)
-                ? prevName
-                : CurrentNpcList.Count > 0 ? CurrentNpcList[0] : null;
-        }
-
-        /// <summary>Добавляет в CurrentNpcList тех NPC из , которые есть в TotalNpcList.</summary>
-        public void AddToCurrentList(IEnumerable<NPC> npcs)
-        {
-            foreach (var npc in npcs)
-                if (TotalNpcList.Contains(npc.Name))
-                    CurrentNpcList.Add(npc.Name);
-        }
-
-        // ── Выбор NPC ─────────────────────────────────────────────────────────────
-
-        /// <summary>Возвращает имя NPC под индексом или null, если список пуст, индекс некорректен или у NPC нет дневного пути.</summary>
-        public string GetSelectedNpcName(int selectedIndex)
-        {
-            if (CurrentNpcList.Count == 0 || selectedIndex >= CurrentNpcList.Count)
-                return null;
-
-            string name = CurrentNpcList[selectedIndex];
-            return _store.DayPaths.ContainsKey(name) ? name : null;
-        }
-
         // ── Сброс ────────────────────────────────────────────────────────────────
 
         /// <summary>Очищает дневное состояние (вызывается в начале каждого дня).</summary>
         public void ClearDay()
         {
             TotalNpcList.Clear();
-            CurrentNpcList.Clear();
-            CurrentNpcName = null;
-            SelectedNpcNames.Clear();
             NpcVariantKeys.Clear();
         }
 
-        /// <summary>Дополняет список NPC хоста и заменяет ключи вариантов, сохраняя пользовательский выбор NPC.</summary>
+        /// <summary>Дополняет список NPC хоста и заменяет ключи вариантов, сохраняя выбор NPC игрока.</summary>
         public void SyncFromSnapshot(
             IEnumerable<string> totalNpcList,
             Dictionary<string, List<string>> variantKeys)

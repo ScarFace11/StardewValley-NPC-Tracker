@@ -11,6 +11,7 @@ using NpcTrackerMod.Tracking;
 using NpcTrackerMod.UI;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
+using StardewModdingAPI.Utilities;
 using StardewValley;
 using StardewValley.Characters;
 using StardewValley.Menus;
@@ -21,22 +22,59 @@ namespace NpcTrackerMod
     /// <summary>Точка входа мода. Создаёт все сервисы, подписывается на события SMAPI. Не хранит публичного состояния — всё через ModState.</summary>
     public class ModEntry : Mod
     {
-        // ── Сервисы (создаются в Entry) ───────────────────────────────────────────
-        private ModState _state;
+        // ── Сервисы, общие для всех экранов ──────────────────────────────────────
         private NpcPathStore _pathStore;
         private LocationMapper _locationMapper;
         private NpcRegistry _registry;
         private ScheduleProcessor _scheduleProcessor;
         private CustomScheduleLoader _scheduleLoader;
-        private TileRenderer _tileRenderer;
-        private RouteRenderer _routeRenderer;
-        private TooltipRenderer _tooltipRenderer;
-        private NpcTracker _tracker;
         private ModConfig _config;
+
+        // ── Экранные сервисы: в сплитскрине у каждого игрока свои ─────────────────
+        private sealed class ScreenRuntime
+        {
+            public ModState State;
+            public TileRenderer Tiles;
+            public RouteRenderer Routes;
+            public TooltipRenderer Tooltip;
+            public NpcTracker Tracker;
+        }
+
+        private readonly PerScreen<ScreenRuntime> _runtimes = new PerScreen<ScreenRuntime>();
+
+        private ScreenRuntime Runtime
+        {
+            get
+            {
+                var runtime = _runtimes.Value;
+                if (runtime != null) return runtime;
+
+                var state  = new ModState();
+                var tiles  = new TileRenderer(Game1.graphics.GraphicsDevice);
+                var routes = new RouteRenderer(Monitor, state, _pathStore, tiles, _config, Helper.Translation);
+
+                runtime = new ScreenRuntime
+                {
+                    State   = state,
+                    Tiles   = tiles,
+                    Routes  = routes,
+                    Tooltip = new TooltipRenderer(tiles, _registry, _config, Helper.Translation, Monitor),
+                    Tracker = new NpcTracker(state, _registry, routes, tiles)
+                };
+
+                _runtimes.Value = runtime;
+                return runtime;
+            }
+        }
+
+        private ModState _state => Runtime.State;
+        private TileRenderer _tileRenderer => Runtime.Tiles;
+        private RouteRenderer _routeRenderer => Runtime.Routes;
+        private TooltipRenderer _tooltipRenderer => Runtime.Tooltip;
+        private NpcTracker _tracker => Runtime.Tracker;
 
         // ── Служебное состояние ───────────────────────────────────────────────────
         private bool _dayActive;
-        private string _previousLocationName;
         private RouteSync _routeSync;
 
         // Отложенное построение маршрутов: небольшой бюджет на тик вместо длинного прохода на DayStarted.
@@ -51,9 +89,6 @@ namespace NpcTrackerMod
         private readonly HashSet<string> _dayRoutesQueued = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _globalRoutesQueued = new HashSet<string>(StringComparer.Ordinal);
         private ScheduleTransferResult _lastTransfer;
-        private bool _globalModeActive;
-        private bool _allLocationsActive;
-        private bool _displayModeActive;
 
         // Замеры для диагностики лагов (включаются флагом PerfDiagnostics в config.json).
         private double _perfDrawMs;
@@ -71,7 +106,6 @@ namespace NpcTrackerMod
             LogSettings.Verbose = _config.PerfDiagnostics;
 
             // Core
-            _state = new ModState();
             _pathStore = new NpcPathStore(Monitor);
 
             // Scheduling
@@ -93,17 +127,14 @@ namespace NpcTrackerMod
 
         private void OnGameLaunched(object sender, GameLaunchedEventArgs e)
         {
-            // Rendering и Tracking инициализируются здесь — GraphicsDevice гарантированно готов
-            _tileRenderer = new TileRenderer(Game1.graphics.GraphicsDevice);
-            _routeRenderer = new RouteRenderer(Monitor, _state, _pathStore, _tileRenderer, _config, Helper.Translation);
-            _tooltipRenderer = new TooltipRenderer(_tileRenderer, _registry, _config, Helper.Translation, Monitor);
-            _tracker = new NpcTracker(_state, _registry, _routeRenderer, _tileRenderer);
+            // Рендереры экрана создаются лениво: GraphicsDevice гарантированно готов к первому кадру.
+            _ = _state;
 
             // Синхронизация маршрутов в мультиплеере: хост рассылает снапшот дня, фарм-хэнды применяют его вместо локального построения.
             _routeSync = new RouteSync(
                 Monitor, Helper, ModManifest.UniqueID,
-                _pathStore, _registry, _state,
-                _tileRenderer, _tracker,
+                _pathStore, _registry,
+                RefreshAllScreens,
                 PopulateModSources);
 
             // Подписки на события, требующие инициализированного рендерера
@@ -119,6 +150,13 @@ namespace NpcTrackerMod
         private void OnDayStarted(object sender, DayStartedEventArgs e)
         {
             if (!Context.IsWorldReady) return;
+
+            // Мир и маршруты общие: строим их один раз, на первом экране.
+            if (Context.ScreenId != 0)
+            {
+                ResetScreenState(_state);
+                return;
+            }
 
             ClearDay();
             _dayActive = true;
@@ -149,6 +187,8 @@ namespace NpcTrackerMod
 
         private void OnDayEnding(object sender, DayEndingEventArgs e)
         {
+            if (Context.ScreenId != 0) return;
+
             _dayActive = false;
             _routeSync.OnDayEnding();
         }
@@ -156,21 +196,27 @@ namespace NpcTrackerMod
         /// <summary>Сброс данных, построенных «раз за сессию», при загрузке сохранения.</summary>
         private void OnSaveLoaded(object sender, SaveLoadedEventArgs e)
         {
+            if (Context.ScreenId != 0) return;
+
             _dayRoutesQueued.Clear();
             _globalRoutesQueued.Clear();
             _dayActive = false;
             _state.LocationSet = false;
-            _state.SelectedVariantKey = null;
-            _state.SwitchBuildVariant = false;
-            _state.SwitchGetNpcPath = true;
-            _state.NpcPreviousPositions.Clear();
 
             _routeSync?.OnDayEnding();
             _pathStore.ClearAll();
             _registry.ClearDay();
 
-            _tileRenderer?.Clear();
-            _tileRenderer?.NpcPositionColors.Clear();
+            // Кеши тайлов и флаги дня у каждого экрана свои.
+            foreach (var pair in _runtimes.GetActiveValues())
+            {
+                var runtime = pair.Value;
+                if (runtime == null) continue;
+
+                runtime.Tiles.Clear();
+                runtime.Tiles.NpcPositionColors.Clear();
+                ResetScreenState(runtime.State);
+            }
         }
 
         /// <summary>Receives the complete route snapshot sent by the host.</summary>
@@ -292,13 +338,15 @@ namespace NpcTrackerMod
 
         private void OnPlayerWarped(object sender, WarpedEventArgs e)
         {
-            if (Game1.player.currentLocation.Name == _previousLocationName) return;
+            var location = Game1.player.currentLocation;
+            if (location == null || location.Name == _state.PreviousLocationName) return;
 
             _tileRenderer.Clear();
-            _previousLocationName = Game1.player.currentLocation.Name;
+            _state.PreviousLocationName = location.Name;
             _state.SwitchGetNpcPath = true;
-            _state.NpcCount = Game1.player.currentLocation.characters.Count();
+            _state.NpcCount = location.characters.Count();
             _tracker.InvalidateNpcCache();
+            RefreshCurrentNpcList(_state);
 
             // Маршруты строятся по требованию: достраиваем NPC новой локации.
             QueueRoutesForNeededNpcs();
@@ -309,34 +357,39 @@ namespace NpcTrackerMod
         {
             if (!_dayActive) return;
 
+            bool worldScreen = Context.ScreenId == 0;
+
             // Фолбэк для фарм-хэндов: локальное построение, если снапшот хоста не пришёл.
-            _routeSync.Tick();
+            if (worldScreen) _routeSync.Tick();
 
             // Режимы включаются позже старта дня: достраиваем маршруты под новый набор NPC.
-            if (_state.EnableDisplay != _displayModeActive)
+            if (_state.EnableDisplay != _state.LastEnableDisplay)
             {
-                _displayModeActive = _state.EnableDisplay;
-                if (_displayModeActive) QueueRoutesForNeededNpcs();
+                _state.LastEnableDisplay = _state.EnableDisplay;
+                if (_state.EnableDisplay) QueueRoutesForNeededNpcs();
             }
 
-            if (_state.SwitchGlobalNpcPath != _globalModeActive)
+            if (_state.SwitchGlobalNpcPath != _state.LastGlobalMode)
             {
-                _globalModeActive = _state.SwitchGlobalNpcPath;
+                _state.LastGlobalMode = _state.SwitchGlobalNpcPath;
                 QueueRoutesForNeededNpcs();
             }
 
-            if (_state.SwitchTargetLocations != _allLocationsActive)
+            if (_state.SwitchTargetLocations != _state.LastAllLocations)
             {
-                _allLocationsActive = _state.SwitchTargetLocations;
+                _state.LastAllLocations = _state.SwitchTargetLocations;
                 QueueRoutesForNeededNpcs();
             }
 
-            if (_routeBuildQueue.Count > 0) _routeBuildRunning = true;
+            if (worldScreen)
+            {
+                if (_routeBuildQueue.Count > 0) _routeBuildRunning = true;
 
-            // Отложенное построение маршрутов: небольшой бюджет на тик вместо фриза на старте дня.
-            ProcessRouteBuildQueue();
+                // Отложенное построение маршрутов: небольшой бюджет на тик вместо фриза на старте дня.
+                ProcessRouteBuildQueue();
 
-            if (e.IsMultipleOf(600)) LogPerf();
+                if (e.IsMultipleOf(600)) LogPerf();
+            }
 
             // Обработка запроса на построение маршрута выбранного варианта расписания.
             if (_state.SwitchBuildVariant)
@@ -357,7 +410,7 @@ namespace NpcTrackerMod
             _state.NpcCount = npcCount;
             _tracker.InvalidateNpcCache();
 
-            _registry.RefreshCurrentNpcList();
+            RefreshCurrentNpcList(_state);
 
             // Появившиеся NPC получают маршрут без повторного прохода по всем остальным.
             QueueRoutesForNeededNpcs();
@@ -370,12 +423,12 @@ namespace NpcTrackerMod
             if (string.IsNullOrEmpty(_state.SelectedVariantKey)) return;
 
             var npc = _registry.GameNpcs?.FirstOrDefault(
-                n => n?.Name == _registry.CurrentNpcName);
+                n => n?.Name == _state.CurrentNpcName);
 
             if (npc == null)
             {
                 Monitor.Log(
-                    $"[BuildVariantRoute] NPC '{_registry.CurrentNpcName}' не найден.",
+                    $"[BuildVariantRoute] NPC '{_state.CurrentNpcName}' не найден.",
                     LogLevel.Warn);
                 return;
             }
@@ -400,17 +453,17 @@ namespace NpcTrackerMod
         /// <summary>Переключает NPC в множестве выбранных и обновляет состояние для перерисовки.</summary>
         private void ToggleNpc(string npcName)
         {
-            if (_registry.SelectedNpcNames.Contains(npcName))
-                _registry.SelectedNpcNames.Remove(npcName);
+            if (_state.SelectedNpcNames.Contains(npcName))
+                _state.SelectedNpcNames.Remove(npcName);
             else
             {
-                _registry.SelectedNpcNames.Add(npcName);
-                _registry.CurrentNpcName = npcName;
+                _state.SelectedNpcNames.Add(npcName);
+                _state.CurrentNpcName = npcName;
             }
 
-            _state.SwitchTargetNPC  = _registry.SelectedNpcNames.Count > 0;
+            _state.SwitchTargetNPC  = _state.SelectedNpcNames.Count > 0;
             _tileRenderer.Clear();
-            _registry.CurrentNpcList.Clear();
+            _state.CurrentNpcList.Clear();
             _state.SwitchGetNpcPath = true;
             _state.SwitchListFull   = false;
         }
@@ -418,15 +471,15 @@ namespace NpcTrackerMod
         /// <summary>Закрывает инспектор и открывает главное меню с выбранным NPC. Вызывается из TileInspectMenu кнопкой «Меню».</summary>
         private void OpenInspectorNpcInMenu(string npcName)
         {
-            if (!_registry.SelectedNpcNames.Contains(npcName))
+            if (!_state.SelectedNpcNames.Contains(npcName))
             {
-                _registry.SelectedNpcNames.Add(npcName);
-                _registry.CurrentNpcName = npcName;
+                _state.SelectedNpcNames.Add(npcName);
+                _state.CurrentNpcName = npcName;
             }
 
-            _state.SwitchTargetNPC = _registry.SelectedNpcNames.Count > 0;
+            _state.SwitchTargetNPC = _state.SelectedNpcNames.Count > 0;
             _tileRenderer.Clear();
-            _registry.CurrentNpcList.Clear();
+            _state.CurrentNpcList.Clear();
             _state.SwitchGetNpcPath = true;
             _state.SwitchListFull   = false;
 
@@ -479,7 +532,7 @@ namespace NpcTrackerMod
             bool buildGlobal = _state.SwitchGlobalNpcPath;
 
             // Выбранные вручную NPC ограничивают работу: остальные не рисуются.
-            bool selectedOnly = _state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0;
+            bool selectedOnly = _state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0;
 
             List<string> globalNames = null;
 
@@ -487,7 +540,7 @@ namespace NpcTrackerMod
             {
                 if (npc?.Name == null) continue;
 
-                bool selected = _registry.SelectedNpcNames.Contains(npc.Name);
+                bool selected = _state.SelectedNpcNames.Contains(npc.Name);
                 bool inCurrent = npc.currentLocation == Game1.currentLocation;
                 bool needDayRoute = selectedOnly
                     ? selected
@@ -561,7 +614,7 @@ namespace NpcTrackerMod
             }
 
             PopulateModSources();
-            _registry.RefreshCurrentNpcList();
+            RefreshCurrentNpcList(_state);
         }
 
         /// <summary>Разбирает очередь с бюджетом на тик и паузой после тяжёлого NPC, чтобы не было рывков.</summary>
@@ -612,7 +665,7 @@ namespace NpcTrackerMod
             PopulateModSources();
             _tileRenderer.Clear();
             _state.SwitchGetNpcPath = true;
-            _registry.RefreshCurrentNpcList();
+            RefreshCurrentNpcList(_state);
             _tracker.InvalidateNpcCache();
 
             var onCompleted = _routeBuildOnCompleted;
@@ -642,10 +695,68 @@ namespace NpcTrackerMod
 
         private void OpenMenu()
         {
+            // Список NPC мог устареть, пока меню было закрыто.
+            RefreshCurrentNpcList(_state);
+
             Game1.activeClickableMenu = new TrackingMenu(
                 Monitor, _state, _registry, _tileRenderer, _config,
                 () => Helper.WriteConfig(_config),
                 Helper.Translation);
+        }
+
+        /// <summary>Обновляет список NPC текущей локации для экрана игрока.</summary>
+        private void RefreshCurrentNpcList(ModState state)
+        {
+            state.CurrentNpcList.Clear();
+
+            var characters = Game1.currentLocation?.characters;
+            if (characters == null || characters.Count == 0)
+            {
+                state.CurrentNpcName = null;
+                return;
+            }
+
+            var inLocation = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var npc in characters)
+            {
+                if (npc?.Name != null) inLocation.Add(npc.Name);
+            }
+
+            foreach (string name in _registry.TotalNpcList)
+            {
+                if (inLocation.Contains(name)) state.CurrentNpcList.Add(name);
+            }
+            state.CurrentNpcList.Sort(StringComparer.Ordinal);
+
+            if (state.CurrentNpcName == null || !state.CurrentNpcList.Contains(state.CurrentNpcName))
+                state.CurrentNpcName = state.CurrentNpcList.Count > 0 ? state.CurrentNpcList[0] : null;
+        }
+
+        /// <summary>Сбрасывает флаги дня экрана, не трогая выбор игрока.</summary>
+        private static void ResetScreenState(ModState state)
+        {
+            state.SelectedVariantKey = null;
+            state.SwitchBuildVariant = false;
+            state.SwitchGetNpcPath = true;
+            state.NpcPreviousPositions.Clear();
+            state.LastEnableDisplay = state.EnableDisplay;
+            state.LastGlobalMode = state.SwitchGlobalNpcPath;
+            state.LastAllLocations = state.SwitchTargetLocations;
+        }
+
+        /// <summary>Сбрасывает кеши всех экранов после общего изменения маршрутов.</summary>
+        private void RefreshAllScreens()
+        {
+            foreach (var pair in _runtimes.GetActiveValues())
+            {
+                var runtime = pair.Value;
+                if (runtime == null) continue;
+
+                runtime.Tiles.Clear();
+                runtime.State.SwitchGetNpcPath = true;
+                runtime.Tracker.InvalidateNpcCache();
+                RefreshCurrentNpcList(runtime.State);
+            }
         }
 
         private void LogCurrentLocationWarps()
@@ -659,15 +770,35 @@ namespace NpcTrackerMod
 
         private void ClearDay()
         {
-            _tileRenderer.Clear();
-            _tileRenderer.NpcPositionColors.Clear();
-            _state.NpcPreviousPositions.Clear();
-            _state.SwitchGetNpcPath = false;
-            _state.NpcCount = 0;
+            // Экранные кеши и флаги дня чистим у каждого игрока сплитскрина.
+            foreach (var pair in _runtimes.GetActiveValues())
+            {
+                var runtime = pair.Value;
+                if (runtime == null) continue;
 
-            // Сбрасываем выбранный вариант — данные варианта будут перестроены в новый день.
-            _state.SelectedVariantKey = null;
-            _state.SwitchBuildVariant = false;
+                runtime.Tiles.Clear();
+                runtime.Tiles.NpcPositionColors.Clear();
+
+                var state = runtime.State;
+                state.NpcPreviousPositions.Clear();
+                state.SwitchGetNpcPath = false;
+                state.NpcCount = 0;
+                state.RouteStepIndex = 0;
+                state.RouteStepTime = 0;
+                state.RouteStepTotal = 0;
+                state.RouteStepScheduleKey = null;
+                state.CurrentNpcList.Clear();
+                state.CurrentNpcName = null;
+
+                // Сбрасываем выбранный вариант — данные варианта будут перестроены в новый день.
+                state.SelectedVariantKey = null;
+                state.SwitchBuildVariant = false;
+
+                // Текущие режимы запоминаем, чтобы отловить их включение позже.
+                state.LastEnableDisplay = state.EnableDisplay;
+                state.LastGlobalMode = state.SwitchGlobalNpcPath;
+                state.LastAllLocations = state.SwitchTargetLocations;
+            }
 
             _registry.ClearDay();
             _pathStore.ClearDay();
@@ -679,11 +810,6 @@ namespace NpcTrackerMod
             _routeBuildOnCompleted = null;
             _routeBuildPauseTicks = 0;
             _lastTransfer = null;
-
-            // Текущие режимы запоминаем, чтобы отловить их включение позже.
-            _displayModeActive = _state.EnableDisplay;
-            _globalModeActive = _state.SwitchGlobalNpcPath;
-            _allLocationsActive = _state.SwitchTargetLocations;
         }
     }
 }

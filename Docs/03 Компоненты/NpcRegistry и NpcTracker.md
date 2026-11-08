@@ -17,15 +17,12 @@ status: stable
 
 ## NpcRegistry (`Tracking/NpcRegistry.cs`)
 
-Центральный реестр NPC: списки, выбор, источники, ключи вариантов. Не содержит данных о путях (только `Store` для чтения UI).
+Центральный реестр NPC: списки, источники, ключи вариантов. Не содержит данных о путях (только `Store` для чтения UI). Экранные данные — текущий список локации, выбор игрока и выбранный NPC — живут в `ModState`, потому что в сплитскрине они у каждого свои.
 
 | Свойство | Тип | Назначение |
 | --- | --- | --- |
 | `TotalNpcList` | `HashSet<string>` | все отслеживаемые NPC, O(1) `Contains` |
-| `CurrentNpcList` | `List<string>` | NPC текущей локации, по алфавиту |
 | `GameNpcs` | `List<NPC>` | все NPC игры (обновляется в начале дня) |
-| `CurrentNpcName` | `string` | последний выбранный NPC |
-| `SelectedNpcNames` | `HashSet<string>` | выбранные для одновременного отслеживания |
 | `NpcModSource` | `Dictionary<string,string>` | «Villagers» или имя мода |
 | `NpcVariantKeys` | `Dictionary<string, List<string>>` | все ключи вариантов расписания |
 | `Store` | `NpcPathStore` | доступ к маршрутам для UI |
@@ -35,14 +32,11 @@ status: stable
 | Метод | Описание |
 | --- | --- |
 | `RefreshGameNpcs()` | собирает `GameNpcs` из `Game1.locations.SelectMany(characters)`; вызывается в `DayStarted` |
-| `RefreshCurrentNpcList()` | пересечение `TotalNpcList` с NPC текущей локации; сохраняет выбор, если NPC остался |
-| `AddToCurrentList(IEnumerable<NPC>)` | добавляет NPC из переданного набора, если они в `TotalNpcList` |
-| `GetSelectedNpcName(int index)` | имя по индексу, но **только если есть `DayPaths`** |
-| `ClearDay()` | очищает списки, выбор и `NpcVariantKeys` |
-| `SyncFromSnapshot(total, variantKeys)` | заменяет данные снимка, **сохраняя пользовательский выбор** |
+| `ClearDay()` | очищает `TotalNpcList` и `NpcVariantKeys`; выбор игрока не трогает |
+| `SyncFromSnapshot(total, variantKeys)` | заменяет данные снимка, **сохраняя экранный выбор** |
 
-> [!important] `RefreshCurrentNpcList` защищён от `null`
-> `Game1.currentLocation` может быть `null` на загрузочном экране; в этом случае список очищается и `CurrentNpcName = null`.
+> [!important] Список текущей локации строит `ModEntry`
+> `ModEntry.RefreshCurrentNpcList(ModState)` пересекает `TotalNpcList` с NPC локации и записывает результат в `ModState` нужного экрана. Он же защищён от `null`: `Game1.currentLocation` может быть `null` на загрузочном экране.
 
 ## NpcTracker (`Tracking/NpcTracker.cs`)
 
@@ -69,7 +63,7 @@ if (_state.SwitchGetNpcPath || allLocations != _cachedAllLocations || _npcCacheD
 Фильтр отрисовки:
 
 ```csharp
-if (!_state.SwitchTargetNPC || _registry.SelectedNpcNames.Contains(npc.Name))
+if (!_state.SwitchTargetNPC || _state.SelectedNpcNames.Contains(npc.Name))
 ```
 
 > [!tip] Почему кэш, а не `Game1.getCharacterFromName` каждый кадр

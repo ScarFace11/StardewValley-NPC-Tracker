@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
@@ -6,6 +7,29 @@ namespace NpcTrackerMod.Core
     /// <summary>Единственное место хранения глобального состояния мода. Передаётся через конструкторы — никакого статического синглтона.</summary>
     public class ModState
     {
+        // ── Состояние экрана (в сплитскрине у каждого игрока своё) ────────────────
+
+        /// <summary>Множество NPC, выбранных для одновременного отслеживания на этом экране.</summary>
+        public HashSet<string> SelectedNpcNames { get; } = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>Имя последнего выбранного NPC на этом экране.</summary>
+        public string CurrentNpcName { get; set; }
+
+        /// <summary>NPC текущей локации игрока этого экрана, по алфавиту.</summary>
+        public List<string> CurrentNpcList { get; } = new List<string>();
+
+        /// <summary>Локация, для которой этот экран последний раз строил тайлы.</summary>
+        public string PreviousLocationName { get; set; }
+
+        /// <summary>Предыдущее значение трекера — чтобы заметить его включение.</summary>
+        public bool LastEnableDisplay { get; set; }
+
+        /// <summary>Предыдущее значение режима глобальных маршрутов.</summary>
+        public bool LastGlobalMode { get; set; }
+
+        /// <summary>Предыдущее значение режима всех локаций.</summary>
+        public bool LastAllLocations { get; set; }
+
         /// <summary>Отображать пути NPC на экране. По умолчанию трекер включён.</summary>
         public bool EnableDisplay { get; set; } = true;
 

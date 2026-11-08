@@ -561,9 +561,9 @@ namespace NpcTrackerMod.UI
                 ? T("npc.countFiltered", new { shown, total })
                 : T("npc.count", new { count = total });
 
-            if (_state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0)
+            if (_state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0)
                 text += "   ·   " + T("npc.selectedCount",
-                    new { count = _registry.SelectedNpcNames.Count });
+                    new { count = _state.SelectedNpcNames.Count });
 
             // Счётчик — заголовок секции крупным шрифтом, как «Игрок:» в ванильных меню.
             int reserved = NpcSortBtnW + 12;
@@ -598,7 +598,7 @@ namespace NpcTrackerMod.UI
             for (int i = _npcScrollOffset; i < end; i++)
             {
                 string npc = _filteredNpcs[i];
-                bool selected = _state.SwitchTargetNPC && _registry.SelectedNpcNames.Contains(npc);
+                bool selected = _state.SwitchTargetNPC && _state.SelectedNpcNames.Contains(npc);
                 var row = NpcRowRect(i - _npcScrollOffset, listW);
                 bool hovered = row.Contains(mouse);
 
@@ -727,7 +727,7 @@ namespace NpcTrackerMod.UI
                     : T("npc.empty.notFound");
                 DrawCentered(b, msg, Game1.dialogueFont, NpcListY + 60, UiColors.InkSoft, 0.72f);
             }
-            else if (!(_state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0))
+            else if (!(_state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0))
             {
                 int hintY = Math.Min(
                     NpcListY + Math.Min(NpcVisibleRows, _filteredNpcs.Count) * NPC_ROW_H + 10,
@@ -754,7 +754,7 @@ namespace NpcTrackerMod.UI
 
         private void DrawResetButton(SpriteBatch b)
         {
-            bool hasSelection = _state.SwitchTargetNPC && _registry.SelectedNpcNames.Count > 0;
+            bool hasSelection = _state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0;
             bool hover = NpcResetBtnRect().Contains(Game1.getMouseX(), Game1.getMouseY());
 
             // Сброс — деревянная кнопка с тёмно-красной подписью; без выбора она бледнеет.
@@ -943,13 +943,13 @@ namespace NpcTrackerMod.UI
 
         private void ResetNpcSelection()
         {
-            _registry.SelectedNpcNames.Clear();
-            _registry.CurrentNpcName = null;
+            _state.SelectedNpcNames.Clear();
+            _state.CurrentNpcName = null;
             _state.SwitchTargetNPC = false;
             _state.SelectedVariantKey = null;
             _state.SwitchBuildVariant = false;
             _tiles.Clear();
-            _registry.CurrentNpcList.Clear();
+            _state.CurrentNpcList.Clear();
             _state.SwitchGetNpcPath = true;
             _state.SwitchListFull = false;
         }
@@ -959,20 +959,20 @@ namespace NpcTrackerMod.UI
             if (index < 0 || index >= _filteredNpcs.Count) return;
 
             string name = _filteredNpcs[index];
-            if (_state.SwitchTargetNPC && _registry.SelectedNpcNames.Contains(name))
+            if (_state.SwitchTargetNPC && _state.SelectedNpcNames.Contains(name))
             {
-                _registry.SelectedNpcNames.Remove(name);
-                if (_registry.SelectedNpcNames.Count == 0)
+                _state.SelectedNpcNames.Remove(name);
+                if (_state.SelectedNpcNames.Count == 0)
                 {
                     _state.SwitchTargetNPC = false;
-                    _registry.CurrentNpcName = null;
+                    _state.CurrentNpcName = null;
                 }
             }
             else
             {
                 _state.SwitchTargetNPC = true;
-                _registry.SelectedNpcNames.Add(name);
-                _registry.CurrentNpcName = name;
+                _state.SelectedNpcNames.Add(name);
+                _state.CurrentNpcName = name;
                 _state.NpcSelected = index;
             }
 
@@ -980,7 +980,7 @@ namespace NpcTrackerMod.UI
             _state.SwitchBuildVariant = false;
 
             _tiles.Clear();
-            _registry.CurrentNpcList.Clear();
+            _state.CurrentNpcList.Clear();
             _state.SwitchGetNpcPath = true;
             _state.SwitchListFull = false;
         }
