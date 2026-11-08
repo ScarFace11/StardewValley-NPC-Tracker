@@ -116,7 +116,7 @@
   "inspect.btn.select": "Выбрать",
   "inspect.btn.deselect": "Снять",
   "inspect.btn.menu": "Меню",
-  "inspect.btn.map": "На карте",
+  "inspect.map.unavailable": "Карта локации недоступна",
   "inspect.actualOnly": "Актуальное",
   "inspect.actualOnly.tip": "Скрыть уже прошедшие пункты расписания",
 

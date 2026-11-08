@@ -51,9 +51,6 @@ namespace NpcTrackerMod.UI
         /// <summary>Открывает главное меню с этим NPC (кнопка «Меню» на карточке).</summary>
         private readonly Action<string> _onOpenInMenu;
 
-        /// <summary>Центрирует камеру на тайле после закрытия инспектора.</summary>
-        private readonly Action<Point> _onShowOnMap;
-
         // ── Данные ────────────────────────────────────────────────────────────────
         private readonly Point _tile;
 
@@ -98,8 +95,7 @@ namespace NpcTrackerMod.UI
             ITranslationHelper i18n = null,
             Action<string> onToggleNpc = null,
             string locationName = null,
-            Action<string> onOpenInMenu = null,
-            Action<Point> onShowOnMap = null)
+            Action<string> onOpenInMenu = null)
             : base(0, 0, BOX_W_MAX, 0)
         {
             _monitor     = monitor  ?? throw new ArgumentNullException(nameof(monitor));
@@ -110,7 +106,6 @@ namespace NpcTrackerMod.UI
             _locationName = locationName;
             _onToggleNpc = onToggleNpc;
             _onOpenInMenu = onOpenInMenu;
-            _onShowOnMap = onShowOnMap;
 
             _npcData = BuildNpcData(owners, gameNpcs ?? new List<NPC>());
 
@@ -301,6 +296,13 @@ namespace NpcTrackerMod.UI
                 if (_hoverEntries != null)
                     DrawScheduleHover(b);
 
+                // Превью карты рисуется поверх карточек и только при наведении на иконку.
+                if (!string.IsNullOrEmpty(_locationName) &&
+                    MapIconRect().Contains(Game1.getMouseX(), Game1.getMouseY()))
+                {
+                    DrawMapPreview(b);
+                }
+
                 drawMouse(b);
             }
             catch (Exception ex)
@@ -352,7 +354,6 @@ namespace NpcTrackerMod.UI
             }
 
             _interactive.Add((ActualBtnRect(), (Action)ToggleActualOnly));
-            _interactive.Add((MapBtnRect(), (Action)ShowOnMap));
             _interactive.Add((new Rectangle(BX + BoxW - 50, BY + 8, 44, 44),
                 (Action)CloseInspector));
         }
@@ -443,11 +444,9 @@ namespace NpcTrackerMod.UI
             return new Rectangle(select.X - 8 - MenuBtnW, select.Y, MenuBtnW, BTN_H);
         }
 
-        private int MapBtnW => UiButton.Width(T("inspect.btn.map"), 70);
-
-        /// <summary>Кнопка «На карте» рядом с закрытием.</summary>
-        private Rectangle MapBtnRect() =>
-            new Rectangle(BX + BoxW - 60 - MapBtnW, BY + 12, MapBtnW, 32);
+        /// <summary>Иконка карты рядом с закрытием: превью показывается при наведении, без клика.</summary>
+        private Rectangle MapIconRect() =>
+            new Rectangle(BX + BoxW - 60 - 34, BY + 12, 34, 32);
 
         private int ActualBtnW => UiButton.Width(T("inspect.actualOnly"), 86);
 
@@ -459,8 +458,7 @@ namespace NpcTrackerMod.UI
         {
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
-            var map = MapBtnRect();
-            UiTheme.DrawButton(b, map, T("inspect.btn.map"), map.Contains(mouse));
+            DrawMapIcon(b, MapIconRect().Contains(mouse));
 
             var actual = ActualBtnRect();
             UiTheme.DrawButton(b, actual, T("inspect.actualOnly"), actual.Contains(mouse),
@@ -469,11 +467,96 @@ namespace NpcTrackerMod.UI
 
         private void ToggleActualOnly() => _actualOnly = !_actualOnly;
 
-        /// <summary>Закрывает инспектор и просит ModEntry центрировать камеру на тайле.</summary>
-        private void ShowOnMap()
+        /// <summary>Превью строится в update: при наведении на иконку, пока SpriteBatch не активен.</summary>
+        public override void update(GameTime time)
         {
-            CloseInspector();
-            _onShowOnMap?.Invoke(_tile);
+            base.update(time);
+
+            if (!string.IsNullOrEmpty(_locationName) &&
+                MapIconRect().Contains(Game1.getMouseX(), Game1.getMouseY()))
+            {
+                LocationMapPreview.Ensure(_locationName);
+            }
+        }
+
+        /// <summary>Иконка карты: маленькая ванильная плашка с нарисованной картой.</summary>
+        private void DrawMapIcon(SpriteBatch b, bool hover)
+        {
+            var icon = MapIconRect();
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
+                icon.X, icon.Y, icon.Width, icon.Height,
+                hover ? Color.White : new Color(238, 218, 186), 0.5f, false);
+
+            var page = new Rectangle(icon.X + 9, icon.Y + 8, icon.Width - 18, icon.Height - 16);
+            b.Draw(Game1.staminaRect, page, new Color(246, 238, 219));
+            UiTheme.Border(b, page, new Color(120, 88, 50), 1);
+            b.Draw(Game1.staminaRect, new Rectangle(page.X + 4, page.Y + 5, 2, 2), UiColors.InkSoft);
+            b.Draw(Game1.staminaRect, new Rectangle(page.X + 7, page.Y + 9, 3, 3), new Color(190, 60, 40));
+        }
+
+        /// <summary>Окно превью: карта локации, рамка вокруг тайла NPC и подпись локации.</summary>
+        private void DrawMapPreview(SpriteBatch b)
+        {
+            var texture = LocationMapPreview.Texture;
+            int mapW = LocationMapPreview.MapWidth;
+            int mapH = LocationMapPreview.MapHeight;
+
+            int panelW = Math.Min(320, Game1.uiViewport.Width - 16);
+            int innerW = panelW - 24;
+            int innerH = mapW > 0 && mapH > 0
+                ? MathHelper.Clamp(innerW * mapH / mapW, 96, 240)
+                : 120;
+            int panelH = innerH + 24 + 34;
+
+            var icon = MapIconRect();
+            int x = MathHelper.Clamp(icon.Right - panelW, 8,
+                Math.Max(8, Game1.uiViewport.Width - panelW - 8));
+            int y = icon.Bottom + 8;
+            if (y + panelH > Game1.uiViewport.Height - 8)
+                y = Math.Max(8, icon.Y - panelH - 8);
+
+            var panel = new Rectangle(x, y, panelW, panelH);
+            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
+                panel.X, panel.Y, panel.Width, panel.Height, Color.White, 1f, false);
+
+            var inner = new Rectangle(x + 12, y + 12, innerW, innerH);
+
+            if (texture != null)
+            {
+                b.Draw(texture, inner, Color.White);
+
+                // Рамка вокруг тайла NPC считается в том же масштабе, что и карта.
+                float scaleX = inner.Width  / (float)mapW;
+                float scaleY = inner.Height / (float)mapH;
+                int markSize = Math.Max(4, (int)(16 * Math.Min(scaleX, scaleY)));
+                var mark = new Rectangle(
+                    inner.X + (int)(_tile.X * 16 * scaleX),
+                    inner.Y + (int)(_tile.Y * 16 * scaleY),
+                    markSize, markSize);
+
+                UiTheme.Border(b, mark, new Color(210, 45, 30), 2);
+            }
+            else
+            {
+                string empty = T("inspect.map.unavailable");
+                var sz = Game1.smallFont.MeasureString(empty);
+                Utility.drawTextWithShadow(b, empty, Game1.smallFont,
+                    new Vector2(inner.X + (inner.Width - sz.X) / 2f,
+                                inner.Y + (inner.Height - sz.Y) / 2f),
+                    UiColors.InkSoft);
+            }
+
+            // Подпись локации в нижней полосе, как на ванильных табличках.
+            var strip = new Rectangle(inner.X, inner.Bottom + 2, inner.Width, 28);
+            b.Draw(Game1.staminaRect, strip, new Color(246, 233, 200));
+
+            string caption = UiTextFit.Fit(Game1.smallFont,
+                DisplayLocation(_locationName), strip.Width - 10);
+            var captionSize = Game1.smallFont.MeasureString(caption);
+            Utility.drawTextWithShadow(b, caption, Game1.smallFont,
+                new Vector2(strip.X + (strip.Width - captionSize.X) / 2f,
+                            strip.Y + (strip.Height - captionSize.Y) / 2f),
+                UiColors.Ink);
         }
 
         private void DrawCard(SpriteBatch b, NpcCardData data, int cardTop)
@@ -771,7 +854,6 @@ namespace NpcTrackerMod.UI
                 }
 
                 if (ActualBtnRect().Contains(x, y)) { ToggleActualOnly(); return; }
-                if (MapBtnRect().Contains(x, y))    { ShowOnMap();       return; }
 
                 if (_npcData.Count > VisibleCards && ScrollTrackRect().Contains(x, y))
                 {

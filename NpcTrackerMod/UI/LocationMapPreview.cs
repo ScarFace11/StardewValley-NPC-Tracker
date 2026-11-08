@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewValley;
+using xTile.Layers;
+using xTile.Tiles;
+
+namespace NpcTrackerMod.UI
+{
+    /// <summary>Собирает превью локации из её карты: слои Back/Buildings/Front рисуются в текстуру один раз.</summary>
+    internal static class LocationMapPreview
+    {
+        private const int TilePixels      = 16;
+        private const int MaxTextureSize  = 2048;
+
+        private static readonly Dictionary<string, Texture2D> SheetCache
+            = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
+
+        private static RenderTarget2D _target;
+        private static string _key;
+        private static int _width;
+        private static int _height;
+
+        /// <summary>Готовая текстура превью (null, пока карта не построена).</summary>
+        public static Texture2D Texture => _target;
+
+        /// <summary>Ширина карты в пикселях текстуры.</summary>
+        public static int MapWidth => _width;
+
+        /// <summary>Высота карты в пикселях текстуры.</summary>
+        public static int MapHeight => _height;
+
+        /// <summary>Строит превью при первом наведении; вызывается из update, пока SpriteBatch не активен.</summary>
+        public static void Ensure(string locationName)
+        {
+            var map = Game1.getLocationFromName(locationName)?.map;
+            if (map == null) return;
+
+            string key = locationName + "|" + map.GetHashCode();
+            if (_target != null && _key == key) return;
+
+            int columns = 0, rows = 0;
+            foreach (Layer layer in map.Layers)
+            {
+                columns = Math.Max(columns, layer.LayerWidth);
+                rows    = Math.Max(rows, layer.LayerHeight);
+            }
+            if (columns <= 0 || rows <= 0) return;
+
+            int pixelW = Math.Min(MaxTextureSize, columns * TilePixels);
+            int pixelH = Math.Min(MaxTextureSize, rows * TilePixels);
+
+            try
+            {
+                var device = Game1.graphics.GraphicsDevice;
+                var target = new RenderTarget2D(device, pixelW, pixelH, false,
+                    SurfaceFormat.Color, DepthFormat.None);
+
+                var previous = device.GetRenderTargets();
+                device.SetRenderTarget(target);
+                device.Clear(new Color(24, 18, 12));
+
+                using (var batch = new SpriteBatch(device))
+                {
+                    batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+                    DrawLayers(batch, map);
+                    batch.End();
+                }
+
+                device.SetRenderTarget(previous.Length > 0
+                    ? previous[0].RenderTarget as RenderTarget2D
+                    : null);
+
+                _target?.Dispose();
+                _target = target;
+                _key    = key;
+                _width  = pixelW;
+                _height = pixelH;
+            }
+            catch
+            {
+                // Превью необязательно: при ошибке остаётся прежняя карта или пустое окно.
+            }
+        }
+
+        private static void DrawLayers(SpriteBatch batch, xTile.Map map)
+        {
+            foreach (Layer layer in map.Layers)
+            {
+                for (int x = 0; x < layer.LayerWidth; x++)
+                {
+                    for (int y = 0; y < layer.LayerHeight; y++)
+                    {
+                        if (!(layer.Tiles[x, y] is StaticTile tile)) continue;
+
+                        var sheet = tile.TileSheet;
+                        if (sheet == null) continue;
+
+                        var texture = GetSheetTexture(sheet.ImageSource);
+                        if (texture == null) continue;
+
+                        int sheetWidth = Math.Max(1, sheet.SheetWidth);
+                        int tileW = Math.Max(1, sheet.TileSize.Width);
+                        int tileH = Math.Max(1, sheet.TileSize.Height);
+
+                        int sourceX = tile.TileIndex % sheetWidth * tileW;
+                        int sourceY = tile.TileIndex / sheetWidth * tileH;
+                        var source = new Rectangle(sourceX, sourceY, tileW, tileH);
+                        if (source.Right > texture.Width || source.Bottom > texture.Height) continue;
+
+                        // Карта рисуется по одному тайл-пикселю сетки, как в игре.
+                        batch.Draw(texture,
+                            new Rectangle(x * TilePixels, y * TilePixels, tileW, tileH),
+                            source, Color.White);
+                    }
+                }
+            }
+        }
+
+        private static Texture2D GetSheetTexture(string assetName)
+        {
+            if (string.IsNullOrEmpty(assetName)) return null;
+            if (SheetCache.TryGetValue(assetName, out var texture)) return texture;
+
+            try
+            {
+                texture = Game1.content.Load<Texture2D>(assetName);
+            }
+            catch
+            {
+                texture = null;
+            }
+
+            SheetCache[assetName] = texture;
+            return texture;
+        }
+    }
+}

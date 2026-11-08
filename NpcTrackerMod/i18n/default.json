@@ -116,7 +116,7 @@
   "inspect.btn.select": "Select",
   "inspect.btn.deselect": "Deselect",
   "inspect.btn.menu": "Menu",
-  "inspect.btn.map": "On map",
+  "inspect.map.unavailable": "Location map is not available",
   "inspect.actualOnly": "Upcoming",
   "inspect.actualOnly.tip": "Hide schedule entries that already passed",
 
