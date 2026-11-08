@@ -15,6 +15,7 @@ namespace NpcTrackerMod.UI
 
         // Вердикты по текстурам запоминаются: GetData для одной и той же картинки не повторяется.
         private static readonly Dictionary<Texture2D, bool> Verdicts = new Dictionary<Texture2D, bool>();
+        private static readonly Dictionary<Texture2D, bool> Transparency = new Dictionary<Texture2D, bool>();
 
         /// <summary>Годится ли текстура как портрет или это заглушка мода.</summary>
         public static bool IsUsable(Texture2D portrait)
@@ -56,6 +57,36 @@ namespace NpcTrackerMod.UI
             }
         }
 
+        /// <summary>Есть ли в портрете прозрачные пиксели: у непрозрачных нужна рамка, иначе квадрат сливается со строкой.</summary>
+        public static bool HasTransparency(Texture2D portrait)
+        {
+            if (portrait == null) return true;
+            if (Transparency.TryGetValue(portrait, out bool cached)) return cached;
+
+            bool transparent = true;
+
+            try
+            {
+                var data = new Color[portrait.Width * portrait.Height];
+                portrait.GetData(data);
+
+                transparent = false;
+                for (int i = 0; i < data.Length; i++)
+                {
+                    if (data[i].A != 0) continue;
+                    transparent = true;
+                    break;
+                }
+            }
+            catch
+            {
+                // Текстура недоступна для чтения — рамку не добавляем.
+            }
+
+            Transparency[portrait] = transparent;
+            return transparent;
+        }
+
         /// <summary>Рисует первый кадр портрета в dest. У модов текстура бывает полосой из нескольких кадров анимации.</summary>
         public static void Draw(SpriteBatch b, Texture2D portrait, Rectangle dest)
         {
@@ -74,7 +105,7 @@ namespace NpcTrackerMod.UI
     /// <summary>Обрезка строки по фактической ширине шрифта.</summary>
     internal static class UiTextFit
     {
-        /// <summary>Возвращает строку, которая гарантированно влезает в maxWidth, с многоточием на конце.</summary>
+        /// <summary>Возвращает строку, которая гарантированно влезает в maxWidth; обрезка кончается тремя точками, потому что символа «…» в игровых шрифтах нет.</summary>
         public static string Fit(SpriteFont font, string text, float maxWidth)
         {
             if (string.IsNullOrEmpty(text) || maxWidth <= 0) return text;
@@ -88,7 +119,7 @@ namespace NpcTrackerMod.UI
             while (lo <= hi)
             {
                 int mid = (lo + hi) / 2;
-                string candidate = text.Substring(0, mid).TrimEnd() + "…";
+                string candidate = text.Substring(0, mid).TrimEnd() + "...";
 
                 if (font.MeasureString(candidate).X <= maxWidth)
                 {
@@ -101,7 +132,7 @@ namespace NpcTrackerMod.UI
                 }
             }
 
-            return best > 1 ? text.Substring(0, best).TrimEnd() + "…" : "…";
+            return best > 1 ? text.Substring(0, best).TrimEnd() + "..." : "...";
         }
     }
 

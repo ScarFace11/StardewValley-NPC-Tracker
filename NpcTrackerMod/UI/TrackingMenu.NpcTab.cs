@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using NpcTrackerMod.Core;
 using StardewValley;
 using StardewValley.Menus;
 
@@ -36,7 +37,7 @@ namespace NpcTrackerMod.UI
 
         private Rectangle NpcSearchRect() =>
             new Rectangle(BX + PAD, BY + 66,
-                Math.Max(70, BoxW - PAD * 2 - ResetBtnW - 10), CTRL_H);
+                Math.Max(70, BoxW - PAD * 2 - ResetBtnW - 18), CTRL_H);
 
         /// <summary>Крестик очистки внутри поля поиска.</summary>
         private Rectangle NpcSearchClearRect()
@@ -120,7 +121,8 @@ namespace NpcTrackerMod.UI
                     return _sortLabelCache;
 
                 _sortLabelMode  = _npcSortMode;
-                _sortLabelCache = T("npc.sort.prefix", new { mode = T(NpcSortKeys[_npcSortMode]) });
+                // В кнопке только режим: фраза «Сортировка: ...» в неё не влезает.
+                _sortLabelCache = T(NpcSortKeys[_npcSortMode]);
                 return _sortLabelCache;
             }
         }
@@ -132,7 +134,13 @@ namespace NpcTrackerMod.UI
         private Rectangle NpcSortBtnRect()
         {
             int w = NpcSortBtnW;
-            return new Rectangle(BX + BoxW - PAD - w, NpcCountY + 6, w, 36);
+            const int h = 36;
+
+            // Кнопка выравнивается по центру строки счётчика, иначе они висят на разной высоте.
+            int textH = (int)Math.Round(Game1.dialogueFont.MeasureString("A").Y);
+            int y = NpcCountY + Math.Max(0, (textH - h) / 2);
+
+            return new Rectangle(BX + BoxW - PAD - w, y, w, h);
         }
 
         // Кеши списка
@@ -478,6 +486,10 @@ namespace NpcTrackerMod.UI
             if (!empty)
                 b.Draw(Game1.mouseCursors, NpcSearchClearRect(),
                     new Rectangle(337, 494, 12, 12), Color.White);
+
+            // Подсказка по полю: что именно ищется.
+            if (!_searchFocused && rect.Contains(Game1.getMouseX(), Game1.getMouseY()))
+                _hoverText = T("npc.search.tip");
         }
 
         /// <summary>Поле фильтра в открытом состоянии: ванильный компонент рисует только список.</summary>
@@ -521,7 +533,11 @@ namespace NpcTrackerMod.UI
                 _availableOnly ? new Color(64, 82, 36) : UiColors.Ink,
                 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.88f);
 
-            if (hover && label != full) _hoverText = full;
+            if (hover)
+            {
+                string tip = T("npc.filter.available.tip");
+                _hoverText = label != full ? full + " · " + tip : tip;
+            }
         }
 
         private void DrawNpcCount(SpriteBatch b)
@@ -559,7 +575,7 @@ namespace NpcTrackerMod.UI
             UiTheme.DrawButton(b, rect, label, hover,
                 hover ? UiColors.Gold : UiColors.Ink);
 
-            if (hover && label != full) _hoverText = full;
+            if (hover) _hoverText = T("npc.sort.tip", new { mode = full });
         }
 
         private void DrawNpcList(SpriteBatch b)
@@ -631,6 +647,10 @@ namespace NpcTrackerMod.UI
                 {
                     // Берём только первый кадр: у модов портрет бывает полосой из нескольких кадров.
                     PortraitDraw.Draw(b, portrait, frame);
+
+                    // У портретов с запечённым фоном рамка отделяет квадрат от строки.
+                    if (!PortraitDraw.HasTransparency(portrait))
+                        UiTheme.Border(b, frame, new Color(120, 88, 50), 1);
                 }
                 else
                 {
@@ -666,7 +686,7 @@ namespace NpcTrackerMod.UI
 
                     b.DrawString(Game1.smallFont, locShown,
                         new Vector2((int)locX, (int)locY),
-                        selected ? new Color(96, 66, 34) : new Color(126, 106, 82),
+                        selected ? new Color(74, 48, 22) : new Color(96, 74, 52),
                         0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
                 }
 
@@ -674,9 +694,12 @@ namespace NpcTrackerMod.UI
                 if (hovered && (nameShown != npc || locShown != locFull))
                 {
                     string source = _registry.NpcModSource.TryGetValue(npc, out string src) ? src : null;
+                    string next = ScheduleDisplayHelper.GetNextDestinationLabel(FindNpc(npc), _i18n);
+
                     _hoverText = npc
                         + (source != null ? " · " + source : string.Empty)
-                        + (string.IsNullOrEmpty(locFull) ? string.Empty : " · " + locFull);
+                        + (string.IsNullOrEmpty(locFull) ? string.Empty : " · " + locFull)
+                        + (next != null ? "\n" + next : string.Empty);
                 }
 
                 // Подсказка по точке важнее подсказки строки.
@@ -712,6 +735,10 @@ namespace NpcTrackerMod.UI
             int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH,
                 _npcScrollOffset, MaxNpcScroll);
 
+            // Стрелки — обычные кнопки прокрутки, поэтому у них есть подсказки.
+            if (up.Contains(mouse)) _hoverText = T("npc.scroll.up");
+            if (down.Contains(mouse)) _hoverText = T("npc.scroll.down");
+
             UiTheme.DrawVanillaScrollbar(b, up, down, track, thumbY, thumbH,
                 up.Contains(mouse), down.Contains(mouse));
         }
@@ -724,6 +751,8 @@ namespace NpcTrackerMod.UI
             // Сброс — деревянная кнопка с тёмно-красной подписью; без выбора она бледнеет.
             UiTheme.DrawButton(b, NpcResetBtnRect(), T("npc.reset"), hover,
                 hasSelection ? new Color(146, 44, 30) : new Color(158, 136, 114));
+
+            if (hover) _hoverText = T("npc.reset.tip");
         }
 
         // ── Click handling ──────────────────────────────────────────────────────────

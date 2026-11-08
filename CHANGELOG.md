@@ -17,6 +17,8 @@ All notable changes to this mod are documented in this file.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
 ### Changed
+- The NPC tab is easier to read: clipped names and locations end in three dots instead of a glyph the game fonts lack (which is why a long location looked chopped off with no ellipsis at all), locations use a darker brown, the sort button carries only the mode and is centred against the counter instead of hanging below it, and the search field says just "Search...".
+- The NPC tab explains itself on hover: the search field lists what it matches, the reset button says it clears the selection rather than the search, the scrollbar arrows - the one that looked like a bell - say which way they scroll, and row tooltips add the NPC's next schedule stop. The mod filter is called "In this location" with a hint, and portraits with a baked-in background get a thin frame while transparent ones stay unframed.
 - The mod filter drop-down opens on click and stays open until an item or an outside click is chosen; its items sit below the field so the first entry ("All mods") can be selected, and long mod names are truncated with an ellipsis instead of overflowing the box.
 - NPC portraits are drawn without the light plate behind them, so their background stays transparent.
 - The tile inspector no longer moves the camera: the "On map" button is a map icon whose framed preview appears on hover, showing the location's map with the NPC's tile highlighted and the location name underneath.
