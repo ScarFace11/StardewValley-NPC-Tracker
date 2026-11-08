@@ -173,6 +173,7 @@ namespace NpcTrackerMod.UI
         protected override void cleanupBeforeExit()
         {
             Game1.game1.Window.TextInput -= OnWindowTextInput;
+            CloseModDropdown();
 
             if (_configDirty)
             {
@@ -304,7 +305,7 @@ namespace NpcTrackerMod.UI
 
             _activeTab     = next;
             _searchFocused = false;
-            _modDropdownOpen = false;
+            CloseModDropdown();
             _draggingSlider = false;
             _rebindTarget  = null;
             _pickingColor  = null;
@@ -603,15 +604,11 @@ namespace NpcTrackerMod.UI
             _draggingSlider        = false;
             _npcScrollbarDragging  = false;
 
-            if (_modDropdownOpen && _modDropdown != null)
+            // Список закрывается только выбором пункта: отпускание кнопки мыши его не прячет.
+            if (_modDropdownOpen && _modDropdown != null && _modDropdownPressOnItem)
             {
-                bool overButton = _modDropdown.bounds.Contains(x, y);
                 _modDropdown.leftClickReleased(x, y);
-
-                // Клик по кнопке только закрывает список, выбор не меняется.
-                if (overButton && _modDropdownStartingOption >= 0)
-                    _modDropdown.selectedOption = _modDropdownStartingOption;
-
+                _modDropdownPressOnItem = false;
                 _modDropdownOpen = false;
                 _modDropdownStartingOption = -1;
                 ApplyModDropdownSelection();

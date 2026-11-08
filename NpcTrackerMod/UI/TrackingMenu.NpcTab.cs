@@ -98,6 +98,7 @@ namespace NpcTrackerMod.UI
         private bool _npcKeyboardActive;
 
         private bool _modDropdownOpen;
+        private bool _modDropdownPressOnItem;
         private int  _modDropdownStartingOption = -1;
         private OptionsDropDown _modDropdown;
         private List<string> _modDropdownValues = new List<string>();
@@ -342,6 +343,20 @@ namespace NpcTrackerMod.UI
             SyncModDropdown();
         }
 
+        /// <summary>Закрывает список модов и сбрасывает его внутреннее состояние выбора.</summary>
+        private void CloseModDropdown()
+        {
+            if (_modDropdown == null) return;
+
+            // 0,0 всегда вне списка: ванильный компонент сбрасывает выбор, не применяя его.
+            if (_modDropdownOpen)
+                _modDropdown.leftClickReleased(0, 0);
+
+            _modDropdownOpen = false;
+            _modDropdownPressOnItem = false;
+            _modDropdownStartingOption = -1;
+        }
+
         /// <summary>Собирает ванильный список модов и синхронизирует выбранный пункт.</summary>
         private void SyncModDropdown()
         {
@@ -373,10 +388,19 @@ namespace NpcTrackerMod.UI
                 _modDropdown.dropDownBounds.Width = Math.Max(60, maxW - 48);
             }
 
+            // Список живёт под полем: первый пункт не совпадает с кнопкой и его можно выбрать.
+            _modDropdown.dropDownBounds.Y = _modDropdown.bounds.Bottom + 2;
+
             // Длинный список модов не должен уходить за нижний край экрана.
             int maxBottom = Game1.uiViewport.Height - 8;
             if (_modDropdown.dropDownBounds.Bottom > maxBottom)
                 _modDropdown.dropDownBounds.Y = Math.Max(8, maxBottom - _modDropdown.dropDownBounds.Height);
+
+            // Ванильный элемент не умеет обрезать подписи: показываем усечённые, храним полные.
+            int textW = Math.Max(40, _modDropdown.bounds.Width - 56);
+            _modDropdown.dropDownDisplayOptions = new List<string>(values.Count);
+            foreach (string value in values)
+                _modDropdown.dropDownDisplayOptions.Add(UiTextFit.Fit(Game1.smallFont, value, textW));
         }
 
         /// <summary>Применяет выбранный в ванильном списке мод к фильтру.</summary>
@@ -417,7 +441,8 @@ namespace NpcTrackerMod.UI
             if (NpcListScrollable)
                 DrawScrollbar(b);
 
-            // Ванильный список модов рисуется поверх строк NPC.
+            // Пока список открыт, поле фильтра остаётся видимым; сам список рисуется поверх строк NPC.
+            if (_modDropdownOpen) DrawModField(b);
             _modDropdown?.draw(b, 0, 0);
         }
 
@@ -450,6 +475,29 @@ namespace NpcTrackerMod.UI
             if (!empty)
                 b.Draw(Game1.mouseCursors, NpcSearchClearRect(),
                     new Rectangle(337, 494, 12, 12), Color.White);
+        }
+
+        /// <summary>Поле фильтра в открытом состоянии: ванильный компонент рисует только список.</summary>
+        private void DrawModField(SpriteBatch b)
+        {
+            var dd = _modDropdown;
+            if (dd == null) return;
+
+            var bounds = dd.bounds;
+            IClickableMenu.drawTextureBox(b, Game1.mouseCursors, OptionsDropDown.dropDownBGSource,
+                bounds.X, bounds.Y, bounds.Width - 48, bounds.Height, Color.White, 4f, false);
+
+            string shown = dd.selectedOption >= 0 && dd.selectedOption < dd.dropDownDisplayOptions.Count
+                ? dd.dropDownDisplayOptions[dd.selectedOption]
+                : string.Empty;
+            b.DrawString(Game1.smallFont, shown,
+                new Vector2(bounds.X + 4, bounds.Y + 8), Game1.textColor,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.88f);
+
+            b.Draw(Game1.mouseCursors,
+                new Vector2(bounds.X + bounds.Width - 48, bounds.Y),
+                OptionsDropDown.dropDownButtonSource, Color.White,
+                0f, Vector2.Zero, 4f, SpriteEffects.None, 0.88f);
         }
 
         /// <summary>Флажок «только доступные» справа от ванильного списка модов.</summary>
@@ -571,11 +619,8 @@ namespace NpcTrackerMod.UI
                 var avaRect = new Rectangle(contentX, row.Y + (row.Height - AVATAR_SIZE) / 2,
                     AVATAR_SIZE, AVATAR_SIZE);
 
-                // Портрет на пергаментной плашке: жёсткая обводка спорила с деревянной панелью.
-                b.Draw(Game1.staminaRect, avaRect, UiColors.Parchment);
-
-                var  frame  = new Rectangle(avaRect.X + 2, avaRect.Y + 2,
-                    AVATAR_SIZE - 4, AVATAR_SIZE - 4);
+                // Портрет рисуется без подложки: фон строки остаётся прозрачным.
+                var frame = new Rectangle(avaRect.X, avaRect.Y, AVATAR_SIZE, AVATAR_SIZE);
                 bool hasArt = _portraitCache.TryGetValue(npc, out Texture2D portrait)
                               && PortraitDraw.IsUsable(portrait);
 
@@ -595,7 +640,6 @@ namespace NpcTrackerMod.UI
                 }
 
                 // Мягкая рамка: светлая линия и тень снизу вместо жёсткого квадрата.
-                UiTheme.Border(b, avaRect, new Color(202, 170, 118), 1);
                 contentX = avaRect.Right + 10;
 
                 float nameMaxW = row.Right - 10 - locW - contentX;
@@ -683,12 +727,50 @@ namespace NpcTrackerMod.UI
 
         private void ClickNpc(int x, int y, bool playSound)
         {
-            // Открытый ванильный список перехватывает клики по своим строкам.
-            if (_modDropdownOpen && _modDropdown != null &&
-                _modDropdown.dropDownBounds.Contains(x, y))
+            if (_modDropdown != null)
             {
-                _modDropdown.receiveLeftClick(x, y);
-                return;
+                if (_modDropdownOpen)
+                {
+                    // Повторный клик по полю закрывает список без изменения фильтра.
+                    if (_modDropdown.bounds.Contains(x, y))
+                    {
+                        _modDropdown.leftClickReleased(x, y);
+                        _modDropdown.selectedOption = _modDropdownStartingOption >= 0
+                            ? _modDropdownStartingOption
+                            : _modDropdown.selectedOption;
+                        _modDropdownOpen = false;
+                        _modDropdownStartingOption = -1;
+                        return;
+                    }
+
+                    // Клик по пункту выбирает его; список закроется при отпускании.
+                    if (_modDropdown.dropDownBounds.Contains(x, y))
+                    {
+                        _modDropdown.receiveLeftClick(x, y);
+                        _modDropdownPressOnItem = true;
+                        return;
+                    }
+
+                    // Клик мимо списка закрывает его без изменения фильтра.
+                    _modDropdown.leftClickReleased(x, y);
+                    _modDropdown.selectedOption = _modDropdownStartingOption >= 0
+                        ? _modDropdownStartingOption
+                        : _modDropdown.selectedOption;
+                    _modDropdownOpen = false;
+                    _modDropdownStartingOption = -1;
+                }
+                else if (_modDropdown.bounds.Contains(x, y))
+                {
+                    // Открываем по нажатию: отпускание кнопки список больше не закрывает.
+                    _modDropdownStartingOption = _modDropdown.selectedOption;
+                    _modDropdown.receiveLeftClick(x, y);
+
+                    // Нажатие на поле не должно сбрасывать текущий фильтр на первый пункт.
+                    _modDropdown.selectedOption = _modDropdownStartingOption;
+                    _modDropdownOpen = true;
+                    _modDropdownPressOnItem = false;
+                    return;
+                }
             }
 
             // Любой клик мышью снимает клавиатурный фокус.
@@ -709,15 +791,6 @@ namespace NpcTrackerMod.UI
                 return;
             }
             _searchFocused = false;
-
-            if (_modDropdown != null && _modDropdown.bounds.Contains(x, y))
-            {
-                // Запоминаем выбор: клик без перетаскивания не должен менять фильтр.
-                _modDropdownStartingOption = _modDropdown.selectedOption;
-                _modDropdown.receiveLeftClick(x, y);
-                _modDropdownOpen = true;
-                return;
-            }
 
             if (NpcAvailableRect().Contains(x, y))
             {

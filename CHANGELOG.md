@@ -17,6 +17,8 @@ All notable changes to this mod are documented in this file.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
 ### Changed
+- The mod filter drop-down opens on click and stays open until an item or an outside click is chosen; its items sit below the field so the first entry ("All mods") can be selected, and long mod names are truncated with an ellipsis instead of overflowing the box.
+- NPC portraits are drawn without the light plate behind them, so their background stays transparent.
 - The tile inspector no longer moves the camera: the "On map" button is a map icon whose framed preview appears on hover, showing the location's map with the NPC's tile highlighted and the location name underneath.
 - Menu text is drawn with the game's own fonts at native size - `dialogueFont` for headers and NPC names, `smallFont` for rows, values and buttons - with no fractional scaling and no drop shadow, so glyphs stay pixel-sharp like vanilla menus instead of looking smoothed.
 - The NPC mod filter is the game's own `OptionsDropDown` component instead of a hand-drawn popup list, so it opens, highlights and drags exactly like the dropdowns in the game's options.
