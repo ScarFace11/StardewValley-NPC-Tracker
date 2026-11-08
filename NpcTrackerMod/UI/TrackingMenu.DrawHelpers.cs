@@ -60,7 +60,7 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Заголовок группы — тот же крупный шрифт, но мельче, чем заголовок секции.</summary>
         private void DrawGroupHeader(SpriteBatch b, string text, int x, int y) =>
-            DrawTextScaled(b, Game1.dialogueFont, text, new Vector2(x, y), 0.8f, UiColors.Ink);
+            DrawTextScaled(b, Game1.dialogueFont, text, new Vector2(x, y), 1f, UiColors.Ink);
 
         /// <summary>Обрезает строку с многоточием, чтобы она помещалась в maxWidth пикселей шрифта font.</summary>
         private static string TruncateToWidth(SpriteFont font, string text, float maxWidth) =>
@@ -69,34 +69,28 @@ namespace NpcTrackerMod.UI
         /// <summary>Рисует пару «Ключ: Значение» и сдвигает y вниз на 26px.</summary>
         private void DrawKV(SpriteBatch b, string key, string value, int x, ref int y)
         {
-            const float scale = 0.66f;
-            var font = Game1.dialogueFont;
+            // Строки идут ванильным smallFont без масштабирования — он остаётся пиксельным.
+            var font = Game1.smallFont;
 
-            DrawTextScaled(b, font, key + ":", new Vector2(x, y), scale, UiColors.InkSoft);
+            b.DrawString(font, key + ":", new Vector2(x, y), UiColors.InkSoft,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
-            float offset = font.MeasureString(key + ":  ").X * scale;
+            float offset = font.MeasureString(key + ":  ").X;
 
             // Значение обрезается, чтобы не выходить за правую границу меню.
             float maxW = (BX + BoxW - PAD) - (x + offset);
-            string shown = TruncateToWidth(font, value, maxW / scale);
-            DrawTextScaled(b, font, shown, new Vector2(x + offset, y), scale, UiColors.Ink);
-            y += 28;
+            string shown = TruncateToWidth(font, value, maxW);
+            b.DrawString(font, shown, new Vector2(x + offset, y), UiColors.Ink,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
+            y += 24;
         }
-
-        /// <summary>Обрезает текст с учётом масштаба отрисовки.</summary>
-        private static string FitScaled(SpriteFont font, string text, float maxWidth, float scale) =>
-            UiTextFit.Fit(font, text, scale > 0f ? maxWidth / scale : maxWidth);
 
         /// <summary>Рисует текст в заданном масштабе с тенью и утолщёнными штрихами.</summary>
         private static void DrawTextScaled(SpriteBatch b, SpriteFont font, string text,
             Vector2 pos, float scale, Color color)
         {
-            // Целые координаты и один проход: второй проход размывал глифы.
-            var    anchor = new Vector2((int)Math.Round(pos.X), (int)Math.Round(pos.Y));
-            var    shadow = new Color(70, 52, 32) * 0.25f;
-
-            b.DrawString(font, text, anchor + new Vector2(1f, 1f), shadow, 0f,
-                Vector2.Zero, scale, SpriteEffects.None, 0.86f);
+            // Один проход без тени: полупрозрачная тень сглаживала пиксельные штрихи.
+            var anchor = new Vector2((int)Math.Round(pos.X), (int)Math.Round(pos.Y));
             b.DrawString(font, text, anchor, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
         }
 

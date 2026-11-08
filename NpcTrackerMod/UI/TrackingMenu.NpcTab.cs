@@ -13,12 +13,9 @@ namespace NpcTrackerMod.UI
     {
         // ── Layout constants ──────────────────────────────────────────────────────────
         private const int CTRL_H         = 44;   // поле поиска и основные кнопки
-        private const int MOD_BTN_H      = 40;
-        private const int MOD_ITEM_H     = 30;
-        private const int MOD_MAX_ROWS   = 8;
+        private const int MOD_BTN_H      = 44;
         private const int INDICATOR_SIZE = 12;
-        private const float NAME_SCALE   = 0.92f;
-        private const float LOC_SCALE    = 0.78f;
+        private const int AVATAR_SIZE    = 40;
 
         // Место справа под стрелки и полоску прокрутки.
         private const int SCROLLBAR_RESERVE = 34;
@@ -60,29 +57,18 @@ namespace NpcTrackerMod.UI
         private int AvailableBtnW => MathHelper.Clamp(
             (int)MeasureSmall(T("npc.filter.available")) + 54, 110, BoxW - PAD * 2);
 
-        private string _modLabelCache;
-        private string _modLabelName;
-        private bool   _modLabelCached;
-
-        /// <summary>Подпись фильтра по моду тоже не пересобирается каждый кадр.</summary>
-        private string ModFilterLabel
+        private int ModBtnW
         {
             get
             {
-                if (_modLabelCached && _modLabelName == _npcModFilter)
-                    return _modLabelCache;
+                int w = (int)MeasureSmall(T("npc.filter.allMods")) + 78;
+                foreach (string mod in _modGroups)
+                    w = Math.Max(w, (int)MeasureSmall(mod) + 78);
 
-                _modLabelCached = true;
-                _modLabelName   = _npcModFilter;
-                _modLabelCache  = T("npc.filter.mods",
-                    new { name = _npcModFilter ?? T("npc.filter.allMods") });
-                return _modLabelCache;
+                return MathHelper.Clamp(w, 190,
+                    Math.Max(190, BoxW - PAD * 2 - AvailableBtnW - 10));
             }
         }
-
-        private int ModBtnW => MathHelper.Clamp(
-            (int)MeasureSmall(ModFilterLabel) + 46, 150,
-            Math.Max(150, BoxW - PAD * 2 - AvailableBtnW - 10));
 
         private Rectangle NpcModBtnRect() =>
             new Rectangle(BX + PAD, NpcFilterY, ModBtnW, MOD_BTN_H);
@@ -105,22 +91,6 @@ namespace NpcTrackerMod.UI
                 SCROLL_W - 4,
                 Math.Max(10, NpcVisibleRows * NPC_ROW_H - SCROLL_ARROW_H * 2 - 8));
 
-        /// <summary>Выпадающий список модов: рамка под кнопкой фильтра.</summary>
-        private Rectangle NpcModListRect()
-        {
-            var btn = NpcModBtnRect();
-            int rows = Math.Min(_modGroups.Count + 1, MOD_MAX_ROWS);
-            int w = Math.Min(Math.Max(btn.Width, 210), BX + BoxW - PAD - btn.X);
-            return new Rectangle(btn.X, btn.Bottom + 2, w, rows * MOD_ITEM_H + 8);
-        }
-
-        private Rectangle NpcModItemRect(int index)
-        {
-            var list = NpcModListRect();
-            return new Rectangle(list.X + 4, list.Y + 4 + index * MOD_ITEM_H,
-                list.Width - 8, MOD_ITEM_H);
-        }
-
         // ── Состояние списка ──────────────────────────────────────────────────────────
         private int  _npcSortMode;             // 0 — имя, 1 — доступные, 2 — локация
         private bool _npcScrollbarDragging;
@@ -128,7 +98,9 @@ namespace NpcTrackerMod.UI
         private bool _npcKeyboardActive;
 
         private bool _modDropdownOpen;
-        private int  _modDropdownScroll;
+        private int  _modDropdownStartingOption = -1;
+        private OptionsDropDown _modDropdown;
+        private List<string> _modDropdownValues = new List<string>();
 
         private static readonly string[] NpcSortKeys =
         {
@@ -153,7 +125,7 @@ namespace NpcTrackerMod.UI
         }
 
         private int NpcSortBtnW =>
-            Math.Min((int)(UiMeasure.Width(Game1.dialogueFont, NpcSortLabel) * 0.75f) + 34,
+            Math.Min((int)UiMeasure.Width(Game1.smallFont, NpcSortLabel) + 34,
                 BoxW - PAD * 2);
 
         private Rectangle NpcSortBtnRect()
@@ -367,18 +339,68 @@ namespace NpcTrackerMod.UI
             if (_npcModFilter != null && !_modGroups.Contains(_npcModFilter))
                 _npcModFilter = null;
 
-            _modDropdownScroll = Math.Max(0, Math.Min(_modDropdownScroll,
-                Math.Max(0, _modGroups.Count + 1 - MOD_MAX_ROWS)));
+            SyncModDropdown();
         }
 
-        /// <summary>Выбирает мод в фильтре и закрывает список.</summary>
-        private void SetModFilter(string mod)
+        /// <summary>Собирает ванильный список модов и синхронизирует выбранный пункт.</summary>
+        private void SyncModDropdown()
         {
+            var values = new List<string> { T("npc.filter.allMods") };
+            values.AddRange(_modGroups);
+
+            int selected = _npcModFilter == null ? 0 : values.IndexOf(_npcModFilter);
+            if (selected < 0) selected = 0;
+
+            if (_modDropdown == null || !_modDropdownValues.SequenceEqual(values))
+            {
+                _modDropdown = new OptionsDropDown(string.Empty, -999)
+                {
+                    dropDownOptions = new List<string>(values),
+                    dropDownDisplayOptions = new List<string>(values)
+                };
+                _modDropdownValues = values;
+            }
+
+            _modDropdown.selectedOption = Math.Min(selected, _modDropdown.dropDownOptions.Count - 1);
+            _modDropdown.bounds = NpcModBtnRect();
+            _modDropdown.RecalculateBounds();
+
+            // Ванильный список растягивается по самой длинной подписи — не даём выйти за панель.
+            int maxW = Math.Max(120, NpcAvailableRect().X - 10 - _modDropdown.bounds.X);
+            if (_modDropdown.bounds.Width > maxW)
+            {
+                _modDropdown.bounds.Width = maxW;
+                _modDropdown.dropDownBounds.Width = Math.Max(60, maxW - 48);
+            }
+
+            // Длинный список модов не должен уходить за нижний край экрана.
+            int maxBottom = Game1.uiViewport.Height - 8;
+            if (_modDropdown.dropDownBounds.Bottom > maxBottom)
+                _modDropdown.dropDownBounds.Y = Math.Max(8, maxBottom - _modDropdown.dropDownBounds.Height);
+        }
+
+        /// <summary>Применяет выбранный в ванильном списке мод к фильтру.</summary>
+        private void ApplyModDropdownSelection()
+        {
+            if (_modDropdown == null) return;
+
+            int index = _modDropdown.selectedOption;
+            string mod = index <= 0 || index > _modGroups.Count ? null : _modGroups[index - 1];
+            if (mod == _npcModFilter) return;
+
             _npcModFilter = mod;
             _availableOnly = false;
-            _modDropdownOpen = false;
-            _modDropdownScroll = 0;
             RebuildNpcFilter();
+        }
+
+        /// <summary>Геймпад: следующий мод в списке.</summary>
+        private void CycleModFilter()
+        {
+            if (_modDropdown == null || _modDropdown.dropDownOptions.Count == 0) return;
+
+            _modDropdown.selectedOption =
+                (_modDropdown.selectedOption + 1) % _modDropdown.dropDownOptions.Count;
+            ApplyModDropdownSelection();
         }
 
         // ── Draw ─────────────────────────────────────────────────────────────────────
@@ -389,50 +411,21 @@ namespace NpcTrackerMod.UI
             DrawModFilter(b);
             DrawResetButton(b);
             DrawDivider(b, NpcDividerY);
-            DrawTableFrame(b);
             DrawNpcCount(b);
             DrawSortButton(b);
             DrawNpcList(b);
             if (NpcListScrollable)
                 DrawScrollbar(b);
 
-            // Список модов рисуется последним, чтобы перекрывать строки NPC.
-            if (_modDropdownOpen) DrawModDropdown(b);
-        }
-
-        /// <summary>Рамка таблицы вокруг счётчика, сортировки и списка.</summary>
-        private Rectangle NpcTableRect()
-        {
-            int rows   = Math.Min(NpcVisibleRows, Math.Max(1, _filteredNpcs.Count));
-            int top    = NpcCountY - 6;
-            int bottom = Math.Min(NpcListY + rows * NPC_ROW_H + 6, BY + BoxH - PAD - 4);
-
-            return new Rectangle(BX + PAD - 8, top, BoxW - PAD * 2 + 16,
-                Math.Max(60, bottom - top));
-        }
-
-        /// <summary>Пергаментная таблица в деревянной рамке: список отделён от общей панели.</summary>
-        private void DrawTableFrame(SpriteBatch b)
-        {
-            var r = NpcTableRect();
-
-            // Тёплый пергамент и полосатая шапка — список читается как игровая таблица.
-            b.Draw(Game1.staminaRect, r, new Color(250, 231, 188));
-            UiTheme.Border(b, r, UiColors.Wood, 2);
-            UiTheme.Border(b, new Rectangle(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6),
-                UiColors.Gold, 1);
-
-            int headH = NpcListY - r.Y - 6;
-            if (headH > 0)
-                b.Draw(Game1.staminaRect, new Rectangle(r.X + 4, r.Y + 4, r.Width - 8, headH),
-                    new Color(234, 204, 148));
+            // Ванильный список модов рисуется поверх строк NPC.
+            _modDropdown?.draw(b, 0, 0);
         }
 
         private void DrawSearchBox(SpriteBatch b)
         {
             var rect = NpcSearchRect();
 
-            // Поле поиска — светлая плашка меню, как у полей ввода игры.
+            // Поле поиска — светлая плашка меню, текст — нативный smallFont, как у полей ввода игры.
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
                 rect.X, rect.Y, rect.Width, rect.Height,
                 _searchFocused ? Color.White : new Color(244, 236, 220), 0.72f, false);
@@ -447,108 +440,37 @@ namespace NpcTrackerMod.UI
             Color textColor = empty && !_searchFocused
                 ? new Color(122, 104, 82) : new Color(64, 46, 26);
 
-            const float searchScale = 0.72f;
-            float textY = rect.Y + (rect.Height - Game1.dialogueFont.MeasureString("A").Y * searchScale) / 2f;
-            // Текст не заезжает под крестик очистки.
-            int textMax = rect.Width - 40 - (empty ? 14 : 38);
-            DrawTextScaled(b, Game1.dialogueFont,
-                UiTextFit.Fit(Game1.dialogueFont, display, textMax / searchScale),
-                new Vector2(rect.X + 40, textY), searchScale, textColor);
+            var font = Game1.smallFont;
+            string shown = UiTextFit.Fit(font, display, rect.Width - 84);
+            float textY = rect.Y + (rect.Height - font.MeasureString("A").Y) / 2f;
+
+            b.DrawString(font, shown, new Vector2(rect.X + 40, (int)textY), textColor,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.88f);
 
             if (!empty)
                 b.Draw(Game1.mouseCursors, NpcSearchClearRect(),
                     new Rectangle(337, 494, 12, 12), Color.White);
         }
 
-        /// <summary>Поле фильтра по моду со стрелкой и флажок «только доступные» в одной строке.</summary>
+        /// <summary>Флажок «только доступные» справа от ванильного списка модов.</summary>
         private void DrawModFilter(SpriteBatch b)
         {
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
-
-            var btn  = NpcModBtnRect();
-            var cell = new Rectangle(btn.Right - 30, btn.Y + 2, 28, btn.Height - 4);
-            const float modScale = 0.66f;
-            string full  = ModFilterLabel;
-            string shown = UiTextFit.Fit(Game1.dialogueFont, full, (btn.Width - 44) / modScale);
-
-            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
-                btn.X, btn.Y, btn.Width, btn.Height,
-                _modDropdownOpen ? Color.White : new Color(244, 236, 220), 0.66f, false);
-            b.Draw(Game1.staminaRect,
-                new Rectangle(cell.X, cell.Y + 2, 1, cell.Height - 4), new Color(190, 158, 112));
-
-            float textY = btn.Y + (btn.Height - Game1.dialogueFont.MeasureString("A").Y * modScale) / 2f;
-            b.DrawString(Game1.dialogueFont, shown, new Vector2(btn.X + 13, textY + 1.5f),
-                new Color(70, 44, 20) * 0.3f, 0f, Vector2.Zero, modScale, SpriteEffects.None, 0.88f);
-            b.DrawString(Game1.dialogueFont, shown, new Vector2(btn.X + 11, textY),
-                UiColors.Ink, 0f, Vector2.Zero, modScale, SpriteEffects.None, 0.89f);
-
-            if (btn.Contains(mouse) && shown != full) _hoverText = full;
-
-            // Стрелка живёт внутри ячейки: вниз для закрытого списка, вверх для открытого.
-            b.Draw(Game1.mouseCursors,
-                new Vector2(cell.X + 8, cell.Y + (cell.Height - 11) / 2f),
-                new Rectangle(365, 495, 12, 11), Color.White, 0f, Vector2.Zero, 1f,
-                _modDropdownOpen ? SpriteEffects.FlipVertically : SpriteEffects.None, 0.89f);
-
-            // «Только доступные» — флажок с подписью, как на вкладке «Главное».
-            var avail  = NpcAvailableRect();
+            var avail = NpcAvailableRect();
             bool hover = avail.Contains(mouse);
-            var box    = new Rectangle(avail.X, avail.Y + (avail.Height - 31) / 2, 31, 31);
+            var box = new Rectangle(avail.X, avail.Y + (avail.Height - 31) / 2, 31, 31);
 
             CheckBoxDraw.Draw(b, box, _availableOnly, hover);
 
-            string availFull = T("npc.filter.available");
-            const float availScale = 0.66f;
-            string label = UiTextFit.Fit(Game1.dialogueFont, availFull,
-                (avail.Right - (box.Right + 10)) / availScale);
+            string full = T("npc.filter.available");
+            int textX = box.Right + 10;
+            string label = UiTextFit.Fit(Game1.smallFont, full, avail.Right - textX);
+            b.DrawString(Game1.smallFont, label,
+                new Vector2(textX, (int)Math.Round(avail.Y + (avail.Height - Game1.smallFont.MeasureString("A").Y) / 2f)),
+                _availableOnly ? new Color(64, 82, 36) : UiColors.Ink,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.88f);
 
-            DrawTextScaled(b, Game1.dialogueFont, label,
-                new Vector2(box.Right + 10,
-                            avail.Y + (avail.Height - Game1.dialogueFont.MeasureString("A").Y * availScale) / 2f),
-                availScale, _availableOnly ? new Color(64, 82, 36) : UiColors.Ink);
-
-            if (hover && label != availFull) _hoverText = availFull;
-        }
-
-        /// <summary>Выпадающий список модов поверх списка NPC.</summary>
-        private void DrawModDropdown(SpriteBatch b)
-        {
-            var list  = NpcModListRect();
-            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
-
-            b.Draw(Game1.staminaRect, list, new Color(246, 234, 212));
-            UiTheme.Border(b, list, new Color(150, 104, 54), 2);
-
-            int total = _modGroups.Count + 1;
-            int shown = Math.Min(total, MOD_MAX_ROWS);
-
-            for (int i = 0; i < shown; i++)
-            {
-                int index = i + _modDropdownScroll;
-                if (index >= total) break;
-
-                string mod    = index == 0 ? null : _modGroups[index - 1];
-                string label  = mod ?? T("npc.filter.allMods");
-                var    item   = NpcModItemRect(i);
-                bool   active = _npcModFilter == mod;
-                bool   hover  = item.Contains(mouse);
-
-                if (active)
-                    b.Draw(Game1.staminaRect, item, new Color(216, 186, 138));
-                else if (hover)
-                    b.Draw(Game1.staminaRect, item, new Color(240, 224, 196));
-
-                const float itemScale = 0.64f;
-                string itemShown = UiTextFit.Fit(Game1.dialogueFont, label,
-                    (item.Width - 14) / itemScale);
-                DrawTextScaled(b, Game1.dialogueFont, itemShown,
-                    new Vector2(item.X + 8,
-                        item.Y + (item.Height - Game1.dialogueFont.MeasureString("A").Y * itemScale) / 2f),
-                    itemScale, active ? UiColors.Leaf : new Color(78, 58, 36));
-
-                if (hover && itemShown != label) _hoverText = label;
-            }
+            if (hover && label != full) _hoverText = full;
         }
 
         private void DrawNpcCount(SpriteBatch b)
@@ -568,9 +490,9 @@ namespace NpcTrackerMod.UI
             // Счётчик — заголовок секции крупным шрифтом, как «Игрок:» в ванильных меню.
             int reserved = NpcSortBtnW + 12;
             string shownText = UiTextFit.Fit(Game1.dialogueFont, text,
-                (BoxW - PAD * 2 - reserved) / 0.9f);
+                BoxW - PAD * 2 - reserved);
             DrawTextScaled(b, Game1.dialogueFont, shownText,
-                new Vector2(BX + PAD, NpcCountY), 0.9f, UiColors.Ink);
+                new Vector2(BX + PAD, NpcCountY), 1f, UiColors.Ink);
         }
 
         private void DrawSortButton(SpriteBatch b)
@@ -581,10 +503,10 @@ namespace NpcTrackerMod.UI
 
             // Сортировка — такая же деревянная кнопка, как остальные элементы меню.
             string full  = NpcSortLabel;
-            string label = UiTextFit.Fit(Game1.dialogueFont, full, (rect.Width - 28) / 0.7f);
+            string label = UiTextFit.Fit(Game1.smallFont, full, rect.Width - 28);
 
             UiTheme.DrawButton(b, rect, label, hover,
-                hover ? UiColors.Gold : UiColors.Ink, 0.7f);
+                hover ? UiColors.Gold : UiColors.Ink);
 
             if (hover && label != full) _hoverText = full;
         }
@@ -602,21 +524,16 @@ namespace NpcTrackerMod.UI
                 var row = NpcRowRect(i - _npcScrollOffset, listW);
                 bool hovered = row.Contains(mouse);
 
+                // Ванильная подсветка: пшеничный тон без полос и второй рамки.
                 if (selected)
                 {
-                    // Выбранная строка — тёплый тон с акцентной полосой, без яркой заливки.
-                    b.Draw(Game1.staminaRect, row, new Color(150, 96, 44, 105));
-                    b.Draw(Game1.staminaRect, new Rectangle(row.X, row.Y, 4, row.Height),
+                    b.Draw(Game1.staminaRect, row, Color.Wheat * 0.7f);
+                    b.Draw(Game1.staminaRect, new Rectangle(row.X, row.Y, 3, row.Height),
                         new Color(190, 124, 30));
                 }
                 else if (hovered)
                 {
-                    b.Draw(Game1.staminaRect, row, new Color(150, 96, 44, 34));
-                }
-                else if ((i - _npcScrollOffset) % 2 == 1)
-                {
-                    // Чересстрочная подложка: строки читаются как таблица.
-                    b.Draw(Game1.staminaRect, row, new Color(255, 243, 210, 120));
+                    b.Draw(Game1.staminaRect, row, Color.Wheat * 0.35f);
                 }
 
                 // Рамку показывает только клавиатура: после клика мышью она не остаётся.
@@ -632,11 +549,11 @@ namespace NpcTrackerMod.UI
                 float locMaxW = MathHelper.Clamp(listW * 0.42f, 70, Math.Max(70, listW - 200));
                 string locShown = string.IsNullOrEmpty(locFull)
                     ? string.Empty
-                    : FitScaled(Game1.dialogueFont, locFull, locMaxW, LOC_SCALE);
+                    : UiTextFit.Fit(Game1.smallFont, locFull, locMaxW);
 
                 float locW = string.IsNullOrEmpty(locShown)
                     ? 0
-                    : Game1.dialogueFont.MeasureString(locShown).X * LOC_SCALE + rightReserve;
+                    : Game1.smallFont.MeasureString(locShown).X + rightReserve;
 
                 int contentX = row.X + 8;
                 var dot = Rectangle.Empty;
@@ -651,13 +568,14 @@ namespace NpcTrackerMod.UI
                 }
                 contentX += INDICATOR_SIZE + 10;
 
-                const int AVA = 40;
-                var avaRect = new Rectangle(contentX, row.Y + (row.Height - AVA) / 2, AVA, AVA);
+                var avaRect = new Rectangle(contentX, row.Y + (row.Height - AVATAR_SIZE) / 2,
+                    AVATAR_SIZE, AVATAR_SIZE);
 
                 // Портрет на пергаментной плашке: жёсткая обводка спорила с деревянной панелью.
                 b.Draw(Game1.staminaRect, avaRect, UiColors.Parchment);
 
-                var  frame  = new Rectangle(avaRect.X + 3, avaRect.Y + 3, AVA - 6, AVA - 6);
+                var  frame  = new Rectangle(avaRect.X + 2, avaRect.Y + 2,
+                    AVATAR_SIZE - 4, AVATAR_SIZE - 4);
                 bool hasArt = _portraitCache.TryGetValue(npc, out Texture2D portrait)
                               && PortraitDraw.IsUsable(portrait);
 
@@ -669,41 +587,40 @@ namespace NpcTrackerMod.UI
                 else
                 {
                     string initial = npc.Length > 0 ? npc.Substring(0, 1).ToUpperInvariant() : "?";
-                    var    label   = Game1.dialogueFont.MeasureString(initial) * 0.8f;
+                    var    label   = Game1.dialogueFont.MeasureString(initial);
                     DrawTextScaled(b, Game1.dialogueFont, initial,
                         new Vector2(frame.X + (frame.Width - label.X) / 2f,
                                     frame.Y + (frame.Height - label.Y) / 2f),
-                        0.8f, new Color(170, 132, 82));
+                        1f, new Color(170, 132, 82));
                 }
 
                 // Мягкая рамка: светлая линия и тень снизу вместо жёсткого квадрата.
                 UiTheme.Border(b, avaRect, new Color(202, 170, 118), 1);
-                b.Draw(Game1.staminaRect,
-                    new Rectangle(avaRect.X + 1, avaRect.Bottom - 2, AVA - 2, 1),
-                    new Color(168, 132, 88));
                 contentX = avaRect.Right + 10;
 
                 float nameMaxW = row.Right - 10 - locW - contentX;
                 if (nameMaxW < 70) nameMaxW = 70;
 
-                string nameShown = FitScaled(Game1.dialogueFont, npc, nameMaxW, NAME_SCALE);
+                string nameShown = UiTextFit.Fit(Game1.dialogueFont, npc, nameMaxW);
                 float nameY = row.Y +
-                    (row.Height - Game1.dialogueFont.MeasureString("A").Y * NAME_SCALE) / 2f;
+                    (row.Height - Game1.dialogueFont.MeasureString("A").Y) / 2f;
 
-                DrawTextScaled(b, Game1.dialogueFont, nameShown,
-                    new Vector2(contentX, nameY), NAME_SCALE,
-                    selected ? new Color(64, 36, 10) : UiColors.Ink);
+                b.DrawString(Game1.dialogueFont, nameShown,
+                    new Vector2((int)contentX, (int)nameY),
+                    selected ? new Color(64, 36, 10) : UiColors.Ink,
+                    0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
                 if (!string.IsNullOrEmpty(locShown))
                 {
                     float locX = row.Right - 10 - rightReserve -
-                        Game1.dialogueFont.MeasureString(locShown).X * LOC_SCALE;
+                        Game1.smallFont.MeasureString(locShown).X;
                     float locY = row.Y +
-                        (row.Height - Game1.dialogueFont.MeasureString("A").Y * LOC_SCALE) / 2f;
+                        (row.Height - Game1.smallFont.MeasureString("A").Y) / 2f;
 
-                    DrawTextScaled(b, Game1.dialogueFont, locShown,
-                        new Vector2(locX, locY), LOC_SCALE,
-                        selected ? new Color(96, 66, 34) : new Color(126, 106, 82));
+                    b.DrawString(Game1.smallFont, locShown,
+                        new Vector2((int)locX, (int)locY),
+                        selected ? new Color(96, 66, 34) : new Color(126, 106, 82),
+                        0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
                 }
 
                 // Обрезанные строки: полный текст показывается в тултипе.
@@ -725,15 +642,15 @@ namespace NpcTrackerMod.UI
                 string msg = _registry.TotalNpcList.Count == 0
                     ? T("npc.empty.waitForDay")
                     : T("npc.empty.notFound");
-                DrawCentered(b, msg, Game1.dialogueFont, NpcListY + 60, UiColors.InkSoft, 0.72f);
+                DrawCentered(b, msg, Game1.smallFont, NpcListY + 40, UiColors.InkSoft, 1f);
             }
             else if (!(_state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0))
             {
                 int hintY = Math.Min(
                     NpcListY + Math.Min(NpcVisibleRows, _filteredNpcs.Count) * NPC_ROW_H + 10,
                     BY + BoxH - PAD - 26);
-                DrawCentered(b, T("npc.hint.noSelection"), Game1.dialogueFont,
-                    hintY, UiColors.Neutral, 0.68f);
+                DrawCentered(b, T("npc.hint.noSelection"), Game1.smallFont,
+                    hintY, UiColors.Neutral, 1f);
             }
         }
 
@@ -766,28 +683,12 @@ namespace NpcTrackerMod.UI
 
         private void ClickNpc(int x, int y, bool playSound)
         {
-            // Открытый список модов перехватывает клики.
-            if (_modDropdownOpen)
+            // Открытый ванильный список перехватывает клики по своим строкам.
+            if (_modDropdownOpen && _modDropdown != null &&
+                _modDropdown.dropDownBounds.Contains(x, y))
             {
-                int total = _modGroups.Count + 1;
-                int shown = Math.Min(total, MOD_MAX_ROWS);
-
-                for (int i = 0; i < shown; i++)
-                {
-                    int index = i + _modDropdownScroll;
-                    if (index >= total) break;
-                    if (!NpcModItemRect(i).Contains(x, y)) continue;
-
-                    SetModFilter(index == 0 ? null : _modGroups[index - 1]);
-                    if (playSound) Game1.playSound("smallSelect");
-                    return;
-                }
-
-                if (!NpcModBtnRect().Contains(x, y) && !NpcModListRect().Contains(x, y))
-                {
-                    _modDropdownOpen = false;
-                    return;
-                }
+                _modDropdown.receiveLeftClick(x, y);
+                return;
             }
 
             // Любой клик мышью снимает клавиатурный фокус.
@@ -809,10 +710,12 @@ namespace NpcTrackerMod.UI
             }
             _searchFocused = false;
 
-            if (NpcModBtnRect().Contains(x, y))
+            if (_modDropdown != null && _modDropdown.bounds.Contains(x, y))
             {
-                ToggleModDropdown();
-                if (playSound) Game1.playSound("smallSelect");
+                // Запоминаем выбор: клик без перетаскивания не должен менять фильтр.
+                _modDropdownStartingOption = _modDropdown.selectedOption;
+                _modDropdown.receiveLeftClick(x, y);
+                _modDropdownOpen = true;
                 return;
             }
 
@@ -925,8 +828,6 @@ namespace NpcTrackerMod.UI
         // ── Operations ──────────────────────────────────────────────────────────────
 
         private void FocusNpcSearch() => _searchFocused = true;
-
-        private void ToggleModDropdown() => _modDropdownOpen = !_modDropdownOpen;
 
         private void ToggleAvailableOnly()
         {

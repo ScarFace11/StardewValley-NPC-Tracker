@@ -23,10 +23,10 @@ namespace NpcTrackerMod.UI
         // Вкладки — горизонтальные плашки слева от панели, ширина по подписи.
         private int[] _tabWidths = new int[4];
         private int   _tabW = 150;
-        private const int TAB_H   = 46;
+        private const int TAB_H   = 54;
         private const int TAB_GAP = 6;
         private const int PAD       = 22;
-        private const int NPC_ROW_H = 54;
+        private const int NPC_ROW_H = 52;
 
         // ── Зависимости ──────────────────────────────────────────────────────────────
         private readonly IMonitor            _monitor;
@@ -191,10 +191,10 @@ namespace NpcTrackerMod.UI
 
             for (int i = 0; i < _tabLabels.Length; i++)
             {
-                // Подпись рисуется в масштабе 0.68, поэтому ширина меряется с запасом.
+                // Подпись рисуется нативным dialogueFont, ширина меряется без масштаба.
                 _tabWidths[i] = MathHelper.Clamp(
-                    (int)(Game1.dialogueFont.MeasureString(_tabLabels[i]).X * 0.7f) + 48,
-                    118, 250);
+                    (int)Game1.dialogueFont.MeasureString(_tabLabels[i]).X + 44,
+                    110, 260);
 
                 if (_tabWidths[i] > widest) widest = _tabWidths[i];
             }
@@ -360,23 +360,10 @@ namespace NpcTrackerMod.UI
 
                 case 1:
                     _interactive.Add((NpcSearchRect(), FocusNpcSearch));
-                    _interactive.Add((NpcModBtnRect(), ToggleModDropdown));
+                    _interactive.Add((NpcModBtnRect(), CycleModFilter));
                     _interactive.Add((NpcAvailableRect(), ToggleAvailableOnly));
                     _interactive.Add((NpcSortBtnRect(), CycleNpcSort));
                     _interactive.Add((NpcResetBtnRect(), ResetNpcSelection));
-
-                    if (_modDropdownOpen)
-                    {
-                        int rows = Math.Min(_modGroups.Count + 1, MOD_MAX_ROWS);
-                        for (int i = 0; i < rows; i++)
-                        {
-                            int idx = i + _modDropdownScroll;
-                            if (idx > _modGroups.Count) break;
-
-                            string m = idx == 0 ? null : _modGroups[idx - 1];
-                            _interactive.Add((NpcModItemRect(i), () => SetModFilter(m)));
-                        }
-                    }
 
                     if (NpcListScrollable)
                     {
@@ -603,6 +590,7 @@ namespace NpcTrackerMod.UI
         {
             if (_draggingMenuScroll) ApplyMenuScrollFromY(y);
             if (_npcScrollbarDragging) ApplyNpcScrollFromY(y);
+            if (_modDropdownOpen) _modDropdown?.leftClickHeld(x, y);
 
             // Слайдер времени живёт на вкладке «Главное», а не в настройках.
             if (_activeTab == 0 && _draggingSlider) ApplyTimeSliderX(x);
@@ -614,6 +602,21 @@ namespace NpcTrackerMod.UI
             _draggingMenuScroll    = false;
             _draggingSlider        = false;
             _npcScrollbarDragging  = false;
+
+            if (_modDropdownOpen && _modDropdown != null)
+            {
+                bool overButton = _modDropdown.bounds.Contains(x, y);
+                _modDropdown.leftClickReleased(x, y);
+
+                // Клик по кнопке только закрывает список, выбор не меняется.
+                if (overButton && _modDropdownStartingOption >= 0)
+                    _modDropdown.selectedOption = _modDropdownStartingOption;
+
+                _modDropdownOpen = false;
+                _modDropdownStartingOption = -1;
+                ApplyModDropdownSelection();
+            }
+
             base.releaseLeftClick(x, y);
         }
 
@@ -630,12 +633,6 @@ namespace NpcTrackerMod.UI
                     _saveConfig();
                 }
                 _rebindTarget = null;
-                return;
-            }
-
-            if (_modDropdownOpen && key == Microsoft.Xna.Framework.Input.Keys.Escape)
-            {
-                _modDropdownOpen = false;
                 return;
             }
 
@@ -707,14 +704,6 @@ namespace NpcTrackerMod.UI
             if (_activeTab == 1)
             {
                 int delta = direction > 0 ? -1 : 1;
-
-                // Открытый список модов прокручивается сам, список NPC при этом стоит.
-                if (_modDropdownOpen && NpcModListRect().Contains(Game1.getMouseX(), Game1.getMouseY()))
-                {
-                    int maxScroll = Math.Max(0, _modGroups.Count + 1 - MOD_MAX_ROWS);
-                    _modDropdownScroll = MathHelper.Clamp(_modDropdownScroll + delta, 0, maxScroll);
-                    return;
-                }
 
                 _npcScrollOffset = UiMath.ClampScroll(
                     _npcScrollOffset + delta, _filteredNpcs.Count, NpcVisibleRows);

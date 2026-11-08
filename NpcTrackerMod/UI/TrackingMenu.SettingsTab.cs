@@ -171,19 +171,20 @@ namespace NpcTrackerMod.UI
             string colorName = ColorLabel(colorIdx);
 
             // Подпись строки не должна наезжать на колонку управления.
-            const float rowScale = 0.62f;
             int labelMax = ColorPrevX - 12 - (BX + PAD);
-            DrawTextScaled(b, Game1.dialogueFont,
-                TruncateToWidth(Game1.dialogueFont, label, labelMax / rowScale),
-                new Vector2(BX + PAD, rowY + 4), rowScale, UiColors.Ink);
+            b.DrawString(Game1.smallFont,
+                TruncateToWidth(Game1.smallFont, label, labelMax),
+                new Vector2(BX + PAD, rowY + 7), UiColors.Ink,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
             DrawArrow(b, ColorPrevBtn(rowY), left: true);
 
             b.Draw(Game1.staminaRect, ColorSwatchRect(rowY), xnaColor);
 
-            float nameW = Math.Min(Game1.dialogueFont.MeasureString(colorName).X * rowScale, COLOR_NAME_W);
-            DrawTextScaled(b, Game1.dialogueFont, colorName,
-                new Vector2(ColorNameRight - nameW, rowY + 5), rowScale, UiColors.Ink);
+            float nameW = Math.Min(Game1.smallFont.MeasureString(colorName).X, COLOR_NAME_W);
+            b.DrawString(Game1.smallFont, colorName,
+                new Vector2(ColorNameRight - nameW, rowY + 7), UiColors.Ink,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
             DrawArrow(b, ColorNextBtn(rowY), left: false);
         }
@@ -209,8 +210,9 @@ namespace NpcTrackerMod.UI
         {
             bool waiting = _rebindTarget == target;
 
-            DrawTextScaled(b, Game1.dialogueFont, label,
-                new Vector2(x, y + 4), 0.72f, UiColors.Ink);
+            b.DrawString(Game1.smallFont, label,
+                new Vector2(x, y + 12), UiColors.Ink,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
             string keyText = waiting ? T("settings.keybind.waiting") : key;
             UiTheme.DrawButton(b, btnRect, keyText, waiting,

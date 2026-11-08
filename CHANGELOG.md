@@ -17,6 +17,9 @@ All notable changes to this mod are documented in this file.
 - Known-limitation tests for `JsonUtils.RemoveComments` (comment markers inside string values, trailing commas, unicode text).
 
 ### Changed
+- Menu text is drawn with the game's own fonts at native size - `dialogueFont` for headers and NPC names, `smallFont` for rows, values and buttons - with no fractional scaling and no drop shadow, so glyphs stay pixel-sharp like vanilla menus instead of looking smoothed.
+- The NPC mod filter is the game's own `OptionsDropDown` component instead of a hand-drawn popup list, so it opens, highlights and drags exactly like the dropdowns in the game's options.
+- The NPC tab is a vanilla list now: the separate cream table, striped rows and inner frame are gone, rows sit on the panel parchment, selection uses the game's wheat highlight, and the list keeps the vanilla scrollbar. The portrait fallback with the first letter of the name is unchanged.
 - The menu and the tile inspector now size and place themselves from `Game1.uiViewport`, so the interface lines up with the game view when it is zoomed or split instead of drifting with the world camera.
 - The Info tab shows the date through the game's own localized `SDate` formatting, cleans raw map names into location names, and takes the NPC source counter from a new `info.sourceCount` translation key.
 - Text is drawn in a single pass at whole-pixel coordinates, so glyphs stay sharp; the extra bold pass that smeared them was removed and small labels were enlarged instead.

@@ -32,8 +32,9 @@ namespace NpcTrackerMod.UI
             }
             else
             {
-                DrawTextScaled(b, Game1.dialogueFont, T("info.worldNotReady"),
-                    new Vector2(x, y), 0.62f, UiColors.InkSoft);
+                b.DrawString(Game1.smallFont, T("info.worldNotReady"),
+                    new Vector2(x, y), UiColors.InkSoft,
+                    0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
                 y += 28;
             }
 
@@ -72,8 +73,9 @@ namespace NpcTrackerMod.UI
 
             if (_sourceGroupCache.Count == 0)
             {
-                DrawTextScaled(b, Game1.dialogueFont, T("info.noData"),
-                    new Vector2(x, y), 0.62f, UiColors.InkSoft);
+                b.DrawString(Game1.smallFont, T("info.noData"),
+                    new Vector2(x, y), UiColors.InkSoft,
+                    0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
                 y += 28;
             }
             else
@@ -86,8 +88,9 @@ namespace NpcTrackerMod.UI
             DrawDivider(b, y + 8); y += 34;
 
             DrawSectionHeader(b, T("info.tip"), x, y); y += 54;
-            DrawTextScaled(b, Game1.dialogueFont, T("info.tipText"),
-                new Vector2(x, y), 0.62f, UiColors.InkSoft);
+            b.DrawString(Game1.smallFont, T("info.tipText"),
+                new Vector2(x, y), UiColors.InkSoft,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
         }
 
         /// <summary>Строит список пар (источник, количество NPC) для вкладки «Инфо». Вызывается только при изменении NpcModSource, а не каждый кадр.</summary>

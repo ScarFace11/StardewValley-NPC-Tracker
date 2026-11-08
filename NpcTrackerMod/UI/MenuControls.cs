@@ -63,20 +63,14 @@ namespace NpcTrackerMod.UI
             float maxW  = Bounds.Right - textX;
             if (maxW <= 8) return;
 
-            var    font  = Game1.dialogueFont;
-            float  scale = Math.Min(0.9f, (Bounds.Height - 2f) / Math.Max(1f, font.MeasureString("A").Y));
-            string text  = UiTextFit.Fit(font, Label, maxW / scale);
-            var    sz    = font.MeasureString(text);
+            // Нативный smallFont: подпись остаётся пиксельной, как в меню настроек игры.
+            var    font = Game1.smallFont;
+            string text = UiTextFit.Fit(font, Label, maxW);
+            var    pos  = new Vector2((int)textX,
+                (int)Math.Round(Bounds.Y + (Bounds.Height - font.MeasureString("A").Y) / 2f));
+            var    ink  = IsEnabled ? UiColors.Ink : new Color(148, 132, 112);
 
-            // Целые координаты: дробный сдвиг размывает штрихи.
-            var pos = new Vector2((int)textX,
-                (int)Math.Round(Bounds.Y + (Bounds.Height - sz.Y * scale) / 2f));
-            var ink = IsEnabled ? UiColors.Ink : new Color(148, 132, 112);
-
-            b.DrawString(font, text, pos + new Vector2(1f, 1f), new Color(70, 44, 20) * 0.25f,
-                0f, Vector2.Zero, scale, SpriteEffects.None, 0.88f);
-            b.DrawString(font, text, pos, ink,
-                0f, Vector2.Zero, scale, SpriteEffects.None, 0.89f);
+            b.DrawString(font, text, pos, ink, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.89f);
         }
     }
 

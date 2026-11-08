@@ -153,18 +153,17 @@ namespace NpcTrackerMod.UI
         /// <summary>Плашка с названием мода: сидит на верхней рамке панели, как у ванильных окон.</summary>
         public static void DrawTitlePlate(SpriteBatch b, Rectangle panel, string title)
         {
-            const float scale = 0.72f;
             var size = Game1.dialogueFont.MeasureString(title ?? string.Empty);
 
-            int w = (int)(size.X * scale) + 64;
+            int w = (int)size.X + 64;
             // У верхнего края экрана плашка остаётся видимой целиком.
             var plate = new Rectangle(panel.X + (panel.Width - w) / 2,
-                Math.Max(2, panel.Y - 26), w, 52);
+                Math.Max(2, panel.Y - 29), w, 58);
 
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
                 plate.X, plate.Y, plate.Width, plate.Height, Color.White, 0.75f, true);
 
-            DrawTextCentered(b, Game1.dialogueFont, title, plate, scale, UiColors.Ink);
+            DrawTextCentered(b, Game1.dialogueFont, title, plate, 1f, UiColors.Ink);
         }
 
         /// <summary>Заголовок по центру верхней части панели.</summary>
@@ -184,13 +183,12 @@ namespace NpcTrackerMod.UI
             Color? textColor = null, float? labelScale = null)
         {
             float scale = MathHelper.Clamp(r.Height / 58f, 0.5f, 0.85f);
-            float textScale = labelScale ?? MathHelper.Clamp((r.Height - 10f) / 52f, 0.5f, 0.9f);
 
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
                 r.X, r.Y, r.Width, r.Height,
                 hover ? new Color(255, 242, 208) : Color.White, scale, false);
 
-            DrawTextCentered(b, Game1.dialogueFont, label, r, textScale,
+            DrawTextCentered(b, Game1.smallFont, label, r, 1f,
                 textColor ?? UiColors.Ink, r.Width - 18);
         }
 
@@ -199,7 +197,6 @@ namespace NpcTrackerMod.UI
             bool on, bool hover)
         {
             float scale = MathHelper.Clamp(r.Height / 58f, 0.5f, 0.85f);
-            float textScale = MathHelper.Clamp((r.Height - 10f) / 52f, 0.5f, 0.9f);
 
             // Оба положения светлые: подпись должна читаться в любом состоянии.
             Color tint = on
@@ -209,7 +206,7 @@ namespace NpcTrackerMod.UI
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
                 r.X, r.Y, r.Width, r.Height, tint, scale, false);
 
-            DrawTextCentered(b, Game1.dialogueFont, label, r, textScale,
+            DrawTextCentered(b, Game1.smallFont, label, r, 1f,
                 UiColors.Ink, r.Width - 20);
         }
 
@@ -221,8 +218,8 @@ namespace NpcTrackerMod.UI
                 r.X, r.Y, r.Width, r.Height,
                 active ? Color.White : new Color(238, 218, 186), 0.75f, active);
 
-            DrawTextCentered(b, Game1.dialogueFont, label, r, 0.68f,
-                active ? UiColors.Ink : UiColors.Neutral, r.Width - 20);
+            DrawTextCentered(b, Game1.dialogueFont, label, r, 1f,
+                active ? UiColors.Ink : UiColors.Neutral, r.Width - 24);
         }
 
         // ── Флажок ───────────────────────────────────────────────────────────────────
@@ -326,12 +323,10 @@ namespace NpcTrackerMod.UI
             string shown = maxWidth > 0f ? UiTextFit.Fit(font, text, maxWidth / scale) : text;
             var size = font.MeasureString(shown) * scale;
 
-            // Целые координаты: дробный сдвиг и второй проход размывали пиксельный шрифт.
+            // Один проход без тени: тень сглаживала пиксельные штрихи.
             var pos = new Vector2((int)Math.Round(area.X + (area.Width - size.X) / 2f),
                                   (int)Math.Round(area.Y + (area.Height - size.Y) / 2f));
 
-            b.DrawString(font, shown, pos + new Vector2(1f, 1f), new Color(70, 44, 20) * 0.25f,
-                0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
             b.DrawString(font, shown, pos, color,
                 0f, Vector2.Zero, scale, SpriteEffects.None, 0.88f);
         }

@@ -129,12 +129,13 @@ namespace NpcTrackerMod.UI
             float maxW = MainRight - left;
             if (maxW < 60) return;
 
-            const float scale = 0.8f;
-            string shown = UiTextFit.Fit(Game1.dialogueFont, label, maxW * 0.45f);
-            var    sz    = Game1.dialogueFont.MeasureString(shown) * scale;
+            var font = Game1.smallFont;
+            string shown = UiTextFit.Fit(font, label, maxW * 0.45f);
+            var    sz    = font.MeasureString(shown);
             int    top   = (int)Math.Round(control.Y + (control.Height - sz.Y) / 2f);
 
-            DrawTextScaled(b, Game1.dialogueFont, shown, new Vector2(left, top), scale, UiColors.Ink);
+            b.DrawString(font, shown, new Vector2(left, top), UiColors.Ink,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
             if (string.IsNullOrEmpty(description)) return;
 
@@ -142,10 +143,10 @@ namespace NpcTrackerMod.UI
             float room  = MainRight - descX;
             if (room < 60) return;
 
-            // Описание мельче имени и тише по цвету, чтобы не спорить с ним.
-            string desc = UiTextFit.Fit(Game1.dialogueFont, description, room / 0.62f);
-            DrawTextScaled(b, Game1.dialogueFont, desc, new Vector2(descX, top + 2),
-                0.62f, UiColors.InkSoft);
+            // Описание тише имени, но тем же нативным шрифтом.
+            string desc = UiTextFit.Fit(font, description, room);
+            b.DrawString(font, desc, new Vector2(descX, top), UiColors.InkSoft,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
         }
 
         /// <summary>Описание режима справа от подписи флажка.</summary>
@@ -153,16 +154,16 @@ namespace NpcTrackerMod.UI
         {
             if (box == null) return;
 
-            float labelW = Game1.dialogueFont.MeasureString(box.Label).X * 0.9f;
+            float labelW = Game1.smallFont.MeasureString(box.Label).X;
             int   x      = box.Bounds.X + 48 + (int)labelW + 12;
             float room   = MainRight - x;
             if (room < 60) return;
 
-            string shown = UiTextFit.Fit(Game1.dialogueFont, hint, room / 0.62f);
-            int    y     = box.Bounds.Y + box.Bounds.Height / 2 - 11;
+            string shown = UiTextFit.Fit(Game1.smallFont, hint, room);
+            int    y     = box.Bounds.Y + (box.Bounds.Height - (int)Game1.smallFont.MeasureString("A").Y) / 2;
 
-            DrawTextScaled(b, Game1.dialogueFont, shown, new Vector2(x, y),
-                0.62f, UiColors.InkSoft);
+            b.DrawString(Game1.smallFont, shown, new Vector2(x, y), UiColors.InkSoft,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
         }
 
         // ── Отрисовка ─────────────────────────────────────────────────────────────────
@@ -403,8 +404,9 @@ namespace NpcTrackerMod.UI
         /// <summary>Рисует фильтр времени: подпись сверху, жёлоб слайдера и значение справа.</summary>
         private void DrawTimeFilter(SpriteBatch b)
         {
-            DrawTextScaled(b, Game1.dialogueFont, T("settings.timeFilter"),
-                new Vector2(MainLeft, _mainGrid.Bounds.Bottom + 10), 0.72f, UiColors.Ink);
+            b.DrawString(Game1.smallFont, T("settings.timeFilter"),
+                new Vector2(MainLeft, _mainGrid.Bounds.Bottom + 14), UiColors.Ink,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
             var  track = TimeSliderTrackRect();
             bool hover = _draggingSlider || TimeSliderHitRect()
@@ -415,10 +417,10 @@ namespace NpcTrackerMod.UI
             string value = _state.TimeFilter < 0
                 ? T("settings.timeFilter.all")
                 : RouteRenderer.FormatTime(_state.TimeFilter);
-            var valueSz = Game1.dialogueFont.MeasureString(value) * 0.72f;
-            DrawTextScaled(b, Game1.dialogueFont, value,
+            var valueSz = Game1.smallFont.MeasureString(value);
+            b.DrawString(Game1.smallFont, value,
                 new Vector2(MainRight - valueSz.X, track.Y + (track.Height - valueSz.Y) / 2f),
-                0.72f, UiColors.Time);
+                UiColors.Time, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
             if (hover) _hoverText = T("settings.timeFilter.tip");
         }
