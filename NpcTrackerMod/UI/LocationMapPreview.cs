@@ -107,16 +107,26 @@ namespace NpcTrackerMod.UI
                         var sheet = tile.TileSheet;
                         if (sheet == null) continue;
 
-                        var texture = GetSheetTexture(sheet.ImageSource);
+                        var texture = GetSheetTexture(sheet);
                         if (texture == null) continue;
+
+                        int index = tile.TileIndex;
+                        if (index < 0) continue;
 
                         int sheetWidth = Math.Max(1, sheet.SheetWidth);
                         int tileW = Math.Max(1, sheet.TileSize.Width);
                         int tileH = Math.Max(1, sheet.TileSize.Height);
 
-                        int sourceX = tile.TileIndex % sheetWidth * tileW;
-                        int sourceY = tile.TileIndex / sheetWidth * tileH;
+                        // Промежутки и поля листа учитываются так же, как в самом xTile: без них тайлы съезжают по листу.
+                        int spacingX = Math.Max(0, sheet.Spacing.Width);
+                        int spacingY = Math.Max(0, sheet.Spacing.Height);
+                        int marginX  = Math.Max(0, sheet.Margin.Width);
+                        int marginY  = Math.Max(0, sheet.Margin.Height);
+
+                        int sourceX = marginX + index % sheetWidth * (tileW + spacingX);
+                        int sourceY = marginY + index / sheetWidth * (tileH + spacingY);
                         var source = new Rectangle(sourceX, sourceY, tileW, tileH);
+                        if (source.X < 0 || source.Y < 0) continue;
                         if (source.Right > texture.Width || source.Bottom > texture.Height) continue;
 
                         // Карта рисуется по одному тайл-пикселю сетки, как в игре.
@@ -128,8 +138,12 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        private static Texture2D GetSheetTexture(string assetName)
+        /// <summary>Текстура листа по имени ассета: SMAPI уже приводит пути листов модовых карт к формату контента.</summary>
+        private static Texture2D GetSheetTexture(TileSheet sheet)
         {
+            if (sheet == null) return null;
+
+            string assetName = sheet.ImageSource;
             if (string.IsNullOrEmpty(assetName)) return null;
             if (SheetCache.TryGetValue(assetName, out var texture)) return texture;
 

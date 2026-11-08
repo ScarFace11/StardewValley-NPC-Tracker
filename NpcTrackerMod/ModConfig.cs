@@ -30,6 +30,9 @@ namespace NpcTrackerMod
         /// <summary>Писать в лог замеры времени отрисовки и построения маршрутов (для поиска лагов).</summary>
         public bool PerfDiagnostics { get; set; } = false;
 
+        /// <summary>Показывать карту локации при наведении на портрет NPC в инспекторе тайла.</summary>
+        public bool ShowMapPreview { get; set; } = true;
+
         // ── Утилиты ───────────────────────────────────────────────────────────────
 
         /// <summary>Восстанавливает значения по умолчанию (кнопка сброса в настройках).</summary>
@@ -38,8 +41,9 @@ namespace NpcTrackerMod
             MenuKey      = SButton.G;
             DebugKey     = SButton.Z;
             SelectNpcKey = SButton.MouseMiddle;
-            RouteColor   = "Green";
+            RouteColor    = "Green";
             PositionColor = "Blue";
+            ShowMapPreview = true;
         }
 
         /// <summary>Преобразует строку цвета в XNA Color. Поддерживаются именованные цвета и HEX-строка "#RRGGBB". При неверном значении возвращает .</summary>

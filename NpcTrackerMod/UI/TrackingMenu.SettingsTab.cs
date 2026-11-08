@@ -80,9 +80,12 @@ namespace NpcTrackerMod.UI
             new Rectangle(BX + (BoxW - ResetSettingsBtnW) / 2, BY + BoxH - 62,
                 ResetSettingsBtnW, 40);
 
-        // ── Диагностика производительности ───────────────────────────────────────────
+        // ── Диагностика производительности и карта в инспекторе ──────────────────────
         private ClickableCheckbox _perfCheck;
         private int PerfRowY => PosColorRowY + 46;
+
+        private ClickableCheckbox _mapCheck;
+        private int MapPreviewRowY => PerfRowY + 46;
 
         private void BuildSettingsChecks()
         {
@@ -94,6 +97,16 @@ namespace NpcTrackerMod.UI
                 {
                     _config.PerfDiagnostics = v;
                     LogSettings.Verbose = v;
+                    _saveConfig();
+                });
+
+            _mapCheck = new ClickableCheckbox(
+                new Rectangle(BX + PAD, MapPreviewRowY, BoxW - PAD * 2, 46),
+                T("settings.mapPreview"),
+                _config.ShowMapPreview,
+                v =>
+                {
+                    _config.ShowMapPreview = v;
                     _saveConfig();
                 });
         }
@@ -145,6 +158,11 @@ namespace NpcTrackerMod.UI
             _perfCheck?.Draw(b);
             if (_perfCheck != null)
                 TipIfHover(b, _perfCheck.Bounds, "settings.perf.tip");
+
+            // Карта в инспекторе тайла
+            _mapCheck?.Draw(b);
+            if (_mapCheck != null)
+                TipIfHover(b, _mapCheck.Bounds, "settings.mapPreview.tip");
 
             // Нижняя строка: сброс настроек
             DrawResetSettingsButton(b);
@@ -303,6 +321,14 @@ namespace NpcTrackerMod.UI
             if (_perfCheck != null && _perfCheck.ContainsPoint(x, y))
             {
                 _perfCheck.Toggle();
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
+            // Карта в инспекторе тайла
+            if (_mapCheck != null && _mapCheck.ContainsPoint(x, y))
+            {
+                _mapCheck.Toggle();
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }

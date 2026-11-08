@@ -276,7 +276,8 @@ namespace NpcTrackerMod
                         tile, owners, _registry.GameNpcs, Helper.Translation,
                         ToggleNpc,
                         locationName: Game1.currentLocation?.Name,
-                        onOpenInMenu: OpenInspectorNpcInMenu);
+                        onOpenInMenu: OpenInspectorNpcInMenu,
+                        showMapPreview: _config.ShowMapPreview);
 
                     Helper.Input.Suppress(e.Button);
                     Game1.playSound("smallSelect");

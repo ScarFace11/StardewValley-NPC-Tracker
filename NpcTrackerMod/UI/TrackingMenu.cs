@@ -394,6 +394,8 @@ namespace NpcTrackerMod.UI
                     _interactive.Add((ColorNextBtn(PosColorRowY),   () => CyclePosColor(+1)));
                     if (_perfCheck != null)
                         _interactive.Add((_perfCheck.Bounds, () => _perfCheck.Toggle()));
+                    if (_mapCheck != null)
+                        _interactive.Add((_mapCheck.Bounds, () => _mapCheck.Toggle()));
                     _interactive.Add((ResetSettingsBtnRect(), ResetSettings));
                     break;
             }

@@ -80,6 +80,12 @@ namespace NpcTrackerMod.UI
         private string _previewLocation;
         private Point  _previewTile;
 
+        // Карточка под курсором, чей портрет показывает карту; -1 — превью скрыто.
+        private int _previewIndex = -1;
+
+        // Карту в инспекторе можно выключить в настройках.
+        private readonly bool _showMapPreview;
+
         // Ширина кадра превью в тайлах: колесо мыши приближает и отдаляет в этих пределах.
         private const int PREVIEW_TILES_MIN  = 7;
         private const int PREVIEW_TILES_MAX  = 33;
@@ -105,7 +111,8 @@ namespace NpcTrackerMod.UI
             ITranslationHelper i18n = null,
             Action<string> onToggleNpc = null,
             string locationName = null,
-            Action<string> onOpenInMenu = null)
+            Action<string> onOpenInMenu = null,
+            bool showMapPreview = true)
             : base(0, 0, BOX_W_MAX, 0)
         {
             _monitor     = monitor  ?? throw new ArgumentNullException(nameof(monitor));
@@ -116,6 +123,7 @@ namespace NpcTrackerMod.UI
             _locationName = locationName;
             _onToggleNpc = onToggleNpc;
             _onOpenInMenu = onOpenInMenu;
+            _showMapPreview = showMapPreview;
 
             _npcData = BuildNpcData(owners, gameNpcs ?? new List<NPC>());
 
@@ -249,10 +257,10 @@ namespace NpcTrackerMod.UI
 
                 // Заголовок и строка координат — внутри панели, над карточками.
                 int contentW = BoxW - PAD * 2;
-                // Заголовок живёт между кнопкой «только актуальные» и иконкой карты, иначе на узком окне они наезжают.
+                // Заголовок живёт между кнопкой «только актуальные» и закрытием, иначе на узком окне они наезжают.
                 int titleX = ActualBtnRect().Right + 10;
                 var titleArea = new Rectangle(titleX, BY,
-                    Math.Max(80, MapIconRect().X - 10 - titleX), HEADER_H);
+                    Math.Max(80, _closeBtn.bounds.X - 10 - titleX), HEADER_H);
                 UiTheme.DrawHeader(b, titleArea, T("inspect.title"), Game1.dialogueFont);
                 DrawHeaderButtons(b);
 
@@ -310,8 +318,8 @@ namespace NpcTrackerMod.UI
                 if (_hoverEntries != null)
                     DrawScheduleHover(b);
 
-                // Превью карты рисуется поверх карточек и только при наведении на иконку.
-                if (MapIconRect().Contains(Game1.getMouseX(), Game1.getMouseY()))
+                // Превью карты рисуется поверх карточек и только при наведении на портрет.
+                if (_previewIndex >= 0 && _showMapPreview && _previewIndex < _npcData.Count)
                     DrawMapPreview(b);
 
                 drawMouse(b);
@@ -431,6 +439,13 @@ namespace NpcTrackerMod.UI
             new Rectangle(BX + PAD, cardTop + 4,
                 BoxW - PAD * 2 - SCROLL_RESERVE, CARD_H - 8);
 
+        /// <summary>Портрет в карточке: наведение на него показывает карту локации NPC.</summary>
+        private Rectangle PortraitRect(int cardTop)
+        {
+            var card = CardRect(cardTop);
+            return new Rectangle(card.X + 12, card.Y + 8, 40, 40);
+        }
+
         private string SelectLabel(bool selected) =>
             selected ? T("inspect.btn.deselect") : T("inspect.btn.select");
 
@@ -455,10 +470,6 @@ namespace NpcTrackerMod.UI
             return new Rectangle(select.X - 8 - MenuBtnW, select.Y, MenuBtnW, BTN_H);
         }
 
-        /// <summary>Иконка карты рядом с закрытием: превью показывается при наведении, без клика.</summary>
-        private Rectangle MapIconRect() =>
-            new Rectangle(BX + BoxW - 60 - 34, BY + 12, 34, 32);
-
         private int ActualBtnW => UiButton.Width(T("inspect.actualOnly"), 86);
 
         /// <summary>Переключатель «только актуальные пункты» в шапке.</summary>
@@ -469,8 +480,6 @@ namespace NpcTrackerMod.UI
         {
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
-            DrawMapIcon(b, MapIconRect().Contains(mouse));
-
             var actual = ActualBtnRect();
             UiTheme.DrawButton(b, actual, T("inspect.actualOnly"), actual.Contains(mouse),
                 _actualOnly ? UiColors.Positive : null);
@@ -478,22 +487,39 @@ namespace NpcTrackerMod.UI
 
         private void ToggleActualOnly() => _actualOnly = !_actualOnly;
 
-        /// <summary>Превью строится в update: при наведении на иконку, пока SpriteBatch не активен.</summary>
+        /// <summary>Превью строится в update: пока курсор на портрете карточки, SpriteBatch не активен.</summary>
         public override void update(GameTime time)
         {
             base.update(time);
 
-            if (MapIconRect().Contains(Game1.getMouseX(), Game1.getMouseY()))
-            {
-                UpdatePreviewTarget();
-                LocationMapPreview.Ensure(_previewLocation);
-            }
+            _previewIndex = HoveredPortraitIndex();
+            if (_previewIndex < 0 || !_showMapPreview) return;
+
+            UpdatePreviewTarget(_npcData[_previewIndex]);
+            LocationMapPreview.Ensure(_previewLocation);
         }
 
-        /// <summary>Превью показывает живую позицию NPC, а не локацию, где открыт инспектор.</summary>
-        private void UpdatePreviewTarget()
+        /// <summary>Индекс видимой карточки, на портрет которой наведён курсор (-1 — ни одной).</summary>
+        private int HoveredPortraitIndex()
         {
-            NPC npc = PreviewNpc()?.Npc;
+            int cardTop = BY + HEADER_H;
+            int end = Math.Min(_scrollOffset + VisibleCards, _npcData.Count);
+
+            for (int i = _scrollOffset; i < end; i++)
+            {
+                if (PortraitRect(cardTop).Contains(Game1.getMouseX(), Game1.getMouseY()))
+                    return i;
+
+                cardTop += CARD_H;
+            }
+
+            return -1;
+        }
+
+        /// <summary>Превью показывает живую позицию NPC с наведённого портрета, а не локацию игрока.</summary>
+        private void UpdatePreviewTarget(NpcCardData card)
+        {
+            NPC npc = card?.Npc;
 
             if (npc?.currentLocation != null)
             {
@@ -508,34 +534,7 @@ namespace NpcTrackerMod.UI
             _previewTile = _tile;
         }
 
-        /// <summary>NPC для превью: выбранный в трекере, иначе первый живой из карточек.</summary>
-        private NpcCardData PreviewNpc()
-        {
-            if (!string.IsNullOrEmpty(_state.CurrentNpcName))
-            {
-                var selected = _npcData.FirstOrDefault(c => c.Name == _state.CurrentNpcName);
-                if (selected?.Npc != null) return selected;
-            }
-
-            return _npcData.FirstOrDefault(c => c.Npc != null);
-        }
-
-        /// <summary>Иконка карты: маленькая ванильная плашка с нарисованной картой.</summary>
-        private void DrawMapIcon(SpriteBatch b, bool hover)
-        {
-            var icon = MapIconRect();
-            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
-                icon.X, icon.Y, icon.Width, icon.Height,
-                hover ? Color.White : new Color(238, 218, 186), 0.5f, false);
-
-            var page = new Rectangle(icon.X + 9, icon.Y + 8, icon.Width - 18, icon.Height - 16);
-            b.Draw(Game1.staminaRect, page, new Color(246, 238, 219));
-            UiTheme.Border(b, page, new Color(120, 88, 50), 1);
-            b.Draw(Game1.staminaRect, new Rectangle(page.X + 4, page.Y + 5, 2, 2), UiColors.InkSoft);
-            b.Draw(Game1.staminaRect, new Rectangle(page.X + 7, page.Y + 9, 3, 3), new Color(190, 60, 40));
-        }
-
-        /// <summary>Окно превью под иконкой карты; высота считается из числа тайлов по ширине.</summary>
+        /// <summary>Окно превью рядом с курсором: справа от портрета, а если не влезает — слева.</summary>
         private Rectangle MapPreviewPanelRect()
         {
             int panelW = Math.Min(320, Game1.uiViewport.Width - 16);
@@ -544,12 +543,14 @@ namespace NpcTrackerMod.UI
                 (int)Math.Round(innerW * (float)PreviewTilesH() / _previewTilesW), 96, 260);
             int panelH = innerH + 24 + 34;
 
-            var icon = MapIconRect();
-            int x = MathHelper.Clamp(icon.Right - panelW, 8,
-                Math.Max(8, Game1.uiViewport.Width - panelW - 8));
-            int y = icon.Bottom + 8;
-            if (y + panelH > Game1.uiViewport.Height - 8)
-                y = Math.Max(8, icon.Y - panelH - 8);
+            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            int x = mouse.X + 28;
+            if (x + panelW > Game1.uiViewport.Width - 8)
+                x = mouse.X - panelW - 28;
+
+            x = MathHelper.Clamp(x, 8, Math.Max(8, Game1.uiViewport.Width - panelW - 8));
+            int y = MathHelper.Clamp(mouse.Y - 24, 8,
+                Math.Max(8, Game1.uiViewport.Height - panelH - 8));
 
             return new Rectangle(x, y, panelW, panelH);
         }
@@ -560,7 +561,9 @@ namespace NpcTrackerMod.UI
         /// <summary>Окно превью: небольшой участок карты вокруг NPC, сам NPC и подпись его локации.</summary>
         private void DrawMapPreview(SpriteBatch b)
         {
-            UpdatePreviewTarget();
+            if (_previewIndex < 0 || _previewIndex >= _npcData.Count) return;
+
+            UpdatePreviewTarget(_npcData[_previewIndex]);
 
             var texture = LocationMapPreview.Texture;
             int mapW = LocationMapPreview.MapWidth;
@@ -608,7 +611,8 @@ namespace NpcTrackerMod.UI
             b.Draw(Game1.staminaRect, strip, new Color(246, 233, 200));
 
             string caption = UiTextFit.Fit(Game1.smallFont,
-                DisplayLocation(_previewLocation), strip.Width - 10);
+                DisplayLocation(_previewLocation) + "   ·   " + T("inspect.map.zoomHint"),
+                strip.Width - 10);
             var captionSize = Game1.smallFont.MeasureString(caption);
             Utility.drawTextWithShadow(b, caption, Game1.smallFont,
                 new Vector2(strip.X + (strip.Width - captionSize.X) / 2f,
@@ -619,7 +623,7 @@ namespace NpcTrackerMod.UI
         /// <summary>Рисует NPC в кадре превью тем же кадром спрайта, что видит игрок в мире.</summary>
         private void DrawPreviewNpc(SpriteBatch b, Rectangle inner, Rectangle source)
         {
-            var sprite = PreviewNpc()?.Npc?.Sprite;
+            var sprite = _npcData[_previewIndex].Npc?.Sprite;
             if (sprite?.Texture == null) return;
 
             var frame = sprite.SourceRect;
@@ -670,13 +674,15 @@ namespace NpcTrackerMod.UI
 
             // ── Строка 1: портрет, имя, чип источника ──
             const int avatar = 40;
+            var face = PortraitRect(cardTop);
+
             if (PortraitDraw.IsUsable(data.Portrait))
             {
-                PortraitDraw.Draw(b, data.Portrait, new Rectangle(px + 2, py + 2, avatar - 4, avatar - 4));
+                PortraitDraw.Draw(b, data.Portrait,
+                    new Rectangle(face.X + 2, face.Y + 2, face.Width - 4, face.Height - 4));
             }
             else
             {
-                var face = new Rectangle(px, py, avatar, avatar);
                 b.Draw(Game1.staminaRect, face, new Color(198, 178, 142));
                 string initial = data.Name.Length > 0
                     ? data.Name.Substring(0, 1).ToUpperInvariant()
@@ -1019,8 +1025,8 @@ namespace NpcTrackerMod.UI
 
         public override void receiveScrollWheelAction(int direction)
         {
-            // Колесо над иконкой карты меняет масштаб превью, а не прокручивает карточки.
-            if (MapIconRect().Contains(Game1.getMouseX(), Game1.getMouseY()))
+            // Колесо над портретом меняет масштаб превью, а не прокручивает карточки.
+            if (_previewIndex >= 0)
             {
                 ZoomPreview(direction > 0 ? -PREVIEW_TILE_STEP : PREVIEW_TILE_STEP);
                 return;

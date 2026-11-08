@@ -88,6 +88,8 @@
   "settings.palette.title": "Выберите цвет",
   "settings.perf": "Диагностика производительности",
   "settings.perf.tip": "Писать среднее и худшее время кадра в лог SMAPI",
+  "settings.mapPreview": "Карта в инспекторе тайла",
+  "settings.mapPreview.tip": "Показывать карту локации NPC при наведении на его портрет",
   "settings.reset": "Сбросить настройки",
   "settings.reset.tip": "Вернуть клавиши и цвета по умолчанию",
 
@@ -117,6 +119,7 @@
   "inspect.btn.deselect": "Снять",
   "inspect.btn.menu": "Меню",
   "inspect.map.unavailable": "Карта локации недоступна",
+  "inspect.map.zoomHint": "колесо: масштаб",
   "inspect.actualOnly": "Актуальное",
   "inspect.actualOnly.tip": "Скрыть уже прошедшие пункты расписания",
 
