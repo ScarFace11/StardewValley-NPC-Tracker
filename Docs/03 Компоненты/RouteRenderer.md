@@ -81,7 +81,7 @@ var currentTile = new Point(
 1. Если выбран вариант и он построен — берём `VariantTimedPaths` + `GetVariantStepKeys`.
 2. Иначе — `TimedDayPaths` + `GetStepKeys`.
 3. `Core.RouteStepInfo.Refresh` заполняет `RouteStepTotal`, `RouteStepTime`, `RouteStepScheduleKey` и зажимает индекс — рендерер их только читает.
-4. Дальше отрисовка берёт шаг по `RouteStepIndex`; тот же `Refresh` вызывает `ModEntry` каждый тик, поэтому значения не зависят от `EnableDisplay`.
+4. Дальше отрисовка берёт шаг по `RouteStepIndex` (зажатому в диапазон ключей этого NPC); состояние навигатора в `ModState` пишет только NPC из `CurrentNpcName`, а тот же `Refresh` вызывает `ModEntry` каждый тик, поэтому значения не зависят от `EnableDisplay`.
 5. Если данных нет: для варианта — просто ждём построения; для активного расписания — fallback на полный `DayPaths`.
 6. Тайлы шага регистрируются с меткой `«09:30  (3/7)»`.
 7. `DrawStepEndpoints` красит конечный тайл (`StepEndColor`, приоритет 3) и стартовый (`StepStartColor`) — только для активного дневного расписания и только если `npc.Schedule[timeKey].targetLocationName == targetLocation`.

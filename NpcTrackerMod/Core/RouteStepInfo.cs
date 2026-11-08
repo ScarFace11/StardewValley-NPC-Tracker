@@ -37,7 +37,22 @@ namespace NpcTrackerMod.Core
             }
 
             bool useVariant = UseVariant(store, state, npcName);
-            List<int> keys  = GetKeys(store, state, npcName, useVariant);
+            return Refresh(store, state, npcName, GetKeys(store, state, npcName, useVariant));
+        }
+
+        /// <summary>То же для уже полученных ключей: рендерер не должен выпрашивать их дважды.</summary>
+        public static List<int> Refresh(NpcPathStore store, ModState state, string npcName, List<int> keys)
+        {
+            if (state == null) return keys ?? new List<int>();
+            if (store == null || string.IsNullOrEmpty(npcName) || keys == null)
+            {
+                state.RouteStepTotal = 0;
+                state.RouteStepTime  = 0;
+                state.RouteStepScheduleKey = null;
+                return keys ?? new List<int>();
+            }
+
+            bool useVariant = UseVariant(store, state, npcName);
 
             state.RouteStepTotal = keys.Count;
 

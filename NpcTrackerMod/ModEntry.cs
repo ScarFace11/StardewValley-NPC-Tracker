@@ -374,7 +374,8 @@ namespace NpcTrackerMod
             }
 
             // Навигатор шагов живёт на данных, а не на отрисовке: при выключенном отображении рендерер не работает.
-            if (_state.RouteStepMode && !_state.SwitchGlobalNpcPath && _state.SwitchTargetNPC)
+            if (_state.RouteStepMode && !_state.SwitchGlobalNpcPath && _state.SwitchTargetNPC
+                && !string.IsNullOrEmpty(_state.CurrentNpcName))
                 RouteStepInfo.Refresh(_pathStore, _state, _state.CurrentNpcName);
 
             // Обработка запроса на построение маршрута выбранного варианта расписания.

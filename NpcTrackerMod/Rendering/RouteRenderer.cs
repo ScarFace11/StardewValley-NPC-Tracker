@@ -211,7 +211,11 @@ namespace NpcTrackerMod.Rendering
         {
             // Шаги считает RouteStepInfo: навигатор в меню не должен зависеть от того, включена ли отрисовка.
             bool useVariant = RouteStepInfo.UseVariant(_store, _state, npc.Name);
-            List<int> keys  = RouteStepInfo.Refresh(_store, _state, npc.Name);
+            List<int> keys  = RouteStepInfo.GetKeys(_store, _state, npc.Name, useVariant);
+
+            // Состояние навигатора пишет только NPC из CurrentNpcName, иначе при нескольких выбранных шаг прыгал бы между ними.
+            if (npc.Name == _state.CurrentNpcName)
+                RouteStepInfo.Refresh(_store, _state, npc.Name, keys);
 
             Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timedPath;
 
@@ -245,9 +249,9 @@ namespace NpcTrackerMod.Rendering
                 return;
             }
 
-            // Индекс, время и ключ расписания уже посчитаны и зажаты в RouteStepInfo.Refresh.
-            int idx     = _state.RouteStepIndex;
-            int timeKey = _state.RouteStepTime;
+            // Шаг берём по индексу навигатора, но зажат он в диапазон ключей именно этого NPC.
+            int idx     = Math.Max(0, Math.Min(_state.RouteStepIndex, keys.Count - 1));
+            int timeKey = keys[idx];
 
             if (timedPath == null || !timedPath.TryGetValue(timeKey, out var stepPath))
                 return;
