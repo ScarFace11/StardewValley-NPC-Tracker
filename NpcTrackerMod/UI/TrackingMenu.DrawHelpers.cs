@@ -36,15 +36,6 @@ namespace NpcTrackerMod.UI
             b.Draw(Game1.mouseCursors, rect, src, Color.White);
         }
 
-        /// <summary>Рисует горизонтальный разделитель.</summary>
-        private void DrawDivider(SpriteBatch b, int y)
-        {
-            int x1 = BX + PAD;
-            int x2 = BX + BoxW - PAD;
-            b.Draw(Game1.staminaRect, new Rectangle(x1, y, x2 - x1, 2),
-                new Color(180, 155, 110, 150));
-        }
-
         /// <summary>Рисует текст по центру ширины окна.</summary>
         private void DrawCentered(SpriteBatch b, string text, SpriteFont font, int y, Color color,
             float scale = 1f)

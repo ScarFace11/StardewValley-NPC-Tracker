@@ -439,7 +439,6 @@ namespace NpcTrackerMod.UI
             DrawSearchBox(b);
             DrawModFilter(b);
             DrawResetButton(b);
-            DrawDivider(b, NpcDividerY);
             DrawNpcCount(b);
             DrawSortButton(b);
             DrawNpcList(b);

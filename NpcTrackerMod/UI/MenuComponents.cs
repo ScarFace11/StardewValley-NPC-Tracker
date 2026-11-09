@@ -202,7 +202,7 @@ namespace NpcTrackerMod.UI
         {
             string shown = UiTextFit.Fit(font, title, panel.Width - 40);
             var sz = font.MeasureString(shown);
-            Utility.drawTextWithShadow(b, shown, font,
+            UiTheme.DrawText(b, shown, font,
                 new Vector2(panel.X + (panel.Width - sz.X) / 2f, panel.Y + 10),
                 UiColors.Ink);
         }
@@ -301,9 +301,6 @@ namespace NpcTrackerMod.UI
             var thumb = new Rectangle(track.X + 3, thumbY, Math.Max(8, track.Width - 6), thumbH);
             b.Draw(Game1.staminaRect, thumb, new Color(206, 137, 40));
             Border(b, thumb, new Color(124, 72, 22), 1);
-            b.Draw(Game1.staminaRect,
-                new Rectangle(thumb.X + 1, thumb.Y + 1, thumb.Width - 2, 2),
-                new Color(246, 196, 108));
         }
 
         /// <summary>Полоса прокрутки карточек инспектора: заметная дорожка и золотой бегунок.</summary>
@@ -315,9 +312,6 @@ namespace NpcTrackerMod.UI
             var thumb = new Rectangle(track.X + 2, thumbY, Math.Max(6, track.Width - 4), thumbH);
             b.Draw(Game1.staminaRect, thumb, new Color(206, 137, 40));
             Border(b, thumb, new Color(124, 72, 22), 1);
-            b.Draw(Game1.staminaRect,
-                new Rectangle(thumb.X + 2, thumb.Y + 2, Math.Max(2, thumb.Width - 4), 2),
-                new Color(246, 196, 108));
         }
 
         // ── Поля и рамки ─────────────────────────────────────────────────────────────
@@ -350,6 +344,11 @@ namespace NpcTrackerMod.UI
         }
 
         // ── Текст ────────────────────────────────────────────────────────────────────
+
+        /// <summary>Текст без тени: пиксельные штрихи не сглаживаются.</summary>
+        public static void DrawText(SpriteBatch b, string text, SpriteFont font,
+            Vector2 position, Color color) =>
+            b.DrawString(font, text, position, color);
 
         /// <summary>Текст по центру области с мягкой тенью.</summary>
         public static void DrawTextCentered(SpriteBatch b, SpriteFont font, string text,

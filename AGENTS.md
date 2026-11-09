@@ -7,3 +7,5 @@
 - Ничего не пушить в GitHub без прямой просьбы.
 - Игру не запускать: проверка — сборка и тесты.
 - Сборка: `cd NpcTrackerMod && dotnet build NpcTrackerMod.csproj -c Release -p:UseSharedCompilation=false -p:EnableModDeploy=false`, затем `cd ../NpcTrackerMod.Tests && dotnet test --nologo -v q -p:UseSharedCompilation=false`.
+- Никаких тонких полосок (1–2 px) ни как разделитель, ни как декор: разделять отступом или деревянной плашкой.
+- Только нативные шрифты: без дробного масштаба и без теней у пиксельного текста.

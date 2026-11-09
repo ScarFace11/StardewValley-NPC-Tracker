@@ -73,9 +73,9 @@ namespace NpcTrackerMod.UI
         private int  _snapIndex;
         private bool _snapVisible;
 
-        // ── Hover: полное расписание карточки (+N) ─────────────────────────────────
-        private List<ScheduleSpan> _hoverEntries;
-        private string _hoverTitle;
+        // ── Раскрытый список расписания ────────────────────────────────────────────
+        private int _scheduleCard = -1;
+        private int _scheduleDetailRow = -1;
 
         // ── Превью карты ──────────────────────────────────────────────────────────
         private string _previewLocation;
@@ -184,6 +184,7 @@ namespace NpcTrackerMod.UI
                     Source   = source ?? "—",
                     Npc      = npc,
                     Schedule = BuildSchedule(npc, npcName),
+                    Steps    = BuildSteps(npc, npcName),
                     Portrait = npc?.Portrait
                 });
             }
@@ -237,6 +238,62 @@ namespace NpcTrackerMod.UI
             return ScheduleSpanGrouper.Group(raw);
         }
 
+        /// <summary>Полное расписание шагами: время и все локации этого слота, с внутренними именами.</summary>
+        private List<ScheduleStep> BuildSteps(NPC npc, string npcName)
+        {
+            var steps = new List<ScheduleStep>();
+            var store = _registry.Store;
+
+            Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timed = null;
+
+            string variant = _state.SelectedVariantKey;
+            if (!string.IsNullOrEmpty(variant)
+                && store.VariantTimedPaths.TryGetValue(npcName, out var vp)
+                && vp.TryGetValue(variant, out timed))
+            {
+                // Активный вариант.
+            }
+            else if (store.TimedDayPaths.TryGetValue(npcName, out timed))
+            {
+                // Активное дневное расписание.
+            }
+
+            if (timed != null)
+            {
+                foreach (int t in timed.Keys.OrderBy(k => k))
+                {
+                    var step = new ScheduleStep { Time = t };
+                    foreach (string loc in timed[t].Keys.OrderBy(l => l, StringComparer.Ordinal))
+                    {
+                        if (string.IsNullOrEmpty(loc)) continue;
+                        step.Locations.Add(loc);
+                        step.Display.Add(DisplayLocation(loc));
+                    }
+
+                    if (step.Locations.Count > 0)
+                        steps.Add(step);
+                }
+
+                return steps;
+            }
+
+            if (npc?.Schedule != null)
+            {
+                foreach (int t in npc.Schedule.Keys.OrderBy(k => k))
+                {
+                    string loc = npc.Schedule[t]?.targetLocationName;
+                    if (string.IsNullOrEmpty(loc)) continue;
+
+                    var step = new ScheduleStep { Time = t };
+                    step.Locations.Add(loc);
+                    step.Display.Add(DisplayLocation(loc));
+                    steps.Add(step);
+                }
+            }
+
+            return steps;
+        }
+
         /// <summary>Время отрезка: «09:30» для мгновенной записи и «09:30–15:00» для стоянки.</summary>
         private static string FormatSpanTime(ScheduleSpan span) =>
             span.Start == span.End
@@ -256,8 +313,6 @@ namespace NpcTrackerMod.UI
             try
             {
                 int h = BoxH;
-                _hoverEntries = null;
-                _hoverTitle   = null;
                 _lineTip      = null;
 
                 var panel = new Rectangle(BX, BY, BoxW, h);
@@ -279,13 +334,8 @@ namespace NpcTrackerMod.UI
                     count = _npcData.Count
                 }), contentW);
                 var coordSz = Game1.smallFont.MeasureString(coords);
-                Utility.drawTextWithShadow(b, coords, Game1.smallFont,
+                UiTheme.DrawText(b, coords, Game1.smallFont,
                     new Vector2(BX + (BoxW - coordSz.X) / 2f, BY + 54), UiColors.InkSoft);
-
-                int divY = BY + HEADER_H - 10;
-                b.Draw(Game1.staminaRect,
-                    new Rectangle(BX + PAD, divY, contentW, 2),
-                    new Color(180, 155, 110, 150));
 
                 if (_npcData.Count == 0)
                 {
@@ -298,32 +348,19 @@ namespace NpcTrackerMod.UI
 
                     for (int i = _scrollOffset; i < end; i++)
                     {
-                        DrawCard(b, _npcData[i], cardTop);
+                        DrawCard(b, _npcData[i], cardTop, i);
                         cardTop += CARD_H;
                     }
 
                     if (_npcData.Count > VisibleCards)
-                    {
                         DrawScrollbar(b);
 
-                        string counter = T("inspect.pagination", new
-                        {
-                            from  = _scrollOffset + 1,
-                            to    = end,
-                            total = _npcData.Count
-                        });
-                        var cSz = Game1.smallFont.MeasureString(counter);
-                        Utility.drawTextWithShadow(b, counter, Game1.smallFont,
-                            new Vector2(BX + (BoxW - cSz.X) / 2f, BY + h - 26),
-                            UiColors.InkSoft);
-                    }
+                    DrawCounterPlate(b, h);
                 }
 
+                DrawSchedulePanel(b);
                 DrawSnapFocus(b);
                 _closeBtn.draw(b);
-
-                if (_hoverEntries != null)
-                    DrawScheduleHover(b);
 
                 if (_lineTip != null)
                     IClickableMenu.drawHoverText(b, _lineTip, Game1.smallFont);
@@ -346,7 +383,7 @@ namespace NpcTrackerMod.UI
         {
             string shown = UiTextFit.Fit(Game1.smallFont, text, BoxW - PAD * 2);
             var sz = Game1.smallFont.MeasureString(shown);
-            Utility.drawTextWithShadow(b, shown, Game1.smallFont,
+            UiTheme.DrawText(b, shown, Game1.smallFont,
                 new Vector2(BX + (BoxW - sz.X) / 2f, y), color);
         }
 
@@ -357,10 +394,8 @@ namespace NpcTrackerMod.UI
             if (_snapIndex >= _interactive.Count) return;
 
             var r = _interactive[_snapIndex].Rect;
-            b.Draw(Game1.staminaRect, new Rectangle(r.X - 2, r.Y - 2, r.Width + 4, 2), Color.Gold);
-            b.Draw(Game1.staminaRect, new Rectangle(r.X - 2, r.Bottom, r.Width + 4, 2), Color.Gold);
-            b.Draw(Game1.staminaRect, new Rectangle(r.X - 2, r.Y - 2, 2, r.Height + 4), Color.Gold);
-            b.Draw(Game1.staminaRect, new Rectangle(r.Right, r.Y - 2, 2, r.Height + 4), Color.Gold);
+            UiTheme.DrawInkBox(b, new Rectangle(r.X - 4, r.Y - 4, r.Width + 8, r.Height + 8),
+                new Color(255, 236, 170));
         }
 
         /// <summary>Пересобирает интерактивные регионы: кнопки всех карточек + закрытие.</summary>
@@ -414,6 +449,12 @@ namespace NpcTrackerMod.UI
             switch (key)
             {
                 case Keys.Escape:
+                    if (_scheduleCard >= 0)
+                    {
+                        _scheduleCard = -1;
+                        _scheduleDetailRow = -1;
+                        break;
+                    }
                     CloseInspector();
                     break;
                 case Keys.Up:
@@ -608,7 +649,7 @@ namespace NpcTrackerMod.UI
             {
                 string empty = T("inspect.map.unavailable");
                 var sz = Game1.smallFont.MeasureString(empty);
-                Utility.drawTextWithShadow(b, empty, Game1.smallFont,
+                UiTheme.DrawText(b, empty, Game1.smallFont,
                     new Vector2(inner.X + (inner.Width - sz.X) / 2f,
                                 inner.Y + (inner.Height - sz.Y) / 2f),
                     UiColors.InkSoft);
@@ -622,7 +663,7 @@ namespace NpcTrackerMod.UI
                 DisplayLocation(_previewLocation) + "   ·   " + T("inspect.map.zoomHint"),
                 strip.Width - 10);
             var captionSize = Game1.smallFont.MeasureString(caption);
-            Utility.drawTextWithShadow(b, caption, Game1.smallFont,
+            UiTheme.DrawText(b, caption, Game1.smallFont,
                 new Vector2(strip.X + (strip.Width - captionSize.X) / 2f,
                             strip.Y + (strip.Height - captionSize.Y) / 2f),
                 UiColors.Ink);
@@ -666,20 +707,24 @@ namespace NpcTrackerMod.UI
             b.Draw(sprite.Texture, visible, srcPart, Color.White);
         }
 
-        private void DrawCard(SpriteBatch b, NpcCardData data, int cardTop)
+        private void DrawCard(SpriteBatch b, NpcCardData data, int cardTop, int index)
         {
             var card = CardRect(cardTop);
             bool selected = _state.SwitchTargetNPC &&
                             _state.SelectedNpcNames.Contains(data.Name);
 
-            // Плоская плашка вместо 9-slice: у текстуры светлые кромки, они и давали белые полосы.
-            b.Draw(Game1.staminaRect, card,
-                selected ? new Color(255, 236, 168) : new Color(252, 246, 232));
-            UiTheme.Border(b, card, new Color(198, 154, 96), 2);
+            // Пергамент из ванильного 9-slice: плоская заливка выбивалась из дерева окна.
+            bool cardHover = card.Contains(Game1.getMouseX(), Game1.getMouseY());
+            Color cardTint = selected ? Color.Wheat
+                           : cardHover ? new Color(255, 248, 222)
+                           : Color.White;
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture,
+                UiTheme.BoxSource, card.X, card.Y, card.Width, card.Height,
+                cardTint, 1f, false);
 
-            int px = card.X + 16;
-            int py = card.Y + 12;
-            int contentRight = card.Right - 16;
+            int px = card.X + 20;
+            int py = card.Y + 14;
+            int contentRight = card.Right - 20;
 
             // ── Строка 1: портрет, имя, чип источника ──
             const int avatar = 40;
@@ -697,7 +742,7 @@ namespace NpcTrackerMod.UI
                     ? data.Name.Substring(0, 1).ToUpperInvariant()
                     : "?";
                 var insz = Game1.smallFont.MeasureString(initial);
-                Utility.drawTextWithShadow(b, initial, Game1.smallFont,
+                UiTheme.DrawText(b, initial, Game1.smallFont,
                     new Vector2(face.X + (avatar - insz.X) / 2f,
                                 face.Y + (avatar - insz.Y) / 2f),
                     UiColors.InkSoft);
@@ -710,7 +755,7 @@ namespace NpcTrackerMod.UI
                 contentRight - nameX);
             float nameY = py + (avatar - Game1.dialogueFont.MeasureString(name).Y) / 2f;
 
-            Utility.drawTextWithShadow(b, name, Game1.dialogueFont,
+            UiTheme.DrawText(b, name, Game1.dialogueFont,
                 new Vector2(nameX, nameY),
                 selected ? UiColors.Wood : UiColors.Ink);
 
@@ -730,7 +775,7 @@ namespace NpcTrackerMod.UI
                 {
                     string source = UiTextFit.Fit(Game1.smallFont,
                         "· " + data.Source, contentRight - sourceX);
-                    Utility.drawTextWithShadow(b, source, Game1.smallFont,
+                    UiTheme.DrawText(b, source, Game1.smallFont,
                         new Vector2(sourceX,
                             py + (avatar - Game1.smallFont.MeasureString(source).Y) / 2f),
                         UiColors.Dim);
@@ -747,21 +792,48 @@ namespace NpcTrackerMod.UI
             string currentLoc = data.Npc?.currentLocation != null
                 ? DisplayLocation(data.Npc.currentLocation.Name)
                 : "—";
-            string locLine = T("inspect.currentLocation", new { location = currentLoc });
-            if (!string.IsNullOrEmpty(data.TimeInfo))
-                locLine += $"  ({data.TimeInfo})";
-            if (hereNow)
-                locLine += "  ● " + T("inspect.hereNow");
+            string currentInternal = data.Npc?.currentLocation?.Name;
 
-            // Где NPC сейчас и куда пойдёт дальше — одной строкой.
-            string nextDest = ScheduleDisplayHelper.GetNextDestinationLabel(data.Npc, _i18n);
-            string statusLine = locLine + "   ·   "
-                + (nextDest ?? T("inspect.scheduleFinished"));
+            // Одна фраза вместо двух кусков с неясным разделителем.
+            string statusLine;
+            bool hasNext = ScheduleDisplayHelper.TryGetNextStop(data.Npc,
+                out int nextTime, out string nextLocation);
+
+            if (!hasNext)
+            {
+                statusLine = T("inspect.finished", new { location = currentLoc });
+            }
+            else if (!string.IsNullOrEmpty(currentInternal)
+                     && string.Equals(currentInternal, nextLocation,
+                                      StringComparison.OrdinalIgnoreCase))
+            {
+                // NPC остаётся в той же локации: не повторяем её второй раз.
+                statusLine = T("inspect.stayUntil", new
+                {
+                    location = currentLoc,
+                    time     = RouteRenderer.FormatTime(nextTime)
+                });
+            }
+            else
+            {
+                statusLine = T("inspect.thenAt", new
+                {
+                    location = currentLoc,
+                    next     = DisplayLocation(nextLocation),
+                    time     = RouteRenderer.FormatTime(nextTime)
+                });
+            }
+
+            if (!string.IsNullOrEmpty(data.TimeInfo))
+                statusLine += $"  ({data.TimeInfo})";
+            if (hereNow)
+                statusLine += "  ● " + T("inspect.hereNow");
+
             string statusShown = UiTextFit.Fit(Game1.smallFont, statusLine, contentRight - nameX);
 
-            Utility.drawTextWithShadow(b, statusShown, Game1.smallFont,
+            UiTheme.DrawText(b, statusShown, Game1.smallFont,
                 new Vector2(nameX, py + 50),
-                nextDest != null ? UiColors.InkSoft : UiColors.Dim);
+                hasNext ? UiColors.InkSoft : UiColors.Dim);
 
             if (statusShown != statusLine
                 && new Rectangle(nameX, py + 50, contentRight - nameX, 18)
@@ -770,12 +842,8 @@ namespace NpcTrackerMod.UI
                 _lineTip = statusLine;
             }
 
-            // ── Разделитель и расписание в две колонки ──
+            // ── Расписание в две колонки ──
             int dividerY = py + 82;
-            b.Draw(Game1.staminaRect,
-                new Rectangle(px, dividerY, contentRight - px, 2),
-                new Color(180, 155, 110, 150));
-
             var entries = data.Schedule;
 
             int rowsTop = dividerY + 8;
@@ -783,8 +851,7 @@ namespace NpcTrackerMod.UI
             int colW    = Math.Max(80, (contentRight - px - colGap) / 2);
             const int maxShow = 4;
 
-            int  shown = 0, col = 0, sx = px, sy = rowsTop;
-            bool anyTruncated = false;
+            int shown = 0, col = 0, sx = px, sy = rowsTop;
 
             foreach (var entry in entries)
             {
@@ -792,15 +859,14 @@ namespace NpcTrackerMod.UI
 
                 bool dim = IsFiltered(entry.Start);
                 string time = FormatSpanTime(entry);
-                Utility.drawTextWithShadow(b, time, Game1.smallFont,
+                UiTheme.DrawText(b, time, Game1.smallFont,
                     new Vector2(sx, sy), dim ? UiColors.Dim : UiColors.Time);
 
                 float timeW = Game1.smallFont.MeasureString(time).X;
                 string loc = UiTextFit.Fit(Game1.smallFont, entry.Location,
                     colW - timeW - 10);
-                if (loc != entry.Location) anyTruncated = true;
 
-                Utility.drawTextWithShadow(b, loc, Game1.smallFont,
+                UiTheme.DrawText(b, loc, Game1.smallFont,
                     new Vector2(sx + timeW + 6, sy), dim ? UiColors.Dim : UiColors.InkSoft);
 
                 col++;
@@ -811,15 +877,16 @@ namespace NpcTrackerMod.UI
 
             if (entries.Count > maxShow)
             {
-                string more = T("inspect.more", new { count = entries.Count - maxShow });
-                Utility.drawTextWithShadow(b, more, Game1.smallFont,
-                    new Vector2(px, py + 140), UiColors.Dim);
-            }
+                var link = MoreLinkRect(data, cardTop);
+                bool linkHover = link.Contains(Game1.getMouseX(), Game1.getMouseY());
+                if (linkHover || _scheduleCard == index)
+                    b.Draw(Game1.staminaRect,
+                        new Rectangle(link.X - 2, link.Y, link.Width + 4, link.Height),
+                        Color.Wheat * 0.55f);
 
-            // Кнопки отделены от расписания линией, чтобы строки не упирались в них.
-            b.Draw(Game1.staminaRect,
-                new Rectangle(px, card.Bottom - BTN_H - 30, contentRight - px, 1),
-                new Color(180, 155, 110, 120));
+                string more = T("inspect.more", new { count = entries.Count - maxShow });
+                b.DrawString(Game1.smallFont, more, new Vector2(link.X, link.Y), UiColors.Dim);
+            }
 
             // ── Нижний ряд: кнопки ──
             var menuBtn   = MenuBtnRect(cardTop);
@@ -835,7 +902,7 @@ namespace NpcTrackerMod.UI
 
             string menuLabel = T("inspect.btn.menu");
             var menuSz = Game1.smallFont.MeasureString(menuLabel);
-            Utility.drawTextWithShadow(b, menuLabel, Game1.smallFont,
+            UiTheme.DrawText(b, menuLabel, Game1.smallFont,
                 new Vector2(menuBtn.X + (menuBtn.Width - menuSz.X) / 2f,
                             menuBtn.Y + (menuBtn.Height - menuSz.Y) / 2f),
                 Color.White);
@@ -844,97 +911,199 @@ namespace NpcTrackerMod.UI
             UiTheme.DrawButton(b, selectBtn, SelectLabel(selected), selectHover,
                 selected ? UiColors.Wood : UiColors.Ink);
 
-            // Выбранный NPC — «вдавленная» кнопка: тень внутри рамки.
-            if (selected)
-            {
-                b.Draw(Game1.staminaRect,
-                    new Rectangle(selectBtn.X + 3, selectBtn.Y + 3, selectBtn.Width - 6, 2),
-                    new Color(120, 80, 20, 150));
-                b.Draw(Game1.staminaRect,
-                    new Rectangle(selectBtn.X + 3, selectBtn.Y + 3, 2, selectBtn.Height - 6),
-                    new Color(120, 80, 20, 150));
-            }
-
-            // ── Hover с полным расписанием ──
-            bool overflow = entries.Count > maxShow;
-            if (overflow || anyTruncated)
-            {
-                var schedArea = new Rectangle(px, dividerY,
-                    Math.Max(1, contentRight - px), card.Bottom - dividerY - 52);
-                if (schedArea.Contains(mouse.X, mouse.Y))
-                {
-                    _hoverEntries = entries;
-                    _hoverTitle   = data.Name;
-                }
-            }
         }
 
-        /// <summary>Hover-панель с полным расписанием карточки; записи после фильтра времени затемняются.</summary>
-        private void DrawScheduleHover(SpriteBatch b)
+        /// <summary>Счётчик на нижней рамке окна: номер первого видимого NPC и всего на тайле.</summary>
+        private void DrawCounterPlate(SpriteBatch b, int boxH)
         {
-            const int lineH = 20;
-            const int pad   = 10;
+            if (_npcData.Count == 0) return;
+
+            string counter = T("inspect.counter", new
+            {
+                index = _scrollOffset + 1,
+                total = _npcData.Count
+            });
+            var sz = Game1.smallFont.MeasureString(counter);
+
+            int w = (int)sz.X + 28;
+            int h = (int)sz.Y + 10;
+            int x = BX + (BoxW - w) / 2;
+            int y = BY + boxH - h / 2 - 2;
+
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
+                x, y, w, h, Color.White, 1f, false);
+
+            b.DrawString(Game1.smallFont, counter,
+                new Vector2(x + 14, y + 5), UiColors.Ink);
+        }
+
+        private int CardTopFor(int index) =>
+            BY + HEADER_H + (index - _scrollOffset) * CARD_H;
+
+        /// <summary>Кликабельная ссылка «Ещё N...» в карточке.</summary>
+        private Rectangle MoreLinkRect(NpcCardData data, int cardTop)
+        {
+            var card = CardRect(cardTop);
+            int count = Math.Max(0, data.Schedule.Count - 4);
+            string more = T("inspect.more", new { count });
+
+            return new Rectangle(card.X + 20, card.Y + 14 + 140,
+                (int)Math.Ceiling(Game1.smallFont.MeasureString(more).X) + 4, 20);
+        }
+
+        /// <summary>Плоский список строк расписания: время, внутреннее имя и отображаемое имя локации.</summary>
+        private static List<(int Time, string Internal, string Display)> ScheduleRowsOf(NpcCardData data)
+        {
+            var rows = new List<(int, string, string)>();
+            foreach (var step in data.Steps)
+            {
+                for (int i = 0; i < step.Locations.Count; i++)
+                    rows.Add((step.Time, step.Locations[i], step.Display[i]));
+            }
+
+            return rows;
+        }
+
+        /// <summary>Панель со всем расписанием: прижата к правому краю окна рядом с карточкой.</summary>
+        private Rectangle SchedulePanelRect(NpcCardData data, int cardTop)
+        {
+            int count = 0;
+            foreach (var step in data.Steps) count += step.Locations.Count;
+
+            int w = Math.Min(340, BoxW - PAD * 2);
+            int h = Math.Min(30 + count * 22 + 8, Game1.uiViewport.Height - 32);
+            int x = BX + BoxW - PAD - w;
+            int y = MathHelper.Clamp(cardTop + 30, BY + HEADER_H,
+                Math.Max(BY + HEADER_H, BY + BoxH - h - 8));
+
+            return new Rectangle(x, y, w, h);
+        }
+
+        /// <summary>Прямоугольники строк панели: те же, что используются для кликов.</summary>
+        private List<Rectangle> ScheduleRowRects(NpcCardData data, Rectangle panel)
+        {
+            var rects = new List<Rectangle>();
+            int y = panel.Y + 30;
+            int count = 0;
+            foreach (var step in data.Steps) count += step.Locations.Count;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (y + 22 > panel.Bottom - 8) break;
+                rects.Add(new Rectangle(panel.X + 8, y, panel.Width - 16, 20));
+                y += 22;
+            }
+
+            return rects;
+        }
+
+        /// <summary>Вертикальный список расписания; строка под курсором подсвечена.</summary>
+        private void DrawSchedulePanel(SpriteBatch b)
+        {
+            if (_scheduleCard < 0 || _scheduleCard >= _npcData.Count) return;
+
+            var data = _npcData[_scheduleCard];
+            if (data.Steps.Count == 0) return;
+
+            var panel = SchedulePanelRect(data, CardTopFor(_scheduleCard));
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
+                panel.X, panel.Y, panel.Width, panel.Height, Color.White, 1f, false);
+
+            b.DrawString(Game1.smallFont, T("inspect.list.title", new { name = data.Name }),
+                new Vector2(panel.X + 12, panel.Y + 8), UiColors.Ink);
+
+            var rows  = ScheduleRowsOf(data);
+            var rects = ScheduleRowRects(data, panel);
+            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+
+            for (int i = 0; i < rects.Count && i < rows.Count; i++)
+            {
+                if (rects[i].Contains(mouse))
+                    b.Draw(Game1.staminaRect, rects[i], Color.Wheat * 0.45f);
+
+                string time = RouteRenderer.FormatTime(rows[i].Time);
+                b.DrawString(Game1.smallFont, time,
+                    new Vector2(rects[i].X + 4, rects[i].Y + 2), UiColors.Time);
+
+                float timeW = Game1.smallFont.MeasureString(time).X;
+                string loc = UiTextFit.Fit(Game1.smallFont, rows[i].Display,
+                    rects[i].Width - timeW - 14);
+                b.DrawString(Game1.smallFont, loc,
+                    new Vector2(rects[i].X + timeW + 10, rects[i].Y + 2), UiColors.InkSoft);
+            }
+
+            if (_scheduleDetailRow >= 0)
+                DrawScheduleDetail(b, panel, rows);
+        }
+
+        /// <summary>Подсписок строки: старт, промежуточные локации с примерным временем и финиш.</summary>
+        private void DrawScheduleDetail(SpriteBatch b, Rectangle panel,
+            List<(int Time, string Internal, string Display)> rows)
+        {
+            int row = Math.Min(_scheduleDetailRow, rows.Count - 1);
+            if (row < 0) return;
+
+            string fromInternal = row > 0 ? rows[row - 1].Internal : null;
+            int fromTime = row > 0 ? rows[row - 1].Time : rows[row].Time;
+            int toTime   = rows[row].Time;
+
+            var lines = new List<(string Text, Color Color)>();
+            if (fromInternal != null)
+            {
+                lines.Add((T("inspect.list.start", new
+                {
+                    location = DisplayLocation(fromInternal),
+                    time     = RouteRenderer.FormatTime(fromTime)
+                }), UiColors.InkSoft));
+            }
+
+            var path = LocationTravel.FindPath(fromInternal, rows[row].Internal);
+            if (path.Count > 2)
+            {
+                var times = LocationTravel.EstimateTimes(fromTime, toTime, path.Count - 1);
+                for (int i = 1; i < path.Count - 1; i++)
+                {
+                    lines.Add((T("inspect.list.via", new
+                    {
+                        time     = RouteRenderer.FormatTime(times[i]),
+                        location = DisplayLocation(path[i])
+                    }), UiColors.Time));
+                }
+            }
+            else if (fromInternal != null
+                     && !string.Equals(fromInternal, rows[row].Internal,
+                                       StringComparison.OrdinalIgnoreCase))
+            {
+                lines.Add((T("inspect.list.noPath"), UiColors.Dim));
+            }
+
+            lines.Add((T("inspect.list.finish", new
+            {
+                location = rows[row].Display,
+                time     = RouteRenderer.FormatTime(toTime)
+            }), UiColors.Ink));
 
             float maxW = 0f;
-            if (!string.IsNullOrEmpty(_hoverTitle))
-                maxW = Game1.smallFont.MeasureString(_hoverTitle).X;
+            foreach (var line in lines)
+                maxW = Math.Max(maxW, Game1.smallFont.MeasureString(line.Text).X);
 
-            foreach (var e in _hoverEntries)
+            int w = Math.Min((int)maxW + 28, Math.Max(180, Game1.uiViewport.Width - 16));
+            int h = lines.Count * 20 + 20;
+            int x = panel.X - w - 8;
+            if (x < 8) x = Math.Min(Game1.uiViewport.Width - w - 8, panel.Right + 8);
+            int y = MathHelper.Clamp(panel.Y, 8,
+                Math.Max(8, Game1.uiViewport.Height - h - 8));
+
+            var detail = new Rectangle(x, y, w, h);
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
+                detail.X, detail.Y, detail.Width, detail.Height, Color.White, 1f, false);
+
+            int ty = detail.Y + 10;
+            foreach (var line in lines)
             {
-                float tw = Game1.smallFont.MeasureString(
-                    FormatSpanTime(e) + "   " + e.Location).X;
-                if (tw > maxW) maxW = tw;
-            }
-
-            int w = Math.Min((int)maxW + pad * 2 + 12, Math.Max(160, Game1.uiViewport.Width - 16));
-            // Панель не выше экрана: длинный день не должен уезжать за нижний край.
-            int titleLines = _hoverTitle != null ? 1 : 0;
-            int maxLines   = Math.Max(2, (Game1.uiViewport.Height - 60) / lineH - titleLines);
-            int lines      = Math.Min(_hoverEntries.Count, maxLines);
-            bool clipped   = lines < _hoverEntries.Count;
-
-            int h = (lines + titleLines + (clipped ? 1 : 0)) * lineH + pad * 2 + 8;
-
-            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
-            int x = Math.Max(8, Math.Min(mouse.X + 18, Game1.uiViewport.Width  - w - 8));
-            int y = Math.Max(8, Math.Min(mouse.Y + 18, Game1.uiViewport.Height - h - 8));
-
-            var hoverPanel = new Rectangle(x, y, w, h);
-            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                hoverPanel.X, hoverPanel.Y, hoverPanel.Width, hoverPanel.Height,
-                new Color(252, 246, 232), 1f, false);
-
-            int ty = y + pad;
-
-            if (!string.IsNullOrEmpty(_hoverTitle))
-            {
-                Utility.drawTextWithShadow(b, _hoverTitle, Game1.smallFont,
-                    new Vector2(x + pad, ty), UiColors.Ink);
-                ty += lineH;
-            }
-
-            for (int i = 0; i < lines; i++)
-            {
-                var e = _hoverEntries[i];
-                bool dim = IsFiltered(e.Start);
-                string time = FormatSpanTime(e);
-
-                Utility.drawTextWithShadow(b, time, Game1.smallFont,
-                    new Vector2(x + pad, ty), dim ? UiColors.Dim : UiColors.Time);
-
-                float tw = Game1.smallFont.MeasureString(time).X;
-                string loc = UiTextFit.Fit(Game1.smallFont, e.Location, w - pad * 2 - tw - 8);
-                Utility.drawTextWithShadow(b, loc, Game1.smallFont,
-                    new Vector2(x + pad + tw + 8, ty), dim ? UiColors.Dim : UiColors.InkSoft);
-
-                ty += lineH;
-            }
-
-            if (clipped)
-            {
-                Utility.drawTextWithShadow(b,
-                    T("inspect.more", new { count = _hoverEntries.Count - lines }),
-                    Game1.smallFont, new Vector2(x + pad, ty), UiColors.Dim);
+                b.DrawString(Game1.smallFont, line.Text,
+                    new Vector2(detail.X + 14, ty), line.Color);
+                ty += 20;
             }
         }
 
@@ -992,11 +1161,43 @@ namespace NpcTrackerMod.UI
                     return;
                 }
 
+                // Клик по открытому списку расписания: выбор строки или закрытие.
+                if (_scheduleCard >= 0 && _scheduleCard < _npcData.Count)
+                {
+                    var listData = _npcData[_scheduleCard];
+                    var listRect = SchedulePanelRect(listData, CardTopFor(_scheduleCard));
+                    var listRows = ScheduleRowRects(listData, listRect);
+
+                    if (listRect.Contains(x, y))
+                    {
+                        for (int r = 0; r < listRows.Count; r++)
+                        {
+                            if (!listRows[r].Contains(x, y)) continue;
+                            _scheduleDetailRow = _scheduleDetailRow == r ? -1 : r;
+                            if (playSound) Game1.playSound("smallSelect");
+                            return;
+                        }
+                        return;
+                    }
+
+                    _scheduleCard = -1;
+                    _scheduleDetailRow = -1;
+                    return;
+                }
+
                 int cardTop = BY + HEADER_H;
                 int end = Math.Min(_scrollOffset + VisibleCards, _npcData.Count);
 
                 for (int i = _scrollOffset; i < end; i++)
                 {
+                    if (_npcData[i].Schedule.Count > 4
+                        && MoreLinkRect(_npcData[i], cardTop).Contains(x, y))
+                    {
+                        _scheduleCard = _scheduleCard == i ? -1 : i;
+                        _scheduleDetailRow = -1;
+                        if (playSound) Game1.playSound("smallSelect");
+                        return;
+                    }
                     if (MenuBtnRect(cardTop).Contains(x, y))
                     {
                         OpenInMenu(_npcData[i].Name, playSound);
@@ -1067,6 +1268,8 @@ namespace NpcTrackerMod.UI
             else
                 return;
 
+            _scheduleCard = -1;
+            _scheduleDetailRow = -1;
             RebuildInteractive();
         }
 
@@ -1101,6 +1304,16 @@ namespace NpcTrackerMod.UI
             public List<ScheduleSpan> Schedule;
 
             public Texture2D Portrait;
+
+            /// <summary>Полное расписание шагами: время и все локации этого слота.</summary>
+            public List<ScheduleStep> Steps;
+        }
+
+        private sealed class ScheduleStep
+        {
+            public int Time;
+            public readonly List<string> Locations = new List<string>();
+            public readonly List<string> Display    = new List<string>();
         }
     }
 }

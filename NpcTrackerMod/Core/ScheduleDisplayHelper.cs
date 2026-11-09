@@ -7,11 +7,14 @@ namespace NpcTrackerMod.Core
     /// <summary>Shared helper for schedule-based display strings.</summary>
     public static class ScheduleDisplayHelper
     {
-        /// <summary>Returns a localised "→ Saloon at 12:00" string for the next scheduled entry of after the current in-game time, or when no future entry exists (or…</summary>
-        public static string GetNextDestinationLabel(NPC npc, ITranslationHelper i18n)
+        /// <summary>Ближайшая после текущего времени запись расписания: время и внутреннее имя локации.</summary>
+        public static bool TryGetNextStop(NPC npc, out int time, out string location)
         {
+            time     = 0;
+            location = null;
+
             if (npc?.Schedule == null || npc.Schedule.Count == 0)
-                return null;
+                return false;
 
             int currentTime = Game1.timeOfDay;
             int nextTime    = int.MaxValue;
@@ -27,14 +30,23 @@ namespace NpcTrackerMod.Core
                 }
             }
 
-            if (!found) return null;
+            if (!found) return false;
 
-            var entry = npc.Schedule[nextTime];
+            location = npc.Schedule[nextTime]?.targetLocationName;
+            if (string.IsNullOrEmpty(location)) return false;
+
+            time = nextTime;
+            return true;
+        }
+
+        /// <summary>Локализованная строка «→ Saloon в 12:00» для следующей записи расписания.</summary>
+        public static string GetNextDestinationLabel(NPC npc, ITranslationHelper i18n)
+        {
+            if (!TryGetNextStop(npc, out int nextTime, out string nextLocation))
+                return null;
 
             // Внутренние имена модовых локаций (Custom_..., WarpRoom) в подсказке нечитаемы.
-            string location = string.IsNullOrEmpty(entry.targetLocationName)
-                ? "?"
-                : LocationNames.Clean(entry.targetLocationName);
+            string location = LocationNames.Clean(nextLocation);
 
             return LocalizationHelper.Get(i18n, "tooltip.nextAt", new
             {

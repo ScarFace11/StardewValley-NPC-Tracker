@@ -38,7 +38,7 @@ namespace NpcTrackerMod.UI
                 y += 28;
             }
 
-            DrawDivider(b, y + 6); y += 34;
+y += 34;
 
             // Статистика NPC
             DrawSectionHeader(b, T("info.npcStats"), x, y); y += 54;
@@ -59,7 +59,7 @@ namespace NpcTrackerMod.UI
                 }
             }
 
-            DrawDivider(b, y + 6); y += 34;
+y += 34;
 
             // Источники NPC
             DrawSectionHeader(b, T("info.bySource"), x, y); y += 54;
@@ -89,7 +89,7 @@ namespace NpcTrackerMod.UI
                 }
             }
 
-            DrawDivider(b, y + 8); y += 34;
+y += 34;
 
             // Подсказка влезает только если под список источников осталось место.
             if (y + 54 > BY + BoxH - PAD) return;

@@ -532,10 +532,8 @@ namespace NpcTrackerMod.UI
             if (_snapIndex >= _interactive.Count) return;
 
             var r = _interactive[_snapIndex].Rect;
-            b.Draw(Game1.staminaRect, new Rectangle(r.X - 2, r.Y - 2, r.Width + 4, 2), Color.Gold);
-            b.Draw(Game1.staminaRect, new Rectangle(r.X - 2, r.Bottom, r.Width + 4, 2), Color.Gold);
-            b.Draw(Game1.staminaRect, new Rectangle(r.X - 2, r.Y - 2, 2, r.Height + 4), Color.Gold);
-            b.Draw(Game1.staminaRect, new Rectangle(r.Right, r.Y - 2, 2, r.Height + 4), Color.Gold);
+            UiTheme.DrawInkBox(b, new Rectangle(r.X - 4, r.Y - 4, r.Width + 8, r.Height + 8),
+                new Color(255, 236, 170));
         }
 
         private void DrawSideTabs(SpriteBatch b)

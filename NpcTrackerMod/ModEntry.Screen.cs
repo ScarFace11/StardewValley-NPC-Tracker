@@ -143,16 +143,9 @@ namespace NpcTrackerMod
         /// <summary>Закрывает инспектор и открывает главное меню с выбранным NPC. Вызывается из TileInspectMenu кнопкой «Меню».</summary>
         private void OpenInspectorNpcInMenu(string npcName)
         {
-            if (!_state.SelectedNpcNames.Contains(npcName))
-            {
-                _state.SelectedNpcNames.Add(npcName);
-                _state.CurrentNpcName = npcName;
-            }
-
-            _state.SwitchTargetNPC = _state.SelectedNpcNames.Count > 0;
+            // Кнопка «Меню» только открывает меню: NPC не должен становиться выбранным.
             _tileRenderer.Clear();
             _state.CurrentNpcList.Clear();
-            _state.SwitchGetNpcPath = true;
 
             Game1.activeClickableMenu?.exitThisMenu();
             OpenMenu();

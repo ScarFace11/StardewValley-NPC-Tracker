@@ -43,6 +43,8 @@
              Link="UI/UiMath.cs" />
     <Compile Include="../NpcTrackerMod/Core/ScheduleSpanGrouper.cs"
              Link="Core/ScheduleSpanGrouper.cs" />
+    <Compile Include="../NpcTrackerMod/Core/ScheduleTime.cs"
+             Link="Core/ScheduleTime.cs" />
   </ItemGroup>
 
 </Project>

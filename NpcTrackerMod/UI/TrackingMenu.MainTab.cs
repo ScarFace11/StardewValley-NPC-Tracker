@@ -214,7 +214,6 @@ namespace NpcTrackerMod.UI
             DrawControlHint(b, T("main.grid.desc"), _mainGrid);
             DrawTimeFilter(b);
 
-            DrawDivider(b, _mainGrid.Bounds.Bottom + 84);
 
             DrawGroupHeader(b, T("main.group.routes"), x, _mainLocations.Bounds.Y - 52);
             _mainLocations.Draw(b, _mainLocations.ContainsPoint(mouse.X, mouse.Y));
@@ -282,7 +281,6 @@ namespace NpcTrackerMod.UI
 
             int variantBlockY = VariantsBlockY();
 
-            DrawDivider(b, variantBlockY);
             DrawGroupHeader(b, T("main.variant.label"), x, variantBlockY + 10);
 
             int chipStartX = x;

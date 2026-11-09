@@ -141,7 +141,6 @@ namespace NpcTrackerMod.UI
             TipIfHover(b, SelectNpcKeyBtnRect(), "settings.keybind.tip");
 
             // Внешний вид
-            DrawDivider(b, AppearanceSectionY - 12);
             DrawSectionHeader(b, T("settings.appearance"), x, AppearanceSectionY);
 
             DrawColorRow(b, T("settings.routeColor"),    isRoute: true,  RouteColorRowY);
@@ -256,7 +255,7 @@ namespace NpcTrackerMod.UI
 
             string title = T("settings.palette.title");
             var    sz    = Game1.smallFont.MeasureString(title);
-            Utility.drawTextWithShadow(b, title, Game1.smallFont,
+            UiTheme.DrawText(b, title, Game1.smallFont,
                 new Vector2(panel.X + (panel.Width - sz.X) / 2f, panel.Y + 10),
                 new Color(90, 70, 50));
 
@@ -267,8 +266,8 @@ namespace NpcTrackerMod.UI
                     ModConfig.ParseColor(PaletteHex[i], Color.White));
 
                 if (rect.Contains(mouse.X, mouse.Y))
-                    b.Draw(Game1.staminaRect,
-                        new Rectangle(rect.X - 2, rect.Y - 2, rect.Width + 4, 2), Color.White);
+                    UiTheme.DrawInkBox(b, new Rectangle(rect.X - 3, rect.Y - 3,
+                        rect.Width + 6, rect.Height + 6), Color.White);
             }
         }
 

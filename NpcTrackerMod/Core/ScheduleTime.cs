@@ -1,0 +1,46 @@
+using System;
+using System.Collections.Generic;
+
+namespace NpcTrackerMod.Core
+{
+    /// <summary>Арифметика игрового времени без XNA и StardewValley: используется и модом, и тестами.</summary>
+    public static class ScheduleTime
+    {
+        /// <summary>Времена на каждом шаге пути: fromTime, промежуточные и toTime пропорционально числу переходов.</summary>
+        public static List<int> EstimateTimes(int fromTime, int toTime, int hops)
+        {
+            var times = new List<int>();
+            if (hops <= 0) return times;
+
+            int fromMinutes = ToMinutes(fromTime);
+            int toMinutes   = ToMinutes(toTime);
+            // Переход через полночь: 23:00 → 02:00 — это плюс сутки, а не отрицательный промежуток.
+            if (toMinutes < fromMinutes) toMinutes += 1440;
+            int span        = toMinutes - fromMinutes;
+
+            for (int i = 0; i <= hops; i++)
+            {
+                int minutes = span <= 0
+                    ? fromMinutes
+                    : fromMinutes + (int)Math.Round(span * i / (double)hops);
+                times.Add(FromMinutes(RoundToStep(minutes, 5)));
+            }
+
+            return times;
+        }
+
+        /// <summary>Игровое время (16:00 → 1600) в минуты от полуночи.</summary>
+        public static int ToMinutes(int gameTime) => (gameTime / 100) * 60 + gameTime % 100;
+
+        /// <summary>Минуты от полуночи обратно в игровое время; значения после полуночи сворачиваются в 00:xx.</summary>
+        public static int FromMinutes(int minutes)
+        {
+            int wrapped = minutes % 1440;
+            if (wrapped < 0) wrapped += 1440;
+            return (wrapped / 60) * 100 + wrapped % 60;
+        }
+
+        private static int RoundToStep(int minutes, int step) =>
+            (int)Math.Round(minutes / (double)step) * step;
+    }
+}
