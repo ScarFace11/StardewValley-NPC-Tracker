@@ -31,7 +31,8 @@ namespace NpcTrackerMod
                 Monitor, _state, _registry, _tileRenderer, _config,
                 () => Helper.WriteConfig(_config),
                 Helper.Translation,
-                () => _routeSync?.State ?? RouteSyncState.Singleplayer);
+                () => _routeSync?.State ?? RouteSyncState.Singleplayer,
+                OpenInspectorForNpc);
         }
 
         /// <summary>Обновляет список NPC текущей локации для экрана игрока.</summary>
@@ -113,6 +114,30 @@ namespace NpcTrackerMod
             _tileRenderer.Clear();
             _state.CurrentNpcList.Clear();
             _state.SwitchGetNpcPath = true;
+        }
+
+        /// <summary>Инспектор тайла по правому клику в списке NPC: его текущая клетка и все владельцы этой клетки.</summary>
+        private void OpenInspectorForNpc(string npcName)
+        {
+            if (string.IsNullOrEmpty(npcName)) return;
+
+            var npc = _registry.GameNpcs?.FirstOrDefault(n => n?.Name == npcName);
+            if (npc?.currentLocation == null) return;
+
+            var tile = new Point(npc.TilePoint.X, npc.TilePoint.Y);
+
+            // На клетке может не быть маршрута (NPC ещё не сдвинулся) — тогда карточка одна.
+            if (!_tileRenderer.TileOwners.TryGetValue(tile, out var owners) || owners.Count == 0)
+                owners = new List<(string NpcName, string TimeInfo)> { (npcName, null) };
+
+            Game1.activeClickableMenu = new TileInspectMenu(
+                Monitor, _state, _registry, tile, owners, _registry.GameNpcs, Helper.Translation,
+                ToggleNpc,
+                locationName: npc.currentLocation.Name,
+                onOpenInMenu: OpenInspectorNpcInMenu,
+                showMapPreview: _config.ShowMapPreview);
+
+            Game1.playSound("smallSelect");
         }
 
         /// <summary>Закрывает инспектор и открывает главное меню с выбранным NPC. Вызывается из TileInspectMenu кнопкой «Меню».</summary>

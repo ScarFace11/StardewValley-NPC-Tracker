@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Right-clicking an NPC on the NPC tab opens the tile inspector on that NPC's current tile, listing every NPC that shares it.
 - Split-screen support: each player on a shared screen gets their own tracker state, tile and route caches, NPC selection and menu, while the world and its routes are still built once.
 - 66 unit tests for the new `UiMath` helper: slider mapping in both directions, scroll limits and thumb geometry, visible-row counts, timeline positions, panel and tab sizing and chip wrapping, so menu geometry is checked without launching the game.
 - 27 unit tests for the `When` evaluator: season, day, day of week and weather matching, arrays, tokens, unknown keys and combined conditions.
@@ -27,6 +28,7 @@ All notable changes to this mod are documented in this file.
 - Hovering an entry in the mod filter's open list shows the full mod name when the entry is truncated.
 
 ### Changed
+- The NPC row tooltip appears for every row now, but stops repeating what the row already shows: it carries only clipped name or location, the mod source, the next stop, the reason behind an amber or grey "?", and a right-click hint.
 - Routes for every NPC are built in the background right after the day's routes for the current location, so turning on "all locations" shows them at once instead of trickling in one NPC at a time. Global (all-schedule) routes are preloaded the same way, last, so the all-day toggle no longer starts a load of its own. Both phases keep the per-tick budget and run after the host's snapshot is sent, so nothing waits on them.
 - `ModEntry` is split into partial files by responsibility - `Events`, `Update`, `RouteBuild`, `Screen` - so the composition root keeps only its fields and `Entry`; no behavior changed.
 - Comment stripping in `JsonUtils` is a character scanner now: `//` and `/*` inside a JSON string value are left alone (paths like `a//b`, a note with a block marker, an escaped quote before `//`), and block comments keep their line breaks so log line numbers stay put.

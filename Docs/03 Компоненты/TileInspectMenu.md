@@ -17,7 +17,7 @@ status: watch
 
 ## Открытие
 
-`ModEntry.OnButtonPressed` по `SelectNpcKey` (по умолчанию средняя кнопка мыши):
+Два входа: правый клик по строке NPC на вкладке NPC (`ModEntry.OpenInspectorForNpc` — тайл равен текущей клетке NPC, а если маршрута на ней нет, карточка собирается из одного имени) и клавиша `SelectNpcKey` (по умолчанию средняя кнопка мыши):
 
 ```text
 тайл = (viewport + mouse) / tileSize

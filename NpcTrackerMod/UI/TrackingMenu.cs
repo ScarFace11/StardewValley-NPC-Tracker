@@ -39,6 +39,9 @@ namespace NpcTrackerMod.UI
         private readonly ITranslationHelper  _i18n;
         private readonly Func<RouteSyncState> _syncState;
 
+        // Правый клик по строке NPC: открыть инспектор тайла (реализация в ModEntry).
+        private readonly Action<string> _openInspector;
+
         // ── Состояние вкладок ─────────────────────────────────────────────────────────
         private string[] _tabLabels;
         private int      _activeTab;
@@ -110,7 +113,8 @@ namespace NpcTrackerMod.UI
             ModConfig           config,
             Action              saveConfig,
             ITranslationHelper  i18n = null,
-            Func<RouteSyncState> syncState = null)
+            Func<RouteSyncState> syncState = null,
+            Action<string>      openInspector = null)
             : base(0, 0, BOX_W_MAX, BOX_H_MAX)
         {
             _monitor    = monitor    ?? throw new ArgumentNullException(nameof(monitor));
@@ -118,6 +122,7 @@ namespace NpcTrackerMod.UI
             _registry   = registry   ?? throw new ArgumentNullException(nameof(registry));
             _tiles      = tiles      ?? throw new ArgumentNullException(nameof(tiles));
             _config     = config     ?? throw new ArgumentNullException(nameof(config));
+            _openInspector = openInspector;
             _saveConfig = saveConfig ?? throw new ArgumentNullException(nameof(saveConfig));
             _i18n       = i18n;
             _syncState  = syncState;
@@ -550,6 +555,14 @@ namespace NpcTrackerMod.UI
         }
 
         // ── Обработка ввода ───────────────────────────────────────────────────────────
+
+        /// <summary>Правый клик: на вкладке NPC открывает инспектор тайла для строки под курсором.</summary>
+        public override void receiveRightClick(int x, int y, bool playSound = true)
+        {
+            if (_activeTab != 1) return;
+
+            ClickNpcRight(x, y);
+        }
 
         public override void receiveLeftClick(int x, int y, bool playSound = true)
         {

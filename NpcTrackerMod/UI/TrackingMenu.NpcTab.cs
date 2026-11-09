@@ -704,19 +704,14 @@ namespace NpcTrackerMod.UI
                         0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
                 }
 
-                // Обрезанные строки: полный текст показывается в тултипе.
-                if (hovered && (nameShown != npc || locShown != locFull || approx || noRoute))
+                // Подсказка есть у каждой строки, но без повтора того, что уже видно.
+                if (hovered)
                 {
                     string source = _registry.NpcModSource.TryGetValue(npc, out string src) ? src : null;
                     string next = ScheduleDisplayHelper.GetNextDestinationLabel(FindNpc(npc), _i18n);
 
-                    _hoverText = npc
-                        + (source != null ? " · " + source : string.Empty)
-                        + (string.IsNullOrEmpty(locFull) ? string.Empty : " · " + locFull)
-                        + (next != null ? "\n" + next : string.Empty);
-
-                    if (approx)  _hoverText += "\n" + T("npc.approx.tip");
-                    if (noRoute) _hoverText += "\n" + T("npc.noRoute.tip");
+                    _hoverText = BuildNpcRowTip(npc, nameShown != npc, locFull, locShown != locFull,
+                        source, next, approx, noRoute);
                 }
 
                 // Подсказка по точке важнее подсказки строки.
@@ -772,7 +767,43 @@ namespace NpcTrackerMod.UI
             if (hover) _hoverText = T("npc.reset.tip");
         }
 
+        /// <summary>Подсказка строки NPC: только то, чего не видно в самой строке.</summary>
+        private string BuildNpcRowTip(string npc, bool nameClipped, string locFull, bool locClipped,
+            string source, string next, bool approx, bool noRoute)
+        {
+            var lines = new List<string>(6);
+
+            if (nameClipped) lines.Add(npc);
+            if (locClipped && !string.IsNullOrEmpty(locFull)) lines.Add(locFull);
+            if (!string.IsNullOrEmpty(source)) lines.Add(source);
+            if (!string.IsNullOrEmpty(next)) lines.Add(next);
+            if (approx)  lines.Add(T("npc.approx.tip"));
+            if (noRoute) lines.Add(T("npc.noRoute.tip"));
+            lines.Add(T("npc.row.inspect"));
+
+            return string.Join("\n", lines);
+        }
+
         // ── Click handling ──────────────────────────────────────────────────────────
+
+        /// <summary>Правый клик по строке: инспектор тайла с текущей позицией этого NPC.</summary>
+        private void ClickNpcRight(int x, int y)
+        {
+            if (_openInspector == null) return;
+
+            int listW = BoxW - PAD * 2 - (NpcListScrollable ? SCROLL_W + 8 : 0);
+            int end   = Math.Min(_npcScrollOffset + NpcVisibleRows, _filteredNpcs.Count);
+
+            for (int i = _npcScrollOffset; i < end; i++)
+            {
+                if (!NpcRowRect(i - _npcScrollOffset, listW).Contains(x, y)) continue;
+
+                string npc = _filteredNpcs[i];
+                exitThisMenu();
+                _openInspector(npc);
+                return;
+            }
+        }
 
         private void ClickNpc(int x, int y, bool playSound)
         {

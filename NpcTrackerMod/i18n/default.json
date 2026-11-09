@@ -49,6 +49,7 @@
   "route.gap": "gap without warp",
   "npc.approx.tip": "This schedule uses conditions the mod cannot evaluate, so the route may be inaccurate",
   "npc.noRoute.tip": "No route built: the schedule is empty or failed to load",
+  "npc.row.inspect": "Right-click for the tile inspector",
   "main.sync.waiting": "Waiting for the host's routes...",
   "main.sync.synced": "Routes synced with the host",
   "main.sync.fallback": "Host did not answer - routes built locally",
