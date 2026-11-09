@@ -303,15 +303,25 @@ namespace NpcTrackerMod.UI
             Border(b, thumb, new Color(124, 72, 22), 1);
         }
 
-        /// <summary>Полоса прокрутки карточек инспектора: заметная дорожка и золотой бегунок.</summary>
+        /// <summary>Полоса прокрутки карточек инспектора: игровые стрелки, деревянная кромка и золотой бегунок.</summary>
         public static void DrawScrollbar(SpriteBatch b, Rectangle track, int thumbY, int thumbH)
         {
-            b.Draw(Game1.staminaRect, track, new Color(176, 150, 108, 130));
-            Border(b, track, new Color(124, 72, 22, 170), 1);
+            const int cap = 24;
 
-            var thumb = new Rectangle(track.X + 2, thumbY, Math.Max(6, track.Width - 4), thumbH);
+            b.Draw(Game1.staminaRect, track, new Color(190, 164, 120));
+            Border(b, track, new Color(124, 72, 22), 3);
+
+            b.Draw(Game1.mouseCursors,
+                new Rectangle(track.X + 2, track.Y + 6, 10, 12),
+                new Rectangle(421, 459, 11, 12), Color.White);
+            b.Draw(Game1.mouseCursors,
+                new Rectangle(track.X + 2, track.Bottom - cap + 6, 10, 12),
+                new Rectangle(421, 472, 11, 12), Color.White);
+
+            var thumb = new Rectangle(track.X + 3, thumbY,
+                Math.Max(8, track.Width - 6), thumbH);
             b.Draw(Game1.staminaRect, thumb, new Color(206, 137, 40));
-            Border(b, thumb, new Color(124, 72, 22), 1);
+            Border(b, thumb, new Color(124, 72, 22), 3);
         }
 
         // ── Поля и рамки ─────────────────────────────────────────────────────────────
@@ -377,7 +387,7 @@ namespace NpcTrackerMod.UI
 
         public static readonly Color Ink      = new Color(72, 44, 20);
         public static readonly Color InkSoft  = new Color(126, 94, 56);
-        public static readonly Color Time     = new Color(150, 99, 18);
+        public static readonly Color Time     = new Color(132, 60, 8);
         public static readonly Color Dim      = new Color(158, 142, 118);
         public static readonly Color Neutral  = new Color(116, 78, 40);
         public static readonly Color Positive = new Color(64, 132, 46);

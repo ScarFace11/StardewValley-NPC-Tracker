@@ -138,6 +138,7 @@
   "inspect.list.via": "≈ {{time}}  {{location}}",
   "inspect.list.noPath": "Intermediate locations unknown",
   "inspect.more": "More: {{count}}",
+  "inspect.less": "Collapse",
   "inspect.currentLocation": "Now: {{location}}",
   "inspect.scheduleFinished": "Schedule for today is complete",
   "inspect.empty": "No NPC data on this tile",
