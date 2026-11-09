@@ -84,6 +84,23 @@ namespace NpcTrackerMod
             if (globalNames != null) QueueGlobalRoutes(globalNames);
         }
 
+        /// <summary>Догружает дневные маршруты всех NPC в фоне: к включению «все локации» они уже готовы.</summary>
+        private void QueueAllDayRoutes()
+        {
+            // При выключенном трекере маршруты не рисуются: их достроит включение режима.
+            if (!_dayActive || !_state.EnableDisplay || _registry.GameNpcs == null) return;
+
+            foreach (var npc in _registry.GameNpcs)
+            {
+                if (npc?.Name == null) continue;
+                if (!_registry.TotalNpcList.Contains(npc.Name)) continue;
+                if (!_dayRoutesQueued.Add(npc.Name)) continue;
+
+                NPC target = npc;
+                _routeBuildQueue.Enqueue(() => _scheduleProcessor.BuildDayRoutes(target));
+            }
+        }
+
         /// <summary>Ставит глобальные маршруты в очередь по всему файлу расписаний, а не по вариантам на сегодня.</summary>
         private void QueueGlobalRoutes(List<string> names)
         {
@@ -193,6 +210,10 @@ namespace NpcTrackerMod
             var onCompleted = _routeBuildOnCompleted;
             _routeBuildOnCompleted = null;
             onCompleted?.Invoke();
+
+            // Снапшот хоста уже ушёл: остальные маршруты дня догружаются следом, не задерживая подписку.
+            QueueAllDayRoutes();
+            if (_routeBuildQueue.Count > 0) _routeBuildRunning = true;
         }
 
         /// <summary>Пишет в лог агрегированные замеры кадра и построения маршрутов.</summary>

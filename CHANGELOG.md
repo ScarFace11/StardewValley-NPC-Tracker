@@ -27,6 +27,7 @@ All notable changes to this mod are documented in this file.
 - Hovering an entry in the mod filter's open list shows the full mod name when the entry is truncated.
 
 ### Changed
+- Routes for every NPC are built in the background right after the day's routes for the current location, so turning on "all locations" shows them at once instead of trickling in one NPC at a time. The build keeps its per-tick budget and runs after the host's snapshot is sent, so nothing waits on it.
 - `ModEntry` is split into partial files by responsibility - `Events`, `Update`, `RouteBuild`, `Screen` - so the composition root keeps only its fields and `Entry`; no behavior changed.
 - Comment stripping in `JsonUtils` is a character scanner now: `//` and `/*` inside a JSON string value are left alone (paths like `a//b`, a note with a block marker, an escaped quote before `//`), and block comments keep their line breaks so log line numbers stay put.
 - NPC list search, filters and sort order live in the testable `NpcListQuery`; `RebuildNpcFilter` only collects rows from the caches.

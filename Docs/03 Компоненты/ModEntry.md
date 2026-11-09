@@ -52,14 +52,15 @@ status: stable
 | `OnGameLaunched` | создаёт `RouteSync`; экранные рендереры — лениво в `Runtime` (нужен `GraphicsDevice`); подписывает `ButtonPressed`, `RenderedWorld`, `Warped`, `ModMessageReceived`, `PeerConnected` |
 | `OnDayStarted` | `ClearDay` → `LocationMapper` → `RefreshGameNpcs` → host/farmhand ветка; мир строит только экран 0, остальные сбрасывают свои флаги |
 | `OnDayEnding` | `_dayActive = false`, `_routeSync.OnDayEnding()` |
-| `OnSaveLoaded` | сбрасывает «сессионные» данные при загрузке сохранения: `_globalRoutesBuilt`, `LocationSet`, кэши рендера, `NpcPathStore.ClearAll()`, `NpcRegistry.ClearDay()` |
+| `OnSaveLoaded` | сбрасывает «сессионные» данные при загрузке сохранения: `_dayRoutesQueued`/`_globalRoutesQueued`, `LocationSet`, кэши рендера, `NpcPathStore.ClearAll()`, `NpcRegistry.ClearDay()` |
 | `OnUpdateTicked` | `RouteSync.Tick()` и очередь маршрутов — только на экране 0; режимы и раз в 60 тиков проверка состава NPC — на каждом экране |
 | `OnRenderedWorld` | `DrawPaths` → грид → тултип, всё в `try/catch` |
 | `OnPlayerWarped` | сброс тайлов и кэша NPC при смене локации (`ModState.PreviousLocationName`); работает на своём экране |
 | `OnButtonPressed` | подавление ввода при фокусе поиска; меню / debug / инспектор тайла |
 | `OnModMessageReceived` | делегирует в `RouteSync` |
 | `OnPeerConnected` | хосту: отправить полный снимок новому игроку |
-| `StartRouteBuild` | глобальные (раз за сессию) + дневные маршруты всех NPC |
+| `StartRouteBuild` | ставит в очередь маршруты нужных NPC; после завершения `CompleteRouteBuild` вызывает `QueueAllDayRoutes` и догружает остальных в фоне |
+| `QueueAllDayRoutes` | дневные маршруты всех NPC в фоне после основной очереди; при выключенном трекере пропускается |
 | `BuildSelectedVariantRoute` | постройка варианта расписания для `SelectedVariantKey` |
 | `ToggleNpc`, `OpenInspectorNpcInMenu` | callbacks для `TileInspectMenu` |
 | `PopulateModSources` | заполняет `NpcModSource` (мод или «Villagers») |
