@@ -101,6 +101,25 @@ namespace NpcTrackerMod
             }
         }
 
+        /// <summary>Догружает глобальные маршруты всех NPC в фоне: режим «весь файл» открывается без ожидания.</summary>
+        private void QueueAllGlobalRoutes()
+        {
+            if (!_dayActive || !_state.EnableDisplay || _registry.GameNpcs == null) return;
+
+            var names = new List<string>();
+
+            foreach (var npc in _registry.GameNpcs)
+            {
+                if (npc?.Name == null) continue;
+                if (!_registry.TotalNpcList.Contains(npc.Name)) continue;
+                if (!_globalRoutesQueued.Add(npc.Name)) continue;
+
+                names.Add(npc.Name);
+            }
+
+            if (names.Count > 0) QueueGlobalRoutes(names);
+        }
+
         /// <summary>Ставит глобальные маршруты в очередь по всему файлу расписаний, а не по вариантам на сегодня.</summary>
         private void QueueGlobalRoutes(List<string> names)
         {
@@ -213,6 +232,10 @@ namespace NpcTrackerMod
 
             // Снапшот хоста уже ушёл: остальные маршруты дня догружаются следом, не задерживая подписку.
             QueueAllDayRoutes();
+
+            // Глобальные маршруты идут последними: без них кнопка «весь файл» ждёт первого нажатия.
+            if (_routeBuildQueue.Count == 0) QueueAllGlobalRoutes();
+
             if (_routeBuildQueue.Count > 0) _routeBuildRunning = true;
         }
 

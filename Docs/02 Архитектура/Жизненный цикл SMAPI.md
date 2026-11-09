@@ -88,20 +88,22 @@ flowchart TD
 4. `_registry.ClearDay()` — списки NPC, выбор, `NpcVariantKeys`;
 5. `_pathStore.ClearDay()` — дневные маршруты и кэши шагов.
 
-`StartRouteBuild()`:
+`StartRouteBuild(onCompleted)` — только ставит работу в очередь, сам ничего не считает:
 
 ```text
-если глобальные маршруты ещё не построены (один раз за сессию):
-    CustomScheduleLoader.TransferToProcessor()
-    для каждого NPC: ScheduleProcessor.BuildGlobalRoute(npc)
-    _globalRoutesBuilt = true
-каждый день:
-    для каждого NPC: ScheduleProcessor.BuildDayRoutes(npc)
-PopulateModSources()
+CustomScheduleLoader.TransferToProcessor(ScheduleWhenContext.FromGame())
+сброс глобальных путей NPC, у которых сменились When-условия
+QueueRoutesForNeededNpcs()              // текущая локация, выбранные, режимы
+ProcessRouteBuildQueue()                // по 2 мс за тик, кадр не блокируется
+CompleteRouteBuild()                    // onCompleted → BroadcastDayRoutes
+    QueueAllDayRoutes()                 // остальные NPC дня
+    QueueAllGlobalRoutes()              // весь файл расписания (GlobalPaths)
 ```
 
-> [!warning] Глобальные маршруты строятся раз за сессию
-> Это осознанно: они не меняются в течение дня и не входят в ежедневный сетевой снимок (см. [[Мультиплеер]]). Сброс — перезапуск игры или `SaveLoaded` (загрузка другого сохранения).
+> [!note] Порядок фаз важен
+> Сначала — то, что видно сейчас; снапшот хоста уходит до предзагрузки; остальные дневные маршруты идут до глобальных, чтобы «все локации» открылись раньше режима «весь файл». Все три фазы используют одну очередь и один бюджет, поэтому суммарная работа та же, что при старом построении по нажатию, только начинается раньше.
+>
+> Раньше глобальные маршруты строились «раз за сессию» флагом `_globalRoutesBuilt`; флаг удалён вместе с этим поведением.
 
 ## Конец дня — `DayEnding`
 
