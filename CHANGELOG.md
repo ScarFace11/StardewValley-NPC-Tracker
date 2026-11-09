@@ -28,6 +28,7 @@ All notable changes to this mod are documented in this file.
 - Hovering an entry in the mod filter's open list shows the full mod name when the entry is truncated.
 
 ### Changed
+- The tile inspector cards are easier to read: current place and next stop share one dark-brown status line instead of green text, the select button uses the vanilla wooden style (pressed look when selected), the mod source moved next to the name so long names are no longer truncated, repeated schedule entries collapse into ranges like `09:30–15:00`, `+N` became a localised "Ещё N…", truncated names and status lines get a hover tooltip, and the scrollbar is wider. The inactive «Актуальное» toggle was removed.
 - The tile tooltip no longer grows without limit: it shows three NPCs, adds an ellipsis and faint arrows in its right corners when more are behind them, and scrolls with the mouse wheel. Arrows appear only in the direction that still has entries, and the tooltip is not drawn while a menu is open.
 - Global routes are built once per save load instead of every morning: a new day keeps them, and only NPCs whose `When` conditions changed are rebuilt. This keeps the all-schedule mode preloaded without repeating the heaviest pass daily.
 - The NPC row tooltip appears for every row now, but stops repeating what the row already shows: it carries only clipped name or location, the mod source, the next stop, the reason behind an amber or grey "?", and a right-click hint.

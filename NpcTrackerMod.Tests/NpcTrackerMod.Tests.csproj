@@ -41,6 +41,8 @@
              Link="Multiplayer/RouteSyncEnvelope.cs" />
     <Compile Include="../NpcTrackerMod/UI/UiMath.cs"
              Link="UI/UiMath.cs" />
+    <Compile Include="../NpcTrackerMod/Core/ScheduleSpanGrouper.cs"
+             Link="Core/ScheduleSpanGrouper.cs" />
   </ItemGroup>
 
 </Project>

@@ -125,6 +125,7 @@
   "inspect.title": "Tile Inspector",
   "inspect.coords": "{{location}} · X: {{x}}   Y: {{y}}   ·   {{count}} NPC",
   "inspect.pagination": "{{from}}–{{to}} of {{total}}",
+  "inspect.more": "More: {{count}}",
   "inspect.currentLocation": "Now: {{location}}",
   "inspect.scheduleFinished": "Schedule for today is complete",
   "inspect.empty": "No NPC data on this tile",
@@ -134,8 +135,6 @@
   "inspect.btn.menu": "Menu",
   "inspect.map.unavailable": "Location map is not available",
   "inspect.map.zoomHint": "wheel: zoom",
-  "inspect.actualOnly": "Upcoming",
-  "inspect.actualOnly.tip": "Hide schedule entries that already passed",
 
   "route.hereNow": "Here now",
   "route.upTo": "Up to {{time}}",

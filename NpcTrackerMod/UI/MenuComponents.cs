@@ -306,14 +306,18 @@ namespace NpcTrackerMod.UI
                 new Color(246, 196, 108));
         }
 
-        /// <summary>Тонкая полоса прокрутки для карточек инспектора.</summary>
+        /// <summary>Полоса прокрутки карточек инспектора: заметная дорожка и золотой бегунок.</summary>
         public static void DrawScrollbar(SpriteBatch b, Rectangle track, int thumbY, int thumbH)
         {
-            b.Draw(Game1.staminaRect, track, new Color(180, 165, 140, 80));
+            b.Draw(Game1.staminaRect, track, new Color(176, 150, 108, 130));
+            Border(b, track, new Color(124, 72, 22, 170), 1);
 
-            var thumb = new Rectangle(track.X, thumbY, track.Width, thumbH);
+            var thumb = new Rectangle(track.X + 2, thumbY, Math.Max(6, track.Width - 4), thumbH);
             b.Draw(Game1.staminaRect, thumb, new Color(206, 137, 40));
             Border(b, thumb, new Color(124, 72, 22), 1);
+            b.Draw(Game1.staminaRect,
+                new Rectangle(thumb.X + 2, thumb.Y + 2, Math.Max(2, thumb.Width - 4), 2),
+                new Color(246, 196, 108));
         }
 
         // ── Поля и рамки ─────────────────────────────────────────────────────────────
