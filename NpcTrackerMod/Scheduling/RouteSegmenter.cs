@@ -35,6 +35,10 @@ namespace NpcTrackerMod.Scheduling
         public Dictionary<string, HashSet<TilePoint>> Segments { get; } =
             new Dictionary<string, HashSet<TilePoint>>(StringComparer.Ordinal);
 
+        /// <summary>Те же сегменты, но в порядке прохода: нужен для стрелок направления.</summary>
+        public Dictionary<string, List<TilePoint>> OrderedSegments { get; } =
+            new Dictionary<string, List<TilePoint>>(StringComparer.Ordinal);
+
         public List<RouteJump> Jumps { get; } = new List<RouteJump>();
 
         /// <summary>Локация последнего тайла; null — маршрут не обрабатывался.</summary>
@@ -56,6 +60,7 @@ namespace NpcTrackerMod.Scheduling
 
             string currentLocation = startLocation;
             var    segment         = new HashSet<TilePoint>();
+            var    orderedSegment  = new List<TilePoint>();
             var    prev            = new TilePoint(0, 0);
             bool   firstPoint      = true;
             bool   any             = false;
@@ -70,6 +75,7 @@ namespace NpcTrackerMod.Scheduling
                     firstPoint = false;
                     prev       = tile;
                     segment.Add(tile);
+                    orderedSegment.Add(tile);
                     continue;
                 }
 
@@ -79,6 +85,7 @@ namespace NpcTrackerMod.Scheduling
                 if (adjacent)
                 {
                     segment.Add(tile);
+                    orderedSegment.Add(tile);
                     prev = tile;
                     continue;
                 }
@@ -89,9 +96,11 @@ namespace NpcTrackerMod.Scheduling
                     currentLocation, prev, tile, destination, destination == null));
 
                 AppendSegment(split.Segments, currentLocation, segment);
+                AppendOrdered(split.OrderedSegments, currentLocation, orderedSegment);
 
                 // Тайл прибытия принадлежит уже новой локации; раньше он терялся.
                 segment = new HashSet<TilePoint> { tile };
+                orderedSegment = new List<TilePoint> { tile };
                 if (destination != null) currentLocation = destination;
                 prev = tile;
             }
@@ -100,6 +109,8 @@ namespace NpcTrackerMod.Scheduling
 
             if (segment.Count > 0)
                 AppendSegment(split.Segments, currentLocation, segment);
+            if (orderedSegment.Count > 0)
+                AppendOrdered(split.OrderedSegments, currentLocation, orderedSegment);
 
             split.EndLocation = currentLocation;
             return split;
@@ -114,6 +125,17 @@ namespace NpcTrackerMod.Scheduling
                 result[location] = new HashSet<TilePoint>(segment);
             else
                 existing.UnionWith(segment);
+        }
+
+        private static void AppendOrdered(
+            Dictionary<string, List<TilePoint>> result,
+            string location,
+            List<TilePoint> segment)
+        {
+            if (!result.TryGetValue(location, out var existing))
+                result[location] = new List<TilePoint>(segment);
+            else
+                existing.AddRange(segment);
         }
     }
 }

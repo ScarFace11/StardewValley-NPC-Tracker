@@ -121,5 +121,30 @@ namespace NpcTrackerMod.Tests
             Assert.Single(split.Jumps);
             Assert.True(split.Jumps[0].NoWarp);
         }
+
+        [Fact]
+        public void Split_OrderedSegments_PreserveRouteOrder()
+        {
+            var split = Split(new[] { (3, 1), (2, 1), (1, 1), (1, 2) });
+
+            Assert.Equal(new[]
+            {
+                new TilePoint(3, 1), new TilePoint(2, 1),
+                new TilePoint(1, 1), new TilePoint(1, 2)
+            }, split.OrderedSegments["Town"]);
+        }
+
+        [Fact]
+        public void Split_OrderedSegments_StartAfterWarpWithArrivalTile()
+        {
+            var split = Split(
+                new[] { (1, 1), (2, 1), (40, 40), (41, 40) },
+                resolve: (_, __) => "Farm");
+
+            Assert.Equal(new[] { new TilePoint(1, 1), new TilePoint(2, 1) },
+                split.OrderedSegments["Town"]);
+            Assert.Equal(new[] { new TilePoint(40, 40), new TilePoint(41, 40) },
+                split.OrderedSegments["Farm"]);
+        }
     }
 }

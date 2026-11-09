@@ -138,6 +138,9 @@ namespace NpcTrackerMod
         {
             if (!Context.IsWorldReady) return;
 
+            // Dev-меню не зависит от состояния трекера и открытого меню.
+            HandleDevKey(e.Button);
+
             // Пока поиск NPC в фокусе — подавляем только игровые горячие клавиши, но не системные (Escape) и не клики мыши
             if (Game1.activeClickableMenu is TrackingMenu tm && tm.IsSearchFocused)
             {
@@ -191,7 +194,11 @@ namespace NpcTrackerMod
 
         private void OnRenderedWorld(object sender, RenderedWorldEventArgs e)
         {
-            if (!_state.EnableDisplay) return;
+            if (!_state.EnableDisplay)
+            {
+                DrawDevOverlay(e.SpriteBatch);
+                return;
+            }
 
             try
             {
@@ -208,6 +215,8 @@ namespace NpcTrackerMod
                 // Тултип — только в мире: поверх открытого меню его быть не должно.
                 if (Game1.activeClickableMenu == null)
                     _tooltipRenderer.Draw(batch);
+
+                DrawDevOverlay(batch);
 
                 if (perfStart != 0)
                 {

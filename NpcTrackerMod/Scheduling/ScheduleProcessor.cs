@@ -62,10 +62,14 @@ namespace NpcTrackerMod.Scheduling
 
             foreach (var entry in npc.Schedule)
             {
-                var segments = FilterRouteByLocation(npc.currentLocation.Name, entry.Value.route, ref lastLocationName, npc.Name);
+                var segments = FilterRouteByLocation(npc.currentLocation.Name, entry.Value.route,
+                    ref lastLocationName, npc.Name, out var split);
                 NpcPathStore.MergeSegments(totalPath, segments);
                 if (segments.Count > 0)
+                {
                     timedPath[entry.Key] = segments;
+                    StoreDayStep(npc.Name, entry.Key, split);
+                }
             }
 
             // Дневного маршрута нет: глобальный строится отдельно, без тяжёлого фолбэка здесь.
@@ -157,10 +161,14 @@ namespace NpcTrackerMod.Scheduling
                                 if (pathDesc?.route != null)
                                 {
                                     var seg = FilterRouteByLocation(
-                                        npc.currentLocation?.Name, pathDesc.route, ref lastLocationName);
+                                        npc.currentLocation?.Name, pathDesc.route, ref lastLocationName,
+                                        npc.Name, out var split);
                                     NpcPathStore.MergeSegments(totalPath, seg);
                                     if (seg.Count > 0 && !timedPath.ContainsKey(timeInt))
+                                    {
                                         timedPath[timeInt] = seg;
+                                        StoreDayStep(npc.Name, timeInt, split);
+                                    }
                                 }
                                 lastLocation = homeMap;
                                 npcX = bedX;
@@ -185,10 +193,14 @@ namespace NpcTrackerMod.Scheduling
                         if (pd?.route != null)
                         {
                             var seg = FilterRouteByLocation(
-                                npc.currentLocation?.Name, pd.route, ref lastLocationName);
+                                npc.currentLocation?.Name, pd.route, ref lastLocationName,
+                                npc.Name, out var split);
                             NpcPathStore.MergeSegments(totalPath, seg);
                             if (seg.Count > 0 && !timedPath.ContainsKey(timeInt))
+                            {
                                 timedPath[timeInt] = seg;
+                                StoreDayStep(npc.Name, timeInt, split);
+                            }
                         }
                         lastLocation = locationName;
                         npcX = x;
@@ -520,10 +532,14 @@ namespace NpcTrackerMod.Scheduling
                     if (pathDesc?.route != null)
                     {
                         var segments = FilterRouteByLocation(
-                            npc.currentLocation?.Name, pathDesc.route, ref lastLocationName);
+                            npc.currentLocation?.Name, pathDesc.route, ref lastLocationName,
+                            npc.Name, out var split);
 
                         if (segments.Count > 0)
+                        {
                             timedPath[timeInt] = segments;
+                            StoreVariantStep(npc.Name, variantKey, timeInt, split);
+                        }
                     }
 
                     lastLocation = locationName;
@@ -692,8 +708,15 @@ namespace NpcTrackerMod.Scheduling
         /// <summary>Разбивает стек точек маршрута на сегменты по локациям. Сама логика — в RouteSegmenter.</summary>
         public Dictionary<string, HashSet<TilePoint>> FilterRouteByLocation(
             string startLocation, Stack<Point> points, ref string lastLocationName, string npcName = null)
+            => FilterRouteByLocation(startLocation, points, ref lastLocationName, npcName, out _);
+
+        /// <summary>То же, но с упорядоченными сегментами для стрелок пошагового просмотра.</summary>
+        public Dictionary<string, HashSet<TilePoint>> FilterRouteByLocation(
+            string startLocation, Stack<Point> points, ref string lastLocationName,
+            string npcName, out RouteSplit split)
         {
             var empty = new Dictionary<string, HashSet<TilePoint>>();
+            split = null;
 
             if (string.IsNullOrEmpty(startLocation) || points == null || !points.Any())
             {
@@ -704,7 +727,7 @@ namespace NpcTrackerMod.Scheduling
                 return empty;
             }
 
-            var split = RouteSegmenter.Split(
+            split = RouteSegmenter.Split(
                 ToTiles(points),
                 lastLocationName ?? startLocation,
                 (location, from) => _mapper.GetDestination(location, new Point(from.X, from.Y)));
@@ -716,6 +739,42 @@ namespace NpcTrackerMod.Scheduling
                 lastLocationName = split.EndLocation;
 
             return split.Segments;
+        }
+
+        /// <summary>Сохраняет упорядоченные сегменты шага для стрелок направления.</summary>
+        private void StoreDayStep(string npcName, int time, RouteSplit split)
+        {
+            if (string.IsNullOrEmpty(npcName) || split == null
+                || split.OrderedSegments.Count == 0) return;
+
+            if (!_store.TimedDaySteps.TryGetValue(npcName, out var steps))
+                _store.TimedDaySteps[npcName] = steps =
+                    new Dictionary<int, Dictionary<string, List<TilePoint>>>();
+
+            var copy = new Dictionary<string, List<TilePoint>>(StringComparer.Ordinal);
+            foreach (var kvp in split.OrderedSegments)
+                copy[kvp.Key] = new List<TilePoint>(kvp.Value);
+            steps[time] = copy;
+        }
+
+        /// <summary>Сохраняет упорядоченные сегменты варианта для стрелок направления.</summary>
+        private void StoreVariantStep(string npcName, string variantKey, int time, RouteSplit split)
+        {
+            if (string.IsNullOrEmpty(npcName) || string.IsNullOrEmpty(variantKey)
+                || split == null || split.OrderedSegments.Count == 0) return;
+
+            if (!_store.VariantTimedSteps.TryGetValue(npcName, out var variants))
+                _store.VariantTimedSteps[npcName] = variants =
+                    new Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>();
+
+            if (!variants.TryGetValue(variantKey, out var steps))
+                variants[variantKey] = steps =
+                    new Dictionary<int, Dictionary<string, List<TilePoint>>>();
+
+            var copy = new Dictionary<string, List<TilePoint>>(StringComparer.Ordinal);
+            foreach (var kvp in split.OrderedSegments)
+                copy[kvp.Key] = new List<TilePoint>(kvp.Value);
+            steps[time] = copy;
         }
 
         private static IEnumerable<(int X, int Y)> ToTiles(IEnumerable<Point> points)

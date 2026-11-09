@@ -316,9 +316,62 @@ namespace NpcTrackerMod.Rendering
                 _tiles.RegisterOwner(tile, npc.Name, label);
             }
 
+            // Стрелки направления: порядок тайлов сохранён при построении шага.
+            if (_state.ShowStepArrows
+                && TryGetOrderedStep(useVariant, npc.Name, timeKey, targetLocation, out var ordered))
+                DrawStepArrows(ordered);
+
             // Стартовый/конечный тайлы только для активного дневного расписания
             if (!useVariant)
                 DrawStepEndpoints(npc, keys, idx, timeKey, targetLocation, label);
+        }
+
+        /// <summary>Берёт упорядоченный путь шага для текущей локации.</summary>
+        private bool TryGetOrderedStep(bool useVariant, string npcName, int timeKey,
+            string location, out List<TilePoint> ordered)
+        {
+            ordered = null;
+            if (string.IsNullOrEmpty(npcName) || string.IsNullOrEmpty(location)) return false;
+
+            if (useVariant)
+            {
+                return _store.VariantTimedSteps.TryGetValue(npcName, out var variants)
+                    && variants.TryGetValue(_state.SelectedVariantKey, out var steps)
+                    && steps.TryGetValue(timeKey, out var byLocation)
+                    && byLocation.TryGetValue(location, out ordered);
+            }
+
+            return _store.TimedDaySteps.TryGetValue(npcName, out var daySteps)
+                && daySteps.TryGetValue(timeKey, out var dayByLocation)
+                && dayByLocation.TryGetValue(location, out ordered);
+        }
+
+        /// <summary>Ставит стрелки на каждый третий тайл и на поворотах маршрута.</summary>
+        private void DrawStepArrows(List<TilePoint> ordered)
+        {
+            if (ordered == null || ordered.Count < 2) return;
+
+            int previousDirection = -1;
+            int travelled = 0;
+
+            for (int i = 0; i < ordered.Count - 1; i++)
+            {
+                var from = ordered[i];
+                var to   = ordered[i + 1];
+                int dx = to.X - from.X;
+                int dy = to.Y - from.Y;
+
+                // Разрыв между локациями не превращаем в стрелку через полкарты.
+                if (Math.Abs(dx) > 1 || Math.Abs(dy) > 1) continue;
+
+                int direction = dx > 0 ? 1 : dx < 0 ? 3 : dy < 0 ? 0 : 2;
+                travelled++;
+
+                if (direction != previousDirection || travelled % 3 == 0)
+                    _tiles.MarkStepArrow(new Point(from.X, from.Y), direction);
+
+                previousDirection = direction;
+            }
         }
 
         /// <summary>Отмечает стартовый и конечный тайлы текущего шага маршрута особыми цветами.</summary>

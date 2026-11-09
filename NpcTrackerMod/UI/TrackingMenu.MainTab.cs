@@ -95,12 +95,15 @@ namespace NpcTrackerMod.UI
                 });
             y += ROW_H + 6;
 
-            // Пошаговый просмотр недоступен в режиме «Весь файл».
+            // Включение шагов из режима «Весь файл» возвращает дневной маршрут.
             _mainStep = new ClickableCheckbox(new Rectangle(x, y, MainRowW, ROW_H),
                 T("main.stepMode"),
                 () => _state.RouteStepMode,
                 v =>
                 {
+                    if (v && _state.SwitchGlobalNpcPath)
+                        _state.SwitchGlobalNpcPath = false;
+
                     _state.RouteStepMode        = v;
                     _state.RouteStepIndex       = 0;
                     _state.RouteStepScheduleKey = null;
@@ -108,9 +111,29 @@ namespace NpcTrackerMod.UI
                     _state.SwitchBuildVariant   = false;
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
-                },
-                () => !_state.SwitchGlobalNpcPath);
+                });
+
+            _mainStepArrows = new ClickableCheckbox(StepArrowsRect(MainStepNavY()),
+                T("main.stepArrows"),
+                () => _state.ShowStepArrows,
+                v =>
+                {
+                    _state.ShowStepArrows = v;
+                    _tiles.Clear();
+                    _state.SwitchGetNpcPath = true;
+                });
         }
+
+        /// <summary>Кнопка стрелок стоит справа от навигатора шагов.</summary>
+        private Rectangle StepArrowsRect(int navY)
+        {
+            int x = StepNextBtn(navY).Right + 12;
+            int w = Math.Max(0, Math.Min(170, MainRight - x));
+            return new Rectangle(x, navY, w, 30);
+        }
+
+        private bool StepArrowsVisible() =>
+            _mainStepArrows != null && _mainStepArrows.Bounds.Width >= 80;
 
         /// <summary>Ширина кнопки переключателя: по самой длинной из двух подписей, без прыжков при смене состояния.</summary>
         private static int StateButtonWidth(string first, string second) =>
@@ -260,6 +283,13 @@ namespace NpcTrackerMod.UI
 
                     DrawTimeline(b, navY);
 
+                    if (StepArrowsVisible())
+                    {
+                        _mainStepArrows.Draw(b);
+                        if (_mainStepArrows.ContainsPoint(mouse.X, mouse.Y))
+                            _hoverText = T("main.stepArrows.tip");
+                    }
+
                     if (StepPrevBtn(navY).Contains(mouse.X, mouse.Y) ||
                         StepNextBtn(navY).Contains(mouse.X, mouse.Y) ||
                         TimelineRect(navY).Contains(mouse.X, mouse.Y))
@@ -357,6 +387,13 @@ namespace NpcTrackerMod.UI
             if (_mainStep.ContainsPoint(x, y))
             {
                 _mainStep.Toggle();
+                if (playSound) Game1.playSound("drumkit6");
+                return;
+            }
+            if (StepNavVisible() && StepArrowsVisible()
+                && _mainStepArrows.ContainsPoint(x, y))
+            {
+                _mainStepArrows.Toggle();
                 if (playSound) Game1.playSound("drumkit6");
                 return;
             }

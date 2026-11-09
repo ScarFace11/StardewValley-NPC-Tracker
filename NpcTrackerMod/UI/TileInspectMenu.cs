@@ -174,7 +174,8 @@ namespace NpcTrackerMod.UI
                 // Пустое имя сломало бы карточку: SeekByName вернул бы первого NPC без имени.
                 if (string.IsNullOrEmpty(npcName)) continue;
 
-                var npc = gameNpcs.FirstOrDefault(n => n?.Name == npcName);
+                var npc = gameNpcs.FirstOrDefault(n => n?.Name == npcName)
+                          ?? Game1.getCharacterFromName(npcName);
 
                 _registry.NpcModSource.TryGetValue(npcName, out string source);
 
@@ -603,11 +604,12 @@ namespace NpcTrackerMod.UI
             UiTheme.DrawText(b, title, Game1.dialogueFont,
                 new Vector2(textX, panel.Y + 16), UiColors.Ink);
 
-            string name = UiTextFit.Fit(Game1.smallFont, data.Name, textW);
-            UiTheme.DrawText(b, name, Game1.smallFont,
+            string who = data.Name + " · " + data.Source;
+            string whoShown = UiTextFit.Fit(Game1.smallFont, who, textW);
+            UiTheme.DrawText(b, whoShown, Game1.smallFont,
                 new Vector2(textX, panel.Y + 48), UiColors.Dim);
 
-            string status = BuildStatusLine(data, out _, out _, out _);
+            string status = BuildLocationStatusLine(data);
             string statusShown = UiTextFit.Fit(Game1.smallFont, status, panel.Width - 32);
             UiTheme.DrawText(b, statusShown, Game1.smallFont,
                 new Vector2(panel.X + 16, panel.Y + 92), UiColors.InkSoft);
@@ -615,6 +617,23 @@ namespace NpcTrackerMod.UI
             string nextShown = UiTextFit.Fit(Game1.smallFont, next, panel.Width - 32);
             UiTheme.DrawText(b, nextShown, Game1.smallFont,
                 new Vector2(panel.X + 16, panel.Y + 116), UiColors.InkSoft);
+        }
+
+        /// <summary>Статус для карточки локации без повтора названия локации в заголовке.</summary>
+        private string BuildLocationStatusLine(NpcCardData data)
+        {
+            if (!ScheduleDisplayHelper.TryGetNextStop(data.Npc,
+                    out int time, out string nextLocation))
+                return T("inspect.scheduleFinished");
+
+            string current = data.Npc?.currentLocation?.Name;
+            if (NextStopStatus.Classify(current, nextLocation) != NextStopKind.Stay)
+                return T("inspect.leaveHere", new { time = RouteRenderer.FormatTime(time) });
+
+            if (ScheduleDisplayHelper.TryGetStayUntil(data.Npc, current, out int until))
+                time = until;
+
+            return T("inspect.stayHereUntil", new { time = RouteRenderer.FormatTime(time) });
         }
 
         /// <summary>Статус NPC для карточки и всплывающей карточки локации.</summary>
@@ -969,9 +988,24 @@ namespace NpcTrackerMod.UI
         {
             get
             {
+                int bestIndex = -1;
+                int bestVisible = 0;
+
                 for (int i = 0; i < _npcData.Count; i++)
-                    if (CardTopFor(i) + CardSlotHeight(i) > ContentTop) return i;
-                return Math.Max(0, _npcData.Count - 1);
+                {
+                    int top = Math.Max(CardTopFor(i), ContentTop);
+                    int bottom = Math.Min(CardTopFor(i) + CardSlotHeight(i), ContentBottom);
+                    int visible = bottom - top;
+                    if (visible <= 0) continue;
+
+                    if (visible > bestVisible)
+                    {
+                        bestVisible = visible;
+                        bestIndex = i;
+                    }
+                }
+
+                return bestIndex >= 0 ? bestIndex : 0;
             }
         }
 

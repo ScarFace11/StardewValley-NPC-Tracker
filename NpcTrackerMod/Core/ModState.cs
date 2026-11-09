@@ -68,6 +68,9 @@ namespace NpcTrackerMod.Core
         /// <summary>Пошаговый режим просмотра дневного маршрута. Каждый шаг — один временной слот из TimedDayPaths.</summary>
         public bool RouteStepMode { get; set; }
 
+        /// <summary>Показывать стрелки направления на тайлах текущего шага.</summary>
+        public bool ShowStepArrows { get; set; } = true;
+
         /// <summary>Индекс текущего шага (0-based) в отсортированном списке ключей TimedDayPaths.</summary>
         public int RouteStepIndex { get; set; }
 

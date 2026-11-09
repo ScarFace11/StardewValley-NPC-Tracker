@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Step-by-step view draws vanilla direction arrows on the current route; the toggle button appears next to the step navigator, and enabling step mode from the entire-file route returns to the day route so the step and variant controls stay reachable. Ordered route segments are kept alongside the existing tile sets.
 - The collapsed tile-inspector row now shows the current stay and the next different location instead of a dash: when the schedule has no entry for now, it shows the current location as `until HH:mm` (or `now`); the current row keeps a stronger wheat highlight, hover is brighter, and a clipped location has a tooltip. Schedule grouping and compact-row selection moved into the testable `ScheduleView`, and selected variants keep their resolved raw rows (`VariantRawSchedules`) so the inspector shows each slot's real target; the snapshot format is v3.
 - Tile inspector cards use the vanilla parchment 9-slice again, the footer shows `1/11`, and the next-stop line reads "Now: X until 08:00" / "Now: X, then Y at 19:00"; "until" is the end of the current same-location stay, not the time of its next sub-entry. "More: N" expands the NPC card in place, repeated same-location times are grouped into intervals, clicking a row shows adjacent locations with estimated times below it, and times use a stronger ochre. The Menu button no longer selects the NPC.
 - The bottom tile-inspector card is clipped at the content edge instead of drawing over the window frame; its hidden rows and buttons are not drawn either.
@@ -104,6 +105,7 @@ All notable changes to this mod are documented in this file.
 - The preview bakes only the map's own layers (Back, Buildings, Paths, Front), so the always-front overlay layer no longer puts extra art over the picture.
 
 ### Fixed
+- The tile inspector counter now picks the card that occupies most of the visible list instead of the first card with a visible edge, so smooth scrolling no longer reports the neighbouring NPC. The location card no longer repeats the current location in its status line, shows the mod source next to the name, and its portrait lookup falls back to the game-wide character lookup.
 - The tile inspector reads target locations from the game's day schedule instead of every location of a timed path, so Clint no longer shows phantom `Town` and `00:00` rows; a same-location stay ends at the next different location (`08:50–19:00`), collapsed cards show one "now → next" row, past entries are grey, the current entry is green and future entries brown, expanded entries use one column, section headers are no longer drawn twice for fake bold, and the page counter no longer covers schedule rows.
 - The inspector's map preview no longer shows another location's map: when the target location's map is not built yet, the window says the map is unavailable instead of drawing the previous location under a new caption.
 - The inspector's title is clamped between the "only upcoming" button and the map icon, so they no longer overlap on a narrow window.

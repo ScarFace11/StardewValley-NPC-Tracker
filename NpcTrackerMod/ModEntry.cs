@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using NpcTrackerMod.Core;
 using NpcTrackerMod.Multiplayer;
 using NpcTrackerMod.Rendering;
@@ -89,6 +90,10 @@ namespace NpcTrackerMod
         private readonly HashSet<string> _dayRoutesQueued = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _globalRoutesQueued = new HashSet<string>(StringComparer.Ordinal);
         private ScheduleTransferResult _lastTransfer;
+
+        // Локальное dev-меню: реализация лежит в ignored-файле NpcTrackerMod/Dev.
+        partial void HandleDevKey(SButton button);
+        partial void DrawDevOverlay(SpriteBatch batch);
 
         // Замеры для диагностики лагов (включаются флагом PerfDiagnostics в config.json).
         private double _perfDrawMs;

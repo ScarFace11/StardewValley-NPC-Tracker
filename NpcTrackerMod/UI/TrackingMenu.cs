@@ -50,6 +50,7 @@ namespace NpcTrackerMod.UI
         private ClickableCheckbox    _mainTracker;
         private ClickableCheckbox    _mainGrid;
         private ClickableCheckbox    _mainStep;
+        private ClickableCheckbox    _mainStepArrows;
         private ClickableStateButton _mainLocations;
         private ClickableStateButton _mainRoute;
 
@@ -296,6 +297,7 @@ namespace NpcTrackerMod.UI
             _mainTracker   = null;
             _mainGrid      = null;
             _mainStep      = null;
+            _mainStepArrows = null;
             _mainLocations = null;
             _mainRoute     = null;
 
@@ -344,6 +346,8 @@ namespace NpcTrackerMod.UI
                     _interactive.Add((_mainLocations.Bounds, () => _mainLocations.Activate()));
                     _interactive.Add((_mainRoute.Bounds,     () => _mainRoute.Activate()));
                     _interactive.Add((_mainStep.Bounds,      () => _mainStep.Toggle()));
+                    if (StepNavVisible() && StepArrowsVisible())
+                        _interactive.Add((_mainStepArrows.Bounds, () => _mainStepArrows.Toggle()));
                     _interactive.Add((TimeSliderHitRect(),   () => CycleTimeFilter()));
 
                     if (StepNavVisible())

@@ -49,11 +49,15 @@ namespace NpcTrackerMod.Scheduling
                             if (pathDesc?.route != null)
                             {
                                 var seg = FilterRouteByLocation(
-                                    npc.currentLocation?.Name, pathDesc.route, ref lastLocationName);
+                                    npc.currentLocation?.Name, pathDesc.route, ref lastLocationName,
+                                    npc.Name, out var split);
                                 NpcPathStore.MergeSegments(totalPath, seg);
                                 if (seg.Count > 0 && int.TryParse(parts[0], out int bedTime)
                                     && !timedPath.ContainsKey(bedTime))
+                                {
                                     timedPath[bedTime] = seg;
+                                    StoreDayStep(npc.Name, bedTime, split);
+                                }
                             }
                             lastLocation = homeMap;
                             npcX = bedX;
@@ -83,10 +87,14 @@ namespace NpcTrackerMod.Scheduling
                     if (pathDesc?.route != null)
                     {
                         var seg = FilterRouteByLocation(
-                            npc.currentLocation?.Name, pathDesc.route, ref lastLocationName);
+                            npc.currentLocation?.Name, pathDesc.route, ref lastLocationName,
+                            npc.Name, out var split);
                         NpcPathStore.MergeSegments(totalPath, seg);
                         if (seg.Count > 0 && !timedPath.ContainsKey(timeInt))
+                        {
                             timedPath[timeInt] = seg;
+                            StoreDayStep(npc.Name, timeInt, split);
+                        }
                     }
                     lastLocation = locationName;
                     npcX = x;

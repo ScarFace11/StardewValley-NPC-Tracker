@@ -21,6 +21,9 @@ namespace NpcTrackerMod.Rendering
         public Dictionary<Point, List<(string NpcName, string TimeInfo)>> TileOwners { get; }
             = new Dictionary<Point, List<(string, string)>>();
 
+        /// <summary>Стрелки направления шага: тайл → направление (0 вверх, 1 вправо, 2 вниз, 3 влево).</summary>
+        public Dictionary<Point, int> StepArrows { get; } = new Dictionary<Point, int>();
+
         public readonly int TileSize = Game1.tileSize;
         private readonly Texture2D _lineTexture;
 
@@ -46,6 +49,9 @@ namespace NpcTrackerMod.Rendering
             if (!TileStates.TryGetValue(tile, out var cur) || cur.Priority < priority)
                 TileStates[tile] = (cur.Original, color, priority);
         }
+
+        /// <summary>Помечает стрелку направления на тайле текущего шага.</summary>
+        public void MarkStepArrow(Point tile, int direction) => StepArrows[tile] = direction;
 
         /// <summary>Помечает тайл как позицию NPC (синий, приоритет 1).</summary>
         public void MarkNpcPosition(Point tile, Color color, int priority)
@@ -99,6 +105,37 @@ namespace NpcTrackerMod.Rendering
                     ? positionColor
                     : kvp.Value.Current;
                 DrawFilledTile(batch, pos, color);
+            }
+
+            DrawStepArrows(batch, cameraOffset, vpLeft, vpTop, vpRight, vpBottom);
+        }
+
+        /// <summary>Рисует ванильные стрелки поверх тайлов текущего шага.</summary>
+        private void DrawStepArrows(SpriteBatch batch, Vector2 cameraOffset,
+            int vpLeft, int vpTop, int vpRight, int vpBottom)
+        {
+            if (StepArrows.Count == 0) return;
+
+            var texture = Game1.mouseCursors;
+            var source  = new Rectangle(365, 495, 12, 11);
+            var origin  = new Vector2(source.Width / 2f, source.Height / 2f);
+            var tint    = new Color(120, 82, 32, 235);
+
+            foreach (var kvp in StepArrows)
+            {
+                int tx = kvp.Key.X;
+                int ty = kvp.Key.Y;
+                if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
+
+                var center = new Vector2(tx * TileSize + TileSize / 2f,
+                    ty * TileSize + TileSize / 2f) - cameraOffset;
+                float rotation = kvp.Value == 0 ? -MathHelper.PiOver2
+                    : kvp.Value == 1 ? 0f
+                    : kvp.Value == 2 ? MathHelper.PiOver2
+                    : MathHelper.Pi;
+
+                batch.Draw(texture, center, source, tint, rotation, origin,
+                    1.5f, SpriteEffects.None, 0.9f);
             }
         }
 
@@ -158,6 +195,7 @@ namespace NpcTrackerMod.Rendering
         {
             TileStates.Clear();
             TileOwners.Clear();
+            StepArrows.Clear();
             _cachedGridLocation = null;
         }
 
