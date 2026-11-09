@@ -20,7 +20,7 @@ namespace NpcTrackerMod.UI
         private const int BOX_W_MAX = 720;
         private const int PAD       = 20;
         private const int HEADER_H  = 92;
-        private const int CARD_H    = 190;
+        private const int CARD_H    = 240;
         // На 1440p и выше окно не должно оставаться трёхкарточным: потолок выше, низ окна всё равно держит VisibleCards.
         private const int CARD_MAX  = 5;
         private const int BTN_H     = 32;
@@ -462,13 +462,13 @@ namespace NpcTrackerMod.UI
 
         private Rectangle CardRect(int cardTop) =>
             new Rectangle(BX + PAD, cardTop + 4,
-                BoxW - PAD * 2 - SCROLL_RESERVE, CARD_H - 8);
+                BoxW - PAD * 2 - SCROLL_RESERVE, CARD_H - 14);
 
         /// <summary>Портрет в карточке: наведение на него показывает карту локации NPC.</summary>
         private Rectangle PortraitRect(int cardTop)
         {
             var card = CardRect(cardTop);
-            return new Rectangle(card.X + 12, card.Y + 8, 40, 40);
+            return new Rectangle(card.X + 16, card.Y + 10, 40, 40);
         }
 
         private string SelectLabel(bool selected) =>
@@ -483,7 +483,7 @@ namespace NpcTrackerMod.UI
         private Rectangle SelectBtnRect(int cardTop)
         {
             var card = CardRect(cardTop);
-            return new Rectangle(card.Right - 12 - SelectBtnW, card.Bottom - 10 - BTN_H,
+            return new Rectangle(card.Right - 16 - SelectBtnW, card.Bottom - 12 - BTN_H,
                 SelectBtnW, BTN_H);
         }
 
@@ -672,13 +672,14 @@ namespace NpcTrackerMod.UI
             bool selected = _state.SwitchTargetNPC &&
                             _state.SelectedNpcNames.Contains(data.Name);
 
-            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                card.X, card.Y, card.Width, card.Height,
-                selected ? new Color(255, 233, 140) : new Color(252, 246, 232), 1f, false);
+            // Плоская плашка вместо 9-slice: у текстуры светлые кромки, они и давали белые полосы.
+            b.Draw(Game1.staminaRect, card,
+                selected ? new Color(255, 236, 168) : new Color(252, 246, 232));
+            UiTheme.Border(b, card, new Color(198, 154, 96), 2);
 
-            int px = card.X + 12;
-            int py = card.Y + 8;
-            int contentRight = card.Right - 12;
+            int px = card.X + 16;
+            int py = card.Y + 12;
+            int contentRight = card.Right - 16;
 
             // ── Строка 1: портрет, имя, чип источника ──
             const int avatar = 40;
@@ -759,26 +760,26 @@ namespace NpcTrackerMod.UI
             string statusShown = UiTextFit.Fit(Game1.smallFont, statusLine, contentRight - nameX);
 
             Utility.drawTextWithShadow(b, statusShown, Game1.smallFont,
-                new Vector2(nameX, py + 46),
+                new Vector2(nameX, py + 50),
                 nextDest != null ? UiColors.InkSoft : UiColors.Dim);
 
             if (statusShown != statusLine
-                && new Rectangle(nameX, py + 46, contentRight - nameX, 18)
+                && new Rectangle(nameX, py + 50, contentRight - nameX, 18)
                     .Contains(Game1.getMouseX(), Game1.getMouseY()))
             {
                 _lineTip = statusLine;
             }
 
             // ── Разделитель и расписание в две колонки ──
-            int dividerY = py + 72;
+            int dividerY = py + 82;
             b.Draw(Game1.staminaRect,
                 new Rectangle(px, dividerY, contentRight - px, 2),
                 new Color(180, 155, 110, 150));
 
             var entries = data.Schedule;
 
-            int rowsTop = dividerY + 4;
-            int colGap  = 12;
+            int rowsTop = dividerY + 8;
+            int colGap  = 20;
             int colW    = Math.Max(80, (contentRight - px - colGap) / 2);
             const int maxShow = 4;
 
@@ -804,7 +805,7 @@ namespace NpcTrackerMod.UI
 
                 col++;
                 shown++;
-                if (col % 2 == 0) { sx = px; sy += 18; }
+                if (col % 2 == 0) { sx = px; sy += 22; }
                 else              { sx = px + colW + colGap; }
             }
 
@@ -812,12 +813,12 @@ namespace NpcTrackerMod.UI
             {
                 string more = T("inspect.more", new { count = entries.Count - maxShow });
                 Utility.drawTextWithShadow(b, more, Game1.smallFont,
-                    new Vector2(px, card.Bottom - BTN_H - 24), UiColors.Dim);
+                    new Vector2(px, py + 140), UiColors.Dim);
             }
 
             // Кнопки отделены от расписания линией, чтобы строки не упирались в них.
             b.Draw(Game1.staminaRect,
-                new Rectangle(px, card.Bottom - BTN_H - 34, contentRight - px, 1),
+                new Rectangle(px, card.Bottom - BTN_H - 30, contentRight - px, 1),
                 new Color(180, 155, 110, 120));
 
             // ── Нижний ряд: кнопки ──
@@ -859,7 +860,7 @@ namespace NpcTrackerMod.UI
             if (overflow || anyTruncated)
             {
                 var schedArea = new Rectangle(px, dividerY,
-                    Math.Max(1, contentRight - px), card.Bottom - dividerY - 48);
+                    Math.Max(1, contentRight - px), card.Bottom - dividerY - 52);
                 if (schedArea.Contains(mouse.X, mouse.Y))
                 {
                     _hoverEntries = entries;
