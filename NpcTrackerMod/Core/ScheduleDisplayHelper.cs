@@ -30,10 +30,16 @@ namespace NpcTrackerMod.Core
             if (!found) return null;
 
             var entry = npc.Schedule[nextTime];
+
+            // Внутренние имена модовых локаций (Custom_..., WarpRoom) в подсказке нечитаемы.
+            string location = string.IsNullOrEmpty(entry.targetLocationName)
+                ? "?"
+                : LocationNames.Clean(entry.targetLocationName);
+
             return LocalizationHelper.Get(i18n, "tooltip.nextAt", new
             {
-                location = entry.targetLocationName ?? "?",
-                time     = RouteRenderer.FormatTime(nextTime)
+                location,
+                time = RouteRenderer.FormatTime(nextTime)
             });
         }
     }

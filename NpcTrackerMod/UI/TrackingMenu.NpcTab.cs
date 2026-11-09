@@ -241,9 +241,24 @@ namespace NpcTrackerMod.UI
         /// <summary>Собирает строки списка из кешей: имя, мод, локация и ранг статуса.</summary>
         private List<NpcRow> BuildNpcRows()
         {
-            var rows = new List<NpcRow>(_registry.TotalNpcList.Count);
-
+            // Один персонаж бывает и ванильным, и модовым (Marlon / MarlonFay): в списке он должен быть один.
+            var byDisplay = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (string name in _registry.TotalNpcList)
+            {
+                string display = DisplayNpcName(name);
+                if (!byDisplay.TryGetValue(display, out string kept))
+                {
+                    byDisplay[display] = name;
+                    continue;
+                }
+
+                // Оставляем запись с построенным маршрутом, иначе — ту, что попалась первой.
+                if (HasRoute(name) && !HasRoute(kept))
+                    byDisplay[display] = name;
+            }
+
+            var rows = new List<NpcRow>(byDisplay.Count);
+            foreach (string name in byDisplay.Values)
             {
                 _registry.NpcModSource.TryGetValue(name, out string mod);
                 _npcInfoCache.TryGetValue(name, out var info);
@@ -256,6 +271,18 @@ namespace NpcTrackerMod.UI
 
             return rows;
         }
+
+        /// <summary>Имя для склейки дублей: DisplayName персонажа, иначе его внутреннее имя.</summary>
+        private string DisplayNpcName(string name)
+        {
+            string display = FindNpc(name)?.displayName;
+            return string.IsNullOrWhiteSpace(display) ? name : display;
+        }
+
+        private bool HasRoute(string name) =>
+            _registry.Store.DayPaths.ContainsKey(name)
+            || _registry.Store.TimedDayPaths.ContainsKey(name)
+            || _registry.Store.GlobalPaths.ContainsKey(name);
 
         private static int RankOfStatus(NpcStatus status) =>
             status switch
@@ -710,8 +737,7 @@ namespace NpcTrackerMod.UI
                     string source = _registry.NpcModSource.TryGetValue(npc, out string src) ? src : null;
                     string next = ScheduleDisplayHelper.GetNextDestinationLabel(FindNpc(npc), _i18n);
 
-                    _hoverText = BuildNpcRowTip(npc, nameShown != npc, locFull, locShown != locFull,
-                        source, next, approx, noRoute);
+                    _hoverText = BuildNpcRowTip(npc, locFull, source, next, approx, noRoute);
                 }
 
                 // Подсказка по точке важнее подсказки строки.
@@ -767,16 +793,21 @@ namespace NpcTrackerMod.UI
             if (hover) _hoverText = T("npc.reset.tip");
         }
 
-        /// <summary>Подсказка строки NPC: только то, чего не видно в самой строке.</summary>
-        private string BuildNpcRowTip(string npc, bool nameClipped, string locFull, bool locClipped,
-            string source, string next, bool approx, bool noRoute)
+        /// <summary>Подсказка строки NPC в едином формате: имя, текущая локация, источник, следующая остановка, пометки.</summary>
+        private string BuildNpcRowTip(string npc, string location, string source,
+            string next, bool approx, bool noRoute)
         {
-            var lines = new List<string>(6);
+            var lines = new List<string>(7) { npc };
 
-            if (nameClipped) lines.Add(npc);
-            if (locClipped && !string.IsNullOrEmpty(locFull)) lines.Add(locFull);
-            if (!string.IsNullOrEmpty(source)) lines.Add(source);
-            if (!string.IsNullOrEmpty(next)) lines.Add(next);
+            if (!string.IsNullOrEmpty(location))
+                lines.Add(T("npc.row.tip.current", new { location }));
+
+            if (!string.IsNullOrEmpty(source))
+                lines.Add(T("npc.row.tip.source", new { source }));
+
+            if (!string.IsNullOrEmpty(next))
+                lines.Add(T("npc.row.tip.next", new { next }));
+
             if (approx)  lines.Add(T("npc.approx.tip"));
             if (noRoute) lines.Add(T("npc.noRoute.tip"));
             lines.Add(T("npc.row.inspect"));

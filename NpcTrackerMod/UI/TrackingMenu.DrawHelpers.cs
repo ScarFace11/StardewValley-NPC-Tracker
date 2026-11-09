@@ -5,6 +5,8 @@ using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Menus;
 
+using NpcTrackerMod.Core;
+
 namespace NpcTrackerMod.UI
 {
     /// <summary>Общие примитивы отрисовки, используемые всеми вкладками TrackingMenu.</summary>

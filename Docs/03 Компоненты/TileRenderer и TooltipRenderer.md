@@ -81,15 +81,19 @@ if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
        + следующая точка расписания (ScheduleDisplayHelper)
    если NPC больше трёх → строка "..."
    + подсказка "[MouseMiddle] Open inspector"
-   → своя плашка: drawTextureBox + menuTexture, текст с тенью
+   → своя плашка: drawTextureBox + menuTexture, строки рисуются по одной
+   → сверху «(номер первого видимого/всего)», если NPC больше трёх
+   → у следующей остановки серая стрелка высотой с заглавную букву
 ```
 
 | Деталь | Реализация |
 | --- | --- |
 | Ограничение | `MaxRows = 3`; `_scrollOffset` зажимается в `0…Count-3` |
-| Прокрутка | `HandleWheel(x, y, delta)` из `Helper.Events.Input.MouseWheelScrolled`, только если курсор внутри нарисованной плашки |
+| Прокрутка | `HandleWheel(x, y, delta)` из `Helper.Events.Input.MouseWheelScrolled`; достаточно наведения на тайл (`_hoveringTile`) — плашка смещена от курсора |
 | Стрелки | серые `mouseCursors` в правых углах плашки: верхняя при `_scrollOffset > 0`, нижняя при `_scrollOffset + 3 < Count` |
-| Многоточие | строка `...` всегда, когда NPC больше трёх |
+| Счётчик | `(1/5)` — номер первого видимого NPC и всего на тайле, только когда NPC больше трёх |
+| Многоточие | строка `...` внизу, когда NPC больше трёх |
+| Стрелка | глиф `→` масштабируется до высоты `A` и рисуется серым `new Color(122,116,108)` |
 | Скрытие | `OnRenderedWorld` не вызывает `Draw`, если `Game1.activeClickableMenu != null` — тултип не рисуется поверх меню |
 | Буфер строк | `StringBuilder _sb` переиспользуется, не создаётся каждый кадр |
 | Поиск NPC | линейный по `_registry.GameNpcs` |
