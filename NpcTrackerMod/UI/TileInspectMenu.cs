@@ -24,7 +24,6 @@ namespace NpcTrackerMod.UI
         private const int ROW_H     = 22;
         private const int DETAIL_H  = 18;
         private const int ROWS_TOP  = 104;
-        private const int PREVIEW_ROWS = 4;
         // На 1440p и выше окно не должно оставаться трёхкарточным: потолок выше, низ окна всё равно держит VisibleCards.
         private const int CARD_MAX  = 5;
         private const int BTN_H     = 32;
@@ -40,11 +39,11 @@ namespace NpcTrackerMod.UI
         private int VisibleCards =>
             MathHelper.Clamp((Game1.uiViewport.Height - HEADER_H - 44) / CARD_H, 1, CARD_MAX);
 
-        /// <summary>Высота меню зависит от числа NPC и от высоты окна.</summary>
+        /// <summary>Высота меню зависит от числа NPC и от высоты окна; снизу остаётся место под счётчик.</summary>
         private int BoxH =>
             HEADER_H + 8
             + Math.Min(_npcData.Count, VisibleCards) * CARD_H
-            + (_npcData.Count > VisibleCards ? 26 : 8);
+            + (_npcData.Count > VisibleCards ? 26 : 24);
 
         // ── Зависимости ───────────────────────────────────────────────────────────
         private readonly IMonitor _monitor;
@@ -192,7 +191,7 @@ namespace NpcTrackerMod.UI
             return result;
         }
 
-        /// <summary>Расписание из данных МОДА: отрезки одной локации склеены, внутреннее имя сохранено для маршрута.</summary>
+        /// <summary>Расписание: у игры берём targetLocationName, а не все локации пройденного пути.</summary>
         private List<ScheduleSpanInfo> BuildSchedule(NPC npc, string npcName)
         {
             var raw   = new List<(int Time, string Internal)>();
@@ -200,17 +199,23 @@ namespace NpcTrackerMod.UI
 
             Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timed = null;
 
+            // Выбранный вариант — отдельный источник; иначе авторитетно расписание самой игры.
             string variant = _state.SelectedVariantKey;
             if (!string.IsNullOrEmpty(variant)
-                && store.VariantTimedPaths.TryGetValue(npcName, out var vp)
-                && vp.TryGetValue(variant, out timed))
+                && store.VariantTimedPaths.TryGetValue(npcName, out var vp))
+                vp.TryGetValue(variant, out timed);
+
+            // Авторитетный источник — игровое расписание: targetLocationName, а не весь путь.
+            if (timed == null && npc?.Schedule != null && npc.Schedule.Count > 0)
             {
-                // Активный вариант — тот же источник, что и у пошагового рендерера.
+                foreach (int t in npc.Schedule.Keys.OrderBy(k => k))
+                    raw.Add((t, npc.Schedule[t]?.targetLocationName));
+
+                return GroupSchedule(raw);
             }
-            else if (store.TimedDayPaths.TryGetValue(npcName, out timed))
-            {
-                // Активное дневное расписание.
-            }
+
+            if (timed == null)
+                store.TimedDayPaths.TryGetValue(npcName, out timed);
 
             if (timed != null)
             {
@@ -226,43 +231,31 @@ namespace NpcTrackerMod.UI
                 return GroupSchedule(raw);
             }
 
-            // Фолбэк: у мода нет данных — показываем сырое игровое расписание.
+            // Фолбэк для NPC с сырым расписанием, но без построенного пути.
             if (npc?.Schedule != null)
             {
                 foreach (int t in npc.Schedule.Keys.OrderBy(k => k))
-                {
-                    var entry = npc.Schedule[t];
-                    raw.Add((t, entry.targetLocationName));
-                }
+                    raw.Add((t, npc.Schedule[t]?.targetLocationName));
             }
 
             return GroupSchedule(raw);
         }
 
-        /// <summary>Склеивает подряд идущие записи одной локации в отрезок; пустые цели пропускает.</summary>
+        /// <summary>Склеивает подряд идущие записи одной локации; стоянка кончается на приходе в другую.</summary>
         private static List<ScheduleSpanInfo> GroupSchedule(List<(int Time, string Internal)> raw)
         {
             var spans = new List<ScheduleSpanInfo>();
 
-            foreach (var (time, internalName) in raw)
+            foreach (var span in ScheduleSpanGrouper.Group(raw))
             {
-                if (string.IsNullOrEmpty(internalName)) continue;
-
-                int last = spans.Count - 1;
-                if (last >= 0
-                    && string.Equals(spans[last].Internal, internalName,
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    spans[last].End = time;
-                    continue;
-                }
+                if (string.IsNullOrEmpty(span.Location)) continue;
 
                 spans.Add(new ScheduleSpanInfo
                 {
-                    Start    = time,
-                    End      = time,
-                    Internal = internalName,
-                    Display  = DisplayLocation(internalName)
+                    Start    = span.Start,
+                    End      = span.End,
+                    Internal = span.Location,
+                    Display  = DisplayLocation(span.Location)
                 });
             }
 
@@ -844,24 +837,30 @@ namespace NpcTrackerMod.UI
             }
             }
 
-            // ── Расписание: интервалы в две колонки, раскрытие — в одну ──
-            var entries = data.Schedule;
+            // ── Расписание: свёрнуто — одна строка «сейчас → далее», раскрыто — все строки ──
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
-            foreach (var (row, rect) in ScheduleRowRects(index))
+            if (SingleColumn(index))
             {
-                if (rect.Y < ContentTop || rect.Bottom > ContentBottom) continue;
+                foreach (var (row, rect) in ScheduleRowRects(index))
+                {
+                    if (rect.Y < ContentTop || rect.Bottom > ContentBottom) continue;
 
-                if (rect.Contains(mouse))
-                    b.Draw(Game1.staminaRect, rect, Color.Wheat * 0.35f);
+                    if (rect.Contains(mouse))
+                        b.Draw(Game1.staminaRect, rect, Color.Wheat * 0.35f);
 
-                DrawScheduleRow(b, data, row, rect);
+                    DrawScheduleRow(b, data, row, rect);
 
-                if (_detailCard == index && _detailRow == row)
-                    DrawInlineDetail(b, rect);
+                    if (_detailCard == index && _detailRow == row)
+                        DrawInlineDetail(b, rect);
+                }
+            }
+            else
+            {
+                DrawQuickSchedule(b, data, card);
             }
 
-            if (entries.Count > PREVIEW_ROWS)
+            if (HasHiddenRows(index))
             {
                 var link = MoreLinkRect(index);
                 if (link.Y >= ContentTop && link.Bottom <= ContentBottom)
@@ -874,7 +873,7 @@ namespace NpcTrackerMod.UI
 
                 string more = _expandedCard == index
                     ? T("inspect.less")
-                    : T("inspect.more", new { count = entries.Count - PREVIEW_ROWS });
+                    : T("inspect.more", new { count = HiddenRows(index) });
                 b.DrawString(Game1.smallFont, more, new Vector2(link.X, link.Y), UiColors.Dim);
                 }
             }
@@ -931,7 +930,11 @@ namespace NpcTrackerMod.UI
         }
 
         private int ContentTop => BY + HEADER_H;
-        private int ContentHeight => VisibleCards * CARD_H;
+
+        /// <summary>Высота списка внутри окна: нижний отступ оставляет место плашке счётчика.</summary>
+        private int ContentHeight => Math.Max(1,
+            Math.Min(VisibleCards * CARD_H, BoxH - HEADER_H - 24));
+
         private int ContentBottom => ContentTop + ContentHeight;
 
         private int TotalCardHeight
@@ -1005,10 +1008,8 @@ namespace NpcTrackerMod.UI
             if (index < 0 || index >= _npcData.Count) return CARD_H;
 
             var data = _npcData[index];
-            int scheduleH = SingleColumn(index)
-                ? ShownRows(index) * ROW_H
-                : ROW_H * 2;
-            int linkH = data.Schedule.Count > PREVIEW_ROWS ? 22 : 0;
+            int scheduleH = SingleColumn(index) ? ShownRows(index) * ROW_H : ROW_H;
+            int linkH = HasHiddenRows(index) ? 22 : 0;
 
             int content = ROWS_TOP + scheduleH + DetailBlockHeight(index)
                 + linkH + 10 + BTN_H + 12;
@@ -1019,11 +1020,28 @@ namespace NpcTrackerMod.UI
         private bool SingleColumn(int index) =>
             _expandedCard == index || _detailCard == index;
 
-        private int ShownRows(int index)
+        private int ShownRows(int index) =>
+            _expandedCard == index ? _npcData[index].Schedule.Count : 0;
+
+        /// <summary>Сколько строк помещается в свёрнутую строку «сейчас → далее».</summary>
+        private int QuickVisibleCount(List<ScheduleSpanInfo> spans)
         {
-            int count = _npcData[index].Schedule.Count;
-            return _expandedCard == index ? count : Math.Min(count, PREVIEW_ROWS);
+            if (spans == null || spans.Count == 0) return 0;
+
+            var current = FindCurrentSpan(spans);
+            var next = FindNextSpan(spans);
+            if (current == null && next == null) return 1;
+
+            return (current != null ? 1 : 0) + (next != null ? 1 : 0);
         }
+
+        private int HiddenRows(int index)
+        {
+            var spans = _npcData[index].Schedule;
+            return Math.Max(0, spans.Count - QuickVisibleCount(spans));
+        }
+
+        private bool HasHiddenRows(int index) => HiddenRows(index) > 0;
 
         private int DetailBlockHeight(int index) =>
             index == _detailCard && _detailLines.Count > 0
@@ -1036,30 +1054,17 @@ namespace NpcTrackerMod.UI
             var result = new List<(int, Rectangle)>();
             var data = _npcData[index];
             var card = CardRect(index);
-            int shown = ShownRows(index);
 
-            if (SingleColumn(index))
-            {
-                int y = card.Y + ROWS_TOP;
-                for (int row = 0; row < shown; row++)
-                {
-                    result.Add((row, new Rectangle(card.X + 20, y, card.Width - 40, 20)));
-                    y += ROW_H;
-                    if (_detailCard == index && _detailRow == row)
-                        y += DetailBlockHeight(index);
-                }
-            }
-            else
-            {
-                int colGap = 28;
-                int colW = Math.Max(80, (card.Width - 40 - colGap) / 2);
+            // В свёрнутой карточке строки заменены одной горизонтальной строкой «сейчас → далее».
+            if (!SingleColumn(index)) return result;
 
-                for (int row = 0; row < shown; row++)
-                {
-                    int y = card.Y + ROWS_TOP + (row / 2) * ROW_H;
-                    int x = card.X + 20 + (row % 2) * (colW + colGap);
-                    result.Add((row, new Rectangle(x, y, colW, 20)));
-                }
+            int y = card.Y + ROWS_TOP;
+            for (int row = 0; row < ShownRows(index); row++)
+            {
+                result.Add((row, new Rectangle(card.X + 20, y, card.Width - 40, 20)));
+                y += ROW_H;
+                if (_detailCard == index && _detailRow == row)
+                    y += DetailBlockHeight(index);
             }
 
             return result;
@@ -1068,23 +1073,100 @@ namespace NpcTrackerMod.UI
         private static float ScheduleTimeColumnWidth =>
             Game1.smallFont.MeasureString("00:00–00:00").X + 4f;
 
+        private bool IsCurrentSpan(ScheduleSpanInfo span) =>
+            Game1.timeOfDay >= span.Start && Game1.timeOfDay <= span.End;
+
+        private bool IsPastSpan(ScheduleSpanInfo span) =>
+            Game1.timeOfDay > span.End;
+
+        private Color SpanTimeColor(ScheduleSpanInfo span) =>
+            IsFiltered(span.Start) || IsPastSpan(span) ? UiColors.Dim
+            : IsCurrentSpan(span) ? UiColors.Leaf
+            : UiColors.Time;
+
+        private Color SpanLocationColor(ScheduleSpanInfo span) =>
+            IsFiltered(span.Start) || IsPastSpan(span) ? UiColors.Dim
+            : IsCurrentSpan(span) ? UiColors.Ink
+            : UiColors.InkSoft;
+
         private void DrawScheduleRow(SpriteBatch b, NpcCardData data, int row, Rectangle rect)
         {
             var entry = data.Schedule[row];
-            bool dim = IsFiltered(entry.Start);
             string time = FormatSpanTime(entry);
 
             UiTheme.DrawText(b, time, Game1.smallFont,
-                new Vector2(rect.X, rect.Y), dim ? UiColors.Dim : UiColors.Time);
+                new Vector2(rect.X, rect.Y), SpanTimeColor(entry));
 
-            // Ширина времени фиксирована, поэтому локации в обеих колонках начинаются на одном X.
             float timeW = ScheduleTimeColumnWidth;
             string loc = UiTextFit.Fit(Game1.smallFont, entry.Display,
                 rect.Width - timeW - 6);
 
             UiTheme.DrawText(b, loc, Game1.smallFont,
-                new Vector2(rect.X + timeW + 6, rect.Y),
-                dim ? UiColors.Dim : UiColors.InkSoft);
+                new Vector2(rect.X + timeW + 6, rect.Y), SpanLocationColor(entry));
+        }
+
+        /// <summary>Свёрнутая строка: текущая стоянка и следующая остановка.</summary>
+        private void DrawQuickSchedule(SpriteBatch b, NpcCardData data, Rectangle card)
+        {
+            var spans = data.Schedule;
+            if (spans == null || spans.Count == 0) return;
+
+            var current = FindCurrentSpan(spans);
+            var next = FindNextSpan(spans);
+
+            // После последней записи показываем её как прошедшую, без выдуманного «сейчас».
+            if (current == null && next == null)
+                current = spans[spans.Count - 1];
+
+            int x = card.X + 20;
+            int y = card.Y + ROWS_TOP;
+            if (y < ContentTop || y + ROW_H > ContentBottom) return;
+
+            int width = card.Width - 40;
+            int gap = (int)Math.Ceiling(Game1.smallFont.MeasureString("  →  ").X);
+            int slot = next != null ? Math.Max(80, (width - gap) / 2) : width;
+
+            DrawQuickStop(b, current, x, y, slot);
+            if (next != null)
+            {
+                UiTheme.DrawText(b, "  →  ", Game1.smallFont,
+                    new Vector2(x + slot, y), UiColors.Dim);
+                DrawQuickStop(b, next, x + slot + gap, y, slot);
+            }
+        }
+
+        private ScheduleSpanInfo FindCurrentSpan(List<ScheduleSpanInfo> spans)
+        {
+            for (int i = spans.Count - 1; i >= 0; i--)
+                if (spans[i].Start <= Game1.timeOfDay && Game1.timeOfDay <= spans[i].End)
+                    return spans[i];
+            return null;
+        }
+
+        private ScheduleSpanInfo FindNextSpan(List<ScheduleSpanInfo> spans)
+        {
+            foreach (var span in spans)
+                if (span.Start > Game1.timeOfDay) return span;
+            return null;
+        }
+
+        private void DrawQuickStop(SpriteBatch b, ScheduleSpanInfo span, int x, int y, int width)
+        {
+            if (span == null)
+            {
+                UiTheme.DrawText(b, "—", Game1.smallFont, new Vector2(x, y), UiColors.Dim);
+                return;
+            }
+
+            string time = FormatSpanTime(span);
+            float timeW = Game1.smallFont.MeasureString(time).X;
+            string loc = UiTextFit.Fit(Game1.smallFont, span.Display,
+                Math.Max(1, width - timeW - 6));
+
+            UiTheme.DrawText(b, time, Game1.smallFont,
+                new Vector2(x, y), SpanTimeColor(span));
+            UiTheme.DrawText(b, loc, Game1.smallFont,
+                new Vector2(x + timeW + 6, y), SpanLocationColor(span));
         }
 
         /// <summary>Смежные локации под выбранной строкой, без отдельного окна.</summary>
@@ -1165,15 +1247,14 @@ namespace NpcTrackerMod.UI
         private Rectangle MoreLinkRect(int index)
         {
             var card = CardRect(index);
-            var data = _npcData[index];
 
             string label = _expandedCard == index
                 ? T("inspect.less")
-                : T("inspect.more", new { count = Math.Max(0, data.Schedule.Count - PREVIEW_ROWS) });
+                : T("inspect.more", new { count = HiddenRows(index) });
 
             int y = card.Y + ROWS_TOP + (SingleColumn(index)
                 ? ShownRows(index) * ROW_H
-                : ROW_H * 2) + DetailBlockHeight(index) + 4;
+                : ROW_H) + DetailBlockHeight(index) + 4;
 
             return new Rectangle(card.X + 20, y,
                 (int)Math.Ceiling(Game1.smallFont.MeasureString(label).X) + 4, 20);
@@ -1302,7 +1383,7 @@ namespace NpcTrackerMod.UI
                     var data = _npcData[i];
 
                     var more = MoreLinkRect(i);
-                    if (data.Schedule.Count > PREVIEW_ROWS
+                    if (HasHiddenRows(i)
                         && more.Y >= ContentTop && more.Bottom <= ContentBottom
                         && more.Contains(x, y))
                     {

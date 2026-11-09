@@ -103,6 +103,7 @@ All notable changes to this mod are documented in this file.
 - The preview bakes only the map's own layers (Back, Buildings, Paths, Front), so the always-front overlay layer no longer puts extra art over the picture.
 
 ### Fixed
+- The tile inspector reads target locations from the game's day schedule instead of every location of a timed path, so Clint no longer shows phantom `Town` and `00:00` rows; a same-location stay ends at the next different location (`08:50–19:00`), collapsed cards show one "now → next" row, past entries are grey, the current entry is green and future entries brown, expanded entries use one column, section headers are no longer drawn twice for fake bold, and the page counter no longer covers schedule rows.
 - The inspector's map preview no longer shows another location's map: when the target location's map is not built yet, the window says the map is unavailable instead of drawing the previous location under a new caption.
 - The inspector's title is clamped between the "only upcoming" button and the map icon, so they no longer overlap on a narrow window.
 - Schedule variant chips no longer sit on top of the "no step data" hint when an NPC has variants but no route steps.

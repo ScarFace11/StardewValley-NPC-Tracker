@@ -31,6 +31,21 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void SameLocationStay_EndsAtNextDifferentLocation()
+        {
+            var spans = ScheduleSpanGrouper.Group(new List<(int, string)>
+            {
+                (850, "Blacksmith"), (1700, "Blacksmith"), (1900, "Saloon")
+            });
+
+            Assert.Equal(2, spans.Count);
+            Assert.Equal(850, spans[0].Start);
+            Assert.Equal(1900, spans[0].End);
+            Assert.Equal(1900, spans[1].Start);
+            Assert.Equal(1900, spans[1].End);
+        }
+
+        [Fact]
         public void AlternatingLocations_StaySeparate()
         {
             var spans = ScheduleSpanGrouper.Group(new List<(int, string)>

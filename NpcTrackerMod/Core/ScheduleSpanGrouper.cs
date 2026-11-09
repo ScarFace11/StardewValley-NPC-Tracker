@@ -37,6 +37,13 @@ namespace NpcTrackerMod.Core
                     continue;
                 }
 
+                // Стоянка заканчивается не последней записью той же локации, а приходом в следующую.
+                if (last >= 0)
+                {
+                    var previous = spans[last];
+                    spans[last] = new ScheduleSpan(previous.Start, time, previous.Location);
+                }
+
                 spans.Add(new ScheduleSpan(time, time, location));
             }
 
