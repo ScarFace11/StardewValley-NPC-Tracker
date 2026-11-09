@@ -16,9 +16,9 @@ namespace NpcTrackerMod.Rendering
         private const int MaxRows = 3;
         private const int Padding = 16;
         private const int LineGap = 4;
-        // Серая стрелка следующей остановки и метка строки, где она рисуется отдельно.
-        private const string NextArrow = "→";
-        private const char   ArrowMark = '';
+        private const int HintGap = 12;
+        private const int CornerArrowW = 22;
+        private const int CornerArrowH = 24;
 
         private static readonly Color ArrowColor = new Color(122, 116, 108);
 
@@ -28,10 +28,8 @@ namespace NpcTrackerMod.Rendering
         private readonly ITranslationHelper _i18n;
         private readonly IMonitor           _monitor;
 
-        // Строки тултипа: метка в начале означает «здесь стрелка и следующая остановка».
+        // Строки страницы и отдельная подсказка об инспекторе.
         private readonly List<string> _lines = new List<string>();
-
-        // Подсказка об инспекторе рисуется после деревянной плашки.
         private string _hint;
 
         // Окно списка: сбрасывается при переходе на другой тайл.
@@ -103,15 +101,11 @@ namespace NpcTrackerMod.Rendering
                     ? o.NpcName
                     : $"{o.NpcName} ({o.TimeInfo})");
 
-                // Следующая точка расписания: стрелка рисуется отдельно.
+                // Текстовая стрелка как в ванильных подсказках: глиф уже внутри строки локализации.
                 string nextHint = GetNextScheduleLabel(o.NpcName);
                 if (nextHint != null)
-                    _lines.Add(ArrowMark + StripArrow(nextHint));
+                    _lines.Add(nextHint);
             }
-
-            // Многоточие только если ниже есть ещё страница.
-            if (last < _ownerCount)
-                _lines.Add("...");
 
             _hint = LocalizationHelper.Get(_i18n, "tooltip.inspector",
                 new { key = _config.SelectNpcKey });
@@ -119,29 +113,21 @@ namespace NpcTrackerMod.Rendering
             DrawPlate(batch);
         }
 
-        /// <summary>Плашка как у ванильных подсказок: деревянная рамка, нативный шрифт без тени и серая стрелка.</summary>
+        /// <summary>Ванильная плашка: деревянная рамка, нативный шрифт и стрелки страниц в правых углах.</summary>
         private void DrawPlate(SpriteBatch batch)
         {
-            float capH   = Game1.smallFont.MeasureString("A").Y;
-            int   lineH  = (int)Math.Ceiling(capH) + LineGap;
-            int   arrowW = (int)Math.Ceiling(capH * 1.35f) + 4;
-            const int DividerH = 16;
-            const int DividerGap = 8;
+            float capH  = Game1.smallFont.MeasureString("A").Y;
+            int   lineH = (int)Math.Ceiling(capH) + LineGap;
+
+            int pages    = TooltipPaging.PageCount(_ownerCount, MaxRows);
+            int arrowCol = pages > 1 ? CornerArrowW + 6 : 0;
 
             float textW = Game1.smallFont.MeasureString(_hint ?? string.Empty).X;
             foreach (string line in _lines)
-            {
-                bool arrow  = line.Length > 0 && line[0] == ArrowMark;
-                string body = arrow ? line.Substring(1) : line;
-                float wLine = Game1.smallFont.MeasureString(body).X;
+                textW = Math.Max(textW, Game1.smallFont.MeasureString(line).X);
 
-                if (arrow) wLine += arrowW;
-                if (wLine > textW) textW = wLine;
-            }
-
-            int w = (int)Math.Ceiling(textW) + Padding * 2;
-            int h = _lines.Count * lineH + DividerGap + DividerH + DividerGap
-                    + (int)Math.Ceiling(capH) + Padding * 2;
+            int w = (int)Math.Ceiling(textW) + Padding * 2 + arrowCol;
+            int h = _lines.Count * lineH + HintGap + (int)Math.Ceiling(capH) + Padding * 2;
 
             int x = Math.Max(8, Math.Min(Game1.getMouseX() + 32,
                 Game1.uiViewport.Width - w - 8));
@@ -154,61 +140,38 @@ namespace NpcTrackerMod.Rendering
             float ty = y + Padding;
             foreach (string line in _lines)
             {
-                bool arrow  = line.Length > 0 && line[0] == ArrowMark;
-                string body = arrow ? line.Substring(1) : line;
-                float  tx   = x + Padding;
-
-                if (arrow)
-                {
-                    DrawArrow(batch, tx, ty + capH / 2f, capH);
-                    tx += arrowW;
-                }
-
-                batch.DrawString(Game1.smallFont, body, new Vector2(tx, ty), Game1.textColor);
+                batch.DrawString(Game1.smallFont, line,
+                    new Vector2(x + Padding, ty), Game1.textColor);
                 ty += lineH;
             }
 
-            // Подсказка об инспекторе отделена деревянной плашкой, а не текстовой строкой.
-            int dividerY = (int)ty + DividerGap;
-            IClickableMenu.drawTextureBox(batch, Game1.menuTexture,
-                new Rectangle(0, 256, 60, 60), x + Padding, dividerY,
-                Math.Max(8, w - Padding * 2), DividerH, Color.White, 0.5f);
-
+            // Подсказка отделена отступом, без плашки: плашка читалась как полоса прокрутки.
             batch.DrawString(Game1.smallFont, _hint ?? string.Empty,
-                new Vector2(x + Padding, dividerY + DividerH + DividerGap), Game1.textColor);
+                new Vector2(x + Padding, ty + HintGap), Game1.textColor);
+
+            if (pages > 1)
+                DrawPageArrows(batch, x, y, w, h);
         }
 
-        /// <summary>Стрелка рисуется из полос: глиф шрифта слишком мал, а масштабировать шрифт нельзя.</summary>
-        private static void DrawArrow(SpriteBatch batch, float x, float centerY, float height)
+        /// <summary>Две стрелки прокрутки: сверху и снизу справа, в правом столбце плашки.</summary>
+        private void DrawPageArrows(SpriteBatch batch, int x, int y, int w, int h)
         {
-            int h     = Math.Max(8, (int)Math.Round(height));
-            int headW = Math.Max(6, h / 2 + 2);
-            int shaft = Math.Max(4, h / 3);
-            int midY  = (int)Math.Round(centerY);
-            int baseX = (int)x + shaft;
+            int arrowX = x + w - Padding - CornerArrowW;
 
-            batch.Draw(Game1.staminaRect,
-                new Rectangle((int)x, midY - 1, shaft + 2, 2), ArrowColor);
-
-            int half = Math.Max(1, h / 2);
-            for (int i = 0; i <= h; i++)
+            if (_page > 0)
             {
-                double k = 1.0 - Math.Abs(i - half) / (double)half;
-                if (k <= 0.05) continue;
-
-                int rowW = Math.Max(1, (int)Math.Round(headW * k));
-                batch.Draw(Game1.staminaRect,
-                    new Rectangle(baseX, midY - half + i, rowW, 1), ArrowColor);
+                batch.Draw(Game1.mouseCursors,
+                    new Rectangle(arrowX, y + Padding - 4, CornerArrowW, CornerArrowH),
+                    new Rectangle(421, 459, 11, 12), ArrowColor);
             }
-        }
 
-        /// <summary>Убирает стрелку из локализованной строки: её рисуем сами, крупнее и серой.</summary>
-        private static string StripArrow(string text)
-        {
-            string trimmed = text?.TrimStart() ?? string.Empty;
-            return trimmed.StartsWith(NextArrow)
-                ? trimmed.Substring(NextArrow.Length).TrimStart()
-                : trimmed;
+            if ((_page + 1) * MaxRows < _ownerCount)
+            {
+                batch.Draw(Game1.mouseCursors,
+                    new Rectangle(arrowX, y + h - Padding - CornerArrowH + 4,
+                        CornerArrowW, CornerArrowH),
+                    new Rectangle(421, 472, 11, 12), ArrowColor);
+            }
         }
 
         private bool TryGetOwners(out Point hovered,

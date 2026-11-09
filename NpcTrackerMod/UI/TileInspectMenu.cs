@@ -324,7 +324,13 @@ namespace NpcTrackerMod.UI
                 int titleX = BX + PAD + 12;
                 var titleArea = new Rectangle(titleX, BY,
                     Math.Max(80, _closeBtn.bounds.X - 10 - titleX), HEADER_H);
-                UiTheme.DrawHeader(b, titleArea, T("inspect.title"), Game1.dialogueFont);
+                // Заголовок — активная вкладка, а не строка без фона.
+                string inspectTitle = T("inspect.title");
+                int tabW = Math.Min(titleArea.Width,
+                    (int)Game1.dialogueFont.MeasureString(inspectTitle).X + 56);
+                var titleTab = new Rectangle(titleArea.X + (titleArea.Width - tabW) / 2,
+                    BY + 4, tabW, 44);
+                UiTheme.DrawTab(b, titleTab, inspectTitle, true);
 
                 string coords = UiTextFit.Fit(Game1.smallFont, T("inspect.coords", new
                 {

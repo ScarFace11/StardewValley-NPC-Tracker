@@ -6,7 +6,7 @@ All notable changes to this mod are documented in this file.
 
 ### Added
 - Tile inspector cards use the vanilla parchment 9-slice again, the footer shows `1/11`, the next-stop line reads "Now: X until 08:50" / "Now: X, then Y at 19:00", and "More: N" opens a clickable vertical schedule with start, intermediate locations with estimated times, and finish. The Menu button no longer selects the NPC.
-- The tile tooltip pages three NPCs at a time with `(1/9)`, hides the ellipsis on the last page, draws the next-stop arrow at capital-letter height, and separates the inspector hint with a wooden divider.
+- The tile tooltip pages three NPCs at a time with a page counter, keeps the vanilla text arrow and the corner page chevrons, and separates the inspector hint with spacing; the inspector title is drawn as an active tab.
 - Right-clicking an NPC on the NPC tab opens the tile inspector on that NPC's current tile, listing every NPC that shares it.
 - Split-screen support: each player on a shared screen gets their own tracker state, tile and route caches, NPC selection and menu, while the world and its routes are still built once.
 - 66 unit tests for the new `UiMath` helper: slider mapping in both directions, scroll limits and thumb geometry, visible-row counts, timeline positions, panel and tab sizing and chip wrapping, so menu geometry is checked without launching the game.
