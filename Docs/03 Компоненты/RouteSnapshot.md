@@ -35,11 +35,14 @@ status: stable
 | `GlobalPaths` | `NPC → Loc → List<TilePoint>` | глобальные (только в полном снимке) |
 | `TimedDayPaths` | `NPC → Time → Loc → List<TilePoint>` | дневные по времени |
 | `VariantTimedPaths` | `NPC → Variant → Time → Loc → List<TilePoint>` | построенные варианты |
+| `VariantRawSchedules` | `NPC → Variant → string` | разрешённые строки вариантов без GOTO (для целей в инспекторе) |
 | `ActiveScheduleKeys` | `NPC → string` | активные ключи |
 | `NpcVariantKeys` | `NPC → List<string>` | все доступные варианты |
 | `TotalNpcList` | `List<string>` | отслеживаемые NPC |
 
-`public const int CurrentVersion = 2;`
+`public const int CurrentVersion = 3;`
+
+Версия 3 добавила `VariantRawSchedules`: без неё инспектор на фарм-хэнде видел бы только тайминговый fallback и терял цель каждого слота варианта.
 
 ## Capture
 
@@ -58,7 +61,7 @@ snapshot.ApplyTo(NpcPathStore store, NpcRegistry registry)
 
 Двухфазное применение, чтобы исключение не оставило хранилище в полупустом состоянии:
 
-1. **Фаза построения.** Все `List` конвертируются в `HashSet`; создаются новые словари. Хранилище не трогается.
+1. **Фаза построения.** Все `List` конвертируются в `HashSet`; `VariantRawSchedules` копируется как строки. Создаются новые словари, хранилище не трогается.
 2. **Фаза замены.** `store.ClearDay()` (сохраняет `GlobalPaths`), затем подстановка новых словарей; `registry.SyncFromSnapshot(...)`.
 
 > [!note] Почему `ClearDay`, а не `ClearAll`

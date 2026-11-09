@@ -61,7 +61,7 @@ updated: 2026-11-08
 
 - [[NpcRegistry и NpcTracker]] — реестр NPC и оркестрация отрисовки
 - [[ScheduleProcessor]] — построение маршрутов (самый большой компонент)
-- [[Парсинг расписаний]] — `ScheduleEntryParser`, `JsonUtils`
+- [[Парсинг расписаний]] — `ScheduleEntryParser`, `ScheduleTargetParser`, `JsonUtils`
 - [[ScheduleVariantResolver]] — выбор активного ключа расписания
 - [[LocationMapper и CustomScheduleLoader]] — варпы и расписания сторонних модов
 
@@ -70,7 +70,7 @@ updated: 2026-11-08
 - [[RouteRenderer]] — маршруты, позиция NPC, пошаговый режим
 - [[TileRenderer и TooltipRenderer]] — тайлы, сетка, тултипы
 - [[TrackingMenu]] — главное меню (4 вкладки, `partial`)
-- [[TileInspectMenu]] — инспектор тайла
+- [[TileInspectMenu]] — инспектор тайла, `ScheduleView` и `ScheduleTargetParser`
 
 **Мультиплеер**
 

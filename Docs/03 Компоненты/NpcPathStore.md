@@ -30,6 +30,9 @@ Dictionary<string, Dictionary<int, Dictionary<string, HashSet<TilePoint>>>> Time
 // Маршруты конкретных вариантов расписания
 Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, HashSet<TilePoint>>>>> VariantTimedPaths;
 
+// Сырые строки вариантов без GOTO: цель каждого слота для инспектора
+Dictionary<string, Dictionary<string, string>> VariantRawSchedules;
+
 // Активный ключ расписания NPC ("spring_Mon", "marriage", "rain", ...)
 Dictionary<string, string> ActiveScheduleKeys;
 ```
@@ -49,10 +52,11 @@ Dictionary<string, string> ActiveScheduleKeys;
 | --- | --- |
 | `AddPath(npc, target, route)` | сливает `route` в `target` (обычно `DayPaths`/`GlobalPaths`) через `UnionWith` |
 | `MergeSegments(target, source)` | статический merge двух `Location → HashSet<TilePoint>` |
-| `ClearDay()` | очищает дневные данные + кэши; **`GlobalPaths` не трогает** |
+| `ClearDay()` | очищает дневные данные, `VariantRawSchedules` и кэши; **`GlobalPaths` не трогает** |
 | `ClearAll()` | очищает всё, включая глобальные маршруты |
 | `GetStepKeys(npcName)` | отсортированный список времён дневного маршрута (кэшируется) |
 | `GetVariantStepKeys(npcName, variantKey)` | то же для варианта |
+| `SetVariantRawSchedule(npcName, variantKey, raw)` | сохраняет разрешённую строку варианта для карточки инспектора |
 
 > [!important] `ClearDay` не чистит `GlobalPaths`
 > Это критично для мультиплеера: ежедневный снимок не содержит глобальных путей, и фарм-хэнд должен сохранить полученные ранее. См. [[RouteSnapshot]].
@@ -64,6 +68,7 @@ Dictionary<string, string> ActiveScheduleKeys;
 // построение (ScheduleProcessor)
 _registry.TotalNpcList.Add(npc.Name);
 _store.TimedDayPaths[npc.Name] = timedPath;
+_store.SetVariantRawSchedule(npc.Name, variantKey, resolvedRaw);
 _store.ActiveScheduleKeys[npc.Name] = activeKey;
 _store.AddPath(npc, _store.DayPaths, totalPath);
 

@@ -149,6 +149,7 @@ namespace NpcTrackerMod.Tests
             Assert.NotNull(restored.GlobalPaths);
             Assert.NotNull(restored.TimedDayPaths);
             Assert.NotNull(restored.VariantTimedPaths);
+            Assert.NotNull(restored.VariantRawSchedules);
             Assert.NotNull(restored.ActiveScheduleKeys);
             Assert.NotNull(restored.NpcVariantKeys);
             Assert.NotNull(restored.TotalNpcList);

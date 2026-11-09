@@ -130,6 +130,8 @@
   "inspect.pagination": "{{from}}–{{to}} of {{total}}",
   "inspect.counter": "{{index}}/{{total}}",
   "inspect.stayUntil": "Now: {{location}} until {{time}}",
+  "inspect.now": "now",
+  "inspect.until": "until {{time}}",
   "inspect.thenAt": "Now: {{location}}, then {{next}} at {{time}}",
   "inspect.finished": "Now: {{location}}, schedule finished for today",
   "inspect.list.title": "{{name}} schedule",

@@ -24,11 +24,13 @@ updated: 2026-11-06
 | Тип | Ключевые члены |
 | --- | --- |
 | `ModState` | `EnableDisplay`, `DisplayGrid`, `SwitchTargetNPC`, `SwitchGetNpcPath`, `SwitchGlobalNpcPath`, `SwitchTargetLocations`, `TimeFilter`, `RouteStep*`, `SelectedVariantKey`, `SwitchBuildVariant`, `NpcPreviousPositions`, `LocationSet`, `SelectedNpcNames`, `CurrentNpcName`, `CurrentNpcList`, `PreviousLocationName` |
-| `NpcPathStore` | `DayPaths`, `GlobalPaths`, `TimedDayPaths`, `VariantTimedPaths`, `ActiveScheduleKeys`, `AddPath`, `MergeSegments`, `ClearDay`, `ClearAll`, `GetStepKeys`, `GetVariantStepKeys` |
-| `RouteSnapshot` | `CurrentVersion = 2`, `Capture`, `ApplyTo`, `ToList*`, `ToSet*` |
+| `NpcPathStore` | `DayPaths`, `GlobalPaths`, `TimedDayPaths`, `VariantTimedPaths`, `VariantRawSchedules`, `ActiveScheduleKeys`, `AddPath`, `SetVariantRawSchedule`, `MergeSegments`, `ClearDay`, `ClearAll`, `GetStepKeys`, `GetVariantStepKeys` |
+| `RouteSnapshot` | `CurrentVersion = 3`, `Capture`, `ApplyTo`, `ToList*`, `ToSet*` |
 | `TilePoint` | `X`, `Y`, `Equals`, `GetHashCode`, `ToString` |
 | `LocalizationHelper` | `static string Get(i18n, key, tokens = null)` |
 | `ScheduleDisplayHelper` | `static string GetNextDestinationLabel(NPC, i18n)` |
+| `ScheduleSpanGrouper` | `Group(entries)` — склеивает стоянки |
+| `ScheduleView` | `Create(spans, time, currentLocation)`, `Current`, `Next`, `HiddenRows`, `CurrentSpanIndex` |
 
 ## Tracking
 
@@ -43,6 +45,7 @@ updated: 2026-11-06
 | --- | --- |
 | `ScheduleProcessor` | `BuildDayRoutes`, `BuildGlobalRoute`, `BuildVariantTimedRoute`, `BuildTimedRoute`, `RegisterCustomSchedule`, `FilterRouteByLocation` |
 | `ScheduleEntryParser` | `Parse`, `IsValid`, `ShouldSkip` |
+| `ScheduleTargetParser` | `Parse(raw, bedLocation)` — цели слотов без pathfinding |
 | `ScheduleVariantResolver` | `GetActiveKey`, `GetActiveKeyFromKeys`, `GetActiveSchedule` |
 | `LocationMapper` | `TeleportCoords`, `BuildFromGame`, `GetDestination` |
 | `CustomScheduleLoader` | `LoadAll`, `TransferToProcessor`, `NpcModNames` |

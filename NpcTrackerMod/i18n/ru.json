@@ -130,6 +130,8 @@
   "inspect.pagination": "{{from}}–{{to}} из {{total}}",
   "inspect.counter": "{{index}}/{{total}}",
   "inspect.stayUntil": "Сейчас: {{location}} до {{time}}",
+  "inspect.now": "сейчас",
+  "inspect.until": "до {{time}}",
   "inspect.thenAt": "Сейчас: {{location}}, затем {{next}} в {{time}}",
   "inspect.finished": "Сейчас: {{location}}, расписание на сегодня завершено",
   "inspect.list.title": "Расписание {{name}}",

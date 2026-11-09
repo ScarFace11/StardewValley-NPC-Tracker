@@ -6,8 +6,8 @@ namespace NpcTrackerMod.Core
     public partial class RouteSnapshot
     {
         /// <summary>Текущая версия формата снимка.</summary>
-        // v2: глобальные пути исключены из ежедневных снапшотов (передаются
-        public const int CurrentVersion = 2;
+        // v3: добавлены сырые строки вариантов для целей в инспекторе.
+        public const int CurrentVersion = 3;
 
         /// <summary>Версия снимка; проверяется получателем перед применением.</summary>
         public int Version { get; set; } = CurrentVersion;
@@ -28,6 +28,10 @@ namespace NpcTrackerMod.Core
         public Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>>
             VariantTimedPaths { get; set; }
             = new Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>>();
+
+        /// <summary>Сырые строки вариантов: NPC → вариант → расписание без GOTO.</summary>
+        public Dictionary<string, Dictionary<string, string>> VariantRawSchedules { get; set; }
+            = new Dictionary<string, Dictionary<string, string>>();
 
         /// <summary>Ключ активного расписания для каждого NPC.</summary>
         public Dictionary<string, string> ActiveScheduleKeys { get; set; }

@@ -466,6 +466,9 @@ namespace NpcTrackerMod.Scheduling
                 return;
             }
 
+            // Сырая строка нужна карточке инспектора: только она знает цель каждого слота.
+            _store.SetVariantRawSchedule(npc.Name, variantKey, value);
+
             var timedPath = new Dictionary<int, Dictionary<string, HashSet<TilePoint>>>();
 
             string lastLocationName = null;

@@ -37,6 +37,8 @@ namespace NpcTrackerMod.Tests
             var restored = JsonConvert.DeserializeObject<RouteSnapshot>(json);
 
             Assert.Equal(Serialize(original), Serialize(restored));
+            Assert.Equal("900 Town 10 20 2",
+                restored.VariantRawSchedules["Abigail"]["rain"]);
         }
 
         [Fact]
@@ -238,6 +240,16 @@ namespace NpcTrackerMod.Tests
                                         { { "Town", new List<TilePoint> { new TilePoint(12, 30) } } } }
                                 }
                             }
+                        }
+                    }
+                },
+                VariantRawSchedules = new Dictionary<string, Dictionary<string, string>>
+                {
+                    {
+                        "Abigail",
+                        new Dictionary<string, string>
+                        {
+                            { "rain", "900 Town 10 20 2" }
                         }
                     }
                 },

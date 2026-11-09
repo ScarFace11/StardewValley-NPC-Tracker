@@ -392,6 +392,10 @@ namespace NpcTrackerMod.UI
         public static readonly Color Neutral  = new Color(116, 78, 40);
         public static readonly Color Positive = new Color(64, 132, 46);
         public static readonly Color Negative = new Color(178, 56, 38);
+
+        // Сильное, но ванильное выделение строки: пшеничный тон поверх пергамента.
+        public static readonly Color RowCurrent = new Color(255, 231, 155);
+        public static readonly Color RowHover   = new Color(255, 241, 199);
     }
 
     /// <summary>Кнопка, ширина которой считается по подписи.</summary>

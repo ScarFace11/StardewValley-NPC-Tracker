@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using NpcTrackerMod.Core;
 using NpcTrackerMod.Rendering;
+using NpcTrackerMod.Scheduling;
 using NpcTrackerMod.Tracking;
 using StardewModdingAPI;
 using StardewValley;
@@ -191,82 +192,73 @@ namespace NpcTrackerMod.UI
             return result;
         }
 
-        /// <summary>Расписание: у игры берём targetLocationName, а не все локации пройденного пути.</summary>
-        private List<ScheduleSpanInfo> BuildSchedule(NPC npc, string npcName)
+        /// <summary>Сырые цели варианта, иначе игровое расписание, иначе тайминговый fallback.</summary>
+        private List<ScheduleSpan> BuildSchedule(NPC npc, string npcName)
         {
-            var raw   = new List<(int Time, string Internal)>();
             var store = _registry.Store;
-
-            Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timed = null;
-
-            // Выбранный вариант — отдельный источник; иначе авторитетно расписание самой игры.
             string variant = _state.SelectedVariantKey;
-            if (!string.IsNullOrEmpty(variant)
-                && store.VariantTimedPaths.TryGetValue(npcName, out var vp))
-                vp.TryGetValue(variant, out timed);
 
-            // Авторитетный источник — игровое расписание: targetLocationName, а не весь путь.
-            if (timed == null && npc?.Schedule != null && npc.Schedule.Count > 0)
+            // Для выбранного варианта точную цель знает только его сырая строка.
+            if (!string.IsNullOrEmpty(variant)
+                && store.VariantRawSchedules.TryGetValue(npcName, out var variantRaw)
+                && variantRaw.TryGetValue(variant, out string rawVariant))
+                return GroupSchedule(ScheduleTargetParser.Parse(rawVariant, npc?.DefaultMap));
+
+            if (!string.IsNullOrEmpty(variant)
+                && store.VariantTimedPaths.TryGetValue(npcName, out var variants)
+                && variants.TryGetValue(variant, out var variantTimed))
+                return GroupTimed(variantTimed);
+
+            // Активное игровое расписание: targetLocationName, а не все локации пути.
+            if (npc?.Schedule != null && npc.Schedule.Count > 0)
             {
+                var raw = new List<(int Time, string Location)>(npc.Schedule.Count);
                 foreach (int t in npc.Schedule.Keys.OrderBy(k => k))
                     raw.Add((t, npc.Schedule[t]?.targetLocationName));
 
                 return GroupSchedule(raw);
             }
 
-            if (timed == null)
-                store.TimedDayPaths.TryGetValue(npcName, out timed);
+            if (store.TimedDayPaths.TryGetValue(npcName, out var timed))
+                return GroupTimed(timed);
 
+            return new List<ScheduleSpan>();
+        }
+
+        /// <summary>Fallback по тайминговому пути: из всех локаций шага берём последнюю цель.</summary>
+        private static List<ScheduleSpan> GroupTimed(
+            Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timed)
+        {
+            var raw = new List<(int Time, string Location)>();
             if (timed != null)
             {
-                var keys = new List<int>(timed.Keys);
-                keys.Sort();
-
-                foreach (int t in keys)
+                foreach (int t in timed.Keys.OrderBy(k => k))
                 {
-                    foreach (string loc in timed[t].Keys.OrderBy(l => l, StringComparer.Ordinal))
-                        raw.Add((t, loc));
+                    // Сегменты добавляются в порядке пути: последний ключ — цель шага.
+                    string target = timed[t].Keys.LastOrDefault();
+
+                    if (!string.IsNullOrEmpty(target)) raw.Add((t, target));
                 }
-
-                return GroupSchedule(raw);
-            }
-
-            // Фолбэк для NPC с сырым расписанием, но без построенного пути.
-            if (npc?.Schedule != null)
-            {
-                foreach (int t in npc.Schedule.Keys.OrderBy(k => k))
-                    raw.Add((t, npc.Schedule[t]?.targetLocationName));
             }
 
             return GroupSchedule(raw);
         }
 
-        /// <summary>Склеивает подряд идущие записи одной локации; стоянка кончается на приходе в другую.</summary>
-        private static List<ScheduleSpanInfo> GroupSchedule(List<(int Time, string Internal)> raw)
-        {
-            var spans = new List<ScheduleSpanInfo>();
-
-            foreach (var span in ScheduleSpanGrouper.Group(raw))
-            {
-                if (string.IsNullOrEmpty(span.Location)) continue;
-
-                spans.Add(new ScheduleSpanInfo
-                {
-                    Start    = span.Start,
-                    End      = span.End,
-                    Internal = span.Location,
-                    Display  = DisplayLocation(span.Location)
-                });
-            }
-
-            return spans;
-        }
+        /// <summary>Склеивает подряд идущие записи одной локации; пустые цели пропускает.</summary>
+        private static List<ScheduleSpan> GroupSchedule(
+            IEnumerable<(int Time, string Location)> raw) =>
+            ScheduleSpanGrouper.Group(raw)
+                .Where(span => !string.IsNullOrEmpty(span.Location))
+                .ToList();
 
         /// <summary>Время отрезка: «09:30» для мгновенной записи и «09:30–15:00» для стоянки.</summary>
-        private static string FormatSpanTime(ScheduleSpanInfo span) =>
-            span.Start == span.End
-                ? RouteRenderer.FormatTime(span.Start)
-                : RouteRenderer.FormatTime(span.Start) + "–" + RouteRenderer.FormatTime(span.End);
+        private static string FormatSpanTime(ScheduleSpan span) =>
+            FormatSpanTime(span.Start, span.End);
+
+        private static string FormatSpanTime(int start, int end) =>
+            start == end
+                ? RouteRenderer.FormatTime(start)
+                : RouteRenderer.FormatTime(start) + "–" + RouteRenderer.FormatTime(end);
 
         /// <summary>Локализованное имя локации с очисткой внутренних имён модовых карт.</summary>
         private static string DisplayLocation(string name) => LocationNames.Clean(name);
@@ -615,7 +607,7 @@ namespace NpcTrackerMod.UI
             UiTheme.DrawText(b, name, Game1.smallFont,
                 new Vector2(textX, panel.Y + 48), UiColors.Dim);
 
-            string status = BuildStatusLine(data, out _, out _);
+            string status = BuildStatusLine(data, out _, out _, out _);
             string statusShown = UiTextFit.Fit(Game1.smallFont, status, panel.Width - 32);
             UiTheme.DrawText(b, statusShown, Game1.smallFont,
                 new Vector2(panel.X + 16, panel.Y + 92), UiColors.InkSoft);
@@ -626,7 +618,8 @@ namespace NpcTrackerMod.UI
         }
 
         /// <summary>Статус NPC для карточки и всплывающей карточки локации.</summary>
-        private string BuildStatusLine(NpcCardData data, out bool hasNext, out int nextTime)
+        private string BuildStatusLine(NpcCardData data, out bool hasNext,
+            out int nextTime, out bool currentStay)
         {
             string currentLoc = data.Npc?.currentLocation != null
                 ? DisplayLocation(data.Npc.currentLocation.Name)
@@ -635,6 +628,7 @@ namespace NpcTrackerMod.UI
 
             hasNext = ScheduleDisplayHelper.TryGetNextStop(data.Npc,
                 out nextTime, out string nextLocation);
+            currentStay = false;
 
             string statusLine;
             if (!hasNext)
@@ -643,6 +637,7 @@ namespace NpcTrackerMod.UI
             }
             else if (NextStopStatus.Classify(currentInternal, nextLocation) == NextStopKind.Stay)
             {
+                currentStay = true;
                 int stayUntil = nextTime;
                 if (ScheduleDisplayHelper.TryGetStayUntil(data.Npc, currentInternal, out int until))
                     stayUntil = until;
@@ -819,7 +814,8 @@ namespace NpcTrackerMod.UI
 
             // ── Строка 2: статус ──
             // Статус общий с карточкой локации: не дублируем правила «до» в двух местах.
-            string statusLine = BuildStatusLine(data, out bool hasNext, out int nextTime);
+            string statusLine = BuildStatusLine(data, out bool hasNext,
+                out int nextTime, out bool currentStay);
             string statusShown = UiTextFit.Fit(Game1.smallFont, statusLine, contentRight - nameX);
 
             UiTheme.DrawText(b, statusShown, Game1.smallFont,
@@ -827,7 +823,8 @@ namespace NpcTrackerMod.UI
                 hasNext ? UiColors.InkSoft : UiColors.Dim);
 
             if (hasNext)
-                DrawStatusTime(b, statusShown, nextTime, nameX, py + 50);
+                DrawStatusTime(b, statusShown, nextTime, nameX, py + 50,
+                    currentStay ? UiColors.Leaf : UiColors.Time);
 
             if (statusShown != statusLine
                 && new Rectangle(nameX, py + 50, contentRight - nameX, 18)
@@ -839,6 +836,8 @@ namespace NpcTrackerMod.UI
 
             // ── Расписание: свёрнуто — одна строка «сейчас → далее», раскрыто — все строки ──
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            var view = ScheduleView.Create(data.Schedule, Game1.timeOfDay,
+                data.Npc?.currentLocation?.Name);
 
             if (SingleColumn(index))
             {
@@ -846,8 +845,13 @@ namespace NpcTrackerMod.UI
                 {
                     if (rect.Y < ContentTop || rect.Bottom > ContentBottom) continue;
 
-                    if (rect.Contains(mouse))
-                        b.Draw(Game1.staminaRect, rect, Color.Wheat * 0.35f);
+                    bool isCurrent = view.Current.HasValue && view.Current.Value.IsCurrent
+                        && view.CurrentSpanIndex == row;
+                    bool isHover = rect.Contains(mouse);
+
+                    if (isCurrent || isHover)
+                        b.Draw(Game1.staminaRect, rect,
+                            isHover ? UiColors.RowHover * 0.75f : UiColors.RowCurrent * 0.62f);
 
                     DrawScheduleRow(b, data, row, rect);
 
@@ -857,7 +861,7 @@ namespace NpcTrackerMod.UI
             }
             else
             {
-                DrawQuickSchedule(b, data, card);
+                DrawQuickSchedule(b, view, card);
             }
 
             if (HasHiddenRows(index))
@@ -1023,25 +1027,12 @@ namespace NpcTrackerMod.UI
         private int ShownRows(int index) =>
             _expandedCard == index ? _npcData[index].Schedule.Count : 0;
 
-        /// <summary>Сколько строк помещается в свёрнутую строку «сейчас → далее».</summary>
-        private int QuickVisibleCount(List<ScheduleSpanInfo> spans)
-        {
-            if (spans == null || spans.Count == 0) return 0;
+        private ScheduleView ViewFor(int index) =>
+            ScheduleView.Create(_npcData[index].Schedule, Game1.timeOfDay,
+                _npcData[index].Npc?.currentLocation?.Name);
 
-            var current = FindCurrentSpan(spans);
-            var next = FindNextSpan(spans);
-            if (current == null && next == null) return 1;
-
-            return (current != null ? 1 : 0) + (next != null ? 1 : 0);
-        }
-
-        private int HiddenRows(int index)
-        {
-            var spans = _npcData[index].Schedule;
-            return Math.Max(0, spans.Count - QuickVisibleCount(spans));
-        }
-
-        private bool HasHiddenRows(int index) => HiddenRows(index) > 0;
+        private int HiddenRows(int index) => ViewFor(index).HiddenRows;
+        private bool HasHiddenRows(int index) => ViewFor(index).HasHiddenRows;
 
         private int DetailBlockHeight(int index) =>
             index == _detailCard && _detailLines.Count > 0
@@ -1073,18 +1064,18 @@ namespace NpcTrackerMod.UI
         private static float ScheduleTimeColumnWidth =>
             Game1.smallFont.MeasureString("00:00–00:00").X + 4f;
 
-        private bool IsCurrentSpan(ScheduleSpanInfo span) =>
+        private bool IsCurrentSpan(ScheduleSpan span) =>
             Game1.timeOfDay >= span.Start && Game1.timeOfDay <= span.End;
 
-        private bool IsPastSpan(ScheduleSpanInfo span) =>
+        private bool IsPastSpan(ScheduleSpan span) =>
             Game1.timeOfDay > span.End;
 
-        private Color SpanTimeColor(ScheduleSpanInfo span) =>
+        private Color SpanTimeColor(ScheduleSpan span) =>
             IsFiltered(span.Start) || IsPastSpan(span) ? UiColors.Dim
             : IsCurrentSpan(span) ? UiColors.Leaf
             : UiColors.Time;
 
-        private Color SpanLocationColor(ScheduleSpanInfo span) =>
+        private Color SpanLocationColor(ScheduleSpan span) =>
             IsFiltered(span.Start) || IsPastSpan(span) ? UiColors.Dim
             : IsCurrentSpan(span) ? UiColors.Ink
             : UiColors.InkSoft;
@@ -1098,7 +1089,7 @@ namespace NpcTrackerMod.UI
                 new Vector2(rect.X, rect.Y), SpanTimeColor(entry));
 
             float timeW = ScheduleTimeColumnWidth;
-            string loc = UiTextFit.Fit(Game1.smallFont, entry.Display,
+            string loc = UiTextFit.Fit(Game1.smallFont, DisplayLocation(entry.Location),
                 rect.Width - timeW - 6);
 
             UiTheme.DrawText(b, loc, Game1.smallFont,
@@ -1106,67 +1097,61 @@ namespace NpcTrackerMod.UI
         }
 
         /// <summary>Свёрнутая строка: текущая стоянка и следующая остановка.</summary>
-        private void DrawQuickSchedule(SpriteBatch b, NpcCardData data, Rectangle card)
+        private void DrawQuickSchedule(SpriteBatch b, ScheduleView view, Rectangle card)
         {
-            var spans = data.Schedule;
-            if (spans == null || spans.Count == 0) return;
-
-            var current = FindCurrentSpan(spans);
-            var next = FindNextSpan(spans);
-
-            // После последней записи показываем её как прошедшую, без выдуманного «сейчас».
-            if (current == null && next == null)
-                current = spans[spans.Count - 1];
+            if (!view.Current.HasValue && !view.Next.HasValue) return;
 
             int x = card.X + 20;
             int y = card.Y + ROWS_TOP;
             if (y < ContentTop || y + ROW_H > ContentBottom) return;
 
+            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             int width = card.Width - 40;
             int gap = (int)Math.Ceiling(Game1.smallFont.MeasureString("  →  ").X);
-            int slot = next != null ? Math.Max(80, (width - gap) / 2) : width;
+            int slot = view.Next.HasValue ? Math.Max(80, (width - gap) / 2) : width;
 
-            DrawQuickStop(b, current, x, y, slot);
-            if (next != null)
+            if (view.Current.HasValue)
+                DrawQuickStop(b, view.Current.Value, x, y, slot, mouse);
+            if (view.Next.HasValue)
             {
                 UiTheme.DrawText(b, "  →  ", Game1.smallFont,
                     new Vector2(x + slot, y), UiColors.Dim);
-                DrawQuickStop(b, next, x + slot + gap, y, slot);
+                DrawQuickStop(b, view.Next.Value, x + slot + gap, y, slot, mouse);
             }
         }
 
-        private ScheduleSpanInfo FindCurrentSpan(List<ScheduleSpanInfo> spans)
+        private string FormatStopTime(ScheduleStop stop)
         {
-            for (int i = spans.Count - 1; i >= 0; i--)
-                if (spans[i].Start <= Game1.timeOfDay && Game1.timeOfDay <= spans[i].End)
-                    return spans[i];
-            return null;
+            if (stop.NowOnly) return T("inspect.now");
+            if (stop.UntilOnly)
+                return T("inspect.until", new { time = RouteRenderer.FormatTime(stop.End) });
+
+            return FormatSpanTime(stop.Start, stop.End);
         }
 
-        private ScheduleSpanInfo FindNextSpan(List<ScheduleSpanInfo> spans)
+        private void DrawQuickStop(SpriteBatch b, ScheduleStop stop, int x, int y,
+            int width, Point mouse)
         {
-            foreach (var span in spans)
-                if (span.Start > Game1.timeOfDay) return span;
-            return null;
-        }
-
-        private void DrawQuickStop(SpriteBatch b, ScheduleSpanInfo span, int x, int y, int width)
-        {
-            if (span == null)
-            {
-                UiTheme.DrawText(b, "—", Game1.smallFont, new Vector2(x, y), UiColors.Dim);
-                return;
-            }
-
-            string time = FormatSpanTime(span);
+            string time = FormatStopTime(stop);
             float timeW = Game1.smallFont.MeasureString(time).X;
-            string loc = UiTextFit.Fit(Game1.smallFont, span.Display,
+            string display = DisplayLocation(stop.Location);
+            string loc = UiTextFit.Fit(Game1.smallFont, display,
                 Math.Max(1, width - timeW - 6));
 
+            Color timeColor = stop.IsCurrent ? UiColors.Leaf
+                : stop.IsPast || IsFiltered(stop.Start) ? UiColors.Dim
+                : UiColors.Time;
+            Color locColor = stop.IsCurrent ? UiColors.Ink
+                : stop.IsPast || IsFiltered(stop.Start) ? UiColors.Dim
+                : UiColors.InkSoft;
+
             UiTheme.DrawText(b, time, Game1.smallFont,
-                new Vector2(x, y), SpanTimeColor(span));
+                new Vector2(x, y), timeColor);
             UiTheme.DrawText(b, loc, Game1.smallFont,
-                new Vector2(x + timeW + 6, y), SpanLocationColor(span));
+                new Vector2(x + timeW + 6, y), locColor);
+
+            if (loc != display && new Rectangle(x, y, width, ROW_H).Contains(mouse))
+                _lineTip = display;
         }
 
         /// <summary>Смежные локации под выбранной строкой, без отдельного окна.</summary>
@@ -1203,16 +1188,16 @@ namespace NpcTrackerMod.UI
             if (row > 0)
             {
                 var previous = data.Schedule[row - 1];
-                if (!string.Equals(previous.Internal, span.Internal,
+                if (!string.Equals(previous.Location, span.Location,
                         StringComparison.OrdinalIgnoreCase))
                 {
                     lines.Add((T("inspect.list.start", new
                     {
-                        location = previous.Display,
+                        location = DisplayLocation(previous.Location),
                         time     = RouteRenderer.FormatTime(previous.End)
                     }), UiColors.InkSoft));
 
-                    var path = LocationTravel.FindPath(previous.Internal, span.Internal);
+                    var path = LocationTravel.FindPath(previous.Location, span.Location);
                     if (path.Count > 2)
                     {
                         var times = LocationTravel.EstimateTimes(
@@ -1236,7 +1221,7 @@ namespace NpcTrackerMod.UI
 
             lines.Add((T("inspect.list.finish", new
             {
-                location = span.Display,
+                location = DisplayLocation(span.Location),
                 time     = RouteRenderer.FormatTime(span.Start)
             }), UiColors.Ink));
 
@@ -1260,7 +1245,8 @@ namespace NpcTrackerMod.UI
                 (int)Math.Ceiling(Game1.smallFont.MeasureString(label).X) + 4, 20);
         }
 
-        private void DrawStatusTime(SpriteBatch b, string shown, int time, int x, int y)
+        private void DrawStatusTime(SpriteBatch b, string shown, int time,
+            int x, int y, Color color)
         {
             if (string.IsNullOrEmpty(shown)) return;
 
@@ -1269,7 +1255,7 @@ namespace NpcTrackerMod.UI
             if (at < 0) return;
 
             float tx = x + Game1.smallFont.MeasureString(shown.Substring(0, at)).X;
-            b.DrawString(Game1.smallFont, token, new Vector2(tx, y), UiColors.Time);
+            b.DrawString(Game1.smallFont, token, new Vector2(tx, y), color);
         }
 
         private void ToggleExpanded(int index)
@@ -1484,18 +1470,10 @@ namespace NpcTrackerMod.UI
             /// <summary>Ссылка на игрового NPC — «Сейчас» и «следующий пункт» читаются живьём.</summary>
             public NPC Npc;
 
-            /// <summary>Отрезки расписания: время начала/конца, внутреннее и отображаемое имя.</summary>
-            public List<ScheduleSpanInfo> Schedule;
+            /// <summary>Склеенные отрезки расписания; отображаемое имя считается при рисовании.</summary>
+            public List<ScheduleSpan> Schedule;
 
             public Texture2D Portrait;
-        }
-
-        private sealed class ScheduleSpanInfo
-        {
-            public int Start;
-            public int End;
-            public string Internal;
-            public string Display;
         }
     }
 }

@@ -25,6 +25,8 @@
              Link="Scheduling/JsonUtils.cs" />
     <Compile Include="../NpcTrackerMod/Scheduling/ScheduleEntryParser.cs"
              Link="Scheduling/ScheduleEntryParser.cs" />
+    <Compile Include="../NpcTrackerMod/Scheduling/ScheduleTargetParser.cs"
+             Link="Scheduling/ScheduleTargetParser.cs" />
     <Compile Include="../NpcTrackerMod/Scheduling/ScheduleVariantSelector.cs"
              Link="Scheduling/ScheduleVariantSelector.cs" />
     <Compile Include="../NpcTrackerMod/Scheduling/ScheduleWhenCondition.cs"
@@ -43,6 +45,8 @@
              Link="UI/UiMath.cs" />
     <Compile Include="../NpcTrackerMod/Core/ScheduleSpanGrouper.cs"
              Link="Core/ScheduleSpanGrouper.cs" />
+    <Compile Include="../NpcTrackerMod/Core/ScheduleView.cs"
+             Link="Core/ScheduleView.cs" />
     <Compile Include="../NpcTrackerMod/Core/ScheduleTime.cs"
              Link="Core/ScheduleTime.cs" />
     <Compile Include="../NpcTrackerMod/Core/TooltipPaging.cs"

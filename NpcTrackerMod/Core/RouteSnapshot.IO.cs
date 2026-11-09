@@ -21,6 +21,7 @@ namespace NpcTrackerMod.Core
                     : new Dictionary<string, Dictionary<string, List<TilePoint>>>(),
                 TimedDayPaths = ToListTimedPaths(store.TimedDayPaths),
                 VariantTimedPaths = ToListVariantPaths(store.VariantTimedPaths),
+                VariantRawSchedules = CopyVariantRaw(store.VariantRawSchedules),
                 ActiveScheduleKeys = new Dictionary<string, string>(store.ActiveScheduleKeys)
             };
 
@@ -47,6 +48,7 @@ namespace NpcTrackerMod.Core
             var globalPaths = ToSetPaths(GlobalPaths);
             var timedDayPaths = ToSetTimedPaths(TimedDayPaths);
             var variantTimedPaths = ToSetVariantPaths(VariantTimedPaths);
+            var variantRaw = CopyVariantRaw(VariantRawSchedules);
             var activeKeys = new Dictionary<string, string>(
                 ActiveScheduleKeys ?? new Dictionary<string, string>());
 
@@ -65,11 +67,28 @@ namespace NpcTrackerMod.Core
                 store.TimedDayPaths[kvp.Key] = kvp.Value;
             foreach (var kvp in variantTimedPaths)
                 store.VariantTimedPaths[kvp.Key] = kvp.Value;
+            foreach (var kvp in variantRaw)
+                store.VariantRawSchedules[kvp.Key] = kvp.Value;
             foreach (var kvp in activeKeys)
                 store.ActiveScheduleKeys[kvp.Key] = kvp.Value;
 
             // Реестр: заменяются только данные маршрутов; пользовательский выбор
             registry.SyncFromSnapshot(TotalNpcList, NpcVariantKeys);
+        }
+
+        /// <summary>Копирует строки вариантов, чтобы снимок не делил словари с хранилищем.</summary>
+        private static Dictionary<string, Dictionary<string, string>> CopyVariantRaw(
+            Dictionary<string, Dictionary<string, string>> src)
+        {
+            var result = new Dictionary<string, Dictionary<string, string>>();
+            if (src == null) return result;
+
+            foreach (var kvp in src)
+            {
+                if (string.IsNullOrEmpty(kvp.Key) || kvp.Value == null) continue;
+                result[kvp.Key] = new Dictionary<string, string>(kvp.Value);
+            }
+            return result;
         }
     }
 }
