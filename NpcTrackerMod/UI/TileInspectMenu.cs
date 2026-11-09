@@ -973,7 +973,7 @@ namespace NpcTrackerMod.UI
             }
             else
             {
-                int colGap = 20;
+                int colGap = 28;
                 int colW = Math.Max(80, (card.Width - 40 - colGap) / 2);
 
                 for (int row = 0; row < shown; row++)
@@ -987,6 +987,9 @@ namespace NpcTrackerMod.UI
             return result;
         }
 
+        private static float ScheduleTimeColumnWidth =>
+            Game1.smallFont.MeasureString("00:00–00:00").X + 4f;
+
         private void DrawScheduleRow(SpriteBatch b, NpcCardData data, int row, Rectangle rect)
         {
             var entry = data.Schedule[row];
@@ -996,9 +999,10 @@ namespace NpcTrackerMod.UI
             UiTheme.DrawText(b, time, Game1.smallFont,
                 new Vector2(rect.X, rect.Y), dim ? UiColors.Dim : UiColors.Time);
 
-            float timeW = Game1.smallFont.MeasureString(time).X;
+            // Ширина времени фиксирована, поэтому локации в обеих колонках начинаются на одном X.
+            float timeW = ScheduleTimeColumnWidth;
             string loc = UiTextFit.Fit(Game1.smallFont, entry.Display,
-                rect.Width - timeW - 10);
+                rect.Width - timeW - 6);
 
             UiTheme.DrawText(b, loc, Game1.smallFont,
                 new Vector2(rect.X + timeW + 6, rect.Y),

@@ -47,13 +47,23 @@ namespace NpcTrackerMod.UI
             DrawTextScaled(b, font, shown, new Vector2(BX + (BoxW - sz.X) / 2f, y), fit, color);
         }
 
-        /// <summary>Рисует заголовок секции крупным шрифтом.</summary>
+        /// <summary>Рисует заголовок секции крупным жирным шрифтом.</summary>
         private void DrawSectionHeader(SpriteBatch b, string text, int x, int y) =>
-            DrawTextScaled(b, Game1.dialogueFont, text, new Vector2(x, y), 1f, UiColors.Leaf);
+            DrawBoldText(b, Game1.dialogueFont, text, new Vector2(x, y), UiColors.Leaf);
 
-        /// <summary>Заголовок группы — тот же крупный шрифт, но мельче, чем заголовок секции.</summary>
+        /// <summary>Заголовок группы — тот же крупный жирный шрифт, но мельче, чем заголовок секции.</summary>
         private void DrawGroupHeader(SpriteBatch b, string text, int x, int y) =>
-            DrawTextScaled(b, Game1.dialogueFont, text, new Vector2(x, y), 1f, UiColors.Ink);
+            DrawBoldText(b, Game1.dialogueFont, text, new Vector2(x, y), UiColors.Ink);
+
+        /// <summary>Нативное утолщение пиксельного шрифта вторым проходом на 1 px.</summary>
+        private static void DrawBoldText(SpriteBatch b, SpriteFont font, string text,
+            Vector2 pos, Color color)
+        {
+            var anchor = new Vector2((int)Math.Round(pos.X), (int)Math.Round(pos.Y));
+            b.DrawString(font, text, anchor, color, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
+            b.DrawString(font, text, anchor + new Vector2(1f, 0f), color,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
+        }
 
         /// <summary>Обрезает строку с многоточием, чтобы она помещалась в maxWidth пикселей шрифта font.</summary>
         private static string TruncateToWidth(SpriteFont font, string text, float maxWidth) =>
