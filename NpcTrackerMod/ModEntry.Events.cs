@@ -36,6 +36,7 @@ namespace NpcTrackerMod
 
             // Подписки на события, требующие инициализированного рендерера
             Helper.Events.Input.ButtonPressed += OnButtonPressed;
+            Helper.Events.Input.MouseWheelScrolled += OnMouseWheelScrolled;
             Helper.Events.Display.RenderedWorld += OnRenderedWorld;
             Helper.Events.Player.Warped += OnPlayerWarped;
             Helper.Events.Multiplayer.ModMessageReceived += OnModMessageReceived;
@@ -125,6 +126,14 @@ namespace NpcTrackerMod
                 _routeSync.SendSnapshotToPeer(e.Peer.PlayerID);
         }
 
+        /// <summary>Колесо над плашкой тултипа листает список NPC; в остальных случаях жест остаётся игре.</summary>
+        private void OnMouseWheelScrolled(object sender, MouseWheelScrolledEventArgs e)
+        {
+            if (!Context.IsWorldReady || Game1.activeClickableMenu != null) return;
+
+            _tooltipRenderer.HandleWheel((int)e.Position.ScreenPixels.X, (int)e.Position.ScreenPixels.Y, e.Delta);
+        }
+
         private void OnButtonPressed(object sender, ButtonPressedEventArgs e)
         {
             if (!Context.IsWorldReady) return;
@@ -196,8 +205,9 @@ namespace NpcTrackerMod
                 if (_state.DisplayGrid)
                     _tileRenderer.DrawGrid(batch, camera);
 
-                // Тултип при наведении на тайл маршрута (логика в TooltipRenderer)
-                _tooltipRenderer.Draw(batch);
+                // Тултип — только в мире: поверх открытого меню его быть не должно.
+                if (Game1.activeClickableMenu == null)
+                    _tooltipRenderer.Draw(batch);
 
                 if (perfStart != 0)
                 {

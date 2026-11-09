@@ -7,7 +7,7 @@ file: NpcTrackerMod/Rendering/TileRenderer.cs, NpcTrackerMod/Rendering/TooltipRe
 aliases:
   - TileRenderer
   - TooltipRenderer
-updated: 2026-11-06
+updated: 2026-11-09
 status: stable
 ---
 
@@ -70,20 +70,27 @@ if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
 
 ## TooltipRenderer
 
-Тултип при наведении на тайл маршрута. Вызывается каждый кадр из `OnRenderedWorld`.
+Тултип при наведении на тайл маршрута. Вызывается каждый кадр из `OnRenderedWorld`, но только когда меню не открыто.
 
 ```text
 тайл под курсором = (viewport + mouse) / tileSize
-если в TileOwners нет записей → ничего не рисовать
+если в TileOwners нет записей → ничего не рисовать и забыть окно списка
 иначе:
-   для каждого владельца: "Имя" или "Имя (09:30)"
+   окно = 3 NPC начиная с _scrollOffset (сбрасывается при смене тайла)
+   для каждого в окне: "Имя" или "Имя (09:30)"
        + следующая точка расписания (ScheduleDisplayHelper)
+   если NPC больше трёх → строка "..."
    + подсказка "[MouseMiddle] Open inspector"
-   → IClickableMenu.drawHoverText
+   → своя плашка: drawTextureBox + menuTexture, текст с тенью
 ```
 
 | Деталь | Реализация |
 | --- | --- |
+| Ограничение | `MaxRows = 3`; `_scrollOffset` зажимается в `0…Count-3` |
+| Прокрутка | `HandleWheel(x, y, delta)` из `Helper.Events.Input.MouseWheelScrolled`, только если курсор внутри нарисованной плашки |
+| Стрелки | серые `mouseCursors` в правых углах плашки: верхняя при `_scrollOffset > 0`, нижняя при `_scrollOffset + 3 < Count` |
+| Многоточие | строка `...` всегда, когда NPC больше трёх |
+| Скрытие | `OnRenderedWorld` не вызывает `Draw`, если `Game1.activeClickableMenu != null` — тултип не рисуется поверх меню |
 | Буфер строк | `StringBuilder _sb` переиспользуется, не создаётся каждый кадр |
 | Поиск NPC | линейный по `_registry.GameNpcs` |
 | Ошибки | `try/catch` с `LogLevel.Trace` |
