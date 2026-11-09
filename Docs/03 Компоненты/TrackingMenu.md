@@ -53,6 +53,8 @@ status: watch
 | `_hoverText` | тултип текущего кадра |
 | `_sourceGroupCache`, `_sourceGroupCacheCount` | кэш группировки источников (Info) |
 
+`RebuildNpcFilter` только собирает строки из кешей (`BuildNpcRows`) и отдаёт их в `NpcListQuery.FilterAndSort`: поиск, фильтры и порядок проверяются тестами без игры ([[Список NPC — NpcListQuery]]).
+
 ## Вкладка Main
 
 5 чекбоксов в фиксированном порядке (индекс → подсказка):

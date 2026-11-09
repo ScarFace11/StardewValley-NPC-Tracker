@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using NpcTrackerMod.Core;
+using NpcTrackerMod.Tracking;
 using StardewValley;
 using StardewValley.Menus;
 
@@ -174,28 +175,14 @@ namespace NpcTrackerMod.UI
         {
             EnsureNpcCaches();
 
-            IEnumerable<string> all = _registry.TotalNpcList;
+            var rows = NpcListQuery.FilterAndSort(
+                BuildNpcRows(),
+                _npcSearch?.Trim() ?? string.Empty,
+                _npcModFilter,
+                _availableOnly ? Game1.currentLocation?.Name : null,
+                _npcSortMode);
 
-            string query = _npcSearch?.Trim() ?? string.Empty;
-            if (query.Length > 0)
-                all = all.Where(n => MatchesSearch(n, query));
-
-            if (_npcModFilter != null)
-                all = all.Where(n =>
-                    _registry.NpcModSource.TryGetValue(n, out string src) &&
-                    src == _npcModFilter);
-
-            if (_availableOnly)
-            {
-                var currentLoc = Game1.currentLocation?.Name;
-                if (!string.IsNullOrEmpty(currentLoc))
-                {
-                    all = all.Where(n => _npcByName.TryGetValue(n, out var npc)
-                                         && npc?.currentLocation?.Name == currentLoc);
-                }
-            }
-
-            _filteredNpcs = SortNpcs(all).ToList();
+            _filteredNpcs = rows.Select(r => r.Name).ToList();
             _npcScrollOffset = UiMath.ClampScroll(_npcScrollOffset, _filteredNpcs.Count, NpcVisibleRows);
             // Подсветка клавиатуры не включается сама: рамка появляется после первой стрелки.
             _npcKeyboardIndex = _filteredNpcs.Count == 0 || _npcKeyboardIndex < 0
@@ -251,57 +238,33 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        private bool MatchesSearch(string name, string query)
+        /// <summary>Собирает строки списка из кешей: имя, мод, локация и ранг статуса.</summary>
+        private List<NpcRow> BuildNpcRows()
         {
-            if (name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
-                return true;
+            var rows = new List<NpcRow>(_registry.TotalNpcList.Count);
 
-            if (_registry.NpcModSource.TryGetValue(name, out string source)
-                && source.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+            foreach (string name in _registry.TotalNpcList)
             {
-                return true;
+                _registry.NpcModSource.TryGetValue(name, out string mod);
+                _npcInfoCache.TryGetValue(name, out var info);
+
+                string raw     = info.Location ?? string.Empty;
+                string display = string.IsNullOrEmpty(raw) ? "~" : DisplayLocationName(raw);
+
+                rows.Add(new NpcRow(name, mod, raw, display, RankOfStatus(info.Status), display));
             }
 
-            if (_npcByName.TryGetValue(name, out var npc) && npc?.currentLocation?.Name != null)
-            {
-                string raw = npc.currentLocation.Name;
-                return raw.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
-                    || DisplayLocationName(raw).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
-            }
-
-            return false;
+            return rows;
         }
 
-        private IEnumerable<string> SortNpcs(IEnumerable<string> source)
-        {
-            var cmp = StringComparer.Ordinal;
-
-            switch (_npcSortMode)
+        private static int RankOfStatus(NpcStatus status) =>
+            status switch
             {
-                case 1:
-                    return source.OrderBy(StatusRank).ThenBy(n => n, cmp);
-                case 2:
-                    return source.OrderBy(LocationKey, cmp).ThenBy(n => n, cmp);
-                default:
-                    return source.OrderBy(n => n, cmp);
-            }
-        }
-
-        private int StatusRank(string name) =>
-            _npcInfoCache.TryGetValue(name, out var info)
-                ? info.Status switch
-                {
-                    NpcStatus.Available   => 0,
-                    NpcStatus.Leaving     => 1,
-                    NpcStatus.Unavailable => 2,
-                    _                     => 3
-                }
-                : 3;
-
-        private string LocationKey(string name) =>
-            _npcInfoCache.TryGetValue(name, out var info) && !string.IsNullOrEmpty(info.Location)
-                ? DisplayLocationName(info.Location)
-                : "~";
+                NpcStatus.Available   => 0,
+                NpcStatus.Leaving     => 1,
+                NpcStatus.Unavailable => 2,
+                _                     => 3
+            };
 
         private Dictionary<string, Texture2D> BuildPortraitCache()
         {

@@ -29,6 +29,10 @@
              Link="Scheduling/ScheduleVariantSelector.cs" />
     <Compile Include="../NpcTrackerMod/Scheduling/ScheduleWhenCondition.cs"
              Link="Scheduling/ScheduleWhenCondition.cs" />
+    <Compile Include="../NpcTrackerMod/Scheduling/RouteSegmenter.cs"
+             Link="Scheduling/RouteSegmenter.cs" />
+    <Compile Include="../NpcTrackerMod/Tracking/NpcListQuery.cs"
+             Link="Tracking/NpcListQuery.cs" />
     <Compile Include="../NpcTrackerMod/Core/TilePoint.cs"
              Link="Core/TilePoint.cs" />
     <Compile Include="../NpcTrackerMod/Core/RouteSnapshot.cs"

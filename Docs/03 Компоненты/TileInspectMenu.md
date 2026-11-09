@@ -45,6 +45,8 @@ TileInspectMenu(
 
 `onToggleNpc` и `onOpenInMenu` — callbacks в `ModEntry`. **UI не меняет `NpcRegistry` напрямую**: бизнес-логика выбора живёт в `ModEntry.ToggleNpc`.
 
+Навигация по карточкам: все карточки попадают в `_interactive`, `MoveSnap` крутит `_snapIndex` через `UiMath.WrapIndex`, а `EnsureSnapCardVisible` считает прокрутку через `UiMath.EnsureVisible` ([[Прокрутка — UiMath.EnsureVisible]]).
+
 ## Модель карточки
 
 ```csharp

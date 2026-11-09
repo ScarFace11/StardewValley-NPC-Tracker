@@ -1,0 +1,130 @@
+using System.Collections.Generic;
+using System.Linq;
+using NpcTrackerMod.Tracking;
+using Xunit;
+
+namespace NpcTrackerMod.Tests
+{
+    /// <summary>Проверяет поиск по имени, моду и локации, фильтры и режимы сортировки.</summary>
+    public class NpcListQueryTests
+    {
+        private static NpcRow Row(
+            string name,
+            string mod = null,
+            string raw = null,
+            string display = null,
+            int rank = 3,
+            string sortLocation = null) =>
+            new NpcRow(name, mod, raw, display, rank, sortLocation ?? display ?? "~");
+
+        private static List<NpcRow> Sample() => new List<NpcRow>
+        {
+            Row("Abigail", "Жители деревни", "SeedShop", "Магазин Пьера", 0, "Магазин Пьера"),
+            Row("Gunther", "SVE", "ArchaeologyHouse", "Музей", 2, "Музей"),
+            Row("Marnie", "Жители деревни", "AnimalShop", "Ранчо Марни", 3, "Ранчо Марни"),
+        };
+
+        private static List<string> Names(IEnumerable<NpcRow> rows) =>
+            rows.Select(r => r.Name).ToList();
+
+        [Fact]
+        public void FilterAndSort_NoFilters_KeepsAllSortedByName()
+        {
+            var result = NpcListQuery.FilterAndSort(Sample(), null, null, null, 0);
+
+            Assert.Equal(new[] { "Abigail", "Gunther", "Marnie" }, Names(result));
+        }
+
+        [Fact]
+        public void Matches_ByName_IsCaseInsensitive()
+        {
+            Assert.True(NpcListQuery.Matches(Sample()[0], "abig"));
+        }
+
+        [Fact]
+        public void Matches_ByModName()
+        {
+            var result = NpcListQuery.FilterAndSort(Sample(), "sve", null, null, 0);
+
+            Assert.Equal(new[] { "Gunther" }, Names(result));
+        }
+
+        [Fact]
+        public void Matches_ByRawLocation()
+        {
+            var result = NpcListQuery.FilterAndSort(Sample(), "archaeology", null, null, 0);
+
+            Assert.Equal(new[] { "Gunther" }, Names(result));
+        }
+
+        [Fact]
+        public void Matches_ByDisplayLocation()
+        {
+            var result = NpcListQuery.FilterAndSort(Sample(), "ранчо", null, null, 0);
+
+            Assert.Equal(new[] { "Marnie" }, Names(result));
+        }
+
+        [Fact]
+        public void FilterAndSort_ModFilter_KeepsOnlyThatSource()
+        {
+            var result = NpcListQuery.FilterAndSort(Sample(), null, "Жители деревни", null, 0);
+
+            Assert.Equal(new[] { "Abigail", "Marnie" }, Names(result));
+        }
+
+        [Fact]
+        public void FilterAndSort_ModFilterWithUnknownSources_DropsRows()
+        {
+            var rows = new List<NpcRow> { Row("Abigail") };
+
+            Assert.Empty(NpcListQuery.FilterAndSort(rows, null, "SVE", null, 0));
+        }
+
+        [Fact]
+        public void FilterAndSort_AvailableLocation_KeepsOnlyNpcsThere()
+        {
+            var result = NpcListQuery.FilterAndSort(Sample(), null, null, "AnimalShop", 0);
+
+            Assert.Equal(new[] { "Marnie" }, Names(result));
+        }
+
+        [Fact]
+        public void FilterAndSort_EmptyAvailableLocation_DisablesFilter()
+        {
+            var result = NpcListQuery.FilterAndSort(Sample(), null, null, "", 0);
+
+            Assert.Equal(3, result.Count);
+        }
+
+        [Fact]
+        public void FilterAndSort_SortByStatus_PutsAvailableFirst()
+        {
+            var result = NpcListQuery.FilterAndSort(Sample(), null, null, null, 1);
+
+            Assert.Equal(new[] { "Abigail", "Gunther", "Marnie" }, Names(result));
+        }
+
+        [Fact]
+        public void FilterAndSort_SortByLocation_UsesOrdinalOrderWithUnknownFirst()
+        {
+            var rows = new List<NpcRow>
+            {
+                Row("Zed", sortLocation: "~"),
+                Row("Amy", sortLocation: "Магазин Пьера"),
+                Row("Bob", sortLocation: "Музей"),
+            };
+
+            var result = NpcListQuery.FilterAndSort(rows, null, null, null, 2);
+
+            // «~» в ordinal-порядке идёт раньше кириллицы — так было и до выноса.
+            Assert.Equal(new[] { "Zed", "Amy", "Bob" }, Names(result));
+        }
+
+        [Fact]
+        public void FilterAndSort_NullRows_ReturnsEmpty()
+        {
+            Assert.Empty(NpcListQuery.FilterAndSort(null, null, null, null, 0));
+        }
+    }
+}

@@ -27,6 +27,10 @@ All notable changes to this mod are documented in this file.
 - Hovering an entry in the mod filter's open list shows the full mod name when the entry is truncated.
 
 ### Changed
+- Comment stripping in `JsonUtils` is a character scanner now: `//` and `/*` inside a JSON string value are left alone (paths like `a//b`, a note with a block marker, an escaped quote before `//`), and block comments keep their line breaks so log line numbers stay put.
+- NPC list search, filters and sort order live in the testable `NpcListQuery`; `RebuildNpcFilter` only collects rows from the caches.
+- Route splitting lives in `RouteSegmenter`, which reports jumps instead of writing them; `FilterRouteByLocation` is a thin adapter over it. The warp arrival tile now opens the next segment instead of being dropped.
+- The tile inspector's scroll-follow calculation uses `UiMath.EnsureVisible` instead of a local formula.
 - The tile inspector shows as many cards as the screen height allows - up to five instead of a hard three - so a 1440p or 4K window is no longer a small three-card box.
 - The step navigator no longer depends on route rendering: `RouteStepInfo` computes the step count, time and schedule key and `ModEntry` refreshes them every tick, so switching map display off leaves the timeline, the arrows and the schedule label working.
 - The caret in the NPC search field blinks like a vanilla text box.

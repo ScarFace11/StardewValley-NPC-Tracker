@@ -4,32 +4,26 @@ using Xunit;
 namespace NpcTrackerMod.Tests
 {
     /// <summary>
-    /// RemoveComments — регулярка, а не парсер, поэтому внутри строковых значений
-    /// она может срезать лишнее. Поведение зафиксировано в «Известных ограничениях»;
-    /// тесты с суффиксом _KnownLimitation не дают «починить» его случайно.
+    /// RemoveComments — посимвольный разбор, а не регулярка: содержимое строковых
+    /// значений неприкосновенно. Висячие запятые по-прежнему не удаляются — это
+    /// отдельное ограничение, не связанное с комментариями.
     /// </summary>
     public class JsonUtilsKnownLimitationTests
     {
         [Fact]
-        public void RemoveComments_DoubleSlashInsideString_KnownLimitation()
+        public void RemoveComments_DoubleSlashInsideString_IsKept()
         {
             const string json = "{\"path\": \"a//b\"}";
 
-            string cleaned = JsonUtils.RemoveComments(json);
-
-            Assert.NotEqual(json, cleaned);
-            Assert.DoesNotContain("a//b", cleaned);
+            Assert.Equal(json, JsonUtils.RemoveComments(json));
         }
 
         [Fact]
-        public void RemoveComments_BlockCommentMarkersInsideString_KnownLimitation()
+        public void RemoveComments_BlockCommentMarkersInsideString_AreKept()
         {
             const string json = "{\"note\": \"a /* not a comment */ b\"}";
 
-            string cleaned = JsonUtils.RemoveComments(json);
-
-            Assert.DoesNotContain("/*", cleaned);
-            Assert.DoesNotContain("not a comment", cleaned);
+            Assert.Equal(json, JsonUtils.RemoveComments(json));
         }
 
         [Fact]

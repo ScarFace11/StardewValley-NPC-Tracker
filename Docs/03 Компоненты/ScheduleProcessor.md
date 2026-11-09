@@ -38,7 +38,7 @@ Dictionary<string, Dictionary<string, List<string>>> _customSchedules;
 | `BuildGlobalRoute(NPC, name, customPath, customPathKey)` | раз за сессию, плюс для каждого кастомного пути | маршрут по **всем** ключам сырого расписания |
 | `BuildVariantTimedRoute(NPC, variantKey)` | клик по чипу варианта | тайминговый маршрут одного варианта |
 | `RegisterCustomSchedule(npc, key, rawValue)` | `CustomScheduleLoader.TransferToProcessor` | накапливает расписания модов |
-| `FilterRouteByLocation(start, Stack<Point>, ref lastLocation)` | внутри построения | режет маршрут на сегменты по локациям |
+| `FilterRouteByLocation(start, Stack<Point>, ref lastLocation)` | внутри построения | адаптер над `RouteSegmenter.Split`: пишет разрывы в `NpcPathStore` и двигает `lastLocation` |
 
 ## BuildDayRoutes — три источника
 

@@ -62,6 +62,21 @@ namespace NpcTrackerMod.UI
         public static int ClampScroll(int offset, int itemCount, int visible) =>
             Clamp(offset, 0, ScrollMax(itemCount, visible));
 
+        /// <summary>Смещение прокрутки, при котором элемент с индексом index попадает в видимое окно.</summary>
+        public static int EnsureVisible(int offset, int index, int visible, int itemCount)
+        {
+            int rows = Math.Max(1, visible);
+            int max  = ScrollMax(itemCount, rows);
+
+            if (index < 0) return Clamp(offset, 0, max);
+
+            int next = offset;
+            if (index < next) next = index;
+            else if (index >= next + rows) next = index - rows + 1;
+
+            return Clamp(next, 0, max);
+        }
+
         /// <summary>Высота бегунка пропорциональна видимой части, но не меньше minThumb.</summary>
         public static int ThumbHeight(int trackHeight, int itemCount, int visible, int minThumb)
         {

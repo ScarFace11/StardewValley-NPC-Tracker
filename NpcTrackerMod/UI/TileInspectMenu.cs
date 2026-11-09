@@ -437,15 +437,7 @@ namespace NpcTrackerMod.UI
             if (_npcData.Count == 0 || _snapIndex >= _npcData.Count * 2) return;
 
             int card      = _snapIndex / 2;
-            int maxOffset = Math.Max(0, _npcData.Count - VisibleCards);
-            int newOffset = _scrollOffset;
-
-            if (card < _scrollOffset)
-                newOffset = card;
-            else if (card >= _scrollOffset + VisibleCards)
-                newOffset = card - VisibleCards + 1;
-
-            newOffset = MathHelper.Clamp(newOffset, 0, maxOffset);
+            int newOffset = UiMath.EnsureVisible(_scrollOffset, card, VisibleCards, _npcData.Count);
             if (newOffset == _scrollOffset) return;
 
             _scrollOffset = newOffset;

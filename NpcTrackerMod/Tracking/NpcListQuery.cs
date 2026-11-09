@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+
+namespace NpcTrackerMod.Tracking
+{
+    /// <summary>Строка списка NPC: всё нужное для поиска и сортировки собрано заранее, без XNA и SMAPI.</summary>
+    public readonly struct NpcRow
+    {
+        public NpcRow(
+            string name,
+            string modSource,
+            string rawLocation,
+            string displayLocation,
+            int statusRank,
+            string sortLocation)
+        {
+            Name            = name;
+            ModSource       = modSource;
+            RawLocation     = rawLocation;
+            DisplayLocation = displayLocation;
+            StatusRank      = statusRank;
+            SortLocation    = sortLocation;
+        }
+
+        public string Name { get; }
+
+        /// <summary>Название мода-источника или «Жители деревни»; null — источника нет.</summary>
+        public string ModSource { get; }
+
+        /// <summary>Внутреннее имя текущей локации NPC; пусто — локация неизвестна.</summary>
+        public string RawLocation { get; }
+
+        /// <summary>Читаемое имя локации для поиска.</summary>
+        public string DisplayLocation { get; }
+
+        /// <summary>0 — доступен, 1 — уходит, 2 — недоступен, 3 — неизвестно.</summary>
+        public int StatusRank { get; }
+
+        /// <summary>Ключ сортировки по локации; «~» у неизвестных — в начало ordinal-порядка.</summary>
+        public string SortLocation { get; }
+    }
+
+    /// <summary>Поиск, фильтры и порядок списка NPC. Чистые функции — вызывающий собирает строки сам.</summary>
+    public static class NpcListQuery
+    {
+        /// <summary>Совпадает ли строка с запросом: имя, мод, внутреннее или читаемое имя локации.</summary>
+        public static bool Matches(NpcRow row, string query)
+        {
+            if (string.IsNullOrEmpty(query)) return true;
+
+            return Contains(row.Name, query)
+                || Contains(row.ModSource, query)
+                || Contains(row.RawLocation, query)
+                || Contains(row.DisplayLocation, query);
+        }
+
+        /// <summary>Фильтрует строки и раскладывает их в порядке выбранного режима сортировки.</summary>
+        public static List<NpcRow> FilterAndSort(
+            IEnumerable<NpcRow> rows,
+            string query,
+            string modFilter,
+            string availableLocation,
+            int sortMode)
+        {
+            var result = new List<NpcRow>();
+            if (rows == null) return result;
+
+            bool onlyAvailable = !string.IsNullOrEmpty(availableLocation);
+
+            foreach (var row in rows)
+            {
+                if (!Matches(row, query)) continue;
+                if (modFilter != null && !string.Equals(row.ModSource, modFilter, StringComparison.Ordinal))
+                    continue;
+                if (onlyAvailable && !string.Equals(row.RawLocation, availableLocation, StringComparison.Ordinal))
+                    continue;
+
+                result.Add(row);
+            }
+
+            result.Sort(ComparerFor(sortMode));
+            return result;
+        }
+
+        private static Comparison<NpcRow> ComparerFor(int sortMode)
+        {
+            switch (sortMode)
+            {
+                case 1:
+                    return (a, b) =>
+                    {
+                        int byStatus = a.StatusRank.CompareTo(b.StatusRank);
+                        return byStatus != 0 ? byStatus : string.CompareOrdinal(a.Name, b.Name);
+                    };
+                case 2:
+                    return (a, b) =>
+                    {
+                        int byLocation = string.CompareOrdinal(a.SortLocation, b.SortLocation);
+                        return byLocation != 0 ? byLocation : string.CompareOrdinal(a.Name, b.Name);
+                    };
+                default:
+                    return (a, b) => string.CompareOrdinal(a.Name, b.Name);
+            }
+        }
+
+        private static bool Contains(string value, string query) =>
+            !string.IsNullOrEmpty(value) &&
+            value.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+}

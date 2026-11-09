@@ -70,26 +70,16 @@ namespace NpcTrackerMod.Tests
 
         // ── Документация ограничения: // внутри /* */ ────────────────────────────
 
-        /// <summary>
-        /// Известное ограничение: однострочный regex применяется РАНЬШЕ многострочного.
-        /// Если внутри /* ... */ встречается //, однострочный regex сначала удаляет
-        /// "// inside */ "key": "value" }" (до конца строки), а затем многострочный
-        /// не находит закрывающего */, поэтому "/* contains" остаётся в выводе.
-        /// Тест документирует фактическое поведение как известное ограничение.
-        /// </summary>
+        /// <summary>«//» внутри блочного комментария больше не обрывает его раньше времени.</summary>
         [Fact]
-        public void RemoveComments_SingleLineInsideMultiLine_KnownLimitation()
+        public void RemoveComments_SingleLineInsideMultiLine_BothRemoved()
         {
-            // Порядок применения regex: сначала // , потом /* */
-            // → // inside */ "key": "value" } → удаляется однострочным regex
-            // → оставшийся "{ /* contains " не имеет закрывающего */ → не удаляется
             const string input = "{ /* contains // inside */ \"key\": \"value\" }";
             string result = JsonUtils.RemoveComments(input);
 
-            // "key" и "value" удаляются вместе с // до конца строки
-            Assert.DoesNotContain("\"key\"",   result);
-            // "contains" остаётся как часть незакрытого /* ... */
-            Assert.Contains("contains", result);
+            Assert.DoesNotContain("contains", result);
+            Assert.Contains("\"key\"", result);
+            Assert.Contains("\"value\"", result);
         }
 
         // ── Несколько блочных комментариев в одной строке ────────────────────────
@@ -138,22 +128,59 @@ namespace NpcTrackerMod.Tests
 
         // ── Документация ограничения: // внутри строкового значения ──────────────
 
-        /// <summary>
-        /// Известное ограничение: JsonUtils.RemoveComments не распознаёт контекст
-        /// JSON-строк. Последовательность "//" внутри строкового значения
-        /// (не предшествуемая ":") будет удалена вместе с хвостом значения.
-        /// Тест документирует фактическое поведение, а не ожидаемый идеал.
-        /// </summary>
+        /// <summary>Строковое значение сохраняется целиком, даже если внутри него есть «//».</summary>
         [Fact]
-        public void RemoveComments_DoubleSlashInsideStringValue_IsStripped_KnownLimitation()
+        public void RemoveComments_DoubleSlashInsideStringValue_IsKept()
         {
-            // "note": "fix // later" → "//" не предшествует ":", поэтому regex удаляет
-            // " // later" из значения строки.
             const string input = "{ \"note\": \"fix // later\" }";
             string result = JsonUtils.RemoveComments(input);
 
-            // "// later" удаляется вместе с хвостом строки-значения
-            Assert.DoesNotContain("// later", result);
+            Assert.Equal(input, result);
+        }
+
+        /// <summary>Маркер блочного комментария внутри строки — часть значения, а не комментарий.</summary>
+        [Fact]
+        public void RemoveComments_BlockMarkerInsideString_IsKept()
+        {
+            const string input = "{ \"note\": \"a /* b \" }";
+
+            Assert.Equal(input, JsonUtils.RemoveComments(input));
+        }
+
+        /// <summary>Экранированная кавычка не завершает строку, поэтому «//» после неё сохраняется.</summary>
+        [Fact]
+        public void RemoveComments_EscapedQuoteInsideString_KeepsCommentMarkers()
+        {
+            const string input = "{ \"note\": \"a \\\" // b\" }";
+
+            Assert.Equal(input, JsonUtils.RemoveComments(input));
+        }
+
+        /// <summary>Незакрытый блочный комментарий срезается до конца файла.</summary>
+        [Fact]
+        public void RemoveComments_UnterminatedBlockComment_DropsTail()
+        {
+            const string input = "{ \"a\": 1 /* broken";
+            string result = JsonUtils.RemoveComments(input);
+
+            Assert.DoesNotContain("broken", result);
+            Assert.Contains("\"a\": 1", result);
+        }
+
+        /// <summary>Переносы строк внутри блочного комментария сохраняются.</summary>
+        [Fact]
+        public void RemoveComments_BlockCommentKeepsLineCount()
+        {
+            const string input =
+                "{\n" +
+                "  /* one\n" +
+                "     two */\n" +
+                "  \"a\": 1\n" +
+                "}";
+
+            string result = JsonUtils.RemoveComments(input);
+
+            Assert.Equal(input.Split('\n').Length, result.Split('\n').Length);
         }
 
         // ── URL с двойным слешем после двоеточия сохраняется ─────────────────────

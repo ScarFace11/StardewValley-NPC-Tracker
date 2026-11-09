@@ -686,11 +686,11 @@ namespace NpcTrackerMod.Scheduling
             endLocationName = lastLocation;
         }
 
-        /// <summary>Разбивает стек точек маршрута на сегменты по локациям. Разрыв смежности (> 1 тайл) = переход через варп в новую локацию.</summary>
+        /// <summary>Разбивает стек точек маршрута на сегменты по локациям. Сама логика — в RouteSegmenter.</summary>
         public Dictionary<string, HashSet<TilePoint>> FilterRouteByLocation(
             string startLocation, Stack<Point> points, ref string lastLocationName, string npcName = null)
         {
-            var result = new Dictionary<string, HashSet<TilePoint>>();
+            var empty = new Dictionary<string, HashSet<TilePoint>>();
 
             if (string.IsNullOrEmpty(startLocation) || points == null || !points.Any())
             {
@@ -698,55 +698,27 @@ namespace NpcTrackerMod.Scheduling
                     _monitor.Log(
                         $"FilterRoute: пустой маршрут для '{startLocation}' ({points?.Count ?? 0} точек)",
                         LogLevel.Trace);
-                return result;
+                return empty;
             }
 
-            if (lastLocationName == null)
-                lastLocationName = startLocation;
+            var split = RouteSegmenter.Split(
+                ToTiles(points),
+                lastLocationName ?? startLocation,
+                (location, from) => _mapper.GetDestination(location, new Point(from.X, from.Y)));
 
-            var  currentSegment = new HashSet<TilePoint>();
-            var  prevCoord      = new TilePoint(0, 0);
-            bool firstPoint     = true;  // явный флаг вместо (0, 0) как sentinel
+            foreach (var jump in split.Jumps)
+                _store.AddBreak(npcName, jump.Location, jump.From, jump.To, jump.NoWarp);
 
+            if (split.EndLocation != null)
+                lastLocationName = split.EndLocation;
+
+            return split.Segments;
+        }
+
+        private static IEnumerable<(int X, int Y)> ToTiles(IEnumerable<Point> points)
+        {
             foreach (var pt in points)
-            {
-                var tile = new TilePoint(pt.X, pt.Y);
-
-                if (firstPoint)
-                {
-                    firstPoint = false;
-                    prevCoord  = tile;
-                    currentSegment.Add(tile);
-                    continue;
-                }
-
-                bool adjacent = Math.Abs(pt.X - prevCoord.X) <= 1 &&
-                                Math.Abs(pt.Y - prevCoord.Y) <= 1;
-
-                if (adjacent)
-                {
-                    currentSegment.Add(tile);
-                    prevCoord = tile;
-                }
-                else
-                {
-                    string dest = _mapper.GetDestination(
-                        lastLocationName, new Point(prevCoord.X, prevCoord.Y));
-
-                    // Прыжок без соседства: варп найден или нет — решает отладочный режим.
-                    _store.AddBreak(npcName, lastLocationName, prevCoord, tile, dest == null);
-
-                    AppendSegment(result, lastLocationName, currentSegment);
-                    currentSegment = new HashSet<TilePoint>();
-                    if (dest != null) lastLocationName = dest;
-                    prevCoord = tile;
-                }
-            }
-
-            if (currentSegment.Count > 0)
-                AppendSegment(result, lastLocationName, currentSegment);
-
-            return result;
+                yield return (pt.X, pt.Y);
         }
 
         // ── Вспомогательные ──────────────────────────────────────────────────────
@@ -835,15 +807,5 @@ namespace NpcTrackerMod.Scheduling
             return resolved;
         }
 
-        private static void AppendSegment(
-            Dictionary<string, HashSet<TilePoint>> result,
-            string location,
-            HashSet<TilePoint> segment)
-        {
-            if (!result.TryGetValue(location, out var existing))
-                result[location] = new HashSet<TilePoint>(segment);
-            else
-                existing.UnionWith(segment);
-        }
     }
 }
