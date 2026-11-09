@@ -28,6 +28,7 @@ All notable changes to this mod are documented in this file.
 - Hovering an entry in the mod filter's open list shows the full mod name when the entry is truncated.
 
 ### Changed
+- Global routes are built once per save load instead of every morning: a new day keeps them, and only NPCs whose `When` conditions changed are rebuilt. This keeps the all-schedule mode preloaded without repeating the heaviest pass daily.
 - The NPC row tooltip appears for every row now, but stops repeating what the row already shows: it carries only clipped name or location, the mod source, the next stop, the reason behind an amber or grey "?", and a right-click hint.
 - Routes for every NPC are built in the background right after the day's routes for the current location, so turning on "all locations" shows them at once instead of trickling in one NPC at a time. Global (all-schedule) routes are preloaded the same way, last, so the all-day toggle no longer starts a load of its own. Both phases keep the per-tick budget and run after the host's snapshot is sent, so nothing waits on them.
 - `ModEntry` is split into partial files by responsibility - `Events`, `Update`, `RouteBuild`, `Screen` - so the composition root keeps only its fields and `Entry`; no behavior changed.

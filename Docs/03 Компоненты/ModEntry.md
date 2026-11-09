@@ -39,7 +39,7 @@ status: stable
 | `_runtimes` | `PerScreen<ScreenRuntime>` | на каждый экран: `ModState`, `TileRenderer`, `RouteRenderer`, `TooltipRenderer`, `NpcTracker` |
 | `_config` | `ModConfig` | настройки |
 | `_routeSync` | `RouteSync` | мультиплеер |
-| `_dayRoutesQueued`, `_globalRoutesQueued` | `HashSet<string>` | что уже поставлено в очередь на сегодня; чистятся в `OnSaveLoaded`/`ClearDay` |
+| `_dayRoutesQueued`, `_globalRoutesQueued` | `HashSet<string>` | что уже поставлено в очередь; дневные чистятся в `ClearDay`, глобальные живут до `OnSaveLoaded` (смена дня их не сбрасывает) |
 | `_dayActive` | `bool` | день активен |
 
 Свойства `_state`, `_tileRenderer`, `_routeRenderer`, `_tooltipRenderer` и `_tracker` — сокращения к `Runtime` (экземпляру текущего экрана).

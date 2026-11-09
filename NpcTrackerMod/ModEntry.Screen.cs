@@ -206,7 +206,9 @@ namespace NpcTrackerMod
 
             _routeBuildQueue.Clear();
             _dayRoutesQueued.Clear();
-            _globalRoutesQueued.Clear();
+
+            // Глобальные маршруты переживают смену дня: их состав зависит от расписаний, а не от даты.
+            // Сбрасывает их только загрузка сохранения (OnSaveLoaded) или смена When-условий у NPC.
             _routeBuildRunning = false;
             _routeBuildOnCompleted = null;
             _routeBuildPauseTicks = 0;
