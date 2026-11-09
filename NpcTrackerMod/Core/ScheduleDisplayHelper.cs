@@ -24,6 +24,21 @@ namespace NpcTrackerMod.Core
             return NextSchedulePicker.TryPick(entries, Game1.timeOfDay, out time, out location);
         }
 
+        /// <summary>Время окончания текущего пребывания в локации: первая смена локации или последняя запись.</summary>
+        public static bool TryGetStayUntil(NPC npc, string currentLocation, out int time)
+        {
+            time = 0;
+            if (npc?.Schedule == null || npc.Schedule.Count == 0)
+                return false;
+
+            var entries = new List<(int Time, string Location)>(npc.Schedule.Count);
+            foreach (var entry in npc.Schedule)
+                entries.Add((entry.Key, entry.Value?.targetLocationName));
+
+            return NextSchedulePicker.TryGetStayUntil(entries, Game1.timeOfDay,
+                currentLocation, out time);
+        }
+
         /// <summary>Локализованная строка «→ Saloon в 12:00» для следующей записи расписания.</summary>
         public static string GetNextDestinationLabel(NPC npc, ITranslationHelper i18n)
         {

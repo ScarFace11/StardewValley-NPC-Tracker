@@ -129,7 +129,7 @@
   "inspect.coords": "{{location}} · X: {{x}}   Y: {{y}}   ·   {{count}} NPC",
   "inspect.pagination": "{{from}}–{{to}} of {{total}}",
   "inspect.counter": "{{index}}/{{total}}",
-  "inspect.stayUntil": "Now: {{location}}, new activity at {{time}}",
+  "inspect.stayUntil": "Now: {{location}} until {{time}}",
   "inspect.thenAt": "Now: {{location}}, then {{next}} at {{time}}",
   "inspect.finished": "Now: {{location}}, schedule finished for today",
   "inspect.list.title": "{{name}} schedule",

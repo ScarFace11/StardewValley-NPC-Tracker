@@ -71,5 +71,70 @@ namespace NpcTrackerMod.Tests
 
             Assert.False(NextSchedulePicker.TryPick(entries, 900, out _, out _));
         }
+
+        [Fact]
+        public void TryGetStayUntil_ReturnsLastEntryWhenLocationNeverChanges()
+        {
+            var entries = new List<(int, string)>
+            {
+                (710, "Home"),
+                (730, "Home"),
+                (800, "Home")
+            };
+
+            Assert.True(NextSchedulePicker.TryGetStayUntil(entries, 700, "Home", out int until));
+            Assert.Equal(800, until);
+        }
+
+        [Fact]
+        public void TryGetStayUntil_ReturnsFirstDifferentLocation()
+        {
+            var entries = new List<(int, string)>
+            {
+                (710, "Home"),
+                (730, "Home"),
+                (800, "Town")
+            };
+
+            Assert.True(NextSchedulePicker.TryGetStayUntil(entries, 700, "Home", out int until));
+            Assert.Equal(800, until);
+        }
+
+        [Fact]
+        public void TryGetStayUntil_StopsAtEarlierDifferentLocation()
+        {
+            var entries = new List<(int, string)>
+            {
+                (710, "Home"),
+                (730, "Town"),
+                (800, "Home")
+            };
+
+            Assert.True(NextSchedulePicker.TryGetStayUntil(entries, 700, "Home", out int until));
+            Assert.Equal(730, until);
+        }
+
+        [Fact]
+        public void TryGetStayUntil_ReturnsFalseWhenNextStopIsAnotherLocation()
+        {
+            var entries = new List<(int, string)> { (710, "Town") };
+
+            Assert.False(NextSchedulePicker.TryGetStayUntil(entries, 700, "Home", out _));
+        }
+
+        [Fact]
+        public void TryGetStayUntil_IgnoresPastAndEmptyEntries()
+        {
+            var entries = new List<(int, string)>
+            {
+                (700, "Home"),
+                (710, ""),
+                (730, "Home"),
+                (800, "Town")
+            };
+
+            Assert.True(NextSchedulePicker.TryGetStayUntil(entries, 700, "Home", out int until));
+            Assert.Equal(800, until);
+        }
     }
 }

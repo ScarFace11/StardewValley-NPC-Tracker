@@ -5,7 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
-- Tile inspector cards use the vanilla parchment 9-slice again, the footer shows `1/11`, and the next-stop line reads "Now: X, new activity at 09:00" / "Now: X, then Y at 19:00". "More: N" expands the NPC card in place, repeated same-location times are grouped into intervals, clicking a row shows adjacent locations with estimated times below it, and times use a stronger ochre. The Menu button no longer selects the NPC.
+- Tile inspector cards use the vanilla parchment 9-slice again, the footer shows `1/11`, and the next-stop line reads "Now: X until 08:00" / "Now: X, then Y at 19:00"; "until" is the end of the current same-location stay, not the time of its next sub-entry. "More: N" expands the NPC card in place, repeated same-location times are grouped into intervals, clicking a row shows adjacent locations with estimated times below it, and times use a stronger ochre. The Menu button no longer selects the NPC.
 - The bottom tile-inspector card is clipped at the content edge instead of drawing over the window frame; its hidden rows and buttons are not drawn either.
 - The tile tooltip pages three NPCs at a time with a page counter, keeps the vanilla text arrow and the corner page chevrons, and separates the inspector hint with spacing; the inspector title is drawn as an active tab.
 - Right-clicking an NPC on the NPC tab opens the tile inspector on that NPC's current tile, listing every NPC that shares it.

@@ -837,11 +837,15 @@ namespace NpcTrackerMod.UI
             }
             else if (NextStopStatus.Classify(currentInternal, nextLocation) == NextStopKind.Stay)
             {
-                // NPC остаётся в той же локации: не повторяем её второй раз.
+                // NPC остаётся в той же локации: показываем конец всего пребывания, а не первой записи.
+                int stayUntil = nextTime;
+                if (ScheduleDisplayHelper.TryGetStayUntil(data.Npc, currentInternal, out int until))
+                    stayUntil = until;
+
                 statusLine = T("inspect.stayUntil", new
                 {
                     location = currentLoc,
-                    time     = RouteRenderer.FormatTime(nextTime)
+                    time     = RouteRenderer.FormatTime(stayUntil)
                 });
             }
             else
