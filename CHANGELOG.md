@@ -27,6 +27,7 @@ All notable changes to this mod are documented in this file.
 - Hovering an entry in the mod filter's open list shows the full mod name when the entry is truncated.
 
 ### Changed
+- `ModEntry` is split into partial files by responsibility - `Events`, `Update`, `RouteBuild`, `Screen` - so the composition root keeps only its fields and `Entry`; no behavior changed.
 - Comment stripping in `JsonUtils` is a character scanner now: `//` and `/*` inside a JSON string value are left alone (paths like `a//b`, a note with a block marker, an escaped quote before `//`), and block comments keep their line breaks so log line numbers stay put.
 - NPC list search, filters and sort order live in the testable `NpcListQuery`; `RebuildNpcFilter` only collects rows from the caches.
 - Route splitting lives in `RouteSegmenter`, which reports jumps instead of writing them; `FilterRouteByLocation` is a thin adapter over it. The warp arrival tile now opens the next segment instead of being dropped.

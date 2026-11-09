@@ -2,17 +2,29 @@
 tags:
   - npctracker/component
 type: component
-file: NpcTrackerMod/ModEntry.cs
+file: NpcTrackerMod/ModEntry.cs (+ .Events, .Update, .RouteBuild, .Screen)
 aliases:
   - ModEntry.cs
   - Точка входа
-updated: 2026-11-06
+updated: 2026-11-09
 status: stable
 ---
 
 # ModEntry
 
 `NpcTrackerMod.ModEntry : Mod` — точка входа и **composition root**. Единственное место, где создаются сервисы и подписываются события SMAPI.
+
+## Файлы
+
+Класс — `partial`, разложен по ответственности ([[ModEntry — partial-файлы]]):
+
+| Файл | Содержимое |
+| --- | --- |
+| `ModEntry.cs` | поля, `ScreenRuntime`, `Runtime`, `_state`/рендереры, `Entry` |
+| `ModEntry.Events.cs` | `OnGameLaunched`, `OnDayStarted`, `OnDayEnding`, `OnSaveLoaded`, `OnModMessageReceived`, `OnPeerConnected`, `OnButtonPressed`, `OnRenderedWorld`, `OnPlayerWarped` |
+| `ModEntry.Update.cs` | `OnUpdateTicked`, `BuildSelectedVariantRoute` |
+| `ModEntry.RouteBuild.cs` | `StartRouteBuild`, `QueueRoutesForNeededNpcs`, `QueueGlobalRoutes`, `SeedTrackedNpcList`, `ProcessRouteBuildQueue`, `CompleteRouteBuild`, `LogPerf` |
+| `ModEntry.Screen.cs` | `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay` |
 
 ## Поля
 
@@ -27,7 +39,7 @@ status: stable
 | `_runtimes` | `PerScreen<ScreenRuntime>` | на каждый экран: `ModState`, `TileRenderer`, `RouteRenderer`, `TooltipRenderer`, `NpcTracker` |
 | `_config` | `ModConfig` | настройки |
 | `_routeSync` | `RouteSync` | мультиплеер |
-| `_globalRoutesBuilt` | `bool` | глобальные маршруты построены за сессию; сбрасывается в `OnSaveLoaded` |
+| `_dayRoutesQueued`, `_globalRoutesQueued` | `HashSet<string>` | что уже поставлено в очередь на сегодня; чистятся в `OnSaveLoaded`/`ClearDay` |
 | `_dayActive` | `bool` | день активен |
 
 Свойства `_state`, `_tileRenderer`, `_routeRenderer`, `_tooltipRenderer` и `_tracker` — сокращения к `Runtime` (экземпляру текущего экрана).
@@ -57,21 +69,9 @@ status: stable
 
 ```csharp
 if (_routeSync.ShouldSkipLocalBuild)
-{
-    _routeSync.WaitForHostRoutes(() =>
-    {
-        StartRouteBuild();
-        _tileRenderer.Clear();
-        _state.SwitchGetNpcPath = true;
-        RefreshCurrentNpcList(_state);
-        _tracker.InvalidateNpcCache();
-    });
-}
+    _routeSync.WaitForHostRoutes(() => StartRouteBuild(null));
 else
-{
-    StartRouteBuild();
-    _routeSync.BroadcastDayRoutes();
-}
+    StartRouteBuild(() => _routeSync.BroadcastDayRoutes());
 ```
 
 > [!note] Fallback повторяет «танец обновления»
