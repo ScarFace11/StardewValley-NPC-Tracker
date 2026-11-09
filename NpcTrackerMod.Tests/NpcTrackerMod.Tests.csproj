@@ -45,6 +45,14 @@
              Link="Core/ScheduleSpanGrouper.cs" />
     <Compile Include="../NpcTrackerMod/Core/ScheduleTime.cs"
              Link="Core/ScheduleTime.cs" />
+    <Compile Include="../NpcTrackerMod/Core/TooltipPaging.cs"
+             Link="Core/TooltipPaging.cs" />
+    <Compile Include="../NpcTrackerMod/Core/LocationPath.cs"
+             Link="Core/LocationPath.cs" />
+    <Compile Include="../NpcTrackerMod/Core/NextStopStatus.cs"
+             Link="Core/NextStopStatus.cs" />
+    <Compile Include="../NpcTrackerMod/Core/NextSchedulePicker.cs"
+             Link="Core/NextSchedulePicker.cs" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using NpcTrackerMod.Core;
@@ -17,9 +16,6 @@ namespace NpcTrackerMod.Rendering
         private const int MaxRows = 3;
         private const int Padding = 16;
         private const int LineGap = 4;
-        private const int ArrowW  = 11;
-        private const int ArrowH  = 12;
-
         // Серая стрелка следующей остановки и метка строки, где она рисуется отдельно.
         private const string NextArrow = "→";
         private const char   ArrowMark = '';
@@ -65,8 +61,7 @@ namespace NpcTrackerMod.Rendering
         {
             if (delta == 0 || !_hoveringTile || _ownerCount <= MaxRows) return false;
 
-            int pages = (_ownerCount + MaxRows - 1) / MaxRows;
-            _page = Math.Max(0, Math.Min(pages - 1, _page - Math.Sign(delta)));
+            _page = TooltipPaging.ClampPage(_page - Math.Sign(delta), _ownerCount, MaxRows);
             return true;
         }
 
@@ -89,12 +84,12 @@ namespace NpcTrackerMod.Rendering
             }
 
             _ownerCount = owners.Count;
-            int pages = (_ownerCount + MaxRows - 1) / MaxRows;
-            _page = Math.Max(0, Math.Min(pages - 1, _page));
+            int pages = TooltipPaging.PageCount(_ownerCount, MaxRows);
+            _page = TooltipPaging.ClampPage(_page, _ownerCount, MaxRows);
 
             // Плашка листается страницами по три NPC: в счётчике страница, а не индекс NPC.
-            int start = _page * MaxRows;
-            int last  = Math.Min(start + MaxRows, _ownerCount);
+            int start = TooltipPaging.Start(_page, MaxRows);
+            int last  = TooltipPaging.End(_page, _ownerCount, MaxRows);
 
             _lines.Clear();
 
@@ -177,7 +172,7 @@ namespace NpcTrackerMod.Rendering
             int dividerY = (int)ty + DividerGap;
             IClickableMenu.drawTextureBox(batch, Game1.menuTexture,
                 new Rectangle(0, 256, 60, 60), x + Padding, dividerY,
-                Math.Max(8, w - Padding * 2), DividerH, Color.White);
+                Math.Max(8, w - Padding * 2), DividerH, Color.White, 0.5f);
 
             batch.DrawString(Game1.smallFont, _hint ?? string.Empty,
                 new Vector2(x + Padding, dividerY + DividerH + DividerGap), Game1.textColor);

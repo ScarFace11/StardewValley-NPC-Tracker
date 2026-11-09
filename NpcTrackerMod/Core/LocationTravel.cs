@@ -13,54 +13,8 @@ namespace NpcTrackerMod.Core
         /// <summary>Кратчайший путь из from в to включительно; пустой список, если пути нет.</summary>
         public static List<string> FindPath(string from, string to)
         {
-            var path = new List<string>();
-            if (string.IsNullOrEmpty(from) || string.IsNullOrEmpty(to))
-                return path;
-
-            if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
-            {
-                path.Add(from);
-                return path;
-            }
-
             EnsureGraph();
-            if (_edges == null || !_edges.ContainsKey(from) || !_edges.ContainsKey(to))
-                return path;
-
-            var previous = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var queue    = new Queue<string>();
-            queue.Enqueue(from);
-            previous[from] = null;
-
-            while (queue.Count > 0)
-            {
-                string current = queue.Dequeue();
-                if (string.Equals(current, to, StringComparison.OrdinalIgnoreCase))
-                    break;
-
-                if (!_edges.TryGetValue(current, out var nexts))
-                    continue;
-
-                foreach (string next in nexts)
-                {
-                    if (previous.ContainsKey(next)) continue;
-                    previous[next] = current;
-                    queue.Enqueue(next);
-                }
-            }
-
-            if (!previous.ContainsKey(to))
-                return path;
-
-            string node = to;
-            while (node != null)
-            {
-                path.Add(node);
-                node = previous[node];
-            }
-
-            path.Reverse();
-            return path;
+            return LocationPath.ShortestPath(_edges, from, to);
         }
 
         /// <summary>Времена на каждом шаге пути — арифметика живёт в ScheduleTime и покрыта тестами.</summary>

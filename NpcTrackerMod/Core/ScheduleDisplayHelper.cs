@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NpcTrackerMod.Rendering;
 using StardewModdingAPI;
 using StardewValley;
@@ -16,27 +17,11 @@ namespace NpcTrackerMod.Core
             if (npc?.Schedule == null || npc.Schedule.Count == 0)
                 return false;
 
-            int currentTime = Game1.timeOfDay;
-            int nextTime    = int.MaxValue;
-            bool found      = false;
+            var entries = new List<(int Time, string Location)>(npc.Schedule.Count);
+            foreach (var entry in npc.Schedule)
+                entries.Add((entry.Key, entry.Value?.targetLocationName));
 
-            // Линейный поиск минимального ключа > currentTime без аллокаций.
-            foreach (int key in npc.Schedule.Keys)
-            {
-                if (key > currentTime && key < nextTime)
-                {
-                    nextTime = key;
-                    found    = true;
-                }
-            }
-
-            if (!found) return false;
-
-            location = npc.Schedule[nextTime]?.targetLocationName;
-            if (string.IsNullOrEmpty(location)) return false;
-
-            time = nextTime;
-            return true;
+            return NextSchedulePicker.TryPick(entries, Game1.timeOfDay, out time, out location);
         }
 
         /// <summary>Локализованная строка «→ Saloon в 12:00» для следующей записи расписания.</summary>

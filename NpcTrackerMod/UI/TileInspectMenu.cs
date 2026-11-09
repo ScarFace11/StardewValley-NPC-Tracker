@@ -803,9 +803,7 @@ namespace NpcTrackerMod.UI
             {
                 statusLine = T("inspect.finished", new { location = currentLoc });
             }
-            else if (!string.IsNullOrEmpty(currentInternal)
-                     && string.Equals(currentInternal, nextLocation,
-                                      StringComparison.OrdinalIgnoreCase))
+            else if (NextStopStatus.Classify(currentInternal, nextLocation) == NextStopKind.Stay)
             {
                 // NPC остаётся в той же локации: не повторяем её второй раз.
                 statusLine = T("inspect.stayUntil", new
@@ -1003,7 +1001,7 @@ namespace NpcTrackerMod.UI
             if (_scheduleCard < 0 || _scheduleCard >= _npcData.Count) return;
 
             var data = _npcData[_scheduleCard];
-            if (data.Steps.Count == 0) return;
+            if (data.Steps == null || data.Steps.Count == 0) return;
 
             var panel = SchedulePanelRect(data, CardTopFor(_scheduleCard));
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
@@ -1089,8 +1087,10 @@ namespace NpcTrackerMod.UI
 
             int w = Math.Min((int)maxW + 28, Math.Max(180, Game1.uiViewport.Width - 16));
             int h = lines.Count * 20 + 20;
+            int maxX = Math.Max(8, Game1.uiViewport.Width - w - 8);
             int x = panel.X - w - 8;
-            if (x < 8) x = Math.Min(Game1.uiViewport.Width - w - 8, panel.Right + 8);
+            if (x < 8) x = Math.Min(maxX, panel.Right + 8);
+            x = Math.Max(8, x);
             int y = MathHelper.Clamp(panel.Y, 8,
                 Math.Max(8, Game1.uiViewport.Height - h - 8));
 
@@ -1133,6 +1133,8 @@ namespace NpcTrackerMod.UI
         {
             if (ScrollMaxOffset <= 0) return;
 
+            _scheduleCard = -1;
+            _scheduleDetailRow = -1;
             _scrollOffset = UiMath.ScrollFromThumbY(y, ScrollTrackTop, ScrollTrackH,
                 ScrollThumbH, ScrollMaxOffset);
             RebuildInteractive();
