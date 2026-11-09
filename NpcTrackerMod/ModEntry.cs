@@ -114,6 +114,7 @@ namespace NpcTrackerMod
             _pathStore = new NpcPathStore(Monitor);
 
             LocalizationHelper.Init(Monitor);
+            LocationMapPreview.Init(Monitor);
 
             // Scheduling
             _locationMapper = new LocationMapper(Monitor);

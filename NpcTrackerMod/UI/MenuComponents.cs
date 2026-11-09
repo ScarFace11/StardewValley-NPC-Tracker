@@ -303,25 +303,52 @@ namespace NpcTrackerMod.UI
             Border(b, thumb, new Color(124, 72, 22), 1);
         }
 
-        /// <summary>Полоса прокрутки карточек инспектора: игровые стрелки, деревянная кромка и золотой бегунок.</summary>
+        /// <summary>Полоса прокрутки инспектора: деревянный жёлоб и золотой бегунок без стрелок.</summary>
         public static void DrawScrollbar(SpriteBatch b, Rectangle track, int thumbY, int thumbH)
         {
-            const int cap = 24;
+            DrawWoodTrack(b, track, new Color(208, 174, 128));
 
-            b.Draw(Game1.staminaRect, track, new Color(190, 164, 120));
-            Border(b, track, new Color(124, 72, 22), 3);
+            var thumb = new Rectangle(track.X + 2, thumbY,
+                Math.Max(12, track.Width - 4), Math.Max(20, thumbH));
+            DrawWoodTrack(b, thumb, new Color(238, 190, 92));
+        }
 
-            b.Draw(Game1.mouseCursors,
-                new Rectangle(track.X + 2, track.Y + 6, 10, 12),
-                new Rectangle(421, 459, 11, 12), Color.White);
-            b.Draw(Game1.mouseCursors,
-                new Rectangle(track.X + 2, track.Bottom - cap + 6, 10, 12),
-                new Rectangle(421, 472, 11, 12), Color.White);
+        /// <summary>Узкая деревянная плашка из текстуры меню для жёлоба и бегунка.</summary>
+        private static void DrawWoodTrack(SpriteBatch b, Rectangle r, Color tint)
+        {
+            const int s = 5;
+            var src = BoxSource;
+            int midW = r.Width - s * 2;
+            int midH = r.Height - s * 2;
 
-            var thumb = new Rectangle(track.X + 3, thumbY,
-                Math.Max(8, track.Width - 6), thumbH);
-            b.Draw(Game1.staminaRect, thumb, new Color(206, 137, 40));
-            Border(b, thumb, new Color(124, 72, 22), 3);
+            b.Draw(Game1.menuTexture, new Rectangle(r.X, r.Y, s, s),
+                new Rectangle(src.X, src.Y, 16, 16), tint);
+            b.Draw(Game1.menuTexture, new Rectangle(r.Right - s, r.Y, s, s),
+                new Rectangle(src.Right - 16, src.Y, 16, 16), tint);
+            b.Draw(Game1.menuTexture, new Rectangle(r.X, r.Bottom - s, s, s),
+                new Rectangle(src.X, src.Bottom - 16, 16, 16), tint);
+            b.Draw(Game1.menuTexture, new Rectangle(r.Right - s, r.Bottom - s, s, s),
+                new Rectangle(src.Right - 16, src.Bottom - 16, 16, 16), tint);
+
+            if (midW > 0)
+            {
+                b.Draw(Game1.menuTexture, new Rectangle(r.X + s, r.Y, midW, s),
+                    new Rectangle(src.X + 16, src.Y, src.Width - 32, 16), tint);
+                b.Draw(Game1.menuTexture, new Rectangle(r.X + s, r.Bottom - s, midW, s),
+                    new Rectangle(src.X + 16, src.Bottom - 16, src.Width - 32, 16), tint);
+            }
+
+            if (midH > 0)
+            {
+                b.Draw(Game1.menuTexture, new Rectangle(r.X, r.Y + s, s, midH),
+                    new Rectangle(src.X, src.Y + 16, 16, src.Height - 32), tint);
+                b.Draw(Game1.menuTexture, new Rectangle(r.Right - s, r.Y + s, s, midH),
+                    new Rectangle(src.Right - 16, src.Y + 16, 16, src.Height - 32), tint);
+            }
+
+            if (midW > 0 && midH > 0)
+                b.Draw(Game1.menuTexture, new Rectangle(r.X + s, r.Y + s, midW, midH),
+                    new Rectangle(src.X + 16, src.Y + 16, src.Width - 32, src.Height - 32), tint);
         }
 
         // ── Поля и рамки ─────────────────────────────────────────────────────────────
