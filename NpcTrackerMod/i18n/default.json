@@ -105,8 +105,8 @@
   "settings.palette.title": "Pick a color",
   "settings.perf": "Performance diagnostics",
   "settings.perf.tip": "Write average and worst frame time to the SMAPI log",
-  "settings.mapPreview": "Map preview in the tile inspector",
-  "settings.mapPreview.tip": "Show the NPC's location map while hovering their portrait in the tile inspector",
+  "settings.mapPreview": "Location card in the tile inspector",
+  "settings.mapPreview.tip": "Show the location card with the NPC's portrait, status and next stop",
   "settings.reset": "Reset to defaults",
   "settings.reset.tip": "Restore default keys and colors",
 
@@ -146,9 +146,6 @@
   "inspect.btn.select": "Select",
   "inspect.btn.deselect": "Deselect",
   "inspect.btn.menu": "Menu",
-  "inspect.map.unavailable": "Location map is not available",
-  "inspect.map.zoomHint": "wheel: zoom",
-
   "route.hereNow": "Here now",
   "route.upTo": "Up to {{time}}",
 

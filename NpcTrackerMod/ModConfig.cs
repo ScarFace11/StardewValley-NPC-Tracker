@@ -30,7 +30,7 @@ namespace NpcTrackerMod
         /// <summary>Писать в лог замеры времени отрисовки и построения маршрутов (для поиска лагов).</summary>
         public bool PerfDiagnostics { get; set; } = false;
 
-        /// <summary>Показывать карту локации при наведении на портрет NPC в инспекторе тайла.</summary>
+        /// <summary>Показывать карточку локации при наведении на портрет NPC в инспекторе тайла.</summary>
         public bool ShowMapPreview { get; set; } = true;
 
         /// <summary>Помечать красным места, где дневной маршрут обрывается без перехода между локациями (отладка расписаний).</summary>

@@ -12,6 +12,8 @@ updated: 2026-11-09
 
 # Прокрутка — UiMath.EnsureVisible
 
+> [!note] Инспектор тайла больше не использует `EnsureVisible`: после перехода на пиксельную прокрутку `EnsureSnapCardVisible` считает цель через `CardContentTop` и `ContentHeight`.
+
 **Файл:** `NpcTrackerMod/UI/UiMath.cs`
 **Тесты:** `NpcTrackerMod.Tests/UiMathEnsureVisibleTests.cs` (6)
 **Затронут:** `NpcTrackerMod/UI/TileInspectMenu.cs`

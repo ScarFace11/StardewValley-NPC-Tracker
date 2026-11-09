@@ -31,6 +31,8 @@ namespace NpcTrackerMod.UI
 
         // Место справа под полоску прокрутки, чтобы карточки не упирались в неё.
         private const int SCROLL_RESERVE = 26;
+        private const int WHEEL_SCROLL_STEP = 72;
+        private const float SCROLL_SMOOTHING = 18f;
 
         private int BoxW => width;
 
@@ -65,7 +67,8 @@ namespace NpcTrackerMod.UI
         private readonly List<NpcCardData> _npcData;
 
         // ── Скролл ────────────────────────────────────────────────────────────────
-        private int _scrollOffset;
+        private float _scrollPixels;
+        private float _scrollTarget;
         private bool _draggingScroll;
 
         // Полный текст обрезанной строки карточки под курсором.
@@ -84,21 +87,12 @@ namespace NpcTrackerMod.UI
         private readonly List<(string Text, Color Color)> _detailLines
             = new List<(string, Color)>();
 
-        // ── Превью карты ──────────────────────────────────────────────────────────
-        private string _previewLocation;
-        private Point  _previewTile;
-
-        // Карточка под курсором, чей портрет показывает карту; -1 — превью скрыто.
+        // ── Карточка локации ───────────────────────────────────────────────────────
+        // Карточка под курсором; -1 — карточка скрыта.
         private int _previewIndex = -1;
 
-        // Карту в инспекторе можно выключить в настройках.
-        private readonly bool _showMapPreview;
-
-        // Ширина кадра превью в тайлах: колесо мыши приближает и отдаляет в этих пределах.
-        private const int PREVIEW_TILES_MIN  = 7;
-        private const int PREVIEW_TILES_MAX  = 33;
-        private const int PREVIEW_TILE_STEP  = 2;
-        private int _previewTilesW = 13;
+        // Карточку в инспекторе можно выключить в настройках.
+        private readonly bool _showLocationCard;
 
         // ── Кнопка закрытия ───────────────────────────────────────────────────────
         private ClickableTextureComponent _closeBtn;
@@ -120,7 +114,7 @@ namespace NpcTrackerMod.UI
             Action<string> onToggleNpc = null,
             string locationName = null,
             Action<string> onOpenInMenu = null,
-            bool showMapPreview = true)
+            bool showLocationCard = true)
             : base(0, 0, BOX_W_MAX, 0)
         {
             _monitor     = monitor  ?? throw new ArgumentNullException(nameof(monitor));
@@ -131,7 +125,7 @@ namespace NpcTrackerMod.UI
             _locationName = locationName;
             _onToggleNpc = onToggleNpc;
             _onOpenInMenu = onOpenInMenu;
-            _showMapPreview = showMapPreview;
+            _showLocationCard = showLocationCard;
 
             _npcData = BuildNpcData(owners, gameNpcs ?? new List<NPC>());
 
@@ -158,7 +152,7 @@ namespace NpcTrackerMod.UI
                 Math.Min((Game1.uiViewport.Height - height) / 2,
                          Math.Max(8, Game1.uiViewport.Height - height - 8)));
 
-            _scrollOffset = Math.Min(_scrollOffset, Math.Max(0, _npcData.Count - 1));
+            ClampScrollState();
 
             _closeBtn = new ClickableTextureComponent(
                 new Rectangle(BX + width - 50, BY + 8, 44, 44),
@@ -295,6 +289,7 @@ namespace NpcTrackerMod.UI
             {
                 int h = BoxH;
                 _lineTip      = null;
+                ClampScrollState();
 
                 var panel = new Rectangle(BX, BY, BoxW, h);
                 UiTheme.DrawPanel(b, panel);
@@ -330,18 +325,18 @@ namespace NpcTrackerMod.UI
                 }
                 else
                 {
-                    int cardTop = BY + HEADER_H;
                     int contentBottom = ContentBottom;
 
-                    for (int i = _scrollOffset; i < _npcData.Count; i++)
+                    for (int i = 0; i < _npcData.Count; i++)
                     {
+                        int cardTop = CardTopFor(i);
                         if (cardTop >= contentBottom) break;
+                        if (cardTop + CardSlotHeight(i) <= ContentTop) continue;
 
                         DrawCard(b, _npcData[i], cardTop, i);
-                        cardTop += CardSlotHeight(i);
                     }
 
-                    if (ScrollMaxOffset > 0)
+                    if (MaxScrollPixels > 0)
                         DrawScrollbar(b);
 
                     DrawCounterPlate(b, h);
@@ -352,9 +347,9 @@ namespace NpcTrackerMod.UI
                 if (_lineTip != null)
                     IClickableMenu.drawHoverText(b, _lineTip, Game1.smallFont);
 
-                // Превью карты рисуется поверх карточек и только при наведении на портрет.
-                if (_previewIndex >= 0 && _showMapPreview && _previewIndex < _npcData.Count)
-                    DrawMapPreview(b);
+                // Карточка локации рисуется поверх карточек и только при наведении на портрет.
+                if (_previewIndex >= 0 && _showLocationCard && _previewIndex < _npcData.Count)
+                    DrawLocationCard(b);
 
                 drawMouse(b);
             }
@@ -381,6 +376,11 @@ namespace NpcTrackerMod.UI
             if (_snapIndex >= _interactive.Count) return;
 
             var r = _interactive[_snapIndex].Rect;
+
+            // Кнопки карточек не должны подсвечиваться поверх шапки или нижней кромки.
+            if (_snapIndex < _npcData.Count * 2
+                && (r.Y < ContentTop || r.Bottom > ContentBottom)) return;
+
             UiTheme.DrawInkBox(b, new Rectangle(r.X - 4, r.Y - 4, r.Width + 8, r.Height + 8),
                 new Color(255, 236, 170));
         }
@@ -438,6 +438,7 @@ namespace NpcTrackerMod.UI
                     if (_detailCard >= 0)
                     {
                         ClearDetail();
+                        RebuildInteractive();
                         break;
                     }
                     if (_expandedCard >= 0)
@@ -475,12 +476,18 @@ namespace NpcTrackerMod.UI
             // Служебные кнопки идут после карточек — для них прокрутка не нужна.
             if (_npcData.Count == 0 || _snapIndex >= _npcData.Count * 2) return;
 
-            int card      = _snapIndex / 2;
-            int newOffset = UiMath.EnsureVisible(_scrollOffset, card, VisibleCards, _npcData.Count);
-            if (newOffset == _scrollOffset) return;
+            int card   = _snapIndex / 2;
+            int top    = CardContentTop(card);
+            int bottom = top + CardSlotHeight(card);
+            int viewTop = (int)Math.Round(_scrollTarget);
+            int viewBottom = viewTop + ContentHeight;
 
-            _scrollOffset = newOffset;
-            RebuildInteractive();
+            if (top < viewTop)
+                _scrollTarget = top;
+            else if (bottom > viewBottom)
+                _scrollTarget = Math.Min(top, Math.Max(0, bottom - ContentHeight));
+
+            ClampScrollState();
         }
 
         private void ActivateSnapped()
@@ -495,7 +502,7 @@ namespace NpcTrackerMod.UI
             new Rectangle(BX + PAD, CardTopFor(index) + 4,
                 BoxW - PAD * 2 - SCROLL_RESERVE, CardSlotHeight(index) - 14);
 
-        /// <summary>Портрет в карточке: наведение на него показывает карту локации NPC.</summary>
+        /// <summary>Портрет в карточке: наведение на него показывает карточку локации NPC.</summary>
         private Rectangle PortraitRect(int index)
         {
             var card = CardRect(index);
@@ -526,63 +533,40 @@ namespace NpcTrackerMod.UI
             return new Rectangle(select.X - 8 - MenuBtnW, select.Y, MenuBtnW, BTN_H);
         }
 
-        /// <summary>Превью строится в update: пока курсор на портрете карточки, SpriteBatch не активен.</summary>
+        /// <summary>Карточка локации обновляется в update, пока курсор на портрете карточки.</summary>
         public override void update(GameTime time)
         {
             base.update(time);
+            UpdateScrollAnimation(time);
 
             _previewIndex = HoveredPortraitIndex();
-            if (_previewIndex < 0 || !_showMapPreview) return;
-
-            UpdatePreviewTarget(_npcData[_previewIndex]);
-            LocationMapPreview.Ensure(_previewLocation);
         }
 
-        /// <summary>Индекс видимой карточки, на портрет которой наведён курсор (-1 — ни одной).</summary>
+        /// <summary>Индекс карточки, на видимый портрет которой наведён курсор (-1 — ни одной).</summary>
         private int HoveredPortraitIndex()
         {
-            int cardTop = BY + HEADER_H;
-            int contentBottom = BY + HEADER_H + VisibleCards * CARD_H;
+            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            if (mouse.Y < ContentTop || mouse.Y >= ContentBottom) return -1;
 
-            for (int i = _scrollOffset; i < _npcData.Count; i++)
+            for (int i = 0; i < _npcData.Count; i++)
             {
-                if (cardTop >= contentBottom) break;
+                int cardTop = CardTopFor(i);
+                if (cardTop >= ContentBottom) break;
+                if (cardTop + CardSlotHeight(i) <= ContentTop) continue;
 
-                if (PortraitRect(i).Contains(Game1.getMouseX(), Game1.getMouseY()))
-                    return i;
-
-                cardTop += CardSlotHeight(i);
+                var visible = Rectangle.Intersect(PortraitRect(i),
+                    new Rectangle(BX, ContentTop, BoxW, ContentHeight));
+                if (visible.Contains(mouse)) return i;
             }
 
             return -1;
         }
 
-        /// <summary>Превью показывает живую позицию NPC с наведённого портрета, а не локацию игрока.</summary>
-        private void UpdatePreviewTarget(NpcCardData card)
+        /// <summary>Карточка рядом с курсором: локация, портрет, статус и следующая остановка.</summary>
+        private Rectangle LocationCardPanelRect()
         {
-            NPC npc = card?.Npc;
-
-            if (npc?.currentLocation != null)
-            {
-                _previewLocation = npc.currentLocation.Name;
-                _previewTile = new Point((int)(npc.Position.X / Game1.tileSize),
-                                         (int)(npc.Position.Y / Game1.tileSize));
-                return;
-            }
-
-            // Живого NPC нет — показываем тайл, на котором открыт инспектор.
-            _previewLocation = _locationName;
-            _previewTile = _tile;
-        }
-
-        /// <summary>Окно превью рядом с курсором: справа от портрета, а если не влезает — слева.</summary>
-        private Rectangle MapPreviewPanelRect()
-        {
-            int panelW = Math.Min(320, Game1.uiViewport.Width - 16);
-            int innerW = panelW - 24;
-            int innerH = MathHelper.Clamp(
-                (int)Math.Round(innerW * (float)PreviewTilesH() / _previewTilesW), 96, 260);
-            int panelH = innerH + 24 + 34;
+            int panelW = Math.Min(320, Math.Max(180, Game1.uiViewport.Width - 16));
+            const int panelH = 158;
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             int x = mouse.X + 28;
@@ -596,146 +580,183 @@ namespace NpcTrackerMod.UI
             return new Rectangle(x, y, panelW, panelH);
         }
 
-        /// <summary>Высота кадра в тайлах: те же пропорции, что у окна превью.</summary>
-        private int PreviewTilesH() => Math.Max(4, (int)Math.Round(_previewTilesW * 5f / 8f));
-
-        /// <summary>Окно превью: небольшой участок карты вокруг NPC, сам NPC и подпись его локации.</summary>
-        private void DrawMapPreview(SpriteBatch b)
+        private void DrawLocationCard(SpriteBatch b)
         {
             if (_previewIndex < 0 || _previewIndex >= _npcData.Count) return;
 
-            UpdatePreviewTarget(_npcData[_previewIndex]);
+            var data = _npcData[_previewIndex];
+            var panel = LocationCardPanelRect();
 
-            var texture = LocationMapPreview.Texture;
-            int mapW = LocationMapPreview.MapWidth;
-            int mapH = LocationMapPreview.MapHeight;
-
-            var panel = MapPreviewPanelRect();
-            var inner = new Rectangle(panel.X + 12, panel.Y + 12,
-                panel.Width - 24, panel.Height - 24 - 34);
-
-            int mapTilesW = Math.Max(1, mapW / 16);
-            int mapTilesH = Math.Max(1, mapH / 16);
-
-            // Кадр следует масштабу колеса; тайл NPC держим в центре, у краёв карты кадр прижимается к границе.
-            int cropW = Math.Min(mapTilesW, _previewTilesW);
-            int cropH = Math.Min(mapTilesH,
-                Math.Max(3, (int)Math.Round(cropW * (float)inner.Height / Math.Max(1, inner.Width))));
-            int cropX = Math.Clamp(_previewTile.X - cropW / 2, 0, Math.Max(0, mapTilesW - cropW));
-            int cropY = Math.Clamp(_previewTile.Y - cropH / 2, 0, Math.Max(0, mapTilesH - cropH));
-            var source = new Rectangle(cropX * 16, cropY * 16, cropW * 16, cropH * 16);
-
-            drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
                 panel.X, panel.Y, panel.Width, panel.Height, Color.White, 1f, false);
 
-            if (texture != null
-                && LocationMapPreview.BuiltLocation == _previewLocation
-                && source.Right <= mapW && source.Bottom <= mapH)
-            {
-                b.Draw(texture, inner, source, Color.White);
+            var face = new Rectangle(panel.X + 16, panel.Y + 16, 64, 64);
+            DrawCardPortrait(b, data, face);
 
-                // Техническую рамку заменил сам житель: в превью видно NPC, а не метку его тайла.
-                DrawPreviewNpc(b, inner, source);
+            string location = data.Npc?.currentLocation != null
+                ? DisplayLocation(data.Npc.currentLocation.Name)
+                : "—";
+            string next;
+            if (ScheduleDisplayHelper.TryGetNextChange(data.Npc,
+                    out int nextChangeTime, out string nextChangeLocation))
+            {
+                next = T("tooltip.nextAt", new
+                {
+                    location = DisplayLocation(nextChangeLocation),
+                    time     = RouteRenderer.FormatTime(nextChangeTime)
+                });
             }
             else
             {
-                string empty = T("inspect.map.unavailable");
-                var sz = Game1.smallFont.MeasureString(empty);
-                UiTheme.DrawText(b, empty, Game1.smallFont,
-                    new Vector2(inner.X + (inner.Width - sz.X) / 2f,
-                                inner.Y + (inner.Height - sz.Y) / 2f),
-                    UiColors.InkSoft);
+                next = T("inspect.scheduleFinished");
             }
 
-            // Подпись локации NPC в нижней полосе, как на ванильных табличках.
-            var strip = new Rectangle(inner.X, inner.Bottom + 2, inner.Width, 28);
-            b.Draw(Game1.staminaRect, strip, new Color(246, 233, 200));
+            int textX = face.Right + 14;
+            int textW = panel.Right - 16 - textX;
 
-            string caption = UiTextFit.Fit(Game1.smallFont,
-                DisplayLocation(_previewLocation) + "   ·   " + T("inspect.map.zoomHint"),
-                strip.Width - 10);
-            var captionSize = Game1.smallFont.MeasureString(caption);
-            UiTheme.DrawText(b, caption, Game1.smallFont,
-                new Vector2(strip.X + (strip.Width - captionSize.X) / 2f,
-                            strip.Y + (strip.Height - captionSize.Y) / 2f),
-                UiColors.Ink);
+            string title = UiTextFit.Fit(Game1.dialogueFont, location, textW);
+            UiTheme.DrawText(b, title, Game1.dialogueFont,
+                new Vector2(textX, panel.Y + 16), UiColors.Ink);
+
+            string name = UiTextFit.Fit(Game1.smallFont, data.Name, textW);
+            UiTheme.DrawText(b, name, Game1.smallFont,
+                new Vector2(textX, panel.Y + 48), UiColors.Dim);
+
+            string status = BuildStatusLine(data, out _, out _);
+            string statusShown = UiTextFit.Fit(Game1.smallFont, status, panel.Width - 32);
+            UiTheme.DrawText(b, statusShown, Game1.smallFont,
+                new Vector2(panel.X + 16, panel.Y + 92), UiColors.InkSoft);
+
+            string nextShown = UiTextFit.Fit(Game1.smallFont, next, panel.Width - 32);
+            UiTheme.DrawText(b, nextShown, Game1.smallFont,
+                new Vector2(panel.X + 16, panel.Y + 116), UiColors.InkSoft);
         }
 
-        /// <summary>Рисует NPC в кадре превью тем же кадром спрайта, что видит игрок в мире.</summary>
-        private void DrawPreviewNpc(SpriteBatch b, Rectangle inner, Rectangle source)
+        /// <summary>Статус NPC для карточки и всплывающей карточки локации.</summary>
+        private string BuildStatusLine(NpcCardData data, out bool hasNext, out int nextTime)
         {
-            var sprite = _npcData[_previewIndex].Npc?.Sprite;
-            if (sprite?.Texture == null) return;
+            string currentLoc = data.Npc?.currentLocation != null
+                ? DisplayLocation(data.Npc.currentLocation.Name)
+                : "—";
+            string currentInternal = data.Npc?.currentLocation?.Name;
 
-            var frame = sprite.SourceRect;
-            if (frame.Width <= 0 || frame.Height <= 0) return;
+            hasNext = ScheduleDisplayHelper.TryGetNextStop(data.Npc,
+                out nextTime, out string nextLocation);
 
-            float scale = inner.Width / (float)source.Width;
+            string statusLine;
+            if (!hasNext)
+            {
+                statusLine = T("inspect.finished", new { location = currentLoc });
+            }
+            else if (NextStopStatus.Classify(currentInternal, nextLocation) == NextStopKind.Stay)
+            {
+                int stayUntil = nextTime;
+                if (ScheduleDisplayHelper.TryGetStayUntil(data.Npc, currentInternal, out int until))
+                    stayUntil = until;
 
-            // Спрайт стоит по центру тайла и прижат низом к его нижней границе, как в игре.
-            int mapX = _previewTile.X * 16 + (16 - frame.Width) / 2;
-            int mapY = _previewTile.Y * 16 + 16 - frame.Height;
+                // Подсветка времени должна искать конец пребывания, а не первую запись.
+                nextTime = stayUntil;
 
-            var dest = new Rectangle(
-                inner.X + (int)Math.Round((mapX - source.X) * scale),
-                inner.Y + (int)Math.Round((mapY - source.Y) * scale),
-                Math.Max(4, (int)Math.Round(frame.Width * scale)),
-                Math.Max(6, (int)Math.Round(frame.Height * scale)));
+                statusLine = T("inspect.stayUntil", new
+                {
+                    location = currentLoc,
+                    time     = RouteRenderer.FormatTime(stayUntil)
+                });
+            }
+            else
+            {
+                statusLine = T("inspect.thenAt", new
+                {
+                    location = currentLoc,
+                    next     = DisplayLocation(nextLocation),
+                    time     = RouteRenderer.FormatTime(nextTime)
+                });
+            }
 
-            // Спрайт у края кадра обрезаем: рисовать его поверх рамки окна нельзя.
-            var visible = Rectangle.Intersect(dest, inner);
-            if (visible.Width <= 0 || visible.Height <= 0) return;
+            if (!string.IsNullOrEmpty(data.TimeInfo))
+                statusLine += $"  ({data.TimeInfo})";
 
-            var srcPart = new Rectangle(
-                Math.Max(0, frame.X + (int)((visible.X - dest.X) / scale)),
-                Math.Max(0, frame.Y + (int)((visible.Y - dest.Y) / scale)),
-                Math.Max(1, (int)Math.Round(visible.Width / scale)),
-                Math.Max(1, (int)Math.Round(visible.Height / scale)));
+            bool hereNow = data.Npc != null
+                           && !string.IsNullOrEmpty(_locationName)
+                           && data.Npc.currentLocation?.Name == _locationName
+                           && data.Npc.TilePoint.X == _tile.X
+                           && data.Npc.TilePoint.Y == _tile.Y;
+            if (hereNow)
+                statusLine += "  ● " + T("inspect.hereNow");
 
-            srcPart.Width  = Math.Min(srcPart.Width,  sprite.Texture.Width  - srcPart.X);
-            srcPart.Height = Math.Min(srcPart.Height, sprite.Texture.Height - srcPart.Y);
-            if (srcPart.Width <= 0 || srcPart.Height <= 0) return;
-
-            b.Draw(sprite.Texture, visible, srcPart, Color.White);
+            return statusLine;
         }
 
-        /// <summary>Фон карточки обрезается по нижней границе контента, а не выходит за окно.</summary>
+        /// <summary>Портрет с подписью-заглушкой для карточки NPC и карточки локации.</summary>
+        private void DrawCardPortrait(SpriteBatch b, NpcCardData data, Rectangle face)
+        {
+            if (PortraitDraw.IsUsable(data.Portrait))
+            {
+                PortraitDraw.Draw(b, data.Portrait, face);
+                return;
+            }
+
+            b.Draw(Game1.staminaRect, face, new Color(198, 178, 142));
+            string initial = data.Name.Length > 0
+                ? data.Name.Substring(0, 1).ToUpperInvariant()
+                : "?";
+            var insz = Game1.smallFont.MeasureString(initial);
+            UiTheme.DrawText(b, initial, Game1.smallFont,
+                new Vector2(face.X + (face.Width - insz.X) / 2f,
+                            face.Y + (face.Height - insz.Y) / 2f),
+                UiColors.InkSoft);
+        }
+
+        /// <summary>Фон карточки обрезается по верхней и нижней границе контента.</summary>
         private void DrawCardBackground(SpriteBatch b, Rectangle card, Color tint)
         {
-            if (card.Bottom <= ContentBottom)
+            int top = Math.Max(card.Y, ContentTop);
+            int bottom = Math.Min(card.Bottom, ContentBottom);
+            if (bottom <= top) return;
+
+            if (top == card.Y && bottom == card.Bottom)
             {
                 IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
                     card.X, card.Y, card.Width, card.Height, tint, 1f, false);
                 return;
             }
 
-            int h = ContentBottom - card.Y;
-            if (h <= 0) return;
-
             const int s = 16;
             var src = UiTheme.BoxSource;
             int midW = card.Width - s * 2;
+            int h = bottom - top;
 
-            b.Draw(Game1.menuTexture, new Rectangle(card.X, card.Y, s, s),
-                new Rectangle(src.X, src.Y, s, s), tint);
-            b.Draw(Game1.menuTexture, new Rectangle(card.Right - s, card.Y, s, s),
-                new Rectangle(src.Right - s, src.Y, s, s), tint);
-            if (midW > 0)
-                b.Draw(Game1.menuTexture, new Rectangle(card.X + s, card.Y, midW, s),
-                    new Rectangle(src.X + s, src.Y, src.Width - s * 2, s), tint);
-
-            int midH = h - s;
-            if (midH <= 0) return;
-
-            b.Draw(Game1.menuTexture, new Rectangle(card.X, card.Y + s, s, midH),
+            // Боковые кромки и середина тянутся по видимой высоте; обрезанная кромка не рисуется.
+            b.Draw(Game1.menuTexture, new Rectangle(card.X, top, s, h),
                 new Rectangle(src.X, src.Y + s, s, src.Height - s * 2), tint);
-            b.Draw(Game1.menuTexture, new Rectangle(card.Right - s, card.Y + s, s, midH),
+            b.Draw(Game1.menuTexture, new Rectangle(card.Right - s, top, s, h),
                 new Rectangle(src.Right - s, src.Y + s, s, src.Height - s * 2), tint);
             if (midW > 0)
-                b.Draw(Game1.menuTexture,
-                    new Rectangle(card.X + s, card.Y + s, midW, midH),
+                b.Draw(Game1.menuTexture, new Rectangle(card.X + s, top, midW, h),
                     new Rectangle(src.X + s, src.Y + s,
                         src.Width - s * 2, src.Height - s * 2), tint);
+
+            if (top == card.Y && h >= s)
+            {
+                b.Draw(Game1.menuTexture, new Rectangle(card.X, card.Y, s, s),
+                    new Rectangle(src.X, src.Y, s, s), tint);
+                b.Draw(Game1.menuTexture, new Rectangle(card.Right - s, card.Y, s, s),
+                    new Rectangle(src.Right - s, src.Y, s, s), tint);
+                if (midW > 0)
+                    b.Draw(Game1.menuTexture, new Rectangle(card.X + s, card.Y, midW, s),
+                        new Rectangle(src.X + s, src.Y, src.Width - s * 2, s), tint);
+            }
+
+            if (bottom == card.Bottom && h >= s)
+            {
+                b.Draw(Game1.menuTexture, new Rectangle(card.X, card.Bottom - s, s, s),
+                    new Rectangle(src.X, src.Bottom - s, s, s), tint);
+                b.Draw(Game1.menuTexture, new Rectangle(card.Right - s, card.Bottom - s, s, s),
+                    new Rectangle(src.Right - s, src.Bottom - s, s, s), tint);
+                if (midW > 0)
+                    b.Draw(Game1.menuTexture, new Rectangle(card.X + s, card.Bottom - s, midW, s),
+                        new Rectangle(src.X + s, src.Bottom - s, src.Width - s * 2, s), tint);
+            }
         }
 
         private void DrawCard(SpriteBatch b, NpcCardData data, int cardTop, int index)
@@ -751,34 +772,23 @@ namespace NpcTrackerMod.UI
                            : Color.White;
             DrawCardBackground(b, card, cardTint);
 
-            // Если от карточки видна только полоска над кромкой, текст не должен вылезать ниже неё.
+            // Если от карточки видна только полоска у кромки, текст не должен вылезать за неё.
             if (card.Y + 60 > ContentBottom) return;
 
             int px = card.X + 20;
             int py = card.Y + 14;
             int contentRight = card.Right - 20;
 
+            // Шапка не должна вылезать в заголовок окна при пиксельной прокрутке.
+            bool headerVisible = card.Y >= ContentTop;
+            if (headerVisible)
+            {
+
             // ── Строка 1: портрет, имя, чип источника ──
             const int avatar = 40;
             var face = PortraitRect(index);
-
-            if (PortraitDraw.IsUsable(data.Portrait))
-            {
-                PortraitDraw.Draw(b, data.Portrait,
-                    new Rectangle(face.X + 2, face.Y + 2, face.Width - 4, face.Height - 4));
-            }
-            else
-            {
-                b.Draw(Game1.staminaRect, face, new Color(198, 178, 142));
-                string initial = data.Name.Length > 0
-                    ? data.Name.Substring(0, 1).ToUpperInvariant()
-                    : "?";
-                var insz = Game1.smallFont.MeasureString(initial);
-                UiTheme.DrawText(b, initial, Game1.smallFont,
-                    new Vector2(face.X + (avatar - insz.X) / 2f,
-                                face.Y + (avatar - insz.Y) / 2f),
-                    UiColors.InkSoft);
-            }
+            DrawCardPortrait(b, data, new Rectangle(face.X + 2, face.Y + 2,
+                face.Width - 4, face.Height - 4));
 
             int nameX = px + avatar + 12;
 
@@ -814,55 +824,9 @@ namespace NpcTrackerMod.UI
                 }
             }
 
-            // ── Строка 2: текущая локация и «здесь сейчас» ──
-            bool hereNow = data.Npc != null
-                           && !string.IsNullOrEmpty(_locationName)
-                           && data.Npc.currentLocation?.Name == _locationName
-                           && data.Npc.TilePoint.X == _tile.X
-                           && data.Npc.TilePoint.Y == _tile.Y;
-
-            string currentLoc = data.Npc?.currentLocation != null
-                ? DisplayLocation(data.Npc.currentLocation.Name)
-                : "—";
-            string currentInternal = data.Npc?.currentLocation?.Name;
-
-            // Одна фраза вместо двух кусков с неясным разделителем.
-            string statusLine;
-            bool hasNext = ScheduleDisplayHelper.TryGetNextStop(data.Npc,
-                out int nextTime, out string nextLocation);
-
-            if (!hasNext)
-            {
-                statusLine = T("inspect.finished", new { location = currentLoc });
-            }
-            else if (NextStopStatus.Classify(currentInternal, nextLocation) == NextStopKind.Stay)
-            {
-                // NPC остаётся в той же локации: показываем конец всего пребывания, а не первой записи.
-                int stayUntil = nextTime;
-                if (ScheduleDisplayHelper.TryGetStayUntil(data.Npc, currentInternal, out int until))
-                    stayUntil = until;
-
-                statusLine = T("inspect.stayUntil", new
-                {
-                    location = currentLoc,
-                    time     = RouteRenderer.FormatTime(stayUntil)
-                });
-            }
-            else
-            {
-                statusLine = T("inspect.thenAt", new
-                {
-                    location = currentLoc,
-                    next     = DisplayLocation(nextLocation),
-                    time     = RouteRenderer.FormatTime(nextTime)
-                });
-            }
-
-            if (!string.IsNullOrEmpty(data.TimeInfo))
-                statusLine += $"  ({data.TimeInfo})";
-            if (hereNow)
-                statusLine += "  ● " + T("inspect.hereNow");
-
+            // ── Строка 2: статус ──
+            // Статус общий с карточкой локации: не дублируем правила «до» в двух местах.
+            string statusLine = BuildStatusLine(data, out bool hasNext, out int nextTime);
             string statusShown = UiTextFit.Fit(Game1.smallFont, statusLine, contentRight - nameX);
 
             UiTheme.DrawText(b, statusShown, Game1.smallFont,
@@ -878,6 +842,7 @@ namespace NpcTrackerMod.UI
             {
                 _lineTip = statusLine;
             }
+            }
 
             // ── Расписание: интервалы в две колонки, раскрытие — в одну ──
             var entries = data.Schedule;
@@ -885,7 +850,7 @@ namespace NpcTrackerMod.UI
 
             foreach (var (row, rect) in ScheduleRowRects(index))
             {
-                if (rect.Y >= ContentBottom) continue;
+                if (rect.Y < ContentTop || rect.Bottom > ContentBottom) continue;
 
                 if (rect.Contains(mouse))
                     b.Draw(Game1.staminaRect, rect, Color.Wheat * 0.35f);
@@ -899,7 +864,7 @@ namespace NpcTrackerMod.UI
             if (entries.Count > PREVIEW_ROWS)
             {
                 var link = MoreLinkRect(index);
-                if (link.Y < ContentBottom)
+                if (link.Y >= ContentTop && link.Bottom <= ContentBottom)
                 {
                 bool linkHover = link.Contains(mouse);
                 if (linkHover || _expandedCard == index)
@@ -921,21 +886,21 @@ namespace NpcTrackerMod.UI
             bool menuHover   = menuBtn.Contains(mouse);
             bool selectHover = selectBtn.Contains(mouse);
 
-            if (menuBtn.Y < ContentBottom)
+            if (menuBtn.Y >= ContentTop && menuBtn.Bottom <= ContentBottom)
                 drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
                     menuBtn.X, menuBtn.Y, menuBtn.Width, menuBtn.Height,
                     menuHover ? new Color(90, 110, 150) : new Color(70, 88, 120), 0.8f, false);
 
             string menuLabel = T("inspect.btn.menu");
             var menuSz = Game1.smallFont.MeasureString(menuLabel);
-            if (menuBtn.Y < ContentBottom)
+            if (menuBtn.Y >= ContentTop && menuBtn.Bottom <= ContentBottom)
                 UiTheme.DrawText(b, menuLabel, Game1.smallFont,
                     new Vector2(menuBtn.X + (menuBtn.Width - menuSz.X) / 2f,
                                 menuBtn.Y + (menuBtn.Height - menuSz.Y) / 2f),
                     Color.White);
 
             // Ванильная деревянная кнопка: тёмный текст читается на пергаменте.
-            if (selectBtn.Y < ContentBottom)
+            if (selectBtn.Y >= ContentTop && selectBtn.Bottom <= ContentBottom)
                 UiTheme.DrawButton(b, selectBtn, SelectLabel(selected), selectHover,
                     selected ? UiColors.Wood : UiColors.Ink);
 
@@ -948,7 +913,7 @@ namespace NpcTrackerMod.UI
 
             string counter = T("inspect.counter", new
             {
-                index = _scrollOffset + 1,
+                index = FirstVisibleCard + 1,
                 total = _npcData.Count
             });
             var sz = Game1.smallFont.MeasureString(counter);
@@ -965,15 +930,74 @@ namespace NpcTrackerMod.UI
                 new Vector2(x + 14, y + 5), UiColors.Ink);
         }
 
-        private int CardTopFor(int index)
+        private int ContentTop => BY + HEADER_H;
+        private int ContentHeight => VisibleCards * CARD_H;
+        private int ContentBottom => ContentTop + ContentHeight;
+
+        private int TotalCardHeight
         {
-            int top = BY + HEADER_H;
-            for (int i = _scrollOffset; i < index && i < _npcData.Count; i++)
+            get
+            {
+                int height = 0;
+                for (int i = 0; i < _npcData.Count; i++) height += CardSlotHeight(i);
+                return height;
+            }
+        }
+
+        private int MaxScrollPixels => Math.Max(0, TotalCardHeight - ContentHeight);
+        private int ScrollPixels => (int)Math.Round(_scrollPixels);
+
+        private int CardContentTop(int index)
+        {
+            int top = 0;
+            for (int i = 0; i < index && i < _npcData.Count; i++)
                 top += CardSlotHeight(i);
             return top;
         }
 
-        private int ContentBottom => BY + HEADER_H + VisibleCards * CARD_H;
+        private int CardTopFor(int index) =>
+            ContentTop + CardContentTop(index) - ScrollPixels;
+
+        private int FirstVisibleCard
+        {
+            get
+            {
+                for (int i = 0; i < _npcData.Count; i++)
+                    if (CardTopFor(i) + CardSlotHeight(i) > ContentTop) return i;
+                return Math.Max(0, _npcData.Count - 1);
+            }
+        }
+
+        private void ClampScrollState()
+        {
+            int max = MaxScrollPixels;
+            _scrollTarget = MathHelper.Clamp(_scrollTarget, 0f, max);
+            _scrollPixels = MathHelper.Clamp(_scrollPixels, 0f, max);
+        }
+
+        private void UpdateScrollAnimation(GameTime time)
+        {
+            ClampScrollState();
+
+            float dt = (float)time.ElapsedGameTime.TotalSeconds;
+            if (dt <= 0f) return;
+
+            float before = _scrollPixels;
+            float t = 1f - (float)Math.Exp(-SCROLL_SMOOTHING * dt);
+            _scrollPixels += (_scrollTarget - _scrollPixels) * t;
+            if (Math.Abs(_scrollTarget - _scrollPixels) < 0.5f)
+                _scrollPixels = _scrollTarget;
+
+            // Регионы кнопок заданы в экранных координатах — после сдвига их нужно пересобрать.
+            if (Math.Abs(_scrollPixels - before) >= 0.01f)
+                RebuildInteractive();
+        }
+
+        private void ScrollToCardTop(int index)
+        {
+            _scrollTarget = Math.Min(CardContentTop(index), MaxScrollPixels);
+            ClampScrollState();
+        }
 
         /// <summary>Рост карточки при раскрытии расписания или подсписка.</summary>
         private int CardSlotHeight(int index)
@@ -1072,7 +1096,12 @@ namespace NpcTrackerMod.UI
 
             foreach (var line in _detailLines)
             {
-                if (y >= ContentBottom) break;
+                if (y + DETAIL_H > ContentBottom) break;
+                if (y < ContentTop)
+                {
+                    y += DETAIL_H;
+                    continue;
+                }
 
                 string shown = UiTextFit.Fit(Game1.smallFont, line.Text, width);
                 UiTheme.DrawText(b, shown, Game1.smallFont,
@@ -1175,7 +1204,7 @@ namespace NpcTrackerMod.UI
                 ClearDetail();
             }
 
-            _scrollOffset = Math.Min(index, Math.Max(0, _npcData.Count - 1));
+            ScrollToCardTop(index);
             RebuildInteractive();
         }
 
@@ -1193,8 +1222,9 @@ namespace NpcTrackerMod.UI
             _detailLines.Clear();
             _detailLines.AddRange(BuildDetailLines(_npcData[index], row));
 
-            if (CardTopFor(index) + CardSlotHeight(index) > ContentBottom)
-                _scrollOffset = Math.Min(index, Math.Max(0, _npcData.Count - 1));
+            if (CardContentTop(index) + CardSlotHeight(index) >
+                (int)Math.Round(_scrollTarget) + ContentHeight)
+                ScrollToCardTop(index);
 
             RebuildInteractive();
         }
@@ -1204,28 +1234,23 @@ namespace NpcTrackerMod.UI
             _detailCard = -1;
             _detailRow = -1;
             _detailLines.Clear();
+            ClampScrollState();
         }
 
         // ── Скроллбар ─────────────────────────────────────────────────────────────
 
-        private int ScrollTrackTop => BY + HEADER_H + 4;
-        private int ScrollTrackH   => VisibleCards * CARD_H;
+        private int ScrollTrackTop => ContentTop + 4;
+        private int ScrollTrackH   => ContentHeight;
 
         private Rectangle ScrollTrackRect() =>
             new Rectangle(BX + BoxW - PAD - 14, ScrollTrackTop, 14, ScrollTrackH);
 
         private int ScrollThumbH =>
-            UiMath.ThumbHeight(ScrollTrackH, _npcData.Count,
-                _expandedCard >= 0 || _detailCard >= 0 ? 1 : VisibleCards, 24);
-
-        private int ScrollMaxOffset =>
-            _npcData.Count <= VisibleCards && _expandedCard < 0 && _detailCard < 0
-                ? 0
-                : Math.Max(0, _npcData.Count - 1);
+            UiMath.ThumbHeight(ScrollTrackH, TotalCardHeight, ContentHeight, 24);
 
         private int ScrollThumbY =>
             UiMath.ThumbY(ScrollTrackTop, ScrollTrackH, ScrollThumbH,
-                _scrollOffset, ScrollMaxOffset);
+                ScrollPixels, MaxScrollPixels);
 
         private void DrawScrollbar(SpriteBatch b)
         {
@@ -1234,11 +1259,12 @@ namespace NpcTrackerMod.UI
 
         private void ApplyScrollFromY(int y)
         {
-            if (ScrollMaxOffset <= 0) return;
+            if (MaxScrollPixels <= 0) return;
 
-            _scrollOffset = UiMath.ScrollFromThumbY(y, ScrollTrackTop, ScrollTrackH,
-                ScrollThumbH, ScrollMaxOffset);
-            RebuildInteractive();
+            _scrollTarget = UiMath.ScrollFromThumbY(y, ScrollTrackTop, ScrollTrackH,
+                ScrollThumbH, MaxScrollPixels);
+            _scrollPixels = _scrollTarget;
+            ClampScrollState();
         }
 
         // ── Обработка ввода ───────────────────────────────────────────────────────
@@ -1256,7 +1282,7 @@ namespace NpcTrackerMod.UI
                     return;
                 }
 
-                if (ScrollMaxOffset > 0 && ScrollTrackRect().Contains(x, y))
+                if (MaxScrollPixels > 0 && ScrollTrackRect().Contains(x, y))
                 {
                     _draggingScroll = true;
                     ApplyScrollFromY(y);
@@ -1264,18 +1290,21 @@ namespace NpcTrackerMod.UI
                     return;
                 }
 
-                int cardTop = BY + HEADER_H;
-                int contentBottom = ContentBottom;
+                // Клики по шапке и нижней кромке не должны попадать в прокрученные карточки.
+                if (y < ContentTop || y >= ContentBottom) return;
 
-                for (int i = _scrollOffset; i < _npcData.Count; i++)
+                for (int i = 0; i < _npcData.Count; i++)
                 {
-                    if (cardTop >= contentBottom) break;
+                    int cardTop = CardTopFor(i);
+                    if (cardTop >= ContentBottom) break;
+                    if (cardTop + CardSlotHeight(i) <= ContentTop) continue;
 
                     var data = _npcData[i];
 
+                    var more = MoreLinkRect(i);
                     if (data.Schedule.Count > PREVIEW_ROWS
-                        && MoreLinkRect(i).Y < ContentBottom
-                        && MoreLinkRect(i).Contains(x, y))
+                        && more.Y >= ContentTop && more.Bottom <= ContentBottom
+                        && more.Contains(x, y))
                     {
                         ToggleExpanded(i);
                         if (playSound) Game1.playSound("smallSelect");
@@ -1284,25 +1313,29 @@ namespace NpcTrackerMod.UI
 
                     foreach (var (row, rect) in ScheduleRowRects(i))
                     {
-                        if (rect.Y >= ContentBottom || !rect.Contains(x, y)) continue;
+                        if (rect.Y < ContentTop || rect.Bottom > ContentBottom
+                            || !rect.Contains(x, y)) continue;
 
                         ToggleDetail(i, row);
                         if (playSound) Game1.playSound("smallSelect");
                         return;
                     }
 
-                    if (MenuBtnRect(i).Y < ContentBottom && MenuBtnRect(i).Contains(x, y))
+                    var menu = MenuBtnRect(i);
+                    if (menu.Y >= ContentTop && menu.Bottom <= ContentBottom
+                        && menu.Contains(x, y))
                     {
                         OpenInMenu(data.Name, playSound);
                         return;
                     }
-                    if (SelectBtnRect(i).Y < ContentBottom && SelectBtnRect(i).Contains(x, y))
+
+                    var select = SelectBtnRect(i);
+                    if (select.Y >= ContentTop && select.Bottom <= ContentBottom
+                        && select.Contains(x, y))
                     {
                         ToggleNpc(data.Name, playSound);
                         return;
                     }
-
-                    cardTop += CardSlotHeight(i);
                 }
             }
             catch (Exception ex)
@@ -1345,31 +1378,12 @@ namespace NpcTrackerMod.UI
 
         public override void receiveScrollWheelAction(int direction)
         {
-            // Колесо над портретом меняет масштаб превью, а не прокручивает карточки.
-            if (_previewIndex >= 0)
-            {
-                ZoomPreview(direction > 0 ? -PREVIEW_TILE_STEP : PREVIEW_TILE_STEP);
-                return;
-            }
+            int max = MaxScrollPixels;
+            if (max <= 0) return;
 
-            int maxOff = ScrollMaxOffset;
-            if (maxOff == 0) return;
-
-            int next = Math.Clamp(_scrollOffset + (direction > 0 ? -1 : 1), 0, maxOff);
-            if (next == _scrollOffset) return;
-
-            _scrollOffset = next;
-            RebuildInteractive();
-        }
-
-        /// <summary>Масштаб превью колесом мыши: меньше тайлов в кадре — ближе, в пределах PREVIEW_TILES_MIN..MAX.</summary>
-        private void ZoomPreview(int deltaTiles)
-        {
-            int next = Math.Clamp(_previewTilesW + deltaTiles, PREVIEW_TILES_MIN, PREVIEW_TILES_MAX);
-            if (next == _previewTilesW) return;
-
-            _previewTilesW = next;
-            Game1.playSound("shwip");
+            _scrollTarget = MathHelper.Clamp(
+                _scrollTarget + (direction > 0 ? -WHEEL_SCROLL_STEP : WHEEL_SCROLL_STEP),
+                0f, max);
         }
 
         public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds)

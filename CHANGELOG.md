@@ -7,6 +7,7 @@ All notable changes to this mod are documented in this file.
 ### Added
 - Tile inspector cards use the vanilla parchment 9-slice again, the footer shows `1/11`, and the next-stop line reads "Now: X until 08:00" / "Now: X, then Y at 19:00"; "until" is the end of the current same-location stay, not the time of its next sub-entry. "More: N" expands the NPC card in place, repeated same-location times are grouped into intervals, clicking a row shows adjacent locations with estimated times below it, and times use a stronger ochre. The Menu button no longer selects the NPC.
 - The bottom tile-inspector card is clipped at the content edge instead of drawing over the window frame; its hidden rows and buttons are not drawn either.
+- The tile inspector scrolls by pixels with smooth easing, so a wheel step moves the card list continuously instead of jumping from card to card. Cards are clipped at both content edges and hidden rows and buttons are neither drawn nor clickable, so expanded cards no longer collide with the header or footer.
 - The tile tooltip pages three NPCs at a time with a page counter, keeps the vanilla text arrow and the corner page chevrons, and separates the inspector hint with spacing; the inspector title is drawn as an active tab.
 - Right-clicking an NPC on the NPC tab opens the tile inspector on that NPC's current tile, listing every NPC that shares it.
 - Split-screen support: each player on a shared screen gets their own tracker state, tile and route caches, NPC selection and menu, while the world and its routes are still built once.
@@ -96,7 +97,7 @@ All notable changes to this mod are documented in this file.
 - Mod filter chips are now a drop-down list, sorting by source is gone (search already matches the mod name), and the scrollbar is the vanilla one: up/down arrows move one row and an orange thumb can be dragged.
 - Row highlighting is quieter: selected rows use a soft gold fill with a left accent bar, hover is a warm tint, and the gold keyboard frame appears only while the list is driven by the keyboard.
 
-- The tile inspector has no map button: the location map appears when the cursor rests on an NPC's portrait, and a new `ShowMapPreview` setting (checkbox in Settings, on by default) turns the map off entirely.
+- The tile inspector has no map button: a location card appears when the cursor rests on an NPC's portrait, showing the NPC portrait, current location, status and next stop. The existing `ShowMapPreview` setting (checkbox in Settings, on by default) turns the card off entirely.
 - Map tiles are taken from the texture the game itself loaded for the sheet, with the sheet's margin and spacing applied, so outdoor maps no longer come out with shuffled tiles or stray lamp icons where the sheet geometry and the loaded image disagreed.
 - The inspector's preview shows the resident themselves: their live sprite is drawn in place of the red frame that marked the tile, the window opens closer (13×8 tiles instead of 21×13) and zooms with the mouse wheel over the map icon, clamped to 7–33 tiles across so it cannot become an unreadable close-up or the whole map again.
 - The preview bakes only the map's own layers (Back, Buildings, Paths, Front), so the always-front overlay layer no longer puts extra art over the picture.

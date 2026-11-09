@@ -136,5 +136,44 @@ namespace NpcTrackerMod.Tests
             Assert.True(NextSchedulePicker.TryGetStayUntil(entries, 700, "Home", out int until));
             Assert.Equal(800, until);
         }
+
+        [Fact]
+        public void TryPickDifferent_SkipsSameLocationEntries()
+        {
+            var entries = new List<(int, string)>
+            {
+                (710, "Home"),
+                (730, "Home"),
+                (800, "Town")
+            };
+
+            Assert.True(NextSchedulePicker.TryPickDifferent(entries, 700, "Home",
+                out int time, out string location));
+            Assert.Equal(800, time);
+            Assert.Equal("Town", location);
+        }
+
+        [Fact]
+        public void TryPickDifferent_ReturnsFirstEntryWithoutCurrentLocation()
+        {
+            var entries = new List<(int, string)> { (800, "Town") };
+
+            Assert.True(NextSchedulePicker.TryPickDifferent(entries, 700, null,
+                out int time, out string location));
+            Assert.Equal(800, time);
+            Assert.Equal("Town", location);
+        }
+
+        [Fact]
+        public void TryPickDifferent_ReturnsFalseWhenScheduleNeverChangesLocation()
+        {
+            var entries = new List<(int, string)>
+            {
+                (710, "Home"),
+                (730, "Home")
+            };
+
+            Assert.False(NextSchedulePicker.TryPickDifferent(entries, 700, "Home", out _, out _));
+        }
     }
 }

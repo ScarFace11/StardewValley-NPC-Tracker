@@ -135,7 +135,7 @@ namespace NpcTrackerMod
                 ToggleNpc,
                 locationName: npc.currentLocation.Name,
                 onOpenInMenu: OpenInspectorNpcInMenu,
-                showMapPreview: _config.ShowMapPreview);
+                showLocationCard: _config.ShowMapPreview);
 
             Game1.playSound("smallSelect");
         }

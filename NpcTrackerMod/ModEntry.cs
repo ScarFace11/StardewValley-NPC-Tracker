@@ -108,8 +108,6 @@ namespace NpcTrackerMod
             // Core
             _pathStore = new NpcPathStore(Monitor);
 
-            // Превью карты пишет в лог листы каждой локации один раз — по ним видно, почему тайлы кривые.
-            LocationMapPreview.Init(Monitor);
             LocalizationHelper.Init(Monitor);
 
             // Scheduling

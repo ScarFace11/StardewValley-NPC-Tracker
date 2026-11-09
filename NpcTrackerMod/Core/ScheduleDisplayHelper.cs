@@ -39,6 +39,23 @@ namespace NpcTrackerMod.Core
                 currentLocation, out time);
         }
 
+        /// <summary>Ближайшая запись, где NPC действительно меняет локацию, а не повторяет текущую.</summary>
+        public static bool TryGetNextChange(NPC npc, out int time, out string location)
+        {
+            time     = 0;
+            location = null;
+
+            if (npc?.Schedule == null || npc.Schedule.Count == 0)
+                return false;
+
+            var entries = new List<(int Time, string Location)>(npc.Schedule.Count);
+            foreach (var entry in npc.Schedule)
+                entries.Add((entry.Key, entry.Value?.targetLocationName));
+
+            return NextSchedulePicker.TryPickDifferent(entries, Game1.timeOfDay,
+                npc.currentLocation?.Name, out time, out location);
+        }
+
         /// <summary>Локализованная строка «→ Saloon в 12:00» для следующей записи расписания.</summary>
         public static string GetNextDestinationLabel(NPC npc, ITranslationHelper i18n)
         {

@@ -35,6 +35,33 @@ namespace NpcTrackerMod.Core
             return true;
         }
 
+        /// <summary>Ближайшая будущая запись с локацией, отличной от текущей.</summary>
+        public static bool TryPickDifferent(IEnumerable<(int Time, string Location)> entries,
+            int currentTime, string currentLocation, out int time, out string location)
+        {
+            time     = 0;
+            location = null;
+
+            if (entries == null) return false;
+
+            int best = int.MaxValue;
+            foreach (var entry in entries)
+            {
+                if (entry.Time <= currentTime || entry.Time >= best) continue;
+                if (string.IsNullOrEmpty(entry.Location)) continue;
+                if (!string.IsNullOrWhiteSpace(currentLocation)
+                    && Same(entry.Location, currentLocation)) continue;
+
+                best     = entry.Time;
+                location = entry.Location;
+            }
+
+            if (location == null) return false;
+
+            time = best;
+            return true;
+        }
+
         private static bool Same(string a, string b) =>
             string.Equals(a?.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);
 
