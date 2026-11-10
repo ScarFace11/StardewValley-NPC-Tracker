@@ -20,7 +20,9 @@ namespace NpcTrackerMod.Core
                     ? ToListPaths(store.GlobalPaths)
                     : new Dictionary<string, Dictionary<string, List<TilePoint>>>(),
                 TimedDayPaths = ToListTimedPaths(store.TimedDayPaths),
+                TimedDaySteps = CopyTimedStepPaths(store.TimedDaySteps),
                 VariantTimedPaths = ToListVariantPaths(store.VariantTimedPaths),
+                VariantTimedSteps = CopyVariantStepPaths(store.VariantTimedSteps),
                 VariantRawSchedules = CopyVariantRaw(store.VariantRawSchedules),
                 ActiveScheduleKeys = new Dictionary<string, string>(store.ActiveScheduleKeys)
             };
@@ -47,7 +49,9 @@ namespace NpcTrackerMod.Core
             var dayPaths = ToSetPaths(DayPaths);
             var globalPaths = ToSetPaths(GlobalPaths);
             var timedDayPaths = ToSetTimedPaths(TimedDayPaths);
+            var timedDaySteps = CopyTimedStepPaths(TimedDaySteps);
             var variantTimedPaths = ToSetVariantPaths(VariantTimedPaths);
+            var variantTimedSteps = CopyVariantStepPaths(VariantTimedSteps);
             var variantRaw = CopyVariantRaw(VariantRawSchedules);
             var activeKeys = new Dictionary<string, string>(
                 ActiveScheduleKeys ?? new Dictionary<string, string>());
@@ -65,8 +69,12 @@ namespace NpcTrackerMod.Core
             }
             foreach (var kvp in timedDayPaths)
                 store.TimedDayPaths[kvp.Key] = kvp.Value;
+            foreach (var kvp in timedDaySteps)
+                store.TimedDaySteps[kvp.Key] = kvp.Value;
             foreach (var kvp in variantTimedPaths)
                 store.VariantTimedPaths[kvp.Key] = kvp.Value;
+            foreach (var kvp in variantTimedSteps)
+                store.VariantTimedSteps[kvp.Key] = kvp.Value;
             foreach (var kvp in variantRaw)
                 store.VariantRawSchedules[kvp.Key] = kvp.Value;
             foreach (var kvp in activeKeys)

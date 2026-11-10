@@ -346,31 +346,33 @@ namespace NpcTrackerMod.Rendering
                 && dayByLocation.TryGetValue(location, out ordered);
         }
 
-        /// <summary>Ставит стрелки на каждый третий тайл и на поворотах маршрута.</summary>
+        /// <summary>Ставит стрелку на каждый тайл шага; последний тайл держит направление предыдущего.</summary>
         private void DrawStepArrows(List<TilePoint> ordered)
         {
             if (ordered == null || ordered.Count < 2) return;
 
             int previousDirection = -1;
-            int travelled = 0;
-
-            for (int i = 0; i < ordered.Count - 1; i++)
+            for (int i = 0; i < ordered.Count; i++)
             {
                 var from = ordered[i];
-                var to   = ordered[i + 1];
-                int dx = to.X - from.X;
-                int dy = to.Y - from.Y;
+                int direction = previousDirection;
 
-                // Разрыв между локациями не превращаем в стрелку через полкарты.
-                if (Math.Abs(dx) > 1 || Math.Abs(dy) > 1) continue;
+                if (i + 1 < ordered.Count)
+                {
+                    var to = ordered[i + 1];
+                    int dx = to.X - from.X;
+                    int dy = to.Y - from.Y;
 
-                int direction = dx > 0 ? 1 : dx < 0 ? 3 : dy < 0 ? 0 : 2;
-                travelled++;
+                    // Разрыв между локациями не превращаем в стрелку через полкарты.
+                    if (Math.Abs(dx) <= 1 && Math.Abs(dy) <= 1)
+                    {
+                        direction = dx > 0 ? 1 : dx < 0 ? 3 : dy < 0 ? 0 : 2;
+                        previousDirection = direction;
+                    }
+                }
 
-                if (direction != previousDirection || travelled % 3 == 0)
+                if (direction >= 0)
                     _tiles.MarkStepArrow(new Point(from.X, from.Y), direction);
-
-                previousDirection = direction;
             }
         }
 

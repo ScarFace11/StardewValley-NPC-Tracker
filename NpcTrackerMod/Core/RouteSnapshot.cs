@@ -6,8 +6,8 @@ namespace NpcTrackerMod.Core
     public partial class RouteSnapshot
     {
         /// <summary>Текущая версия формата снимка.</summary>
-        // v3: добавлены сырые строки вариантов для целей в инспекторе.
-        public const int CurrentVersion = 3;
+        // v4: добавлены упорядоченные шаги для стрелок направления у фарм-хэндов.
+        public const int CurrentVersion = 4;
 
         /// <summary>Версия снимка; проверяется получателем перед применением.</summary>
         public int Version { get; set; } = CurrentVersion;
@@ -27,6 +27,15 @@ namespace NpcTrackerMod.Core
         /// <summary>Маршруты вариантов расписания: NPC → вариант → время → локация → тайлы.</summary>
         public Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>>
             VariantTimedPaths { get; set; }
+            = new Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>>();
+
+        /// <summary>Упорядоченные дневные шаги: NPC → время → локация → тайлы по порядку.</summary>
+        public Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>> TimedDaySteps { get; set; }
+            = new Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>();
+
+        /// <summary>Упорядоченные шаги вариантов: NPC → вариант → время → локация → тайлы по порядку.</summary>
+        public Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>>
+            VariantTimedSteps { get; set; }
             = new Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>>();
 
         /// <summary>Сырые строки вариантов: NPC → вариант → расписание без GOTO.</summary>
@@ -102,6 +111,82 @@ namespace NpcTrackerMod.Core
             {
                 if (kvp.Key == null) continue;
                 result[kvp.Key] = ToListTimed(kvp.Value);
+            }
+            return result;
+        }
+
+        /// <summary>Копирует упорядоченные шаги «время → локация → тайлы», сохраняя порядок.</summary>
+        internal static Dictionary<int, Dictionary<string, List<TilePoint>>> CopyTimedStepMap(
+            Dictionary<int, Dictionary<string, List<TilePoint>>> src)
+        {
+            var result = new Dictionary<int, Dictionary<string, List<TilePoint>>>();
+            if (src == null) return result;
+
+            foreach (var kvp in src)
+                result[kvp.Key] = CopyStepMap(kvp.Value);
+            return result;
+        }
+
+        /// <summary>Копирует упорядоченные дневные шаги NPC, сохраняя порядок тайлов.</summary>
+        internal static Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>> CopyTimedStepPaths(
+            Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>> src)
+        {
+            var result = new Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>();
+            if (src == null) return result;
+
+            foreach (var kvp in src)
+            {
+                if (string.IsNullOrEmpty(kvp.Key)) continue;
+                result[kvp.Key] = CopyTimedStepMap(kvp.Value);
+            }
+            return result;
+        }
+
+        /// <summary>Копирует упорядоченные шаги вариантов NPC, сохраняя порядок тайлов.</summary>
+        internal static Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>>
+            CopyVariantStepPaths(
+                Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>> src)
+        {
+            var result =
+                new Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>>();
+            if (src == null) return result;
+
+            foreach (var kvp in src)
+            {
+                if (string.IsNullOrEmpty(kvp.Key)) continue;
+                result[kvp.Key] = CopyVariantStepMap(kvp.Value);
+            }
+            return result;
+        }
+
+        /// <summary>Копирует шаги одного варианта: время → локация → тайлы по порядку.</summary>
+        private static Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>> CopyVariantStepMap(
+            Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>> src)
+        {
+            var result = new Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>();
+            if (src == null) return result;
+
+            foreach (var kvp in src)
+            {
+                if (string.IsNullOrEmpty(kvp.Key)) continue;
+                result[kvp.Key] = CopyTimedStepMap(kvp.Value);
+            }
+            return result;
+        }
+
+        /// <summary>Копирует карту «локация → тайлы по порядку».</summary>
+        private static Dictionary<string, List<TilePoint>> CopyStepMap(
+            Dictionary<string, List<TilePoint>> src)
+        {
+            var result = new Dictionary<string, List<TilePoint>>();
+            if (src == null) return result;
+
+            foreach (var kvp in src)
+            {
+                if (string.IsNullOrEmpty(kvp.Key)) continue;
+                result[kvp.Key] = kvp.Value == null
+                    ? new List<TilePoint>()
+                    : new List<TilePoint>(kvp.Value);
             }
             return result;
         }

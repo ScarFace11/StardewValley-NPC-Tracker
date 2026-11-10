@@ -35,14 +35,16 @@ status: stable
 | `GlobalPaths` | `NPC → Loc → List<TilePoint>` | глобальные (только в полном снимке) |
 | `TimedDayPaths` | `NPC → Time → Loc → List<TilePoint>` | дневные по времени |
 | `VariantTimedPaths` | `NPC → Variant → Time → Loc → List<TilePoint>` | построенные варианты |
+| `TimedDaySteps` | `NPC → Time → Loc → List<TilePoint>` | упорядоченный путь дневного шага для стрелок |
+| `VariantTimedSteps` | `NPC → Variant → Time → Loc → List<TilePoint>` | упорядоченный путь шага варианта |
 | `VariantRawSchedules` | `NPC → Variant → string` | разрешённые строки вариантов без GOTO (для целей в инспекторе) |
 | `ActiveScheduleKeys` | `NPC → string` | активные ключи |
 | `NpcVariantKeys` | `NPC → List<string>` | все доступные варианты |
 | `TotalNpcList` | `List<string>` | отслеживаемые NPC |
 
-`public const int CurrentVersion = 3;`
+`public const int CurrentVersion = 4;`
 
-Версия 3 добавила `VariantRawSchedules`: без неё инспектор на фарм-хэнде видел бы только тайминговый fallback и терял цель каждого слота варианта.
+Версия 3 добавила `VariantRawSchedules`: без неё инспектор на фарм-хэнде видел бы только тайминговый fallback и терял цель каждого слота варианта. Версия 4 добавила `TimedDaySteps` и `VariantTimedSteps`: по ним фарм-хэнд строит стрелки направления на каждом тайле шага.
 
 ## Capture
 
@@ -61,7 +63,7 @@ snapshot.ApplyTo(NpcPathStore store, NpcRegistry registry)
 
 Двухфазное применение, чтобы исключение не оставило хранилище в полупустом состоянии:
 
-1. **Фаза построения.** Все `List` конвертируются в `HashSet`; `VariantRawSchedules` копируется как строки. Создаются новые словари, хранилище не трогается.
+1. **Фаза построения.** Все `List` конвертируются в `HashSet`; упорядоченные шаги и `VariantRawSchedules` копируются как списки/строки. Создаются новые словари, хранилище не трогается.
 2. **Фаза замены.** `store.ClearDay()` (сохраняет `GlobalPaths`), затем подстановка новых словарей; `registry.SyncFromSnapshot(...)`.
 
 > [!note] Почему `ClearDay`, а не `ClearAll`

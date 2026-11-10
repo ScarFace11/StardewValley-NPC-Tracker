@@ -134,6 +134,75 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void JsonRoundTrip_OrderedSteps_PreserveTileOrder()
+        {
+            var snapshot = new RouteSnapshot();
+            snapshot.TimedDaySteps["Abigail"] = new Dictionary<int, Dictionary<string, List<TilePoint>>>
+            {
+                [900] = new Dictionary<string, List<TilePoint>>
+                {
+                    ["Town"] = new List<TilePoint>
+                    {
+                        new TilePoint(10, 20),
+                        new TilePoint(11, 20),
+                        new TilePoint(11, 21)
+                    }
+                }
+            };
+            snapshot.VariantTimedSteps["Penny"] =
+                new Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>
+                {
+                    ["rain"] = new Dictionary<int, Dictionary<string, List<TilePoint>>>
+                    {
+                        [900] = new Dictionary<string, List<TilePoint>>
+                        {
+                            ["Trailer"] = new List<TilePoint>
+                            {
+                                new TilePoint(2, 2),
+                                new TilePoint(3, 2)
+                            }
+                        }
+                    }
+                };
+
+            string json = JsonConvert.SerializeObject(snapshot);
+            var restored = JsonConvert.DeserializeObject<RouteSnapshot>(json);
+
+            Assert.Equal(new[] { new TilePoint(10, 20), new TilePoint(11, 20), new TilePoint(11, 21) },
+                restored.TimedDaySteps["Abigail"][900]["Town"]);
+            Assert.Equal(new[] { new TilePoint(2, 2), new TilePoint(3, 2) },
+                restored.VariantTimedSteps["Penny"]["rain"][900]["Trailer"]);
+        }
+
+        [Fact]
+        public void CopyVariantStepPaths_PreservesNestedVariantOrder()
+        {
+            var src = new Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>>
+            {
+                ["Abigail"] = new Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>
+                {
+                    ["rain"] = new Dictionary<int, Dictionary<string, List<TilePoint>>>
+                    {
+                        [900] = new Dictionary<string, List<TilePoint>>
+                        {
+                            ["Town"] = new List<TilePoint>
+                            {
+                                new TilePoint(1, 1),
+                                new TilePoint(2, 1)
+                            }
+                        }
+                    }
+                }
+            };
+
+            var copy = RouteSnapshot.CopyVariantStepPaths(src);
+
+            Assert.NotSame(src["Abigail"]["rain"], copy["Abigail"]["rain"]);
+            Assert.Equal(new[] { new TilePoint(1, 1), new TilePoint(2, 1) },
+                copy["Abigail"]["rain"][900]["Town"]);
+        }
+
+        [Fact]
         public void Version_DefaultsToCurrentFormat()
         {
             Assert.Equal(RouteSnapshot.CurrentVersion, new RouteSnapshot().Version);
@@ -148,7 +217,9 @@ namespace NpcTrackerMod.Tests
             Assert.NotNull(restored.DayPaths);
             Assert.NotNull(restored.GlobalPaths);
             Assert.NotNull(restored.TimedDayPaths);
+            Assert.NotNull(restored.TimedDaySteps);
             Assert.NotNull(restored.VariantTimedPaths);
+            Assert.NotNull(restored.VariantTimedSteps);
             Assert.NotNull(restored.VariantRawSchedules);
             Assert.NotNull(restored.ActiveScheduleKeys);
             Assert.NotNull(restored.NpcVariantKeys);

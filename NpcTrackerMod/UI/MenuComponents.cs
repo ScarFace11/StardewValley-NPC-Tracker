@@ -29,6 +29,18 @@ namespace NpcTrackerMod.UI
             return usable;
         }
 
+        /// <summary>Причина, по которой вместо портрета рисуется буква; null — портрет годится.</summary>
+        public static string GetFallbackReason(Texture2D portrait)
+        {
+            if (portrait == null) return "no portrait texture";
+
+            string size = $"{portrait.Width}x{portrait.Height}";
+            if (portrait.Width < MinPortrait || portrait.Height < MinPortrait)
+                return $"texture {size}, minimum is {MinPortrait}";
+
+            return IsUsable(portrait) ? null : $"flat placeholder {size}";
+        }
+
         /// <summary>Заглушка модов — один непрозрачный цвет; у портрета есть прозрачный фон.</summary>
         private static bool IsFlat(Texture2D portrait)
         {

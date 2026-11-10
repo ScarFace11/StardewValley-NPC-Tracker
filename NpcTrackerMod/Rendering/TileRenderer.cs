@@ -110,7 +110,7 @@ namespace NpcTrackerMod.Rendering
             DrawStepArrows(batch, cameraOffset, vpLeft, vpTop, vpRight, vpBottom);
         }
 
-        /// <summary>Рисует ванильные стрелки поверх тайлов текущего шага.</summary>
+        /// <summary>Рисует ванильные стрелки в размер тайла поверх маршрута текущего шага.</summary>
         private void DrawStepArrows(SpriteBatch batch, Vector2 cameraOffset,
             int vpLeft, int vpTop, int vpRight, int vpBottom)
         {
@@ -119,6 +119,8 @@ namespace NpcTrackerMod.Rendering
             var texture = Game1.mouseCursors;
             var source  = new Rectangle(365, 495, 12, 11);
             var origin  = new Vector2(source.Width / 2f, source.Height / 2f);
+            var scale   = new Vector2(TileSize / (float)source.Width,
+                                      TileSize / (float)source.Height);
             var tint    = new Color(120, 82, 32, 235);
 
             foreach (var kvp in StepArrows)
@@ -135,7 +137,7 @@ namespace NpcTrackerMod.Rendering
                     : MathHelper.Pi;
 
                 batch.Draw(texture, center, source, tint, rotation, origin,
-                    1.5f, SpriteEffects.None, 0.9f);
+                    scale, SpriteEffects.None, 0.9f);
             }
         }
 
