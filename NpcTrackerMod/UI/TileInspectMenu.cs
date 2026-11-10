@@ -23,7 +23,7 @@ namespace NpcTrackerMod.UI
         private const int HEADER_H  = 92;
         private const int CARD_H    = 240;
         private const int ROW_H     = 28;
-        private const int DETAIL_H  = 18;
+        private const int DETAIL_H  = 26;
         private const int ROWS_TOP  = 104;
         // На 1440p и выше окно не должно оставаться трёхкарточным: потолок выше, низ окна всё равно держит VisibleCards.
         private const int CARD_MAX  = 5;
@@ -291,17 +291,8 @@ namespace NpcTrackerMod.UI
 
                 // Заголовок и строка координат — внутри панели, над карточками.
                 int contentW = BoxW - PAD * 2;
-                // Заголовок занимает всю шапку до кнопки закрытия.
-                int titleX = BX + PAD + 12;
-                var titleArea = new Rectangle(titleX, BY,
-                    Math.Max(80, _closeBtn.bounds.X - 10 - titleX), HEADER_H);
-                // Заголовок — активная вкладка, а не строка без фона.
-                string inspectTitle = T("inspect.title");
-                int tabW = Math.Min(titleArea.Width,
-                    (int)Game1.dialogueFont.MeasureString(inspectTitle).X + 56);
-                var titleTab = new Rectangle(titleArea.X + (titleArea.Width - tabW) / 2,
-                    BY + 4, tabW, 44);
-                UiTheme.DrawTab(b, titleTab, inspectTitle, true);
+                // Плашка сидит по центру верхней границы, как у остальных окон мода.
+                UiTheme.DrawTitlePlate(b, panel, T("inspect.title"));
 
                 string coords = UiTextFit.Fit(Game1.smallFont, T("inspect.coords", new
                 {
@@ -900,17 +891,12 @@ namespace NpcTrackerMod.UI
 
             // ── Строка 2: статус ──
             // Статус общий с карточкой локации: не дублируем правила «до» в двух местах.
-            string statusLine = BuildStatusLine(data, out bool hasNext,
-                out int nextTime, out bool currentStay);
+            string statusLine = BuildStatusLine(data, out bool hasNext, out _, out _);
             string statusShown = UiTextFit.Fit(Game1.smallFont, statusLine, contentRight - nameX);
 
             UiTheme.DrawText(b, statusShown, Game1.smallFont,
                 new Vector2(nameX, py + 50),
                 hasNext ? UiColors.InkSoft : UiColors.Dim);
-
-            if (hasNext)
-                DrawStatusTime(b, statusShown, nextTime, nameX, py + 50,
-                    currentStay ? UiColors.Leaf : UiColors.Time);
 
             if (statusShown != statusLine
                 && new Rectangle(nameX, py + 50, contentRight - nameX, 18)
@@ -1137,7 +1123,7 @@ namespace NpcTrackerMod.UI
 
         private int DetailBlockHeight(int index) =>
             index == _detailCard && _detailLines.Count > 0
-                ? _detailLines.Count * DETAIL_H + 8
+                ? _detailLines.Count * DETAIL_H + 12
                 : 0;
 
         /// <summary>Строки расписания, которые видны в карточке: их же используют клики.</summary>
@@ -1258,7 +1244,7 @@ namespace NpcTrackerMod.UI
         /// <summary>Смежные локации под выбранной строкой, без отдельного окна.</summary>
         private void DrawInlineDetail(SpriteBatch b, Rectangle rowRect)
         {
-            int y = rowRect.Bottom + 4;
+            int y = rowRect.Bottom + 8;
             int x = rowRect.X + 14;
             int width = rowRect.Width - 14;
 
@@ -1344,19 +1330,6 @@ namespace NpcTrackerMod.UI
 
             return new Rectangle(card.X + 20, y,
                 (int)Math.Ceiling(Game1.smallFont.MeasureString(label).X) + 4, 20);
-        }
-
-        private void DrawStatusTime(SpriteBatch b, string shown, int time,
-            int x, int y, Color color)
-        {
-            if (string.IsNullOrEmpty(shown)) return;
-
-            string token = RouteRenderer.FormatTime(time);
-            int at = shown.IndexOf(token, StringComparison.Ordinal);
-            if (at < 0) return;
-
-            float tx = x + Game1.smallFont.MeasureString(shown.Substring(0, at)).X;
-            b.DrawString(Game1.smallFont, token, new Vector2(tx, y), color);
         }
 
         private void ToggleExpanded(int index)

@@ -141,7 +141,7 @@
   "inspect.list.title": "Расписание {{name}}",
   "inspect.list.start": "Старт: {{location}} в {{time}}",
   "inspect.list.finish": "Финиш: {{location}} в {{time}}",
-  "inspect.list.via": "≈ {{time}}  {{location}}",
+  "inspect.list.via": "≈ {{location}}  {{time}}",
   "inspect.list.noPath": "Промежуточные локации неизвестны",
   "inspect.more": "Ещё {{count}}",
   "inspect.less": "Свернуть",

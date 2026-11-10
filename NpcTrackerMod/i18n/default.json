@@ -141,7 +141,7 @@
   "inspect.list.title": "{{name}} schedule",
   "inspect.list.start": "Start: {{location}} at {{time}}",
   "inspect.list.finish": "Finish: {{location}} at {{time}}",
-  "inspect.list.via": "≈ {{time}}  {{location}}",
+  "inspect.list.via": "≈ {{location}}  {{time}}",
   "inspect.list.noPath": "Intermediate locations unknown",
   "inspect.more": "More: {{count}}",
   "inspect.less": "Collapse",
