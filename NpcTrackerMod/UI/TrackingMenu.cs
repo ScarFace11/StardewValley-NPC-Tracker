@@ -399,7 +399,6 @@ namespace NpcTrackerMod.UI
             _menuScroll = 0;
             _rebindTarget  = null;
             _pickingColor  = null;
-            _notificationsOpen = false;
             InitPosition();
             RebuildTab();
             Game1.playSound("shwip");
@@ -535,52 +534,40 @@ namespace NpcTrackerMod.UI
                     if (_gameFaceCheck != null)
                         _interactive.Add((_gameFaceCheck.Bounds, () => _gameFaceCheck.Toggle(),
                             T("settings.gameFaces.tip")));
-                    if (_visualsButton != null)
-                        _interactive.Add((_visualsButton.Bounds, _visualsButton.Activate,
-                            T("settings.visual.tip")));
 
-                    // Свёрнутый блок не должен отдавать фокус своим скрытым строкам.
-                    if (_visualsOpen)
-                    {
-                        if (_layerCheck != null)
-                            _interactive.Add((_layerCheck.Bounds, () => _layerCheck.Toggle(),
-                                T("settings.routeLayer.tip")));
-                        if (_gridCheck != null)
-                            _interactive.Add((_gridCheck.Bounds, () => _gridCheck.Toggle(),
-                                T("settings.grid.tip")));
-                        if (_mapRoutesCheck != null)
-                            _interactive.Add((_mapRoutesCheck.Bounds, () => _mapRoutesCheck.Toggle(),
-                                T("settings.mapRoutes.tip")));
-                        if (_mapRouteColorsCheck != null)
-                            _interactive.Add((_mapRouteColorsCheck.Bounds,
-                                () => _mapRouteColorsCheck.Toggle(),
-                                T("settings.mapRoutes.colors.tip")));
-                        if (_mapCheck != null)
-                            _interactive.Add((_mapCheck.Bounds, () => _mapCheck.Toggle(),
-                                T("settings.mapPreview.tip")));
-                    }
+                    // «Карта и клетки» — обычная секция: строки видны всегда и все в фокусе.
+                    if (_layerCheck != null)
+                        _interactive.Add((_layerCheck.Bounds, () => _layerCheck.Toggle(),
+                            T("settings.routeLayer.tip")));
+                    if (_gridCheck != null)
+                        _interactive.Add((_gridCheck.Bounds, () => _gridCheck.Toggle(),
+                            T("settings.grid.tip")));
+                    if (_mapRoutesCheck != null)
+                        _interactive.Add((_mapRoutesCheck.Bounds, () => _mapRoutesCheck.Toggle(),
+                            T("settings.mapRoutes.tip")));
+                    if (_mapRouteColorsCheck != null)
+                        _interactive.Add((_mapRouteColorsCheck.Bounds,
+                            () => _mapRouteColorsCheck.Toggle(),
+                            T("settings.mapRoutes.colors.tip")));
+                    if (_mapCheck != null)
+                        _interactive.Add((_mapCheck.Bounds, () => _mapCheck.Toggle(),
+                            T("settings.mapPreview.tip")));
 
-                    if (_notificationsButton != null)
-                        _interactive.Add((_notificationsButton.Bounds, _notificationsButton.Activate,
-                            T("settings.notifications.tip")));
-                    if (_notificationsOpen)
-                    {
-                        _interactive.Add((NotifyPrevRect(), () => CycleAlertMinutes(-1),
-                            T("settings.notifications.threshold.tip")));
-                        _interactive.Add((NotifyNextRect(), () => CycleAlertMinutes(+1),
-                            T("settings.notifications.threshold.tip")));
-                        if (_quietCheck != null)
-                            _interactive.Add((_quietCheck.Bounds, () => _quietCheck.Toggle(),
-                                T("settings.notifications.quiet.tip")));
-                        if (_muteSelectedButton != null)
-                            _interactive.Add((_muteSelectedButton.Bounds, _muteSelectedButton.Activate,
-                                T(HasNpcSelection
-                                    ? "settings.notifications.muteSelected.tip"
-                                    : "settings.notifications.muteSelected.disabled")));
-                        if (_clearMutedButton != null && NotifyClearRect().Width > 0)
-                            _interactive.Add((_clearMutedButton.Bounds, _clearMutedButton.Activate,
-                                T("settings.notifications.clearMuted.tip")));
-                    }
+                    _interactive.Add((NotifyPrevRect(), () => CycleAlertMinutes(-1),
+                        T("settings.notifications.threshold.tip")));
+                    _interactive.Add((NotifyNextRect(), () => CycleAlertMinutes(+1),
+                        T("settings.notifications.threshold.tip")));
+                    if (_quietCheck != null)
+                        _interactive.Add((_quietCheck.Bounds, () => _quietCheck.Toggle(),
+                            T("settings.notifications.quiet.tip")));
+                    if (_muteSelectedButton != null)
+                        _interactive.Add((_muteSelectedButton.Bounds, _muteSelectedButton.Activate,
+                            T(HasNpcSelection
+                                ? "settings.notifications.muteSelected.tip"
+                                : "settings.notifications.muteSelected.disabled")));
+                    if (_clearMutedButton != null && NotifyClearRect().Width > 0)
+                        _interactive.Add((_clearMutedButton.Bounds, _clearMutedButton.Activate,
+                            T("settings.notifications.clearMuted.tip")));
                     _interactive.Add((ResetSettingsBtnRect(), ResetSettings,
                         T("settings.reset.tip")));
                     break;
@@ -906,12 +893,6 @@ namespace NpcTrackerMod.UI
                     _tabLabels[i], true);
             }
 
-            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
-            for (int i = 0; i < TabOrder.Length; i++)
-            {
-                if (TabRect(i).Contains(mouse.X, mouse.Y))
-                    _hoverText = T("tab.hotkey", new { number = i + 1, name = _tabLabels[i] });
-            }
         }
 
         // ── Обработка ввода ───────────────────────────────────────────────────────────
@@ -1050,7 +1031,7 @@ namespace NpcTrackerMod.UI
             }
 
             // Цифры 1–5 переключают вкладки; модальные выборы цвета и уведомления их не перехватывают.
-            if (_pickingColor == null && !_notificationsOpen)
+            if (_pickingColor == null)
             {
                 int hotkeyTab = HotkeyTabSlot(key);
                 if (hotkeyTab >= 0)
@@ -1061,7 +1042,7 @@ namespace NpcTrackerMod.UI
             }
 
             // Tab и ↑/↓ водят клавиатурный фокус; на вкладке NPC ↑/↓ остаются за списком.
-            if (_pickingColor == null && !_notificationsOpen && HandleFocusKey(key)) return;
+            if (_pickingColor == null && HandleFocusKey(key)) return;
 
             // На вкладке NPC стрелки и PageUp/PageDown работают со списком.
             if (_activeTab == TabNpc && !_searchFocused)

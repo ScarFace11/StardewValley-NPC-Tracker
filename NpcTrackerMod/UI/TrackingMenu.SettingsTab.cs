@@ -89,22 +89,18 @@ namespace NpcTrackerMod.UI
             public int RouteHeaderY;
             public int RouteColorY;
             public int PosColorY;
-            public Rectangle Visuals;
             public int VisualsHeaderY;
-            public int VisualsSummaryY;
             public Rectangle Layer;
             public Rectangle Grid;
             public Rectangle MapRoutes;
             public Rectangle MapRouteColors;
             public Rectangle Map;
-            public Rectangle Notifications;
             public Rectangle NotifyPrev;
             public Rectangle NotifyNext;
             public Rectangle NotifyQuiet;
             public Rectangle NotifyMute;
             public Rectangle NotifyClear;
             public int NotifyHeaderY;
-            public int NotifySummaryY;
             public int NotifyThresholdY;
             public int NotifyMutedHeaderY;
             public int NotifyListTop;
@@ -199,23 +195,13 @@ namespace NpcTrackerMod.UI
         private Rectangle MapRouteColorsCheckRect() =>
             _settingsLayout?.MapRouteColors ?? Rectangle.Empty;
 
-        private Rectangle NotificationBtnRect() =>
-            _settingsLayout?.Notifications ?? Rectangle.Empty;
-
-        private Rectangle VisualsBtnRect() =>
-            _settingsLayout?.Visuals ?? Rectangle.Empty;
-
         private Rectangle ResetSettingsBtnRect() =>
             _settingsLayout?.Reset ?? Rectangle.Empty;
 
         // ── Карта, слой и дополнительные настройки ───────────────────────────────────
-        private ClickableStateButton _notificationsButton;
-        private ClickableStateButton _visualsButton;
-        private bool _visualsOpen;
         private ClickableCheckbox _quietCheck;
         private ClickableStateButton _muteSelectedButton;
         private ClickableStateButton _clearMutedButton;
-        private bool _notificationsOpen;
 
         private static readonly int[] DepartureAlertSteps = { 5, 10, 15 };
 
@@ -370,88 +356,70 @@ namespace NpcTrackerMod.UI
             layout.PosColorY = y;
             y += colorRowH;
 
-            // Четыре визуальных переключателя живут в сворачиваемом блоке, как уведомления.
-            layout.Visuals = new Rectangle(
+            // «Карта и клетки» — обычная секция с заголовком: все строки видны сразу.
+            y += gap;
+            layout.VisualsHeaderY = y;
+            y += headerH;
+
+            layout.Layer = new Rectangle(
+                SettingsContentLeft, y, contentWidth, checkRowH);
+            y += checkRowH;
+
+            // Сетка живёт рядом со слоем клеток: это такой же отладочный оверлей над тайлами.
+            layout.Grid = new Rectangle(
+                SettingsContentLeft, y, contentWidth, checkRowH);
+            y += checkRowH;
+
+            layout.MapRoutes = new Rectangle(
+                SettingsContentLeft, y, contentWidth, checkRowH);
+            y += checkRowH;
+
+            layout.MapRouteColors = new Rectangle(
+                SettingsContentLeft, y, contentWidth, checkRowH);
+            y += checkRowH;
+
+            layout.Map = new Rectangle(
+                SettingsContentLeft, y, contentWidth, checkRowH);
+            y += checkRowH + gap;
+
+            // Уведомления — такая же секция без сворачивания.
+            layout.NotifyHeaderY = y;
+            y += headerH;
+
+            layout.NotifyThresholdY = y;
+            int arrowY = y + Math.Max(0, (lineH - 24) / 2);
+            layout.NotifyNext = new Rectangle(
+                SettingsContentRight - 24, arrowY, 24, 24);
+            layout.NotifyPrev = new Rectangle(
+                layout.NotifyNext.X - 8 - 24, arrowY, 24, 24);
+            y += lineH + 12;
+
+            layout.NotifyQuiet = new Rectangle(
+                SettingsContentLeft, y, contentWidth, checkRowH);
+            y += checkRowH;
+
+            layout.NotifyMute = new Rectangle(
                 SettingsContentLeft, y, contentWidth, actionH);
-            y += actionH + gap;
+            y += actionH + 10;
 
-            if (_visualsOpen)
+            layout.NotifyMutedHeaderY = y;
+            y += lineH + 6;
+            layout.NotifyListTop = y;
+
+            var muted = MutedNpcNames();
+            if (muted.Count == 0)
             {
-                layout.VisualsHeaderY = y;
-                y += headerH;
-
-                layout.VisualsSummaryY = y;
-                y += lineH + 8;
-
-                layout.Layer = new Rectangle(
-                    SettingsContentLeft, y, contentWidth, checkRowH);
-                y += checkRowH;
-
-                // Сетка живёт рядом со слоем клеток: это такой же отладочный оверлей над тайлами.
-                layout.Grid = new Rectangle(
-                    SettingsContentLeft, y, contentWidth, checkRowH);
-                y += checkRowH;
-
-                layout.MapRoutes = new Rectangle(
-                    SettingsContentLeft, y, contentWidth, checkRowH);
-                y += checkRowH;
-
-                layout.MapRouteColors = new Rectangle(
-                    SettingsContentLeft, y, contentWidth, checkRowH);
-                y += checkRowH;
-
-                layout.Map = new Rectangle(
-                    SettingsContentLeft, y, contentWidth, checkRowH);
-                y += checkRowH + gap;
+                y += lineH;
+            }
+            else
+            {
+                y += muted.Count * SettingsNotifyListRowH;
+                layout.NotifyClear = new Rectangle(
+                    SettingsContentLeft, y + 6, contentWidth, actionH);
+                y += actionH + 6;
             }
 
-            layout.Notifications = new Rectangle(
-                SettingsContentLeft, y, contentWidth, actionH);
-            y += actionH + gap;
-
-            if (_notificationsOpen)
-            {
-                layout.NotifyHeaderY = y;
-                y += headerH;
-
-                layout.NotifySummaryY = y;
-                y += lineH + 8;
-
-                layout.NotifyThresholdY = y;
-                int arrowY = y + Math.Max(0, (lineH - 24) / 2);
-                layout.NotifyNext = new Rectangle(
-                    SettingsContentRight - 24, arrowY, 24, 24);
-                layout.NotifyPrev = new Rectangle(
-                    layout.NotifyNext.X - 8 - 24, arrowY, 24, 24);
-                y += lineH + 12;
-
-                layout.NotifyQuiet = new Rectangle(
-                    SettingsContentLeft, y, contentWidth, checkRowH);
-                y += checkRowH;
-
-                layout.NotifyMute = new Rectangle(
-                    SettingsContentLeft, y, contentWidth, actionH);
-                y += actionH + 10;
-
-                layout.NotifyMutedHeaderY = y;
-                y += lineH + 6;
-                layout.NotifyListTop = y;
-
-                var muted = MutedNpcNames();
-                if (muted.Count == 0)
-                {
-                    y += lineH;
-                }
-                else
-                {
-                    y += muted.Count * SettingsNotifyListRowH;
-                    layout.NotifyClear = new Rectangle(
-                        SettingsContentLeft, y + 6, contentWidth, actionH);
-                    y += actionH + 6;
-                }
-
-                y += gap;
-            }
+            y += gap;
 
             int resetW = Math.Min(contentWidth, ResetSettingsBtnW);
             int resetH = SettingsButtonH;
@@ -544,20 +512,6 @@ namespace NpcTrackerMod.UI
         private void BuildSettingsChecks()
         {
             RefreshSettingsLayout();
-
-            _visualsButton = new ClickableStateButton(
-                VisualsBtnRect(),
-                () => T(_visualsOpen ? "settings.visual.hide" : "settings.visual"),
-                () => _visualsOpen,
-                ToggleVisuals);
-
-            _notificationsButton = new ClickableStateButton(
-                NotificationBtnRect(),
-                () => T(_notificationsOpen
-                    ? "settings.notifications.hide"
-                    : "settings.notifications"),
-                () => _notificationsOpen,
-                ToggleNotifications);
 
             _quietCheck = new ClickableCheckbox(
                 QuietCheckRect(), T("settings.notifications.quiet"),
@@ -666,43 +620,6 @@ namespace NpcTrackerMod.UI
 
         // ── Отрисовка ─────────────────────────────────────────────────────────────────
 
-        /// <summary>Раскрытие блока Settings: пересборка раскладки и подвод секции к верху.</summary>
-        private void ToggleSettingsSection(ref bool open, Func<int> headerY)
-        {
-            open = !open;
-            BuildSettingsChecks();
-
-            // Раскрытая секция подводится к верху, иначе её строки остаются под кнопкой.
-            if (open && _settingsLayout != null)
-            {
-                int offset = headerY() - SettingsContentTop + _settingsScroll;
-                _settingsScroll = MathHelper.Clamp(offset, 0, SettingsScrollMax);
-                BuildSettingsChecks();
-            }
-
-            RebuildInteractive();
-        }
-
-        private void ToggleNotifications() =>
-            ToggleSettingsSection(ref _notificationsOpen,
-                () => _settingsLayout?.NotifyHeaderY ?? SettingsContentTop);
-
-        private void ToggleVisuals() =>
-            ToggleSettingsSection(ref _visualsOpen,
-                () => _settingsLayout?.VisualsHeaderY ?? SettingsContentTop);
-
-        /// <summary>Сколько визуальных переключателей включено: для строки-сводки блока.</summary>
-        private int VisualsOnCount()
-        {
-            int on = 0;
-            if (_state.DisplayGrid) on++;
-            if (_config.ShowMapPreview) on++;
-            if (_config.ShowMapRoutes) on++;
-            if (!_config.MapRoutesSingleColor) on++;
-            if (_config.DrawRoutesOnTop) on++;
-            return on;
-        }
-
         private void CycleAlertMinutes(int direction)
         {
             int index = UiMath.WrapIndex(AlertMinutesIndex(), direction, DepartureAlertSteps.Length);
@@ -716,8 +633,6 @@ namespace NpcTrackerMod.UI
             if (_settingsLayout == null) return;
 
             var layout = _settingsLayout;
-            int x = SettingsContentLeft;
-            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
             // Горячие клавиши
             if (SettingsHeaderVisible(layout.KeybindHeaderY))
@@ -766,16 +681,15 @@ namespace NpcTrackerMod.UI
             DrawSettingsColorRow(b, layout.PosColorY, T("settings.positionColor"),
                 isRoute: false, "settings.positionColor.tip");
 
-            // Оба блока Settings устроены одинаково: кнопка, заголовок и сводка.
-            DrawSectionButton(b, _visualsButton, "settings.visual.tip", mouse);
-            if (_visualsOpen)
-                DrawSettingsVisuals(b, layout);
+            // «Карта и клетки» — обычная секция с заголовком, строки видны всегда.
+            if (SettingsHeaderVisible(layout.VisualsHeaderY))
+                DrawSettingsHeader(b, T("settings.visual.title"), layout.VisualsHeaderY);
+            DrawSettingsVisuals(b);
 
-            // Уведомления; в DEBUG рядом появляется раздел диагностики.
-            DrawSectionButton(b, _notificationsButton, "settings.notifications.tip", mouse);
-
-            if (_notificationsOpen)
-                DrawSettingsNotifications(b, layout);
+            // Уведомления — такая же секция с заголовком.
+            if (SettingsHeaderVisible(layout.NotifyHeaderY))
+                DrawSettingsHeader(b, T("settings.notifications.title"), layout.NotifyHeaderY);
+            DrawSettingsNotifications(b, layout);
 
             // Сброс настроек — последняя строка потока, а не фиксированный футер.
             if (_settingsLayout != null && SettingsRowVisible(_settingsLayout.Reset))
@@ -789,30 +703,6 @@ namespace NpcTrackerMod.UI
                 DrawPalette(b);
         }
 
-        /// <summary>Кнопка сворачиваемого блока: отрисовка, hover и подсказка у обоих блоков.</summary>
-        private void DrawSectionButton(SpriteBatch b, ClickableStateButton button,
-            string tipKey, Point mouse)
-        {
-            if (button == null || !SettingsRowVisible(button.Bounds)) return;
-
-            button.Draw(b, button.Bounds.Contains(mouse));
-            TipIfHover(b, button.Bounds, tipKey);
-        }
-
-        /// <summary>Заголовок и сводка раскрытого блока: общие для уведомлений и визуала.</summary>
-        private void DrawSectionIntro(SpriteBatch b, string titleKey, int headerY,
-            int summaryY, string summary)
-        {
-            if (SettingsHeaderVisible(headerY))
-                DrawSettingsHeader(b, T(titleKey), headerY);
-
-            UiText.Draw(b, Game1.smallFont, summary,
-                new Rectangle(SettingsContentLeft, summaryY,
-                    SettingsContentWidth, SettingsLineH),
-                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
-                full => _hoverText = full);
-        }
-
         private void DrawSettingsHeader(SpriteBatch b, string text, int y) =>
             UiText.Draw(b, Game1.dialogueFont, text,
                 new Rectangle(SettingsContentLeft, y, SettingsContentWidth, SettingsHeaderH),
@@ -820,12 +710,8 @@ namespace NpcTrackerMod.UI
                 full => _hoverText = full);
 
         /// <summary>Развёрнутый блок «Карта и клетки»: превью карты, маршруты на карте, цвета и слой.</summary>
-        private void DrawSettingsVisuals(SpriteBatch b, SettingsLayout layout)
+        private void DrawSettingsVisuals(SpriteBatch b)
         {
-            DrawSectionIntro(b, "settings.visual.title", layout.VisualsHeaderY,
-                layout.VisualsSummaryY,
-                T("settings.visual.summary", new { on = VisualsOnCount() }));
-
             // Слой клеток маршрута: поверх мира или на полу.
             if (_layerCheck != null && SettingsRowVisible(_layerCheck.Bounds))
             {
@@ -863,16 +749,6 @@ namespace NpcTrackerMod.UI
         private void DrawSettingsNotifications(SpriteBatch b, SettingsLayout layout)
         {
             var muted = MutedNpcNames();
-            string summary = _config.QuietMode
-                ? T("settings.notifications.summary.quiet", new { count = muted.Count })
-                : T("settings.notifications.summary", new
-                {
-                    minutes = DepartureAlertSteps[AlertMinutesIndex()],
-                    count = muted.Count
-                });
-
-            DrawSectionIntro(b, "settings.notifications.title", layout.NotifyHeaderY,
-                layout.NotifySummaryY, summary);
 
             int thresholdW = Math.Max(80, NotifyPrevRect().X - 10 - SettingsContentLeft);
             UiText.Draw(b, Game1.smallFont, T("settings.notifications.threshold"),
@@ -1217,6 +1093,13 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
+            if (_gridCheck != null && _gridCheck.ContainsPoint(x, y))
+            {
+                _gridCheck.Toggle();
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
             if (_mapRoutesCheck != null && _mapRoutesCheck.ContainsPoint(x, y))
             {
                 _mapRoutesCheck.Toggle();
@@ -1224,45 +1107,42 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            if (_notificationsButton != null && _notificationsButton.ContainsPoint(x, y))
+            if (_mapRouteColorsCheck != null && _mapRouteColorsCheck.ContainsPoint(x, y))
             {
-                _notificationsButton.Activate();
+                _mapRouteColorsCheck.Toggle();
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }
 
-            if (_notificationsOpen && NotifyPrevRect().Contains(x, y))
+            if (NotifyPrevRect().Contains(x, y))
             {
                 CycleAlertMinutes(-1);
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }
 
-            if (_notificationsOpen && NotifyNextRect().Contains(x, y))
+            if (NotifyNextRect().Contains(x, y))
             {
                 CycleAlertMinutes(+1);
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }
 
-            if (_notificationsOpen && _quietCheck != null
-                && _quietCheck.ContainsPoint(x, y))
+            if (_quietCheck != null && _quietCheck.ContainsPoint(x, y))
             {
                 _quietCheck.Toggle();
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }
 
-            if (_notificationsOpen && _muteSelectedButton != null
-                && _muteSelectedButton.ContainsPoint(x, y))
+            if (_muteSelectedButton != null && _muteSelectedButton.ContainsPoint(x, y))
             {
                 _muteSelectedButton.Activate();
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }
 
-            if (_notificationsOpen && _clearMutedButton != null
-                && _clearMutedButton.ContainsPoint(x, y))
+            if (_clearMutedButton != null && _clearMutedButton.ContainsPoint(x, y))
             {
                 _clearMutedButton.Activate();
                 if (playSound) Game1.playSound("smallSelect");
@@ -1340,8 +1220,7 @@ namespace NpcTrackerMod.UI
             _timeFilterIndex    = 0;
             _state.TimeFilter   = -1;
             _pickingColor       = null;
-            _notificationsOpen = false;
-            _settingsScroll    = 0;
+            _settingsScroll     = 0;
             _settingsScrollbarDragging = false;
 
             _tiles.Clear();
