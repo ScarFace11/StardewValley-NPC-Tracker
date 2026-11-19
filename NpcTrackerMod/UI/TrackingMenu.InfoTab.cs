@@ -162,7 +162,6 @@ namespace NpcTrackerMod.UI
             rows.Add(new InfoRow(T("info.routeStatus"), null, INFO_HEADER_H, header: true));
             if (_registry.BuildStatus.IsRunning)
                 rows.Add(new InfoRow(T("info.routeStatus.current"), RouteStatusLabel(), INFO_ROW_H));
-            rows.Add(new InfoRow(T("info.notifications"), NotificationsLabel(), INFO_ROW_H));
             rows.Add(new InfoRow(T("info.meeting"), MeetingLabel(), INFO_ROW_H));
 
 #if DEBUG
@@ -209,20 +208,6 @@ namespace NpcTrackerMod.UI
                 rows.Add(new InfoRow(T("info.network.routes"), SyncStateLabel(CurrentSyncState()), INFO_ROW_H));
                 rows.Add(new InfoRow(null, null, INFO_GAP_H));
             }
-            rows.Add(new InfoRow(T("info.npcStats"), null, INFO_HEADER_H, header: true));
-            rows.Add(new InfoRow(T("info.selected"),
-                _state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0
-                    ? _state.SelectedNpcNames.Count.ToString()
-                    : T("info.noneSelected"), INFO_ROW_H));
-
-            if (_state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0)
-            {
-                rows.Add(new InfoRow(null, null, 6));
-                foreach (var sn in _state.SelectedNpcNames.OrderBy(n => n))
-                    rows.Add(new InfoRow(null, "  " + sn, INFO_ROW_H, text: true));
-            }
-
-            rows.Add(new InfoRow(null, null, INFO_GAP_H));
             rows.Add(new InfoRow(T("info.tip"), null, INFO_HEADER_H, header: true));
 
             foreach (string line in T("info.tipText").Replace("\r", "").Split('\n'))
@@ -242,21 +227,6 @@ namespace NpcTrackerMod.UI
                 : Game1.isDebrisWeather ? "windy"
                 : "sunny";
             return DisplayText.Weather(weather, _i18n);
-        }
-
-        private string NotificationsLabel()
-        {
-            if (_config.QuietMode) return T("info.notifications.quiet");
-
-            int muted = _config.DepartureAlertMutedNpcs?.Count ?? 0;
-            string label = T("info.notifications.on", new
-            {
-                minutes = _config.DepartureAlertMinutes
-            });
-
-            return muted > 0
-                ? label + " · " + T("info.notifications.muted", new { count = muted })
-                : label;
         }
 
         /// <summary>Ближайшая остановка выбранного NPC в текущей локации.</summary>
