@@ -666,15 +666,16 @@ namespace NpcTrackerMod.UI
 
         // ── Отрисовка ─────────────────────────────────────────────────────────────────
 
-        private void ToggleNotifications()
+        /// <summary>Раскрытие блока Settings: пересборка раскладки и подвод секции к верху.</summary>
+        private void ToggleSettingsSection(ref bool open, Func<int> headerY)
         {
-            _notificationsOpen = !_notificationsOpen;
+            open = !open;
             BuildSettingsChecks();
 
-            // Раскрытый раздел подводится к верху, иначе его элементы остаются под кнопкой.
-            if (_notificationsOpen && _settingsLayout != null)
+            // Раскрытая секция подводится к верху, иначе её строки остаются под кнопкой.
+            if (open && _settingsLayout != null)
             {
-                int offset = _settingsLayout.NotifyHeaderY - SettingsContentTop + _settingsScroll;
+                int offset = headerY() - SettingsContentTop + _settingsScroll;
                 _settingsScroll = MathHelper.Clamp(offset, 0, SettingsScrollMax);
                 BuildSettingsChecks();
             }
@@ -682,21 +683,13 @@ namespace NpcTrackerMod.UI
             RebuildInteractive();
         }
 
-        private void ToggleVisuals()
-        {
-            _visualsOpen = !_visualsOpen;
-            BuildSettingsChecks();
+        private void ToggleNotifications() =>
+            ToggleSettingsSection(ref _notificationsOpen,
+                () => _settingsLayout?.NotifyHeaderY ?? SettingsContentTop);
 
-            // Раскрытый блок подводится к верху, как уведомления.
-            if (_visualsOpen && _settingsLayout != null)
-            {
-                int offset = _settingsLayout.VisualsHeaderY - SettingsContentTop + _settingsScroll;
-                _settingsScroll = MathHelper.Clamp(offset, 0, SettingsScrollMax);
-                BuildSettingsChecks();
-            }
-
-            RebuildInteractive();
-        }
+        private void ToggleVisuals() =>
+            ToggleSettingsSection(ref _visualsOpen,
+                () => _settingsLayout?.VisualsHeaderY ?? SettingsContentTop);
 
         /// <summary>Сколько визуальных переключателей включено: для строки-сводки блока.</summary>
         private int VisualsOnCount()
@@ -773,22 +766,13 @@ namespace NpcTrackerMod.UI
             DrawSettingsColorRow(b, layout.PosColorY, T("settings.positionColor"),
                 isRoute: false, "settings.positionColor.tip");
 
-            // Визуальные переключатели собраны в один сворачиваемый блок.
-            if (_visualsButton != null && SettingsRowVisible(_visualsButton.Bounds))
-            {
-                _visualsButton.Draw(b, _visualsButton.Bounds.Contains(mouse));
-                TipIfHover(b, _visualsButton.Bounds, "settings.visual.tip");
-            }
-
+            // Оба блока Settings устроены одинаково: кнопка, заголовок и сводка.
+            DrawSectionButton(b, _visualsButton, "settings.visual.tip", mouse);
             if (_visualsOpen)
                 DrawSettingsVisuals(b, layout);
 
             // Уведомления; в DEBUG рядом появляется раздел диагностики.
-            if (_notificationsButton != null && SettingsRowVisible(_notificationsButton.Bounds))
-            {
-                _notificationsButton.Draw(b, _notificationsButton.Bounds.Contains(mouse));
-                TipIfHover(b, _notificationsButton.Bounds, "settings.notifications.tip");
-            }
+            DrawSectionButton(b, _notificationsButton, "settings.notifications.tip", mouse);
 
             if (_notificationsOpen)
                 DrawSettingsNotifications(b, layout);
@@ -805,6 +789,30 @@ namespace NpcTrackerMod.UI
                 DrawPalette(b);
         }
 
+        /// <summary>Кнопка сворачиваемого блока: отрисовка, hover и подсказка у обоих блоков.</summary>
+        private void DrawSectionButton(SpriteBatch b, ClickableStateButton button,
+            string tipKey, Point mouse)
+        {
+            if (button == null || !SettingsRowVisible(button.Bounds)) return;
+
+            button.Draw(b, button.Bounds.Contains(mouse));
+            TipIfHover(b, button.Bounds, tipKey);
+        }
+
+        /// <summary>Заголовок и сводка раскрытого блока: общие для уведомлений и визуала.</summary>
+        private void DrawSectionIntro(SpriteBatch b, string titleKey, int headerY,
+            int summaryY, string summary)
+        {
+            if (SettingsHeaderVisible(headerY))
+                DrawSettingsHeader(b, T(titleKey), headerY);
+
+            UiText.Draw(b, Game1.smallFont, summary,
+                new Rectangle(SettingsContentLeft, summaryY,
+                    SettingsContentWidth, SettingsLineH),
+                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                full => _hoverText = full);
+        }
+
         private void DrawSettingsHeader(SpriteBatch b, string text, int y) =>
             UiText.Draw(b, Game1.dialogueFont, text,
                 new Rectangle(SettingsContentLeft, y, SettingsContentWidth, SettingsHeaderH),
@@ -814,15 +822,9 @@ namespace NpcTrackerMod.UI
         /// <summary>Развёрнутый блок «Карта и клетки»: превью карты, маршруты на карте, цвета и слой.</summary>
         private void DrawSettingsVisuals(SpriteBatch b, SettingsLayout layout)
         {
-            if (SettingsHeaderVisible(layout.VisualsHeaderY))
-                DrawSettingsHeader(b, T("settings.visual.title"), layout.VisualsHeaderY);
-
-            UiText.Draw(b, Game1.smallFont,
-                T("settings.visual.summary", new { on = VisualsOnCount() }),
-                new Rectangle(SettingsContentLeft, layout.VisualsSummaryY,
-                    SettingsContentWidth, SettingsLineH),
-                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
-                full => _hoverText = full);
+            DrawSectionIntro(b, "settings.visual.title", layout.VisualsHeaderY,
+                layout.VisualsSummaryY,
+                T("settings.visual.summary", new { on = VisualsOnCount() }));
 
             // Слой клеток маршрута: поверх мира или на полу.
             if (_layerCheck != null && SettingsRowVisible(_layerCheck.Bounds))
@@ -860,9 +862,6 @@ namespace NpcTrackerMod.UI
         /// <summary>Развёрнутая секция уведомлений: порог, тихий режим, выбранные NPC и список отключённых.</summary>
         private void DrawSettingsNotifications(SpriteBatch b, SettingsLayout layout)
         {
-            if (SettingsHeaderVisible(layout.NotifyHeaderY))
-                DrawSettingsHeader(b, T("settings.notifications.title"), layout.NotifyHeaderY);
-
             var muted = MutedNpcNames();
             string summary = _config.QuietMode
                 ? T("settings.notifications.summary.quiet", new { count = muted.Count })
@@ -871,11 +870,9 @@ namespace NpcTrackerMod.UI
                     minutes = DepartureAlertSteps[AlertMinutesIndex()],
                     count = muted.Count
                 });
-            UiText.Draw(b, Game1.smallFont, summary,
-                new Rectangle(SettingsContentLeft, layout.NotifySummaryY,
-                    SettingsContentWidth, SettingsLineH),
-                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
-                full => _hoverText = full);
+
+            DrawSectionIntro(b, "settings.notifications.title", layout.NotifyHeaderY,
+                layout.NotifySummaryY, summary);
 
             int thresholdW = Math.Max(80, NotifyPrevRect().X - 10 - SettingsContentLeft);
             UiText.Draw(b, Game1.smallFont, T("settings.notifications.threshold"),
