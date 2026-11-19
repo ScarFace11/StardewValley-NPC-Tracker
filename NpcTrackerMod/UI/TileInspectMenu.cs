@@ -21,11 +21,22 @@ namespace NpcTrackerMod.UI
         private const int BOX_W_MAX = 600;
         private int PAD       => UiMetrics.InspectPad;
         private int HEADER_H  => UiMetrics.InspectHeaderH;
-        private int CARD_H    => UiMetrics.InspectCardH;
+        // Базовая высота — свёрнутая карточка: компактная шапка, две остановки и нижний ряд кнопок.
+        private int CARD_H
+        {
+            get
+            {
+                int collapsed = Math.Max(ROWS_TOP, CardTopInset + CardStatusY
+                        + UiMetrics.SmallLineH + CardStatusGap)
+                    + 2 * ROW_H + Math.Max(6, UiMetrics.Gap) + BTN_H
+                    + CardBottomPad + CardSlotPad;
+                return Math.Max(UiMetrics.InspectCardH, collapsed);
+            }
+        }
         private int ROW_H     => UiMetrics.InspectRowH;
         private int DETAIL_H  => UiMetrics.InspectDetailH;
         // Единый верхний отступ шапки: строки расписания не наезжают на статус при крупном шрифте.
-        private int CardTopInset => Math.Max(14, UiMetrics.Gap * 2);
+        private int CardTopInset => Math.Max(12, UiMetrics.Gap * 2);
         private int ROWS_TOP  => Math.Max(100,
             CardTopInset + CardStatusY + UiMetrics.SmallLineH + CardStatusGap);
         // Единый левый отступ карточки: строки расписания и подсказки не липнут к рамке.
@@ -34,8 +45,11 @@ namespace NpcTrackerMod.UI
         private const int CARD_MAX  = 5;
         private int BTN_H     => UiMetrics.InspectButtonH;
         private int MORE_H    => UiMetrics.InspectButtonH;
-        private int CardRouteY => Math.Max(56, UiMetrics.DialogueLineH + 20);
-        private int CardStatusY => Math.Max(80, CardRouteY + UiMetrics.SmallLineH - 2);
+        // Маршрут и статус идут сразу под именем: шапка не оставляет пустой полосы.
+        private int CardRouteY => Math.Max(48, UiMetrics.DialogueLineH + 14);
+        private int CardStatusY => Math.Max(66, CardRouteY + UiMetrics.SmallLineH + 2);
+        private int CardSlotPad => Math.Max(14, UiMetrics.Gap);
+        private int CardBottomPad => Math.Max(10, UiMetrics.Gap + 2);
         private int AvatarSize => UiMetrics.AvatarSize;
 
         // Место справа под полоску прокрутки, чтобы карточки не упирались в неё.
@@ -1260,16 +1274,16 @@ namespace NpcTrackerMod.UI
             if (index < 0 || index >= _npcData.Count) return CARD_H;
 
             var data = _npcData[index];
-            int gap = Math.Max(8, UiMetrics.Gap);
+            int gap = Math.Max(6, UiMetrics.Gap);
             int scheduleH = SingleColumn(index)
                 ? ShownRows(index) * ROW_H
                 : QuickScheduleRows(index) * ROW_H;
             int linkH = HasHiddenRows(index) ? MORE_H : 0;
 
             int content = CardRowsTop(index) + scheduleH + DetailBlockHeight(index)
-                + linkH + gap + BTN_H + Math.Max(12, gap + 4);
+                + linkH + gap + BTN_H + CardBottomPad;
 
-            return Math.Max(CARD_H, content + Math.Max(14, gap * 2));
+            return Math.Max(CARD_H, content + CardSlotPad);
         }
 
         private bool SingleColumn(int index) =>
