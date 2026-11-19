@@ -25,6 +25,9 @@ namespace NpcTrackerMod.UI
         private int TAB_H   => UiMetrics.TabH;
         private int TAB_GAP => UiMetrics.TabGap;
         private int PAD       => UiMetrics.Pad;
+
+        /// <summary>Общая рамка контента: один верх, низ и боковые края у всех вкладок.</summary>
+        private MenuFrame Frame => new MenuFrame(new Rectangle(BX, BY, BoxW, BoxH), PAD);
         private int NPC_ROW_H => UiMetrics.NpcRowH;
 
         // ── Зависимости ──────────────────────────────────────────────────────────────
@@ -306,7 +309,7 @@ namespace NpcTrackerMod.UI
                 BuildNpcSettingsChecks();
                 SyncModDropdown();
             }
-            else if (_activeTab == TabSettings) BuildSettingsChecks();
+            else if (_activeTab == TabSettings) UpdateSettingsContent();
 
             RebuildInteractive();
         }
@@ -368,7 +371,7 @@ namespace NpcTrackerMod.UI
             if (_activeTab == TabMain) BuildMainControls();
             if (_activeTab == TabRoutes) BuildRoutesControls();
             if (_activeTab == TabNpc) RebuildNpcFilter();
-            if (_activeTab == TabSettings) BuildSettingsChecks();
+            UpdateActiveTabContent();
 
             // Новая вкладка или новый размер окна начинают фокус с первого элемента.
             RebuildInteractive(keepFocus: false);
@@ -386,9 +389,9 @@ namespace NpcTrackerMod.UI
             CloseStepNpcDropdown();
             _draggingSlider = false;
             _draggingTimeline = false;
-            _infoScrollbarDragging = false;
-            _settingsScrollbarDragging = false;
-            _settingsScroll = 0;
+            _infoPane.Dragging = false;
+            _settingsPane.Dragging = false;
+            _settingsPane.Reset();
             // Новая вкладка открывается сверху: иначе старый скролл оставит первый элемент за экраном.
             _menuScroll = 0;
             _rebindTarget  = null;
@@ -564,16 +567,16 @@ namespace NpcTrackerMod.UI
 
                 case TabInfo:
                     // Info — режим чтения: фокус листает текст страницами через полосы у скроллбара.
-                    _infoContentHeight = MeasureInfoContent();
-                    if (MaxInfoScroll > 0)
+                    if (_infoRows.Count == 0) UpdateInfoContent();
+                    if (_infoPane.Scrollable)
                     {
-                        var track = InfoScrollTrackRect();
+                        var track = _infoPane.Track(Frame);
                         int half = Math.Max(24, track.Height / 2);
                         _interactive.Add((new Rectangle(track.X - 4, track.Y, track.Width + 8, half),
-                            () => ScrollInfo(INFO_SCROLL_STEP), T("info.scroll.down")));
+                            () => ScrollInfo(ScrollPane.Step), T("info.scroll.down")));
                         _interactive.Add((new Rectangle(track.X - 4, track.Y + half,
                                 track.Width + 8, track.Height - half),
-                            () => ScrollInfo(-INFO_SCROLL_STEP), T("info.scroll.up")));
+                            () => ScrollInfo(-ScrollPane.Step), T("info.scroll.up")));
                     }
                     break;
             }
@@ -597,7 +600,7 @@ namespace NpcTrackerMod.UI
             // Info — только текст: ↑/↓ сразу листают страницу, не требуя наводить фокус.
             if (_activeTab == TabInfo && (up || down) && MaxInfoScroll > 0)
             {
-                ScrollInfo(up ? -INFO_SCROLL_STEP : INFO_SCROLL_STEP);
+                ScrollInfo(up ? -ScrollPane.Step : ScrollPane.Step);
                 return true;
             }
 
@@ -654,18 +657,16 @@ namespace NpcTrackerMod.UI
                 return;
 
             var rect = _interactive[_snapIndex].Rect;
-            int target = _settingsScroll;
-            if (rect.Y < SettingsContentTop)
-                target += rect.Y - SettingsContentTop;
-            else if (rect.Bottom > SettingsContentBottom)
-                target += rect.Bottom - SettingsContentBottom;
+            var frame = Frame;
+            int target = _settingsPane.Offset;
+            if (rect.Y < frame.Top)
+                target += rect.Y - frame.Top;
+            else if (rect.Bottom > frame.Bottom)
+                target += rect.Bottom - frame.Bottom;
 
-            target = MathHelper.Clamp(target, 0, SettingsScrollMax);
-            if (target == _settingsScroll) return;
+            if (!_settingsPane.SetOffset(target)) return;
 
-            _settingsScroll = target;
-            BuildSettingsChecks();
-            RebuildInteractive();
+            UpdateSettingsContent();
         }
 
         /// <summary>Подводит окно к элементу в фокусе на любой вкладке, когда панель выше вьюпорта.</summary>
@@ -682,6 +683,13 @@ namespace NpcTrackerMod.UI
             _menuScroll = target;
             yPositionOnScreen = 8 - _menuScroll;
             RefreshScrolledLayout();
+        }
+
+        /// <summary>Контент Info и Settings меряется здесь, а не в draw: отрисовка читает готовое.</summary>
+        private void UpdateActiveTabContent()
+        {
+            if (_activeTab == TabInfo) UpdateInfoContent();
+            else if (_activeTab == TabSettings) UpdateSettingsContent();
         }
 
         private void ActivateSnapped()
@@ -946,9 +954,9 @@ namespace NpcTrackerMod.UI
         {
             if (_draggingMenuScroll) ApplyMenuScrollFromY(y);
             if (_npcScrollbarDragging) ApplyNpcScrollFromY(y);
-            if (_activeTab == TabInfo && _infoScrollbarDragging)
-                ApplyInfoScrollFromY(y);
-            if (_activeTab == TabSettings && _settingsScrollbarDragging)
+            if (_activeTab == TabInfo && _infoPane.Dragging)
+                _infoPane.ApplyFromY(y, Frame);
+            if (_activeTab == TabSettings && _settingsPane.Dragging)
                 ApplySettingsScrollFromY(y);
             if (_activeTab == TabRoutes && _stepNpcDropdownScrollbarDragging)
                 ApplyStepNpcScrollFromY(y);
@@ -967,8 +975,8 @@ namespace NpcTrackerMod.UI
             _draggingSlider        = false;
             _draggingTimeline      = false;
             _npcScrollbarDragging  = false;
-            _infoScrollbarDragging = false;
-            _settingsScrollbarDragging = false;
+            _infoPane.Dragging = false;
+            _settingsPane.Dragging = false;
             _stepNpcDropdownScrollbarDragging = false;
 
             // Список закрывается только выбором пункта: отпускание кнопки мыши его не прячет.
@@ -1074,6 +1082,8 @@ namespace NpcTrackerMod.UI
         {
             base.update(time);
 
+            UpdateActiveTabContent();
+
             bool held = _searchFocused
                 && Microsoft.Xna.Framework.Input.Keyboard.GetState()
                     .IsKeyDown(Microsoft.Xna.Framework.Input.Keys.Back);
@@ -1135,7 +1145,7 @@ namespace NpcTrackerMod.UI
             // Инфо: колёсико листает содержимое, если оно не помещается.
             if (_activeTab == TabInfo && MaxInfoScroll > 0)
             {
-                ScrollInfo(direction > 0 ? -INFO_SCROLL_STEP : INFO_SCROLL_STEP);
+                ScrollInfo(direction > 0 ? -ScrollPane.Step : ScrollPane.Step);
                 return;
             }
 

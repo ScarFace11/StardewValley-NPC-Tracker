@@ -20,17 +20,15 @@ namespace NpcTrackerMod.UI
         private int INFO_HEADER_H    => UiMetrics.InfoHeaderH;
         private const int INFO_LABEL_W     = 250;
         private int INFO_GAP_H       => UiMetrics.InfoGapH;
-        private const int INFO_SCROLL_W    = 12;
-        private int INFO_SCROLL_STEP => Math.Max(48, UiMetrics.SmallLineH * 2);
 
-        private int  _infoScroll;
-        private bool _infoScrollbarDragging;
-        private int  _infoContentHeight;
+        // Прокрутка и рамка общие с Settings: та же ширина, инсет, шаг и минимальный бегунок.
+        private readonly ScrollPane _infoPane = new ScrollPane();
+        private List<InfoRow> _infoRows = new List<InfoRow>();
 
-        private int InfoContentTop    => BY + Math.Max(44, PAD * 2);
-        private int InfoContentBottom => BY + BoxH - PAD;
-        private int InfoVisibleHeight => Math.Max(1, InfoContentBottom - InfoContentTop);
-        private int MaxInfoScroll     => Math.Max(0, _infoContentHeight - InfoVisibleHeight);
+        private int InfoContentTop    => Frame.Top;
+        private int InfoContentBottom => Frame.Bottom;
+        private int InfoVisibleHeight => Frame.Height;
+        private int MaxInfoScroll     => _infoPane.MaxOffset;
 
         private readonly struct InfoRow
         {
@@ -51,43 +49,35 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        /// <summary>Высота всего текста Info: нужна и для отрисовки, и для фокуса геймпада.</summary>
-        private int MeasureInfoContent()
+        /// <summary>Меряет текст Info в update: отрисовка и фокус читают готовые строки.</summary>
+        private void UpdateInfoContent()
         {
+            _infoRows = BuildInfoRows();
+
             int height = 0;
-            foreach (var row in BuildInfoRows())
+            foreach (var row in _infoRows)
                 height += row.Height;
-            return height;
+
+            _infoPane.Measure(height, InfoVisibleHeight);
         }
 
         private void DrawInfoTab(SpriteBatch b)
         {
-            var rows = BuildInfoRows();
+            var frame = Frame;
+            int x     = frame.Left;
+            int right = frame.Right;
+            int y     = frame.Top - _infoPane.Offset;
 
-            _infoContentHeight = 0;
-            foreach (var row in rows)
-                _infoContentHeight += row.Height;
-
-            _infoScroll = MathHelper.Clamp(_infoScroll, 0, MaxInfoScroll);
-
-            int x      = BX + PAD + 6;
-            int top    = InfoContentTop;
-            int bottom = InfoContentBottom;
-            bool scrollable = MaxInfoScroll > 0;
-            int right  = BX + BoxW - PAD - (scrollable ? INFO_SCROLL_W + 14 : 4);
-            int y      = top - _infoScroll;
-
-            foreach (var row in rows)
+            foreach (var row in _infoRows)
             {
                 // Строка рисуется только целиком внутри области контента.
-                if (y >= top && y + row.Height <= bottom)
+                if (y >= frame.Top && y + row.Height <= frame.Bottom)
                     DrawInfoRow(b, row, x, y, right);
 
                 y += row.Height;
             }
 
-            if (scrollable)
-                DrawInfoScrollbar(b);
+            _infoPane.Draw(b, frame);
         }
 
         private void DrawInfoRow(SpriteBatch b, InfoRow row, int x, int y, int right)
@@ -340,43 +330,16 @@ namespace NpcTrackerMod.UI
                 _                             => T("info.network.waiting")
             };
 
-        private Rectangle InfoScrollTrackRect() =>
-            new Rectangle(BX + BoxW - INFO_SCROLL_W - 18, InfoContentTop + 4,
-                INFO_SCROLL_W, Math.Max(10, InfoVisibleHeight - 8));
+        private Rectangle InfoScrollTrackRect() => _infoPane.Track(Frame);
 
-        private int InfoScrollThumbH(Rectangle track) =>
-            UiMath.ThumbHeight(track.Height, _infoContentHeight, InfoVisibleHeight, 24);
-
-        private void DrawInfoScrollbar(SpriteBatch b)
-        {
-            var track = InfoScrollTrackRect();
-            int thumbH = InfoScrollThumbH(track);
-            int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH,
-                _infoScroll, MaxInfoScroll);
-
-            UiTheme.DrawScrollbar(b, track, thumbY, thumbH);
-        }
-
-        private void ApplyInfoScrollFromY(int y)
-        {
-            if (MaxInfoScroll <= 0) return;
-
-            var track = InfoScrollTrackRect();
-            _infoScroll = UiMath.ScrollFromThumbY(y, track.Y, track.Height,
-                InfoScrollThumbH(track), MaxInfoScroll);
-        }
-
-        private void ScrollInfo(int delta)
-        {
-            _infoScroll = MathHelper.Clamp(_infoScroll + delta, 0, MaxInfoScroll);
-        }
+        private void ScrollInfo(int delta) => _infoPane.ScrollBy(delta);
 
         private void ClickInfo(int x, int y)
         {
-            if (MaxInfoScroll <= 0 || !InfoScrollTrackRect().Contains(x, y)) return;
+            if (!_infoPane.Scrollable || !InfoScrollTrackRect().Contains(x, y)) return;
 
-            _infoScrollbarDragging = true;
-            ApplyInfoScrollFromY(y);
+            _infoPane.Dragging = true;
+            _infoPane.ApplyFromY(y, Frame);
             Game1.playSound("smallSelect");
         }
     }

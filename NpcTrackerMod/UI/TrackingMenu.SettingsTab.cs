@@ -49,21 +49,28 @@ namespace NpcTrackerMod.UI
         private string _pickingColor;
 
         // ── Измеряемая раскладка Settings ────────────────────────────────────────────
-        private const int SETTINGS_SCROLL_W       = 14;
-        private const int SETTINGS_SCROLL_RESERVE = 24;
-        private const int SETTINGS_GAP_MIN        = 14;
+        private const int SETTINGS_GAP_MIN = 14;
 
-        private int SettingsContentTop    => BY + Math.Max(44, PAD * 2);
-        private int SettingsContentBottom => BY + BoxH - PAD;
-        private int SettingsViewportH     => Math.Max(1, SettingsContentBottom - SettingsContentTop);
-        private int SettingsContentLeft   => BX + PAD;
-        private int SettingsContentRight  => BX + BoxW - PAD - SETTINGS_SCROLL_RESERVE;
-        private int SettingsContentWidth  => Math.Max(120, SettingsContentRight - SettingsContentLeft);
+        // Рамка и прокрутка общие с Info: одна ширина, инсет, шаг и минимальный бегунок.
+        private readonly ScrollPane _settingsPane = new ScrollPane();
 
-        private int _settingsScroll;
-        private int _settingsContentHeight;
-        private bool _settingsScrollbarDragging;
+        private int SettingsContentTop    => Frame.Top;
+        private int SettingsContentBottom => Frame.Bottom;
+        private int SettingsViewportH     => Frame.Height;
+        private int SettingsContentLeft   => Frame.Left;
+        private int SettingsContentRight  => Frame.Right;
+        private int SettingsContentWidth  => Frame.Width;
+
         private SettingsLayout _settingsLayout;
+
+        // Подпись уже построенной раскладки: без её изменения мерить нечего.
+        private bool _settingsBuilt;
+        private int  _builtTop    = -1;
+        private int  _builtBottom = -1;
+        private int  _builtLeft   = -1;
+        private int  _builtRight  = -1;
+        private int  _builtOffset = -1;
+        private int  _builtMuted  = -1;
 
 #if DEV_BUILD
         private const int KeybindRows = 3;
@@ -73,8 +80,8 @@ namespace NpcTrackerMod.UI
         private const int SelectKeybindIndex = 1;
 #endif
 
-        private bool SettingsScrollable => _settingsContentHeight > SettingsViewportH;
-        private int SettingsScrollMax => Math.Max(0, _settingsContentHeight - SettingsViewportH);
+        private bool SettingsScrollable => _settingsPane.Scrollable;
+        private int SettingsScrollMax => _settingsPane.MaxOffset;
 
         /// <summary>Кэш измеренных координат: высоты зависят от шрифта и выбранной секции.</summary>
         private sealed class SettingsLayout
@@ -270,8 +277,7 @@ namespace NpcTrackerMod.UI
             }
 
             _saveConfig();
-            RefreshSettingsLayout();
-            BuildSettingsChecks();
+            UpdateSettingsContent();
             RebuildInteractive();
         }
 
@@ -282,8 +288,7 @@ namespace NpcTrackerMod.UI
 
             _config.DepartureAlertMutedNpcs.Clear();
             _saveConfig();
-            RefreshSettingsLayout();
-            BuildSettingsChecks();
+            UpdateSettingsContent();
             RebuildInteractive();
         }
 
@@ -319,7 +324,7 @@ namespace NpcTrackerMod.UI
             int checkRowH = SettingsCheckRowH;
             int actionH = SettingsActionH;
             int contentWidth = SettingsContentWidth;
-            int flowTop = SettingsContentTop - _settingsScroll;
+            int flowTop = SettingsContentTop - _settingsPane.Offset;
             int y = flowTop;
 
             layout.KeybindHeaderY = y;
@@ -429,89 +434,63 @@ namespace NpcTrackerMod.UI
 
             layout.ContentHeight = y - flowTop;
             _settingsLayout = layout;
-            _settingsContentHeight = layout.ContentHeight;
         }
 
-        /// <summary>Пересчитывает раскладку и подрезает прокрутку после изменения секции.</summary>
-        private void RefreshSettingsLayout()
+        /// <summary>Меряет раскладку Settings в update; отрисовка и клики читают готовые координаты.</summary>
+        private void UpdateSettingsContent()
         {
+            var frame = Frame;
+            int muted = _config.DepartureAlertMutedNpcs?.Count ?? 0;
+
+            if (_settingsBuilt
+                && _builtTop == frame.Top && _builtBottom == frame.Bottom
+                && _builtLeft == frame.Left && _builtRight == frame.Right
+                && _builtOffset == _settingsPane.Offset && _builtMuted == muted)
+                return;
+
             BuildSettingsLayout();
-            int clamped = MathHelper.Clamp(_settingsScroll, 0, SettingsScrollMax);
-            if (clamped != _settingsScroll)
-            {
-                _settingsScroll = clamped;
+
+            if (_settingsPane.Measure(_settingsLayout.ContentHeight, SettingsViewportH))
                 BuildSettingsLayout();
-            }
+
+            _settingsBuilt = true;
+            _builtTop = frame.Top;
+            _builtBottom = frame.Bottom;
+            _builtLeft = frame.Left;
+            _builtRight = frame.Right;
+            _builtOffset = _settingsPane.Offset;
+            _builtMuted = muted;
+
+            // Геометрия изменилась — контролы и регионы фокуса строятся заново.
+            BuildSettingsChecks();
+            RebuildInteractive();
         }
 
-        private Rectangle SettingsScrollTrackRect()
-        {
-            return new Rectangle(
-                BX + BoxW - SETTINGS_SCROLL_W - 18,
-                SettingsContentTop + 2,
-                SETTINGS_SCROLL_W,
-                Math.Max(20, SettingsViewportH - 4));
-        }
+        private Rectangle SettingsScrollTrackRect() => _settingsPane.Track(Frame);
 
-        private int SettingsScrollThumbH()
-        {
-            var track = SettingsScrollTrackRect();
-            return UiMath.ThumbHeight(track.Height, _settingsContentHeight,
-                SettingsViewportH, 24);
-        }
-
-        private int SettingsScrollThumbY()
-        {
-            var track = SettingsScrollTrackRect();
-            return UiMath.ThumbY(track.Y, track.Height, SettingsScrollThumbH(),
-                _settingsScroll, SettingsScrollMax);
-        }
-
-        private void DrawSettingsScrollbar(SpriteBatch b)
-        {
-            if (!SettingsScrollable) return;
-            var track = SettingsScrollTrackRect();
-            UiTheme.DrawScrollbar(b, track, SettingsScrollThumbY(), SettingsScrollThumbH());
-        }
+        private void DrawSettingsScrollbar(SpriteBatch b) => _settingsPane.Draw(b, Frame);
 
         private void ScrollSettings(int direction)
         {
-            int max = SettingsScrollMax;
-            if (max <= 0) return;
+            if (!_settingsPane.ScrollBy(direction > 0 ? -ScrollPane.Step : ScrollPane.Step))
+                return;
 
-            int next = MathHelper.Clamp(_settingsScroll + (direction > 0 ? -24 : 24), 0, max);
-            if (next == _settingsScroll) return;
-
-            _settingsScroll = next;
-            BuildSettingsChecks();
-            RebuildInteractive();
+            UpdateSettingsContent();
         }
 
         private void ApplySettingsScrollFromY(int y)
         {
-            int max = SettingsScrollMax;
-            if (max <= 0) return;
+            if (!_settingsPane.ApplyFromY(y, Frame)) return;
 
-            var track = SettingsScrollTrackRect();
-            int next = UiMath.ScrollFromThumbY(y, track.Y, track.Height,
-                SettingsScrollThumbH(), max);
-            if (next == _settingsScroll) return;
-
-            _settingsScroll = next;
-            BuildSettingsChecks();
-            RebuildInteractive();
+            UpdateSettingsContent();
         }
 
-        private bool SettingsRowVisible(Rectangle rect) =>
-            rect.Width > 0 && rect.Height > 0
-            && rect.Y >= SettingsContentTop && rect.Bottom <= SettingsContentBottom;
+        private bool SettingsRowVisible(Rectangle rect) => Frame.RowVisible(rect);
 
-        private bool SettingsHeaderVisible(int y) =>
-            y >= SettingsContentTop && y + SettingsHeaderH <= SettingsContentBottom;
+        private bool SettingsHeaderVisible(int y) => Frame.HeaderVisible(y, SettingsHeaderH);
 
         private void BuildSettingsChecks()
         {
-            RefreshSettingsLayout();
 
             _quietCheck = new ClickableCheckbox(
                 QuietCheckRect(), T("settings.notifications.quiet"),
@@ -629,7 +608,6 @@ namespace NpcTrackerMod.UI
 
         private void DrawSettingsTab(SpriteBatch b)
         {
-            if (_settingsLayout == null) BuildSettingsChecks();
             if (_settingsLayout == null) return;
 
             var layout = _settingsLayout;
@@ -1012,7 +990,7 @@ namespace NpcTrackerMod.UI
             // Полоса прокрутки контента — до проверки попадания в поток.
             if (SettingsScrollable && SettingsScrollTrackRect().Contains(x, y))
             {
-                _settingsScrollbarDragging = true;
+                _settingsPane.Dragging = true;
                 ApplySettingsScrollFromY(y);
                 return;
             }
@@ -1220,14 +1198,13 @@ namespace NpcTrackerMod.UI
             _timeFilterIndex    = 0;
             _state.TimeFilter   = -1;
             _pickingColor       = null;
-            _settingsScroll     = 0;
-            _settingsScrollbarDragging = false;
+            _settingsPane.Reset();
+            _settingsPane.Dragging = false;
 
             _tiles.Clear();
             _state.SwitchGetNpcPath = true;
 
-            BuildSettingsChecks();
-            RebuildInteractive();
+            UpdateSettingsContent();
         }
 
         // ── Слайдер-логика ────────────────────────────────────────────────────────────
