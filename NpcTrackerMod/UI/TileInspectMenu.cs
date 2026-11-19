@@ -21,18 +21,9 @@ namespace NpcTrackerMod.UI
         private const int BOX_W_MAX = 600;
         private int PAD       => UiMetrics.InspectPad;
         private int HEADER_H  => UiMetrics.InspectHeaderH;
-        // Базовая высота — свёрнутая карточка: компактная шапка, две остановки и нижний ряд кнопок.
-        private int CARD_H
-        {
-            get
-            {
-                int collapsed = Math.Max(ROWS_TOP, CardTopInset + CardStatusY
-                        + UiMetrics.SmallLineH + CardStatusGap)
-                    + 2 * ROW_H + Math.Max(6, UiMetrics.Gap) + BTN_H
-                    + CardBottomPad + CardSlotPad;
-                return Math.Max(UiMetrics.InspectCardH, collapsed);
-            }
-        }
+        // Базовая высота — свёрнутая карточка: шапка, две остановки и ряд кнопок.
+        private int CARD_H =>
+            ROWS_TOP + 2 * ROW_H + CardRowGap + BTN_H + CardBottomPad + CardSlotPad;
         private int ROW_H     => UiMetrics.InspectRowH;
         private int DETAIL_H  => UiMetrics.InspectDetailH;
         // Единый верхний отступ шапки: строки расписания не наезжают на статус при крупном шрифте.
@@ -48,7 +39,11 @@ namespace NpcTrackerMod.UI
         private int CardRouteY => Math.Max(48, UiMetrics.DialogueLineH + 14);
         private int CardStatusY => Math.Max(66, CardRouteY + UiMetrics.SmallLineH + 2);
         private int CardSlotPad => Math.Max(14, UiMetrics.Gap);
+        private int CardRowGap => Math.Max(6, UiMetrics.Gap);
         private int CardBottomPad => Math.Max(10, UiMetrics.Gap + 2);
+        // Нижний отступ под счётчик страниц и его вариант, когда карточек больше, чем видно.
+        private int CounterFooter => Math.Max(24, UiMetrics.SmallLineH);
+        private int MoreFooter => Math.Max(26, UiMetrics.SmallLineH) + UiMetrics.Gap;
         private int AvatarSize => UiMetrics.AvatarSize;
 
         // Место справа под полоску прокрутки, чтобы карточки не упирались в неё.
@@ -68,8 +63,7 @@ namespace NpcTrackerMod.UI
         {
             get
             {
-                int reserved = HEADER_H + UiMetrics.Gap
-                    + Math.Max(26, UiMetrics.SmallLineH) + UiMetrics.Gap;
+                int reserved = HEADER_H + UiMetrics.Gap + MoreFooter;
                 return Math.Max(1, (TrackingMenu.BOX_H - reserved) / CARD_H);
             }
         }
@@ -78,9 +72,7 @@ namespace NpcTrackerMod.UI
         private int BoxH =>
             HEADER_H + UiMetrics.Gap
             + Math.Min(_npcData.Count, VisibleCards) * CARD_H
-            + (_npcData.Count > VisibleCards
-                ? Math.Max(26, UiMetrics.SmallLineH) + UiMetrics.Gap
-                : Math.Max(24, UiMetrics.SmallLineH));
+            + (_npcData.Count > VisibleCards ? MoreFooter : CounterFooter);
 
         // ── Зависимости ───────────────────────────────────────────────────────────
         private readonly IMonitor _monitor;
@@ -519,7 +511,7 @@ namespace NpcTrackerMod.UI
         private Rectangle CardRect(int index) =>
             new Rectangle(BX + PAD, CardTopFor(index) + Math.Max(4, UiMetrics.Gap / 2),
                 BoxW - PAD * 2 - SCROLL_RESERVE,
-                CardSlotHeight(index) - Math.Max(14, UiMetrics.Gap * 2));
+                CardSlotHeight(index) - CardSlotPad);
 
         private int CardInnerLeft(Rectangle card) => card.X + Math.Max(20, PAD);
         private int CardInnerRight(Rectangle card) => card.Right - Math.Max(20, PAD);
@@ -1202,8 +1194,7 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Высота списка внутри окна: нижний отступ оставляет место плашке счётчика.</summary>
         private int ContentHeight => Math.Max(1,
-            Math.Min(VisibleCards * CARD_H, BoxH - HEADER_H
-                - Math.Max(24, UiMetrics.SmallLineH)));
+            Math.Min(VisibleCards * CARD_H, BoxH - HEADER_H - CounterFooter));
 
         private int ContentBottom => ContentTop + ContentHeight;
 
@@ -1284,15 +1275,13 @@ namespace NpcTrackerMod.UI
         {
             if (index < 0 || index >= _npcData.Count) return CARD_H;
 
-            var data = _npcData[index];
-            int gap = Math.Max(6, UiMetrics.Gap);
             int scheduleH = SingleColumn(index)
                 ? ShownRows(index) * ROW_H
                 : QuickScheduleRows(index) * ROW_H;
             int linkH = HasHiddenRows(index) ? MORE_H : 0;
 
             int content = CardRowsTop(index) + scheduleH + DetailBlockHeight(index)
-                + linkH + gap + BTN_H + CardBottomPad;
+                + linkH + CardRowGap + BTN_H + CardBottomPad;
 
             return Math.Max(CARD_H, content + CardSlotPad);
         }
