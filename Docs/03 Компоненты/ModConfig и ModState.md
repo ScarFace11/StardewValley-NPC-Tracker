@@ -89,6 +89,7 @@ status: stable
 | --- | --- |
 | `RouteStepMode` | режим включён |
 | `RouteStepIndex` | текущий шаг (0-based) |
+| `RouteStepSnapToTime` | запрос «начать с шага, который идёт сейчас»; ставится меню, сбрасывается в `RouteStepInfo.Refresh` |
 | `RouteStepTotal` | всего шагов — **считает `Core.RouteStepInfo`** |
 | `RouteStepTime` | игровое время шага — тоже `RouteStepInfo` |
 | `RouteStepScheduleKey` | ключ отображаемого расписания — тоже `RouteStepInfo` |
@@ -110,6 +111,8 @@ status: stable
 
 > [!important] Контракт «данные пишут, UI читает»
 > `RouteStepTotal`, `RouteStepTime`, `RouteStepScheduleKey` заполняет `Core/RouteStepInfo.Refresh`: его вызывают `RouteRenderer.DrawStepRoute` (для тайлов шага) и `ModEntry.OnUpdateTicked` (каждый тик, пока включён пошаговый режим). Поэтому навигатор в меню работает и при выключенной отрисовке (`EnableDisplay == false`).
+>
+> `RouteStepIndex` при включении режима, выборе варианта, смене NPC или расписания ставится на текущий по времени шаг (`RouteStepSnapToTime` + `Core/RouteStepIndex.AtTime`); ручные шаги `◄ ►` и таймлайн его больше не сбрасывают.
 
 ## Куда добавлять новое
 

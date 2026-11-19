@@ -390,6 +390,7 @@ namespace NpcTrackerMod
             state.RouteStepTotal = 0;
             state.RouteStepScheduleKey = null;
             state.RouteStepNpcName = null;
+            state.RouteStepSnapToTime = false;
             state.LocationSet = false;
             state.RealMillisecondsPerGameMinute = NpcTravelTime.RealMillisecondsPerGameMinute;
         }
@@ -625,6 +626,7 @@ namespace NpcTrackerMod
                 state.RouteStepTotal = 0;
                 state.RouteStepScheduleKey = null;
                 state.RouteStepNpcName = null;
+                state.RouteStepSnapToTime = false;
                 state.CurrentNpcList.Clear();
                 state.CurrentNpcName = state.SelectedNpcNames.FirstOrDefault();
 

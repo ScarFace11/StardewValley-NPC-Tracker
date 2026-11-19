@@ -273,6 +273,7 @@
   "inspect.map.zoomHint": "колесо: масштаб",
   "route.hereNow": "Сейчас здесь",
   "route.upTo": "До {{time}}",
+  "route.end": "Конец маршрута · {{time}}",
 
   "key.mouseLeft": "ЛКМ",
   "key.mouseRight": "ПКМ",

@@ -29,7 +29,7 @@ ITranslationHelper _i18n;
 
 | Метод | Описание |
 | --- | --- |
-| `DrawRoute(NPC)` | регистрирует тайлы маршрута; учитывает пошаговый режим, global и `TimeFilter` |
+| `DrawRoute(NPC)` | регистрирует тайлы маршрута; учитывает пошаговый режим, global и `TimeFilter`; в обычном просмотре дополнительно красит конец маршрута (`DrawRouteEndpoint`) |
 | `DrawPositionTile(NPC)` | синий тайл под NPC + стирание предыдущего |
 | `static FormatTime(int)` | оставлен для совместимости, делегирует в `DisplayText.Time`: `930 → "09:30"`, `2450 → "00:50"`; формат всегда 24-часовой |
 
@@ -80,11 +80,12 @@ var currentTile = new Point(
 
 1. Если выбран вариант и он построен — берём `VariantTimedPaths` + `GetVariantStepKeys`.
 2. Иначе — `TimedDayPaths` + `GetStepKeys`.
-3. `Core.RouteStepInfo.Refresh` заполняет `RouteStepTotal`, `RouteStepTime`, `RouteStepScheduleKey` и зажимает индекс — рендерер их только читает.
+3. `Core.RouteStepInfo.Refresh` заполняет `RouteStepTotal`, `RouteStepTime`, `RouteStepScheduleKey` и зажимает индекс — рендерер их только читает. При включении режима, смене NPC или расписания (`RouteStepSnapToTime` либо другой владелец шагов) индекс ставится на текущий отрезок: `RouteStepIndex.AtTime` берёт последний шаг с временем не позже `Game1.timeOfDay`, поэтому первым показывается тот отрезок, в котором NPC идёт сейчас.
 4. Дальше отрисовка берёт шаг по `RouteStepIndex` (зажатому в диапазон ключей этого NPC); состояние навигатора в `ModState` пишет только NPC из `CurrentNpcName`, а тот же `Refresh` вызывает `ModEntry` каждый тик, поэтому значения не зависят от `EnableDisplay`.
 5. Если данных нет: для варианта — просто ждём построения; для активного расписания — fallback на полный `DayPaths`.
 6. Тайлы шага регистрируются с меткой `«09:30  (3/7)»`.
 7. `DrawStepEndpoints` красит конечный тайл (`StepEndColor`, приоритет 3) и стартовый (`StepStartColor`) — только для активного дневного расписания и только если `npc.Schedule[timeKey].targetLocationName == targetLocation`.
+8. В обычном просмотре (Day и `TimeFilter`, но не global) `DrawRouteEndpoint` красит тем же `StepEndColor` тайл последнего шага маршрута с подписью `route.end` («Конец маршрута · 21:00»); при `TimeFilter` берётся последний шаг до выбранного часа. Тайлы шага и обычный маршрут этот маркер не меняют — он добавляется отдельно и только если конечная точка в текущей локации.
 
 | Цвет | Значение | Приоритет |
 | --- | --- | --- |

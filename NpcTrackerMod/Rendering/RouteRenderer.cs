@@ -140,6 +140,11 @@ namespace NpcTrackerMod.Rendering
                     }
                 }
 
+                // Конец дневного маршрута виден и в обычном просмотре, а не только в пошаговом.
+                if (selection.Mode == RouteTileMode.Day || selection.Mode == RouteTileMode.TimeFilter)
+                    DrawRouteEndpoint(npc, drawLocation,
+                        selection.Mode == RouteTileMode.TimeFilter ? selection.FilterTime : -1);
+
                 if (_config.DebugRouteBreaks)
                     DrawBreaks(npc, drawLocation);
             }
@@ -147,6 +152,31 @@ namespace NpcTrackerMod.Rendering
             {
                 _monitor.Log($"Ошибка отрисовки маршрута {npc?.Name}: {ex.Message}", LogLevel.Error);
             }
+        }
+
+        /// <summary>Красит тайл, где заканчивается маршрут: последний шаг дня или последний шаг до фильтра времени.</summary>
+        private void DrawRouteEndpoint(NPC npc, string location, int upToTime)
+        {
+            if (npc?.Schedule == null) return;
+
+            var keys = _store.GetStepKeys(npc.Name);
+            if (keys.Count == 0) return;
+
+            int key = -1;
+            for (int i = 0; i < keys.Count; i++)
+            {
+                if (upToTime >= 0 && keys[i] > upToTime) break;
+                key = keys[i];
+            }
+
+            if (key < 0) return;
+            if (!npc.Schedule.TryGetValue(key, out var entry)
+                || !string.Equals(entry.targetLocationName, location, StringComparison.Ordinal))
+                return;
+
+            _tiles.MarkTile(entry.targetTile, StepEndColor, 3);
+            _tiles.RegisterOwner(entry.targetTile, npc.Name,
+                T("route.end", new { time = FormatTime(key) }));
         }
 
         /// <summary>Красные кресты там, где дневной маршрут обрывается без перехода: видно, где расписание ломается.</summary>
@@ -223,7 +253,8 @@ namespace NpcTrackerMod.Rendering
 
             // Состояние навигатора пишет только NPC из CurrentNpcName, иначе шаг прыгал бы между NPC.
             if (selection.IsStepMode && npc.Name == _state.CurrentNpcName)
-                RouteStepInfo.Refresh(_store, _state, npc.Name, selection.StepKeys);
+                RouteStepInfo.Refresh(_store, _state, npc.Name, selection.StepKeys,
+                    Game1.timeOfDay);
 
             if (!selection.HasSegments) return;
 

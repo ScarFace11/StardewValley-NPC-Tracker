@@ -136,6 +136,8 @@ namespace NpcTrackerMod.UI
 
                     _state.RouteStepMode        = v;
                     _state.RouteStepIndex       = 0;
+                    // Включённые шаги сразу показывают отрезок, который идёт сейчас.
+                    _state.RouteStepSnapToTime  = v;
                     _state.RouteStepScheduleKey = null;
                     _state.SelectedVariantKey   = null;
                     _state.SwitchBuildVariant   = false;
@@ -502,8 +504,9 @@ namespace NpcTrackerMod.UI
         /// <summary>Применяет выбор варианта расписания. null = вернуться к активному дневному расписанию.</summary>
         private void SelectVariant(string key)
         {
-            _state.SelectedVariantKey = key;
-            _state.RouteStepIndex     = 0;
+            _state.SelectedVariantKey  = key;
+            _state.RouteStepIndex      = 0;
+            _state.RouteStepSnapToTime = true;
 
             if (key == null)
             {

@@ -43,6 +43,8 @@
              Link="Core/TilePoint.cs" />
     <Compile Include="../NpcTrackerMod/Core/NpcPathStore.cs"
              Link="Core/NpcPathStore.cs" />
+    <Compile Include="../NpcTrackerMod/Core/RouteStepIndex.cs"
+             Link="Core/RouteStepIndex.cs" />
     <Compile Include="../NpcTrackerMod/Core/RouteSnapshot.cs"
              Link="Core/RouteSnapshot.cs" />
     <Compile Include="../NpcTrackerMod/Multiplayer/RouteSyncEnvelope.cs"

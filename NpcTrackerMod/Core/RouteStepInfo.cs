@@ -23,7 +23,7 @@ namespace NpcTrackerMod.Core
                 : store.GetStepKeys(npcName);
 
         /// <summary>Пересчитывает RouteStepTotal/Time/ScheduleKey и зажимает индекс; возвращает ключи шагов.</summary>
-        public static List<int> Refresh(NpcPathStore store, ModState state, string npcName)
+        public static List<int> Refresh(NpcPathStore store, ModState state, string npcName, int nowTime)
         {
             var empty = new List<int>();
 
@@ -38,11 +38,13 @@ namespace NpcTrackerMod.Core
             }
 
             bool useVariant = UseVariant(store, state, npcName);
-            return Refresh(store, state, npcName, GetKeys(store, state, npcName, useVariant));
+            return Refresh(store, state, npcName,
+                GetKeys(store, state, npcName, useVariant), nowTime);
         }
 
         /// <summary>То же для уже полученных ключей: рендерер не должен выпрашивать их дважды.</summary>
-        public static List<int> Refresh(NpcPathStore store, ModState state, string npcName, List<int> keys)
+        public static List<int> Refresh(NpcPathStore store, ModState state, string npcName,
+            List<int> keys, int nowTime)
         {
             if (state == null) return keys ?? new List<int>();
             if (store == null || string.IsNullOrEmpty(npcName) || keys == null)
@@ -56,29 +58,36 @@ namespace NpcTrackerMod.Core
 
             bool useVariant = UseVariant(store, state, npcName);
 
+            string scheduleKey = useVariant
+                ? state.SelectedVariantKey
+                : (store.ActiveScheduleKeys.TryGetValue(npcName, out string schedKey) ? schedKey : null);
+
+            // Сменился NPC или расписание — шаг начинается с того, что идёт сейчас, а не с первого.
+            bool ownerChanged = !string.Equals(state.RouteStepNpcName, npcName, StringComparison.Ordinal)
+                || !string.Equals(state.RouteStepScheduleKey, scheduleKey, StringComparison.Ordinal)
+                || state.RouteStepTotal != keys.Count;
+
             // Счётчики шагов всегда принадлежат одному NPC: меню сверяет это имя с CurrentNpcName.
             state.RouteStepNpcName = npcName;
             state.RouteStepTotal = keys.Count;
+            state.RouteStepScheduleKey = scheduleKey;
 
             if (keys.Count == 0)
             {
-                // Тайминговых данных нет: шагов нет, время и подпись сбрасываются.
+                // Тайминговых данных нет: шагов нет, время сбрасывается, запрос на переход по времени ждёт данных.
                 state.RouteStepTime = 0;
-                state.RouteStepScheduleKey = useVariant ? state.SelectedVariantKey : null;
                 return keys;
+            }
+
+            if (state.RouteStepSnapToTime || ownerChanged)
+            {
+                state.RouteStepIndex = RouteStepIndex.AtTime(keys, nowTime);
+                state.RouteStepSnapToTime = false;
             }
 
             int idx = Math.Max(0, Math.Min(state.RouteStepIndex, keys.Count - 1));
             state.RouteStepIndex = idx;
             state.RouteStepTime  = keys[idx];
-
-            if (useVariant)
-                state.RouteStepScheduleKey = state.SelectedVariantKey;
-            else
-            {
-                store.ActiveScheduleKeys.TryGetValue(npcName, out string schedKey);
-                state.RouteStepScheduleKey = schedKey;
-            }
 
             return keys;
         }

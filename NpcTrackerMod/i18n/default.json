@@ -273,6 +273,7 @@
   "inspect.map.zoomHint": "wheel: zoom",
   "route.hereNow": "Here now",
   "route.upTo": "Up to {{time}}",
+  "route.end": "Route end · {{time}}",
 
   "key.mouseLeft": "LMB",
   "key.mouseRight": "RMB",

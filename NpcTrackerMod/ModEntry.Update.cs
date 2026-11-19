@@ -67,7 +67,7 @@ namespace NpcTrackerMod
             // Навигатор шагов живёт на данных, а не на отрисовке: при выключенном отображении рендерер не работает.
             if (_state.RouteStepMode && !_state.SwitchGlobalNpcPath && _state.SwitchTargetNPC
                 && !string.IsNullOrEmpty(_state.CurrentNpcName))
-                RouteStepInfo.Refresh(_pathStore, _state, _state.CurrentNpcName);
+                RouteStepInfo.Refresh(_pathStore, _state, _state.CurrentNpcName, Game1.timeOfDay);
 
             // Обработка запроса на построение маршрута выбранного варианта расписания.
             if (_state.SwitchBuildVariant)
@@ -258,7 +258,8 @@ namespace NpcTrackerMod
                 _locationMapper.ClearReachabilityCache();
                 _scheduleProcessor.BuildVariantTimedRoute(npc, _state.SelectedVariantKey);
                 _tileRenderer.Clear();
-                _state.RouteStepIndex = 0;
+                // Новый вариант тоже открывается на шаге, который идёт сейчас.
+                _state.RouteStepSnapToTime = true;
                 _state.SwitchGetNpcPath = true;
             }
             catch (Exception ex)
