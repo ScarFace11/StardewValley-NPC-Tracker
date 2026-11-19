@@ -45,12 +45,13 @@ namespace NpcTrackerMod.UI
         /// <summary>Список прокручивается, поэтому справа нужно место под полоску.</summary>
         private bool NpcListScrollable => _npcTable.FilteredNpcs.Count > NpcVisibleRows;
 
-        // Поле поиска идёт под шапкой вкладки; счётчик и сортировка стоят ниже фильтра мода.
-        private int NpcTop => BY + Math.Max(66, Math.Max(PAD * 3, TAB_H + 12));
+        // Верхняя строка идёт сразу под плашкой заголовка; справа её обходит кнопка закрытия.
+        private const int CLOSE_RESERVE = 62;
+        private int NpcTop => BY + 36;
 
         private Rectangle NpcSearchRect() =>
             new Rectangle(BX + PAD, NpcTop,
-                Math.Max(70, BoxW - PAD * 2 - ResetBtnW - 10), CTRL_H);
+                Math.Max(70, BoxW - PAD * 2 - ResetBtnW - CLOSE_RESERVE - 10), CTRL_H);
 
         /// <summary>Крестик очистки внутри поля поиска.</summary>
         private Rectangle NpcSearchClearRect()
@@ -60,7 +61,7 @@ namespace NpcTrackerMod.UI
         }
 
         private Rectangle NpcResetBtnRect() =>
-            new Rectangle(BX + BoxW - PAD - ResetBtnW, NpcTop, ResetBtnW, CTRL_H);
+            new Rectangle(BX + BoxW - PAD - ResetBtnW - CLOSE_RESERVE, NpcTop, ResetBtnW, CTRL_H);
 
         private int NpcFilterY => NpcTop + CTRL_H + 8;
 

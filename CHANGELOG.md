@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- The NPC tab no longer starts with an empty band: the search field and the reset button now sit right under the title plate (`NpcTop = BY + 36`) and stop short of the close button (`CLOSE_RESERVE = 62`), so the mod filter, counter row and list move up and the list shows more rows.
 - The debug grid moved from the Main tab to Settings: `DisplayGrid` is now the fifth checkbox of the "Map and tiles" block (`settings.grid`, summary "N of 5 on"), so Main keeps only the tracker toggle and stops looking like a debug panel. `ModState.DisplayGrid` and its handlers are unchanged; the `main.grid` keys are gone.
 - The four visual switches on Settings (map preview, routes on the world map, individual map colours, route tiles on top) are now one collapsible "Map and tiles" block built like the notification section: a wooden toggle button, a header and an "N of 4 on" summary, with the expanded rows joining the focus list only while the block is open. The config keys, handlers and tips are unchanged, and the empty "Tile inspector" header is gone with its key.
 - The Info tab keeps only what is not shown elsewhere: world state (location, weather), route build status with the nearest meeting, the multiplayer block and the usage hint. The selected-NPC block and the notification summary were duplicates of the NPC tab and the Settings section and are gone, together with their unused translation keys.
