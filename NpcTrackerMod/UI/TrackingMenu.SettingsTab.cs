@@ -93,6 +93,7 @@ namespace NpcTrackerMod.UI
             public int VisualsHeaderY;
             public int VisualsSummaryY;
             public Rectangle Layer;
+            public Rectangle Grid;
             public Rectangle MapRoutes;
             public Rectangle MapRouteColors;
             public Rectangle Map;
@@ -189,6 +190,9 @@ namespace NpcTrackerMod.UI
         private Rectangle LayerCheckRect() =>
             _settingsLayout?.Layer ?? Rectangle.Empty;
 
+        private Rectangle GridCheckRect() =>
+            _settingsLayout?.Grid ?? Rectangle.Empty;
+
         private Rectangle MapRoutesCheckRect() =>
             _settingsLayout?.MapRoutes ?? Rectangle.Empty;
 
@@ -218,6 +222,7 @@ namespace NpcTrackerMod.UI
         private ClickableCheckbox _gameFaceCheck;
         private ClickableCheckbox _mapCheck;
         private ClickableCheckbox _layerCheck;
+        private ClickableCheckbox _gridCheck;
         private ClickableCheckbox _mapRoutesCheck;
         private ClickableCheckbox _mapRouteColorsCheck;
 
@@ -379,6 +384,11 @@ namespace NpcTrackerMod.UI
                 y += lineH + 8;
 
                 layout.Layer = new Rectangle(
+                    SettingsContentLeft, y, contentWidth, checkRowH);
+                y += checkRowH;
+
+                // Сетка живёт рядом со слоем клеток: это такой же отладочный оверлей над тайлами.
+                layout.Grid = new Rectangle(
                     SettingsContentLeft, y, contentWidth, checkRowH);
                 y += checkRowH;
 
@@ -598,6 +608,17 @@ namespace NpcTrackerMod.UI
                     _state.SwitchGetNpcPath = true;
                 });
 
+            _gridCheck = new ClickableCheckbox(
+                GridCheckRect(),
+                T("settings.grid"),
+                () => _state.DisplayGrid,
+                v =>
+                {
+                    _state.DisplayGrid = v;
+                    _tiles.Clear();
+                    _state.SwitchGetNpcPath = true;
+                });
+
             _mapRoutesCheck = new ClickableCheckbox(
                 MapRoutesCheckRect(),
                 T("settings.mapRoutes"),
@@ -681,6 +702,7 @@ namespace NpcTrackerMod.UI
         private int VisualsOnCount()
         {
             int on = 0;
+            if (_state.DisplayGrid) on++;
             if (_config.ShowMapPreview) on++;
             if (_config.ShowMapRoutes) on++;
             if (!_config.MapRoutesSingleColor) on++;
@@ -807,6 +829,12 @@ namespace NpcTrackerMod.UI
             {
                 _layerCheck.Draw(b, text => _hoverText = text);
                 TipIfHover(b, _layerCheck.Bounds, "settings.routeLayer.tip");
+            }
+
+            if (_gridCheck != null && SettingsRowVisible(_gridCheck.Bounds))
+            {
+                _gridCheck.Draw(b, text => _hoverText = text);
+                TipIfHover(b, _gridCheck.Bounds, "settings.grid.tip");
             }
 
             if (_mapRoutesCheck != null && SettingsRowVisible(_mapRoutesCheck.Bounds))

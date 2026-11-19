@@ -51,8 +51,8 @@ namespace NpcTrackerMod.UI
             ? MainQuickH * 2 + UiMetrics.Gap
             : MainQuickH;
 
-        private int MainGridBottom => MainContentTop + MainRowH + UiMetrics.Gap + MainRowH;
-        private int MainCardTop => MainGridBottom + MainCardGap;
+        private int MainDisplayBottom => MainContentTop + MainRowH;
+        private int MainCardTop => MainDisplayBottom + MainCardGap;
         private int MainQuickY => MainCardTop + MainCardH + MainQuickGap;
         private int MainQuickBottom => MainQuickY + MainQuickBlockH;
 
@@ -62,26 +62,14 @@ namespace NpcTrackerMod.UI
         private void BuildMainControls()
         {
             int x = MainLeft;
-            int y = MainContentTop;
 
             // Независимые эффекты — флажки с подписью справа.
-            _mainTracker = new ClickableCheckbox(new Rectangle(x, y, MainRowW, MainRowH),
+            _mainTracker = new ClickableCheckbox(new Rectangle(x, MainContentTop, MainRowW, MainRowH),
                 T("main.enable"),
                 () => _state.EnableDisplay,
                 v =>
                 {
                     _state.EnableDisplay = v;
-                    _tiles.Clear();
-                    _state.SwitchGetNpcPath = true;
-                });
-            y += MainRowH + UiMetrics.Gap;
-
-            _mainGrid = new ClickableCheckbox(new Rectangle(x, y, MainRowW, MainRowH),
-                T("main.grid"),
-                () => _state.DisplayGrid,
-                v =>
-                {
-                    _state.DisplayGrid = v;
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
                 });
@@ -212,11 +200,8 @@ namespace NpcTrackerMod.UI
             DrawSyncState(b);
             _mainTracker.Draw(b);
             DrawControlHint(b, T("main.enable.tip"), _mainTracker);
-            _mainGrid.Draw(b);
-            DrawControlHint(b, T("main.grid.tip"), _mainGrid);
 
             if (_mainTracker.ContainsPoint(mouse.X, mouse.Y)) _hoverText = T("main.enable.tip");
-            if (_mainGrid.ContainsPoint(mouse.X, mouse.Y))    _hoverText = T("main.grid.tip");
 
             DrawGroupHeader(b, T("main.selectedNpc"), x, MainCardTop - groupGap);
             DrawSelectedNpcCard(b, new Rectangle(x, MainCardTop,
@@ -345,12 +330,6 @@ namespace NpcTrackerMod.UI
             if (_mainTracker.ContainsPoint(x, y))
             {
                 _mainTracker.Toggle();
-                if (playSound) Game1.playSound("drumkit6");
-                return;
-            }
-            if (_mainGrid.ContainsPoint(x, y))
-            {
-                _mainGrid.Toggle();
                 if (playSound) Game1.playSound("drumkit6");
                 return;
             }
