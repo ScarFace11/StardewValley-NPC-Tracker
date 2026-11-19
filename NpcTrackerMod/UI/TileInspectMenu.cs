@@ -18,7 +18,7 @@ namespace NpcTrackerMod.UI
     public class TileInspectMenu : IClickableMenu
     {
         // ── Размеры ───────────────────────────────────────────────────────────────
-        private const int BOX_W_MAX = 720;
+        private const int BOX_W_MAX = 600;
         private int PAD       => UiMetrics.InspectPad;
         private int HEADER_H  => UiMetrics.InspectHeaderH;
         private int CARD_H    => UiMetrics.InspectCardH;
@@ -26,7 +26,7 @@ namespace NpcTrackerMod.UI
         private int DETAIL_H  => UiMetrics.InspectDetailH;
         // Единый верхний отступ шапки: строки расписания не наезжают на статус при крупном шрифте.
         private int CardTopInset => Math.Max(14, UiMetrics.Gap * 2);
-        private int ROWS_TOP  => Math.Max(126,
+        private int ROWS_TOP  => Math.Max(100,
             CardTopInset + CardStatusY + UiMetrics.SmallLineH + CardStatusGap);
         // Единый левый отступ карточки: строки расписания и подсказки не липнут к рамке.
         private int CARD_INSET => Math.Max(28, PAD + 6);

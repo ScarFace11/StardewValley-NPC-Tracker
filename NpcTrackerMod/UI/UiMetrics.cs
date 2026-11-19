@@ -53,10 +53,10 @@ namespace NpcTrackerMod.UI
 
         public static int InspectButtonH => Math.Max(32, SmallLineH + 6);
 
-        public static int InspectRowsTop => Math.Max(126,
+        public static int InspectRowsTop => Math.Max(100,
             14 + InspectButtonH + SmallLineH * 2 + Gap);
 
-        public static int InspectCardH => Math.Max(256,
+        public static int InspectCardH => Math.Max(210,
             InspectRowsTop + InspectRowH + InspectButtonH + 44);
 
     }
