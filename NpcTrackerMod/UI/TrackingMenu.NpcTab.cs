@@ -45,13 +45,16 @@ namespace NpcTrackerMod.UI
         /// <summary>Список прокручивается, поэтому справа нужно место под полоску.</summary>
         private bool NpcListScrollable => _npcTable.FilteredNpcs.Count > NpcVisibleRows;
 
-        // Верхняя строка идёт сразу под плашкой заголовка; справа её обходит кнопка закрытия.
-        private const int CLOSE_RESERVE = 62;
+        // Верхняя строка идёт сразу под плашкой заголовка и занимает всю ширину панели.
         private int NpcTop => BY + 36;
+
+        /// <summary>Кнопка сброса прижата к правому краю: поиск забирает всё место до неё.</summary>
+        private Rectangle NpcResetBtnRect() =>
+            new Rectangle(BX + BoxW - PAD - ResetBtnW, NpcTop, ResetBtnW, CTRL_H);
 
         private Rectangle NpcSearchRect() =>
             new Rectangle(BX + PAD, NpcTop,
-                Math.Max(70, BoxW - PAD * 2 - ResetBtnW - CLOSE_RESERVE - 10), CTRL_H);
+                Math.Max(70, NpcResetBtnRect().X - 10 - (BX + PAD)), CTRL_H);
 
         /// <summary>Крестик очистки внутри поля поиска.</summary>
         private Rectangle NpcSearchClearRect()
@@ -59,9 +62,6 @@ namespace NpcTrackerMod.UI
             var search = NpcSearchRect();
             return new Rectangle(search.Right - 32, search.Y + 10, 24, 24);
         }
-
-        private Rectangle NpcResetBtnRect() =>
-            new Rectangle(BX + BoxW - PAD - ResetBtnW - CLOSE_RESERVE, NpcTop, ResetBtnW, CTRL_H);
 
         private int NpcFilterY => NpcTop + CTRL_H + 8;
 
@@ -355,22 +355,26 @@ namespace NpcTrackerMod.UI
             bool empty = string.IsNullOrEmpty(_npcTable.Search);
             // Курсор мигает раз в полсекунды — как в текстовых полях самой игры.
             bool cursorOn = (int)(Game1.currentGameTime.TotalGameTime.TotalMilliseconds / 500) % 2 == 0;
-            string display = empty && !_searchFocused
-                ? T("npc.search.placeholder")
-                : _npcTable.Search + (_searchFocused && cursorOn ? "|" : "");
 
-            Color textColor = empty && !_searchFocused
-                ? new Color(122, 104, 82) : new Color(64, 46, 26);
+            // Справа поле уступает крестику очистки; слева текст начинается без значка.
+            int textX = rect.X + 12;
+            int textW = Math.Max(1, rect.Right - 44 - textX);
+            var font  = Game1.smallFont;
+            int textY = rect.Y + (int)((rect.Height - font.MeasureString("A").Y) / 2f);
 
-            int iconY = rect.Y + (rect.Height - SEARCH_ICON_SIZE) / 2;
-            DrawSearchIcon(b, rect.X + 12, iconY, SEARCH_ICON_SIZE);
-
-            int textX = rect.X + 12 + SEARCH_ICON_SIZE + 8;
-            var font = Game1.smallFont;
-            UiText.Draw(b, font, display,
-                new Rectangle(textX, rect.Y, Math.Max(1, rect.Right - 44 - textX), rect.Height),
-                textColor, UiTextAlign.Left, 1f, true, 0.88f,
-                full => _hoverText = full);
+            if (empty && !_searchFocused)
+            {
+                b.DrawString(font, T("npc.search.placeholder"), new Vector2(textX, textY),
+                    new Color(122, 104, 82), 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.88f);
+            }
+            else
+            {
+                // Поле показывает хвост строки: введённое остаётся у курсора, а не тонет в многоточии.
+                string shown = SearchTextTail(font,
+                    _npcTable.Search + (_searchFocused && cursorOn ? "|" : ""), textW);
+                b.DrawString(font, shown, new Vector2(textX, textY),
+                    new Color(64, 46, 26), 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.88f);
+            }
 
             if (!empty)
                 b.Draw(Game1.mouseCursors, NpcSearchClearRect(),
@@ -380,6 +384,19 @@ namespace NpcTrackerMod.UI
             if (_hoverText == null && !_searchFocused
                 && rect.Contains(Game1.getMouseX(), Game1.getMouseY()))
                 _hoverText = T("npc.search.tip");
+        }
+
+        /// <summary>Хвост строки, который влезает в поле: старое уезжает влево без многоточия.</summary>
+        private static string SearchTextTail(SpriteFont font, string text, float maxWidth)
+        {
+            if (string.IsNullOrEmpty(text) || maxWidth <= 0f) return text;
+            if (font.MeasureString(text).X <= maxWidth) return text;
+
+            int start = text.Length - 1;
+            while (start > 0 && font.MeasureString(text.Substring(start - 1)).X <= maxWidth)
+                start--;
+
+            return text.Substring(start);
         }
 
         /// <summary>Подсказка с полным названием мода, если подпись в поле или списке обрезана.</summary>
@@ -521,6 +538,8 @@ namespace NpcTrackerMod.UI
             int listW = NpcListWidth;
             int end = Math.Min(_npcScrollOffset + NpcVisibleRows, _npcTable.FilteredNpcs.Count);
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            // Плашка фильтров и открытый список модов накрывают список: строки под ними не подсвечиваются.
+            bool covered = _npcSettingsOpen || _modDropdownOpen;
 
             for (int i = _npcScrollOffset; i < end; i++)
             {
@@ -532,7 +551,7 @@ namespace NpcTrackerMod.UI
                 if (!NpcRowVisible(row))
                     continue;
 
-                bool hovered = row.Contains(mouse);
+                bool hovered = !covered && row.Contains(mouse);
 
                 // Соседние выбранные строки получают одну общую рамку: внутренние края не рисуются.
                 if (selected && (i == _npcScrollOffset || !NpcRowSelected(i - 1)))
@@ -1005,6 +1024,16 @@ namespace NpcTrackerMod.UI
             _npcTable.SortMode = UiMath.WrapIndex(_npcTable.SortMode, 1, NPC_SORT_MODES);
             RebuildNpcFilter();
             RebuildInteractive();
+        }
+
+        /// <summary>Стирает последний символ поиска; удержание клавиши повторяет вызов из update.</summary>
+        private void DeleteSearchLastChar()
+        {
+            if (_npcTable.Search.Length == 0) return;
+
+            _npcTable.Search = _npcTable.Search.Substring(0, _npcTable.Search.Length - 1);
+            _npcScrollOffset = 0;
+            RebuildNpcFilter();
         }
 
         private void ResetNpcSelection()

@@ -87,6 +87,12 @@ namespace NpcTrackerMod.UI
         private bool         _searchFocused;
         private int          _npcScrollOffset;
 
+        // Удержание Backspace стирает поиск подряд, а не по одной букве на нажатие.
+        private bool _searchBackspaceHeld;
+        private int  _searchBackspaceNext;
+        private const int SEARCH_BACKSPACE_DELAY  = 22;
+        private const int SEARCH_BACKSPACE_REPEAT = 4;
+
         // Настройки — клавиши и слайдеры
         private string _rebindTarget;
         private int    _timeFilterIndex;
@@ -1038,8 +1044,7 @@ namespace NpcTrackerMod.UI
                 }
                 else if (key == Microsoft.Xna.Framework.Input.Keys.Back && _npcTable.Search.Length > 0)
                 {
-                    _npcTable.Search = _npcTable.Search.Substring(0, _npcTable.Search.Length - 1);
-                    RebuildNpcFilter();
+                    DeleteSearchLastChar();
                 }
                 return;
             }
@@ -1092,6 +1097,35 @@ namespace NpcTrackerMod.UI
             }
 
             base.receiveKeyPress(key);
+        }
+
+        public override void update(GameTime time)
+        {
+            base.update(time);
+
+            bool held = _searchFocused
+                && Microsoft.Xna.Framework.Input.Keyboard.GetState()
+                    .IsKeyDown(Microsoft.Xna.Framework.Input.Keys.Back);
+
+            if (!held)
+            {
+                _searchBackspaceHeld = false;
+                _searchBackspaceNext = 0;
+                return;
+            }
+
+            // Первое нажатие уже стёрло символ: повтор идёт после короткой паузы.
+            if (!_searchBackspaceHeld)
+            {
+                _searchBackspaceHeld = true;
+                _searchBackspaceNext = SEARCH_BACKSPACE_DELAY;
+                return;
+            }
+
+            if (--_searchBackspaceNext > 0) return;
+
+            _searchBackspaceNext = SEARCH_BACKSPACE_REPEAT;
+            DeleteSearchLastChar();
         }
 
         public override void receiveScrollWheelAction(int direction)
