@@ -487,14 +487,19 @@ namespace NpcTrackerMod.UI
                     string trackHint   = T("npc.info.track");
                     string untrackHint = T("npc.info.untrack");
                     int listW = NpcListWidth;
+                    var settingsPlate = _npcSettingsOpen ? NpcSettingsPanelRect() : Rectangle.Empty;
                     for (int i = _npcScrollOffset;
                          i < Math.Min(_npcScrollOffset + NpcVisibleRows, _npcTable.FilteredNpcs.Count);
                          i++)
                     {
+                        var row = NpcRowRect(i - _npcScrollOffset, listW);
+
+                        // Строка под открытой плашкой или за границей списка не должна получать фокус.
+                        if (!NpcRowVisible(row) || settingsPlate.Intersects(row))
+                            continue;
+
                         int idx = i;
-                        _interactive.Add((
-                            NpcRowRect(idx - _npcScrollOffset, listW),
-                            () => ToggleNpcRow(idx),
+                        _interactive.Add((row, () => ToggleNpcRow(idx),
                             NpcRowSelected(idx) ? untrackHint : trackHint));
                     }
                     break;
