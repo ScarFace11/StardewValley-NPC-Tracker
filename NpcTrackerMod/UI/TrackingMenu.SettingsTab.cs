@@ -117,14 +117,14 @@ namespace NpcTrackerMod.UI
         private int SettingsLineH =>
             Math.Max(18, (int)Math.Ceiling(Game1.smallFont.MeasureString("Ag").Y));
 
-        private int SettingsHeaderH =>
-            Math.Max(34, (int)Math.Ceiling(Game1.dialogueFont.MeasureString("Ag").Y) + 10);
+        private int SettingsHeaderH => UiMetrics.SectionHeaderH;
 
         private int SettingsGap => Math.Max(SETTINGS_GAP_MIN, SettingsLineH / 2);
-        private int SettingsKeybindRowH => Math.Max(50, SettingsLineH + 28);
-        private int SettingsColorRowH => Math.Max(40, SettingsLineH + 18);
-        private int SettingsCheckRowH => Math.Max(36, SettingsLineH + 16);
-        private int SettingsActionH => Math.Max(34, Math.Max(SettingsLineH + 14, UiMetrics.SmallH + 12));
+        // Одна высота строки на все элементы Settings: ритм совпадает с Info.
+        private int SettingsKeybindRowH => UiMetrics.RowH;
+        private int SettingsColorRowH => UiMetrics.RowH;
+        private int SettingsCheckRowH => UiMetrics.RowH;
+        private int SettingsActionH => UiMetrics.RowH;
         private int SettingsButtonH => Math.Max(40, SettingsLineH + 18);
         private int SettingsNotifyListRowH => Math.Max(22, SettingsLineH + 4);
 
@@ -682,9 +682,8 @@ namespace NpcTrackerMod.UI
         }
 
         private void DrawSettingsHeader(SpriteBatch b, string text, int y) =>
-            UiText.Draw(b, Game1.dialogueFont, text,
+            UiTheme.DrawSectionHeader(b, text,
                 new Rectangle(SettingsContentLeft, y, SettingsContentWidth, SettingsHeaderH),
-                UiColors.Wood, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
 
         /// <summary>Развёрнутый блок «Карта и клетки»: превью карты, маршруты на карте, цвета и слой.</summary>

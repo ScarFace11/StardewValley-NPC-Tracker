@@ -16,8 +16,8 @@ namespace NpcTrackerMod.UI
     /// <summary>Вкладка «Инфо»: только то, что нужно игроку: состояние мира, статус маршрутов и выбранные NPC.</summary>
     public partial class TrackingMenu
     {
-        private int INFO_ROW_H       => UiMetrics.InfoRowH;
-        private int INFO_HEADER_H    => UiMetrics.InfoHeaderH;
+        private int INFO_ROW_H       => UiMetrics.RowH;
+        private int INFO_HEADER_H    => UiMetrics.SectionHeaderH;
         private const int INFO_LABEL_W     = 250;
         private int INFO_GAP_H       => UiMetrics.InfoGapH;
 
@@ -84,7 +84,9 @@ namespace NpcTrackerMod.UI
         {
             if (row.Header)
             {
-                DrawInfoHeader(b, row.Label, x, y, right - x);
+                UiTheme.DrawSectionHeader(b, row.Label,
+                    new Rectangle(x, y, right - x, INFO_HEADER_H),
+                    full => _hoverText = full);
                 return;
             }
 
@@ -104,27 +106,6 @@ namespace NpcTrackerMod.UI
             float maxLabel = Math.Min(INFO_LABEL_W, Math.Max(80f, (right - x) * 0.65f));
             float labelWidth = Math.Min(maxLabel, Math.Max(80f, measured));
             DrawKV(b, row.Label, row.Value ?? string.Empty, x, ref rowY, right, labelWidth);
-        }
-
-        /// <summary>Заголовок Info без плашки: нативный крупный шрифт, жирный и чуть выше обычного текста.</summary>
-        private void DrawInfoHeader(SpriteBatch b, string label, int x, int y, int width)
-        {
-            if (width <= 1) return;
-
-            string shown = UiText.Fit(Game1.dialogueFont, label, width - 1);
-            var size = Game1.dialogueFont.MeasureString(shown);
-            float textY = y + (INFO_HEADER_H - size.Y) / 2f;
-            var pos = new Vector2(x, (int)Math.Round(textY));
-
-            // Второй проход на 1 px даёт пиксельное утолщение без изменения шрифта.
-            b.DrawString(Game1.dialogueFont, shown, pos, UiColors.Wood,
-                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
-            b.DrawString(Game1.dialogueFont, shown, pos + new Vector2(1f, 0f), UiColors.Wood,
-                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
-
-            var bounds = new Rectangle(x, y, width, INFO_HEADER_H);
-            if (shown != label && bounds.Contains(Game1.getMouseX(), Game1.getMouseY()))
-                _hoverText = label;
         }
 
         private List<InfoRow> BuildInfoRows()

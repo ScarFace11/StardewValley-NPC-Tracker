@@ -48,6 +48,26 @@ namespace NpcTrackerMod.UI
                 UiColors.Ink);
         }
 
+        /// <summary>Заголовок секции: нативный dialogueFont, деревянный тон и пиксельное утолщение вторым проходом.</summary>
+        public static void DrawSectionHeader(SpriteBatch b, string text, Rectangle area,
+            Action<string> onTruncated)
+        {
+            if (area.Width <= 1) return;
+
+            string shown = UiText.Fit(Game1.dialogueFont, text, area.Width - 1);
+            var size = Game1.dialogueFont.MeasureString(shown);
+            var pos = new Vector2(area.X, (int)Math.Round(area.Y + (area.Height - size.Y) / 2f));
+
+            // Второй проход на 1 px даёт пиксельное утолщение без изменения шрифта.
+            b.DrawString(Game1.dialogueFont, shown, pos, UiColors.Wood,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
+            b.DrawString(Game1.dialogueFont, shown, pos + new Vector2(1f, 0f), UiColors.Wood,
+                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
+
+            if (shown != text && area.Contains(Game1.getMouseX(), Game1.getMouseY()))
+                onTruncated?.Invoke(text);
+        }
+
         // ── Кнопки и вкладки ──────────────────────────────────────────────────────────
 
         /// <summary>Деревянная кнопка с подписью по центру.</summary>

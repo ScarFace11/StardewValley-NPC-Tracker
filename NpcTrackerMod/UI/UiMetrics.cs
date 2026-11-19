@@ -37,9 +37,11 @@ namespace NpcTrackerMod.UI
 
         public static int AvatarSize => Math.Max(40, SmallH + 12);
 
-        public static int InfoRowH => Math.Max(46, SmallLineH + 16);
+        /// <summary>Одна высота строки для Settings и Info: флажок и кнопка влезают целиком.</summary>
+        public static int RowH => Math.Max(46, SmallLineH + 16);
 
-        public static int InfoHeaderH => Math.Max(56, DialogueLineH + 14);
+        /// <summary>Одна высота заголовка секции: одинаковый ритм заголовков в Settings и Info.</summary>
+        public static int SectionHeaderH => Math.Max(56, DialogueLineH + 14);
 
         public static int InfoGapH => Math.Max(64, SmallLineH + 36);
 
