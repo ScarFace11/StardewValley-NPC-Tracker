@@ -371,7 +371,7 @@ namespace NpcTrackerMod.UI
             };
 
         private Rectangle InfoScrollTrackRect() =>
-            new Rectangle(BX + BoxW - PAD - 18, InfoContentTop + 4,
+            new Rectangle(BX + BoxW - INFO_SCROLL_W - 18, InfoContentTop + 4,
                 INFO_SCROLL_W, Math.Max(10, InfoVisibleHeight - 8));
 
         private int InfoScrollThumbH(Rectangle track) =>

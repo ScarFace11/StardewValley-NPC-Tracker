@@ -272,7 +272,6 @@
   "inspect.thenAt": "Now: {{location}}, then {{next}} at {{time}}",
   "inspect.stayHereUntil": "Now here until {{time}}",
   "inspect.leaveHere": "Leaves here at {{time}}",
-  "inspect.finished": "Now: {{location}}, schedule finished for today",
   "inspect.list.title": "{{name}} schedule",
   "inspect.list.noPath": "Intermediate locations unknown",
   "inspect.more": "More: {{count}}",

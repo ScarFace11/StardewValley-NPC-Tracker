@@ -272,7 +272,6 @@
   "inspect.thenAt": "Сейчас: {{location}}, затем {{next}} в {{time}}",
   "inspect.stayHereUntil": "Сейчас здесь до {{time}}",
   "inspect.leaveHere": "Отсюда в {{time}}",
-  "inspect.finished": "Сейчас: {{location}}, расписание на сегодня завершено",
   "inspect.list.title": "Расписание {{name}}",
   "inspect.list.noPath": "Промежуточные локации неизвестны",
   "inspect.more": "Ещё {{count}}",

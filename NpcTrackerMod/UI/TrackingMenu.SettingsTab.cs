@@ -449,7 +449,7 @@ namespace NpcTrackerMod.UI
         private Rectangle SettingsScrollTrackRect()
         {
             return new Rectangle(
-                BX + BoxW - PAD - SETTINGS_SCROLL_W - 2,
+                BX + BoxW - SETTINGS_SCROLL_W - 18,
                 SettingsContentTop + 2,
                 SETTINGS_SCROLL_W,
                 Math.Max(20, SettingsViewportH - 4));

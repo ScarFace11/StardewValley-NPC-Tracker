@@ -18,7 +18,7 @@ namespace NpcTrackerMod.UI
     public class TileInspectMenu : IClickableMenu
     {
         // ── Размеры ───────────────────────────────────────────────────────────────
-        private const int BOX_W_MAX = 600;
+        private const int BOX_W_MAX = 720;
         private int PAD       => UiMetrics.InspectPad;
         private int HEADER_H  => UiMetrics.InspectHeaderH;
         // Базовая высота — свёрнутая карточка: шапка, две остановки и ряд кнопок.
@@ -27,20 +27,19 @@ namespace NpcTrackerMod.UI
         private int ROW_H     => UiMetrics.InspectRowH;
         private int DETAIL_H  => UiMetrics.InspectDetailH;
         // Единый верхний отступ шапки: строки расписания не наезжают на статус при крупном шрифте.
-        private int CardTopInset => Math.Max(12, UiMetrics.Gap * 2);
-        private int ROWS_TOP  => Math.Max(100,
+        private int CardTopInset => Math.Max(14, UiMetrics.Gap * 2);
+        private int ROWS_TOP  => Math.Max(126,
             CardTopInset + CardStatusY + UiMetrics.SmallLineH + CardStatusGap);
         // Единый левый отступ карточки: строки расписания и подсказки не липнут к рамке.
         private int CARD_INSET => Math.Max(28, PAD + 6);
         private const int CARD_MAX  = 5;
         private int BTN_H     => UiMetrics.InspectButtonH;
         private int MORE_H    => UiMetrics.InspectButtonH;
-        // Маршрут и статус идут сразу под именем: шапка не оставляет пустой полосы.
-        private int CardRouteY => Math.Max(48, UiMetrics.DialogueLineH + 14);
-        private int CardStatusY => Math.Max(66, CardRouteY + UiMetrics.SmallLineH + 2);
-        private int CardSlotPad => Math.Max(14, UiMetrics.Gap);
+        private int CardRouteY => Math.Max(56, UiMetrics.DialogueLineH + 20);
+        private int CardStatusY => Math.Max(80, CardRouteY + UiMetrics.SmallLineH - 2);
+        private int CardSlotPad => Math.Max(16, UiMetrics.Gap * 2);
         private int CardRowGap => Math.Max(6, UiMetrics.Gap);
-        private int CardBottomPad => Math.Max(10, UiMetrics.Gap + 2);
+        private int CardBottomPad => Math.Max(12, UiMetrics.Gap + 4);
         // Нижний отступ под счётчик страниц и его вариант, когда карточек больше, чем видно.
         private int CounterFooter => Math.Max(24, UiMetrics.SmallLineH);
         private int MoreFooter => Math.Max(26, UiMetrics.SmallLineH) + UiMetrics.Gap;
@@ -867,7 +866,7 @@ namespace NpcTrackerMod.UI
             string statusLine;
             if (!hasNext)
             {
-                statusLine = T("inspect.finished", new { location = currentLoc });
+                statusLine = T("inspect.scheduleFinished");
             }
             else if (NextStopStatus.Classify(currentInternal, nextLocation) == NextStopKind.Stay)
             {
