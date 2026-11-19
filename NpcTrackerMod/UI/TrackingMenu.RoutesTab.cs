@@ -44,8 +44,10 @@ namespace NpcTrackerMod.UI
 
         // ── Позиции навигатора шагов ──────────────────────────────────────────────────
         private int StepNavH => Math.Max(30, UiMetrics.SmallH + 10);
-        private Rectangle StepPrevBtn(int navY) => new Rectangle(BX + BoxW / 2 - 115, navY, StepNavH, StepNavH);
-        private Rectangle StepNextBtn(int navY) => new Rectangle(BX + BoxW / 2 + 85,  navY, StepNavH, StepNavH);
+        // Стрелки центрируются по контенту: таймлайн и поля идут от краёв рамки.
+        private int StepNavCenter => Frame.Left + Frame.Width / 2;
+        private Rectangle StepPrevBtn(int navY) => new Rectangle(StepNavCenter - 115, navY, StepNavH, StepNavH);
+        private Rectangle StepNextBtn(int navY) => new Rectangle(StepNavCenter + 85, navY, StepNavH, StepNavH);
 
         // Таймлайн шагов: нативный слайдер, как у фильтра времени.
         private Rectangle TimelineRect(int navY) =>
@@ -241,7 +243,7 @@ namespace NpcTrackerMod.UI
                         : T("main.stepRoute", new { route });
                     DrawCentered(b,
                         UiText.Fit(Game1.smallFont,
-                            routeLine, BoxW - PAD * 2,
+                            routeLine, Frame.Width,
                             UiTextFit.TruncationTolerance),
                         Game1.smallFont, navY + Math.Max(40, UiMetrics.SmallLineH + 14), UiColors.Ink);
 

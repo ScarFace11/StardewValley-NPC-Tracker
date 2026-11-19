@@ -36,13 +36,13 @@ namespace NpcTrackerMod.UI
             b.Draw(Game1.mouseCursors, rect, src, Color.White);
         }
 
-        /// <summary>Рисует текст по центру ширины окна.</summary>
+        /// <summary>Рисует текст по центру ширины контента, а не панели.</summary>
         private void DrawCentered(SpriteBatch b, string text, SpriteFont font, int y, Color color,
             float scale = 1f)
         {
             float fit = Math.Max(0.1f, scale);
             int height = Math.Max(1, (int)Math.Ceiling(font.MeasureString("A").Y * fit));
-            UiText.Draw(b, font, text, new Rectangle(BX + PAD, y, BoxW - PAD * 2, height),
+            UiText.Draw(b, font, text, new Rectangle(Frame.Left, y, Frame.Width, height),
                 color, UiTextAlign.Center, fit, false, 0.87f,
                 full => _hoverText = full, 0f);
         }

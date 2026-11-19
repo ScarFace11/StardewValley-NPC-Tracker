@@ -409,7 +409,9 @@ namespace NpcTrackerMod.UI
         {
             _infoPane.Reset();
             _settingsPane.Reset();
-            _npcScrollOffset = 0;
+            _npcPane.Reset();
+            // Сброс вкладки снимает и зажатый бегунок: иначе список поедет без клика.
+            _npcPane.Dragging = false;
         }
 
         /// <summary>Переключает вкладку по порядку отображения: стрелки, плечи геймпада.</summary>

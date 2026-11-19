@@ -120,7 +120,7 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Область списка: жёлоб прижимается к правому краю панели, как на остальных вкладках.</summary>
         private Rectangle NpcScrollArea => new Rectangle(Frame.Left, NpcListY,
-            BX + BoxW - Frame.Left, Math.Max(1, NpcListBottomY - NpcListY));
+            Frame.Panel.Right - Frame.Left, Math.Max(1, NpcListBottomY - NpcListY));
 
         private bool NpcRowVisible(Rectangle row) =>
             row.Y >= NpcListY && row.Bottom <= NpcListBottomY;
@@ -686,7 +686,7 @@ namespace NpcTrackerMod.UI
                 string msg = _registry.TotalNpcList.Count == 0
                     ? T("npc.empty.waitForDay")
                     : T("npc.empty.notFound");
-                int iconX = BX + (BoxW - EMPTY_ICON_SIZE) / 2;
+                int iconX = Frame.Left + (Frame.Width - EMPTY_ICON_SIZE) / 2;
                 int iconY = NpcListY + 16;
                 DrawSearchIcon(b, iconX, iconY, EMPTY_ICON_SIZE);
                 DrawCentered(b, msg, Game1.smallFont,
