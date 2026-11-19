@@ -6,6 +6,19 @@ namespace NpcTrackerMod.Scheduling
     /// <summary>Чистая логика выбора активного ключа расписания. Не зависит от Game1, NPC и SMAPI, поэтому тестируется без игровых сборок.</summary>
     public static class ScheduleVariantSelector
     {
+        /// <summary>Активный пассивный фестиваль и его относительный день.</summary>
+        public readonly struct PassiveFestivalState
+        {
+            public PassiveFestivalState(string id, int day)
+            {
+                Id = id;
+                Day = day;
+            }
+
+            public string Id { get; }
+            public int Day { get; }
+        }
+
         // Простые ключи, которые считаются «понятнее» специализированных при фолбэке.
         private static readonly HashSet<string> SimpleDayKeys = new HashSet<string>
         {
@@ -23,23 +36,66 @@ namespace NpcTrackerMod.Scheduling
         /// <summary>Генерирует ключи-кандидаты в порядке убывания приоритета.</summary>
         public static IEnumerable<string> CandidateKeys(
             string season, int day, string dayOfWeek,
-            bool isMarried, bool isRaining, int hearts)
+            bool isMarried, bool isRaining, int hearts,
+            string npcGender = null, string npcName = null,
+            bool isGreenRain = false, int year = 1,
+            IEnumerable<PassiveFestivalState> passiveFestivals = null,
+            bool isRoommate = false)
         {
-            // 1. Брачные расписания (только если NPC — супруг игрока)
+            // 1. Специальные и брачные расписания: у соседа сначала roommate_*, затем обычный брак.
+            if (isGreenRain && year == 1)
+                yield return "GreenRain";
+
             if (isMarried)
+            {
+                if (isRoommate)
+                {
+                    foreach (PassiveFestivalState festival in passiveFestivals ?? Enumerable.Empty<PassiveFestivalState>())
+                    {
+                        if (string.IsNullOrWhiteSpace(festival.Id))
+                            continue;
+                        yield return $"roommate_{festival.Id}_{festival.Day}";
+                        yield return $"roommate_{festival.Id}";
+                    }
+                    yield return $"roommate_{season}_{day}";
+                    if (IsMarriageJobDay(npcName, dayOfWeek))
+                        yield return "roommateJob";
+                    if (!isRaining)
+                        yield return $"roommate_{dayOfWeek}";
+                    yield return "roommate";
+                }
+
+                foreach (PassiveFestivalState festival in passiveFestivals ?? Enumerable.Empty<PassiveFestivalState>())
+                {
+                    if (string.IsNullOrWhiteSpace(festival.Id))
+                        continue;
+                    yield return $"marriage_{festival.Id}_{festival.Day}";
+                    yield return $"marriage_{festival.Id}";
+                }
+                yield return $"marriage_{season}_{day}";
+                if (IsMarriageJobDay(npcName, dayOfWeek))
+                    yield return "marriageJob";
+                if (!isRaining)
+                    yield return $"marriage_{dayOfWeek}";
+                yield break;
+            }
+
+            // 2. Пол NPC: кастомные расписания могут задавать male/female/undefined.
+            string gender = NormalizeGenderKey(npcGender);
+            if (gender != null)
             {
                 if (isRaining)
                 {
-                    yield return $"marriage_{season}_rain";
-                    yield return "marriage_rain";
+                    yield return $"{gender}_{season}_rain";
+                    yield return $"{gender}_rain";
                 }
-                yield return $"marriage_{season}_{day}";
-                yield return $"marriage_{season}_{dayOfWeek}";
-                yield return $"marriage_{season}";
-                yield return "marriage";
+                yield return $"{gender}_{season}_{day}";
+                yield return $"{gender}_{season}_{dayOfWeek}";
+                yield return $"{gender}_{season}";
+                yield return gender;
             }
 
-            // 2. Погода
+            // 3. Погода
             if (isRaining)
             {
                 yield return $"{season}_rain";
@@ -47,7 +103,7 @@ namespace NpcTrackerMod.Scheduling
                 yield return "rain";
             }
 
-            // 3. Дружба (ищем с наивысшего чётного уровня сердечек вниз)
+            // 4. Дружба (ищем с наивысшего чётного уровня сердечек вниз)
             int heartStep = (hearts / 2) * 2;
             while (heartStep >= 2)
             {
@@ -55,23 +111,23 @@ namespace NpcTrackerMod.Scheduling
                 heartStep -= 2;
             }
 
-            // 4. Сезон + конкретный день
+            // 5. Сезон + конкретный день
             yield return $"{season}_{day}";
 
-            // 5. Сезон + день недели
+            // 6. Сезон + день недели
             yield return $"{season}_{dayOfWeek}";
             yield return dayOfWeek;
 
-            // 6. Только номер дня (без сезона)
+            // 7. Только номер дня (без сезона)
             yield return day.ToString();
 
-            // 7. Только сезон
+            // 8. Только сезон
             yield return season;
 
-            // 8. Spring как исторический дефолт (используется во многих модах)
+            // 9. Spring как исторический дефолт (используется во многих модах)
             if (season != "spring") yield return "spring";
 
-            // 9. Явный дефолт
+            // 10. Явный дефолт
             yield return "default";
             yield return "Default";
         }
@@ -80,12 +136,18 @@ namespace NpcTrackerMod.Scheduling
         public static string FindCandidateKey(
             IEnumerable<string> availableKeys,
             string season, int day, string dayOfWeek,
-            bool isMarried, bool isRaining, int hearts)
+            bool isMarried, bool isRaining, int hearts,
+            string npcGender = null, string npcName = null,
+            bool isGreenRain = false, int year = 1,
+            IEnumerable<PassiveFestivalState> passiveFestivals = null,
+            bool isRoommate = false)
         {
             if (availableKeys == null) return null;
 
             var keys = availableKeys as ISet<string> ?? new HashSet<string>(availableKeys);
-            foreach (string key in CandidateKeys(season, day, dayOfWeek, isMarried, isRaining, hearts))
+            foreach (string key in CandidateKeys(
+                season, day, dayOfWeek, isMarried, isRaining, hearts,
+                npcGender, npcName, isGreenRain, year, passiveFestivals, isRoommate))
             {
                 if (keys.Contains(key)) return key;
             }
@@ -106,5 +168,32 @@ namespace NpcTrackerMod.Scheduling
         }
 
         private static bool IsSimpleDayKey(string key) => SimpleDayKeys.Contains(key);
+
+        private static bool IsMarriageJobDay(string npcName, string dayOfWeek)
+        {
+            switch ((npcName ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "harvey":
+                case "maru":
+                    return dayOfWeek == "Tue" || dayOfWeek == "Thu";
+                case "penny":
+                    return dayOfWeek == "Tue" || dayOfWeek == "Wed" || dayOfWeek == "Fri";
+                default:
+                    return false;
+            }
+        }
+
+        private static string NormalizeGenderKey(string npcGender)
+        {
+            switch ((npcGender ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "male": return "male";
+                case "female": return "female";
+                case "undefined":
+                case "nonbinary":
+                case "nb": return "undefined";
+                default: return null;
+            }
+        }
     }
 }

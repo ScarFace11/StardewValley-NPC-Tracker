@@ -51,7 +51,7 @@ namespace NpcTrackerMod.UI
             _set?.Invoke(next);
         }
 
-        public void Draw(SpriteBatch b)
+        public void Draw(SpriteBatch b, Action<string> tooltip = null)
         {
             if (b == null) return;
 
@@ -64,14 +64,34 @@ namespace NpcTrackerMod.UI
             if (maxW <= 8) return;
 
             // Нативный smallFont: подпись остаётся пиксельной, как в меню настроек игры.
-            var    font = Game1.smallFont;
-            string text = UiTextFit.Fit(font, Label, maxW);
-            var    pos  = new Vector2((int)textX,
-                (int)Math.Round(Bounds.Y + (Bounds.Height - font.MeasureString("A").Y) / 2f));
-            var    ink  = IsEnabled ? UiColors.Ink : new Color(148, 132, 112);
-
-            b.DrawString(font, text, pos, ink, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.89f);
+            var ink = IsEnabled ? UiColors.Ink : new Color(148, 132, 112);
+            UiText.Draw(b, Game1.smallFont, Label,
+                new Rectangle(textX, Bounds.Y, (int)maxW, Bounds.Height),
+                ink, UiTextAlign.Left, 1f, true, 0.89f, tooltip);
         }
+    }
+
+    /// <summary>Обычная кнопка действия в стиле деревянных кнопок меню.</summary>
+    internal class ClickableActionButton
+    {
+        public Rectangle Bounds { get; }
+
+        private readonly Func<string> _label;
+        private readonly Action       _action;
+
+        public ClickableActionButton(Rectangle bounds, Func<string> label, Action action)
+        {
+            Bounds = bounds;
+            _label = label;
+            _action = action;
+        }
+
+        public bool ContainsPoint(int x, int y) => Bounds.Contains(x, y);
+
+        public void Activate() => _action?.Invoke();
+
+        public void Draw(SpriteBatch b, bool hover) =>
+            UiTheme.DrawButton(b, Bounds, _label?.Invoke() ?? string.Empty, hover);
     }
 
     /// <summary>Одиночный переключатель: одна кнопка в положении «выключено» или «включено».</summary>
@@ -111,7 +131,7 @@ namespace NpcTrackerMod.UI
         public static void Draw(SpriteBatch b, Rectangle box, bool on, bool hover)
         {
             if (hover)
-                b.Draw(Game1.staminaRect, box, new Color(255, 240, 200, 90));
+                UiTheme.DrawRowFill(b, box, new Color(255, 240, 200, 90));
 
             UiTheme.DrawCheckSprite(b, box.X + (box.Width - 31) / 2,
                 box.Y + (box.Height - 31) / 2, on);

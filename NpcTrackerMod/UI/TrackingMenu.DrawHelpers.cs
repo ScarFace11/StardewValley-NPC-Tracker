@@ -40,16 +40,16 @@ namespace NpcTrackerMod.UI
         private void DrawCentered(SpriteBatch b, string text, SpriteFont font, int y, Color color,
             float scale = 1f)
         {
-            float fit   = Math.Max(0.1f, scale);
-            string shown = UiTextFit.Fit(font, text, (BoxW - PAD * 2) / fit);
-            var    sz    = font.MeasureString(shown) * fit;
-
-            DrawTextScaled(b, font, shown, new Vector2(BX + (BoxW - sz.X) / 2f, y), fit, color);
+            float fit = Math.Max(0.1f, scale);
+            int height = Math.Max(1, (int)Math.Ceiling(font.MeasureString("A").Y * fit));
+            UiText.Draw(b, font, text, new Rectangle(BX + PAD, y, BoxW - PAD * 2, height),
+                color, UiTextAlign.Center, fit, false, 0.87f,
+                full => _hoverText = full, 0f);
         }
 
         /// <summary>Заголовок секции: штатный dialogueFont в один проход, без искусственного утолщения.</summary>
         private static void DrawSectionHeader(SpriteBatch b, string text, int x, int y) =>
-            b.DrawString(Game1.dialogueFont, text, new Vector2(x, y), UiColors.Leaf,
+            b.DrawString(Game1.dialogueFont, text, new Vector2(x, y), UiColors.Wood,
                 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
         /// <summary>Заголовок группы: тот же нативный dialogueFont без второго прохода.</summary>
@@ -57,27 +57,32 @@ namespace NpcTrackerMod.UI
             b.DrawString(Game1.dialogueFont, text, new Vector2(x, y), UiColors.Ink,
                 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
-        /// <summary>Обрезает строку с многоточием, чтобы она помещалась в maxWidth пикселей шрифта font.</summary>
-        private static string TruncateToWidth(SpriteFont font, string text, float maxWidth) =>
-            UiTextFit.Fit(font, text, maxWidth);
-
-        /// <summary>Рисует пару «Ключ: Значение» и сдвигает y вниз на 26px.</summary>
-        private void DrawKV(SpriteBatch b, string key, string value, int x, ref int y)
+        /// <summary>Рисует строку Info обычным нативным шрифтом: подпись слева, значение справа.</summary>
+        private void DrawKV(SpriteBatch b, string key, string value, int x, ref int y,
+            float rightEdge, float labelWidth)
         {
-            // Строки идут ванильным smallFont без масштабирования — он остаётся пиксельным.
+            int rowH = INFO_ROW_H;
             var font = Game1.smallFont;
+            string fullKey = key + ":";
+            var labelRect = new Rectangle(x, y, (int)Math.Max(0, labelWidth - 12f), rowH);
+            string shownKey = UiText.Draw(b, font, fullKey, labelRect,
+                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f);
 
-            b.DrawString(font, key + ":", new Vector2(x, y), UiColors.InkSoft,
-                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
+            // Значение прижато к правому краю и обрезается по доступной ширине.
+            int maxW = (int)Math.Max(0, rightEdge - (x + labelWidth));
+            var valueRect = new Rectangle((int)(x + labelWidth), y, maxW, rowH);
+            string shownValue = UiText.Draw(b, font, value, valueRect,
+                UiColors.Ink, UiTextAlign.Right, 1f, false, 0.87f);
 
-            float offset = font.MeasureString(key + ":  ").X;
+            // Явная подсказка надёжнее callback-а: полная строка появляется даже если обрезана только подпись.
+            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            if ((shownKey != fullKey || shownValue != value)
+                && (labelRect.Contains(mouse) || valueRect.Contains(mouse)))
+            {
+                _hoverText = fullKey + " " + value;
+            }
 
-            // Значение обрезается, чтобы не выходить за правую границу меню.
-            float maxW = (BX + BoxW - PAD) - (x + offset);
-            string shown = TruncateToWidth(font, value, maxW);
-            b.DrawString(font, shown, new Vector2(x + offset, y), UiColors.Ink,
-                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
-            y += 24;
+            y += rowH;
         }
 
         /// <summary>Рисует текст в заданном масштабе с тенью и утолщёнными штрихами.</summary>
@@ -89,119 +94,18 @@ namespace NpcTrackerMod.UI
             b.DrawString(font, text, anchor, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
         }
 
-        /// <summary>Первый символ заглавным.</summary>
-        private static string Capitalize(string s) =>
-            string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s.Substring(1);
-
-        /// <summary>Draw a status indicator dot (colored circle).</summary>
-        private static void DrawStatusDot(SpriteBatch b, int x, int y, int size, NpcStatus status)
-        {
-            Color color = status switch
-            {
-                NpcStatus.Available   => new Color(80, 180, 60),
-                NpcStatus.Leaving     => new Color(220, 150, 30),
-                NpcStatus.Unavailable => new Color(200, 70, 50),
-                _                     => new Color(140, 130, 115)
-            };
-
-            // Outer ring (dark)
-            b.Draw(Game1.staminaRect,
-                new Rectangle(x, y, size, size),
-                new Color(color.R / 3, color.G / 3, color.B / 3));
-            // Inner fill
-            b.Draw(Game1.staminaRect,
-                new Rectangle(x + 2, y + 2, size - 4, size - 4),
-                color);
-        }
-
         /// <summary>Draw a magnifying glass icon for search.</summary>
         private static void DrawSearchIcon(SpriteBatch b, int x, int y, int size)
         {
-            // Simple magnifying glass using cursor sprites
-            var src = new Rectangle(80, 48, 16, 16); // magnifying glass from sprites
+            // Ванильная лупа находится в верхней строке курсоров, а не в середине атласа.
+            var src = new Rectangle(80, 0, 16, 16);
             b.Draw(Game1.mouseCursors, new Rectangle(x, y, size, size), src, Color.White);
         }
 
-        /// <summary>Get the status of an NPC based on their current location and the player's location.</summary>
-        private NpcStatus GetNpcStatus(string npcName, int currentTime)
-        {
-            NPC character = FindNpc(npcName);
-            if (character == null) return NpcStatus.Offline;
-
-            if (character.currentLocation == null) return NpcStatus.Offline;
-
-            bool isInLocation = Game1.currentLocation != null &&
-                                character.currentLocation.Name == Game1.currentLocation.Name;
-
-            if (!isInLocation) return NpcStatus.Offline;
-
-            // Check if time filter affects this NPC
-            if (currentTime >= 0 && currentTime > _state.TimeFilter && _state.TimeFilter >= 0)
-                return NpcStatus.Unavailable;
-
-            return NpcStatus.Available;
-        }
-
-        /// <summary>Format game time (integer like 1200) to readable format "12:00 PM".</summary>
-        private string FormatGameTime(int time)
-        {
-            if (time < 0) return T("time.all");
-            int hours = time / 100;
-            int minutes = time % 100;
-            return $"{hours:D2}:{minutes:D2}";
-        }
-
-        /// <summary>Get season name localized.</summary>
-        private string GetSeasonName()
-        {
-            if (!Context.IsWorldReady) return "";
-            string season = Game1.currentSeason ?? "";
-            return Capitalize(season);
-        }
-
-        /// <summary>Get weather display text for the current game state.</summary>
-        private string GetWeatherText()
-        {
-            if (!StardewModdingAPI.Context.IsWorldReady) return "-";
-
-            try
-            {
-                // Access weather through Game1 (compatible with SMAPI)
-                string weather = "Sunny";
-                
-                if (Game1.isRaining)
-                    weather = Game1.isLightning ? "Stormy" : "Rainy";
-                else if (Game1.isSnowing)
-                    weather = "Snowy";
-                
-                return weather;
-            }
-            catch
-            {
-                return "-";
-            }
-        }
-
-        /// <summary>Читаемое имя локации: DisplayName, иначе очищенное внутреннее имя.</summary>
-        private static string DisplayLocationName(string name) => LocationNames.Clean(name);
+        /// <summary>Читаемое имя локации с необязательным алиасом i18n.</summary>
+        private string DisplayLocationName(string name) => DisplayText.Location(name, _i18n);
 
         /// <summary>Читаемая подпись клавиши для настроек (MouseMiddle → СКМ).</summary>
-        private string FormatKeyBinding(SButton button)
-        {
-            switch (button.ToString())
-            {
-                case "MouseLeft":   return T("key.mouseLeft");
-                case "MouseRight":  return T("key.mouseRight");
-                case "MouseMiddle": return T("key.mouseMiddle");
-                case "Space":       return T("key.space");
-                case "LeftShift":
-                case "RightShift":  return "Shift";
-                case "LeftControl":
-                case "RightControl": return "Ctrl";
-                case "LeftAlt":
-                case "RightAlt":    return "Alt";
-                default:            return button.ToString();
-            }
-        }
+        private string FormatKeyBinding(SButton button) => DisplayText.Key(button, _i18n);
     }
 }

@@ -16,6 +16,7 @@ using StardewValley;
 using StardewValley.Characters;
 using StardewValley.Menus;
 using StardewValley.Monsters;
+using StardewValley.Mods;
 
 namespace NpcTrackerMod
 {
@@ -29,15 +30,18 @@ namespace NpcTrackerMod
 
             // Синхронизация маршрутов в мультиплеере: хост рассылает снапшот дня, фарм-хэнды применяют его вместо локального построения.
             _routeSync = new RouteSync(
-                Monitor, Helper, ModManifest.UniqueID,
+                Monitor, Helper, ModManifest.UniqueID, ModManifest.Version.ToString(),
                 _pathStore, _registry,
                 RefreshAllScreens,
-                PopulateModSources);
+                PopulateModSources,
+                CancelLocalRouteBuild);
 
             // Подписки на события, требующие инициализированного рендерера
             Helper.Events.Input.ButtonPressed += OnButtonPressed;
             Helper.Events.Input.MouseWheelScrolled += OnMouseWheelScrolled;
+            Helper.Events.Display.RenderedStep += OnRenderedStep;
             Helper.Events.Display.RenderedWorld += OnRenderedWorld;
+            Helper.Events.Display.RenderedActiveMenu += OnRenderedActiveMenu;
             Helper.Events.Player.Warped += OnPlayerWarped;
             Helper.Events.Multiplayer.ModMessageReceived += OnModMessageReceived;
             Helper.Events.Multiplayer.PeerConnected += OnPeerConnected;
@@ -46,6 +50,10 @@ namespace NpcTrackerMod
         private void OnDayStarted(object sender, DayStartedEventArgs e)
         {
             if (!Context.IsWorldReady) return;
+
+            _departureAlertsShown.Clear();
+            _departureAlertLastAt.Clear();
+            _arrivalAlertLastAt.Clear();
 
             // Мир и маршруты общие: строим их один раз, на первом экране.
             if (Context.ScreenId != 0)
@@ -56,11 +64,18 @@ namespace NpcTrackerMod
 
             ClearDay();
             _dayActive = true;
+            _clockSampleValid = false;
+            _observedGameMinuteMs = NpcTravelTime.RealMillisecondsPerGameMinute;
+            _state.RealMillisecondsPerGameMinute = _observedGameMinuteMs;
 
             if (!_state.LocationSet)
             {
                 _locationMapper.BuildFromGame();
                 _state.LocationSet = true;
+            }
+            else
+            {
+                _locationMapper.RefreshIfChanged();
             }
 
             // Собираем GameNpcs из всех локаций
@@ -73,7 +88,14 @@ namespace NpcTrackerMod
             if (_routeSync.ShouldSkipLocalBuild)
             {
                 // Фолбэк: локальное построение с тем же refresh-танцем, что и ApplySnapshot.
-                _routeSync.WaitForHostRoutes(() => StartRouteBuild(null));
+                _routeSync.WaitForHostRoutes(() => StartRouteBuild(null, localFallback: true));
+            }
+            else if (!Context.IsMultiplayer && TryApplyRouteCache())
+            {
+                _registry.BuildStatus.Begin();
+                _registry.BuildStatus.Finish();
+                PopulateModSources();
+                RefreshAllScreens();
             }
             else
             {
@@ -86,24 +108,55 @@ namespace NpcTrackerMod
             if (Context.ScreenId != 0) return;
 
             _dayActive = false;
+
+            // Задачи текущего дня не должны доживать до следующего; глобальные пути остаются до загрузки сохранения.
+            _routeBuildQueue.Clear();
+            _dayRoutesQueued.Clear();
+            _localFallbackBuild = false;
+            _routeBuildRunning = false;
+            _routeBuildOnCompleted = null;
+            _routeBuildPauseTicks = 0;
+            _broadcastAfterRoutePreload = false;
+            _lastTransfer = null;
+            _registry.BuildStatus.Clear();
+
             _routeSync.OnDayEnding();
+        }
+
+        private bool TryApplyRouteCache()
+        {
+            if (!_config.EnableRouteCache || _routeCache == null) return false;
+
+            if (!_routeCache.TryLoad(ScheduleWhenContext.FromGame(), RouteModSignature(), out var snapshot))
+                return false;
+
+            try
+            {
+                snapshot.ApplyTo(_pathStore, _registry);
+                foreach (string name in _registry.TotalNpcList)
+                {
+                    _dayRoutesQueued.Add(name);
+                    _globalRoutesQueued.Add(name);
+                }
+
+                Monitor.Log("Маршруты загружены из кэша.", LogLevel.Trace);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Monitor.Log($"Кэш маршрутов не применён: {ex.Message}", LogLevel.Trace);
+                return false;
+            }
         }
 
         /// <summary>Сброс данных, построенных «раз за сессию», при загрузке сохранения.</summary>
         private void OnSaveLoaded(object sender, SaveLoadedEventArgs e)
         {
-            if (Context.ScreenId != 0) return;
+            _departureAlertsShown.Clear();
+            _departureAlertLastAt.Clear();
+            _arrivalAlertLastAt.Clear();
 
-            _dayRoutesQueued.Clear();
-            _globalRoutesQueued.Clear();
-            _dayActive = false;
-            _state.LocationSet = false;
-
-            _routeSync?.OnDayEnding();
-            _pathStore.ClearAll();
-            _registry.ClearDay();
-
-            // Кеши тайлов и флаги дня у каждого экрана свои.
+            // Кеши тайлов и выбор NPC у каждого экрана свои: сбрасываем их до общей проверки экрана.
             foreach (var pair in _runtimes.GetActiveValues())
             {
                 var runtime = pair.Value;
@@ -111,8 +164,34 @@ namespace NpcTrackerMod
 
                 runtime.Tiles.Clear();
                 runtime.Tiles.NpcPositionColors.Clear();
-                ResetScreenState(runtime.State);
+                ResetScreenStateForSave(runtime.State);
             }
+
+            if (Context.ScreenId != 0) return;
+
+            _dayRoutesQueued.Clear();
+            _globalRoutesQueued.Clear();
+            _dayActive = false;
+            _clockSampleValid = false;
+            _observedGameMinuteMs = NpcTravelTime.RealMillisecondsPerGameMinute;
+            _state.RealMillisecondsPerGameMinute = _observedGameMinuteMs;
+            _state.LocationSet = false;
+
+            // Задачи старого сохранения не должны переживать загрузку нового.
+            _routeBuildQueue.Clear();
+            _routeBuildRunning = false;
+            _localFallbackBuild = false;
+            _routeBuildOnCompleted = null;
+            _routeBuildPauseTicks = 0;
+            _broadcastAfterRoutePreload = false;
+            _lastTransfer = null;
+
+            _routeSync?.OnDayEnding();
+            _pathStore.ClearAll();
+            _registry.ClearDay();
+            PortraitDraw.ClearCache();
+            LocationMapPreview.ClearCache();
+            LocationTravel.ClearCache();
         }
 
         /// <summary>Receives the complete route snapshot sent by the host.</summary>
@@ -126,10 +205,12 @@ namespace NpcTrackerMod
                 _routeSync.SendSnapshotToPeer(e.Peer.PlayerID);
         }
 
-        /// <summary>Колесо над плашкой тултипа листает список NPC; в остальных случаях жест остаётся игре.</summary>
+        /// <summary>Колесо над легендой карты или плашкой тултипа листает список; иначе жест остаётся игре.</summary>
         private void OnMouseWheelScrolled(object sender, MouseWheelScrolledEventArgs e)
         {
-            if (!Context.IsWorldReady || Game1.activeClickableMenu != null) return;
+            if (!Context.IsWorldReady) return;
+            if (TryScrollMapLegend(e)) return;
+            if (Game1.activeClickableMenu != null) return;
 
             _tooltipRenderer.HandleWheel((int)e.Position.ScreenPixels.X, (int)e.Position.ScreenPixels.Y, e.Delta);
         }
@@ -140,6 +221,17 @@ namespace NpcTrackerMod
 
             // Dev-меню не зависит от состояния трекера и открытого меню.
             HandleDevKey(e.Button);
+
+            // Клавиша открытия трекера закрывает уже открытое меню, если не идёт ввод.
+            if (Game1.activeClickableMenu is TrackingMenu openMenu
+                && e.Button == _config.MenuKey
+                && !openMenu.IsSearchFocused
+                && !openMenu.IsRebinding)
+            {
+                openMenu.exitThisMenu();
+                Helper.Input.Suppress(e.Button);
+                return;
+            }
 
             // Пока поиск NPC в фокусе — подавляем только игровые горячие клавиши, но не системные (Escape) и не клики мыши
             if (Game1.activeClickableMenu is TrackingMenu tm && tm.IsSearchFocused)
@@ -159,16 +251,33 @@ namespace NpcTrackerMod
                 return;
             }
 
+            // Клик по маршруту на карте обрабатывает мод; остальные клики остаются ванильной карте.
+            if (TryHandleMapSelection(e.Button)) return;
+
             if (Game1.activeClickableMenu != null || !Context.IsPlayerFree) return;
 
             if (e.Button == _config.MenuKey)
             {
                 OpenMenu();
             }
+            #if DEV_BUILD
             else if (e.Button == _config.DebugKey)
             {
+                _debugWarpGraph = !_debugWarpGraph;
+                _debugWarpGraphRouteOnly = false;
                 LogCurrentLocationWarps();
             }
+            #endif
+            #if DEV_BUILD
+            // Отдельная клавиша в debug-режиме: все варпы / только варпы текущего маршрута.
+            else if (_debugWarpGraph && e.Button == SButton.LeftShift)
+            {
+                _debugWarpGraphRouteOnly = !_debugWarpGraphRouteOnly;
+                Game1.addHUDMessage(new HUDMessage(
+                    LocalizationHelper.Get(Helper.Translation,
+                        _debugWarpGraphRouteOnly ? "debug.routeOnly.on" : "debug.routeOnly.off"), 2));
+            }
+            #endif
             // Клик по тайлу маршрута — открыть инспектор тайла
             else if (e.Button == _config.SelectNpcKey && _state.EnableDisplay)
             {
@@ -184,11 +293,46 @@ namespace NpcTrackerMod
                         ToggleNpc,
                         locationName: Game1.currentLocation?.Name,
                         onOpenInMenu: OpenInspectorNpcInMenu,
-                        showMapPreview: _config.ShowMapPreview);
+                        showMapPreview: _config.ShowMapPreview,
+                        useGameFaces: _config.ShowGameFaces,
+                        refreshOwners: GetTileOwners,
+                        routeColor: _config.RouteColor);
 
                     Helper.Input.Suppress(e.Button);
                     Game1.playSound("smallSelect");
                 }
+            }
+            // ЛКМ по видимому маршруту выделяет всех NPC, проходящих через этот тайл.
+            else if (e.Button == SButton.MouseLeft && _state.EnableDisplay)
+            {
+                int tx = (int)((Game1.viewport.X + Game1.getMouseX()) / Game1.tileSize);
+                int ty = (int)((Game1.viewport.Y + Game1.getMouseY()) / Game1.tileSize);
+                var tile = new Point(tx, ty);
+
+                if (_tileRenderer.TileOwners.TryGetValue(tile, out var owners) && owners.Count > 0)
+                {
+                    SelectNpcsOnTile(tile);
+                    Helper.Input.Suppress(e.Button);
+                    Game1.playSound("smallSelect");
+                }
+            }
+        }
+
+        // Фон мира уже нарисован, сортированные NPC — ещё нет: клетки лягут как плитка пола.
+        private void OnRenderedStep(object sender, RenderedStepEventArgs e)
+        {
+            if (e.Step != RenderSteps.World_Background) return;
+            if (!_state.EnableDisplay || _config.DrawRoutesOnTop) return;
+
+            try
+            {
+                var camera = new Vector2(Game1.viewport.X, Game1.viewport.Y);
+                _tracker.PreparePaths();
+                _tracker.DrawTiles(e.SpriteBatch, camera);
+            }
+            catch (Exception ex)
+            {
+                Monitor.Log($"Ошибка отрисовки маршрутов под миром: {ex.Message}\n{ex.StackTrace}", LogLevel.Error);
             }
         }
 
@@ -197,17 +341,21 @@ namespace NpcTrackerMod
             if (!_state.EnableDisplay)
             {
                 DrawDevOverlay(e.SpriteBatch);
+                DrawWarpGraph(e.SpriteBatch);
                 return;
             }
 
             try
             {
+#if DEBUG
                 long perfStart = _config.PerfDiagnostics ? Stopwatch.GetTimestamp() : 0;
+#endif
 
                 var batch = e.SpriteBatch;
                 var camera = new Vector2(Game1.viewport.X, Game1.viewport.Y);
 
-                _tracker.DrawPaths(batch, camera);
+                if (_config.DrawRoutesOnTop)
+                    _tracker.DrawPaths(batch, camera);
 
                 if (_state.DisplayGrid)
                     _tileRenderer.DrawGrid(batch, camera);
@@ -217,7 +365,9 @@ namespace NpcTrackerMod
                     _tooltipRenderer.Draw(batch);
 
                 DrawDevOverlay(batch);
+                DrawWarpGraph(batch);
 
+#if DEBUG
                 if (perfStart != 0)
                 {
                     double ms = (Stopwatch.GetTimestamp() - perfStart) * 1000.0 / Stopwatch.Frequency;
@@ -225,10 +375,11 @@ namespace NpcTrackerMod
                     if (ms > _perfDrawMaxMs) _perfDrawMaxMs = ms;
                     _perfDrawFrames++;
                 }
+#endif
             }
             catch (Exception ex)
             {
-                Monitor.Log($"Ошибка в OnRenderedWorld: {ex.Message}\n{ex.StackTrace}", LogLevel.Error);
+                Monitor.Log($"Ошибка отрисовки маршрутов в мире: {ex.Message}\n{ex.StackTrace}", LogLevel.Error);
             }
         }
 

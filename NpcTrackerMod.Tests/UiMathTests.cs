@@ -210,8 +210,8 @@ namespace NpcTrackerMod.Tests
         [Fact]
         public void TabBlockTop_CentersBlock()
         {
-            // 4 вкладки по 46 + 3 зазора по 6 = 202; в панели 660 остаётся 458.
-            Assert.Equal(229, UiMath.TabBlockTop(0, 660, 4, 46, 6, 8));
+            // 5 вкладок по 46 + 4 зазора по 6 = 254; в панели 660 остаётся 406.
+            Assert.Equal(203, UiMath.TabBlockTop(0, 660, 5, 46, 6, 8));
         }
 
         [Fact]
@@ -219,6 +219,40 @@ namespace NpcTrackerMod.Tests
         {
             Assert.Equal(20, UiMath.TabBlockTop(10, 100, 4, 46, 6, 10));
         }
+
+        [Theory]
+        [InlineData(5, 3, 2)]
+        [InlineData(2, 3, 2)]
+        [InlineData(-2, 4, 0)]
+        [InlineData(7, 0, 0)]
+        public void FocusIndex_StaysInsideTheList(int index, int count, int expected) =>
+            Assert.Equal(expected, UiMath.FocusIndex(index, count));
+
+        [Theory]
+        [InlineData(600, 40, 0, 400, 500, 164)]
+        [InlineData(0, 40, 300, 400, 500, 0)]
+        [InlineData(200, 40, 100, 400, 500, 100)]
+        [InlineData(200, 40, 100, 0, 500, 0)]
+        public void FocusScroll_KeepsFocusedElementInViewport(
+            int localTop, int height, int scroll, int maxScroll, int viewport, int expected) =>
+            Assert.Equal(expected,
+                UiMath.FocusScroll(localTop, height, scroll, maxScroll, viewport));
+
+        [Fact]
+        public void GroupOffset_KeepsPreferredRhythmWhenThereIsRoom() =>
+            Assert.Equal(72, UiMath.GroupOffset(200, 72, 48));
+
+        [Fact]
+        public void GroupOffset_SharesTheRemainingHeight() =>
+            Assert.Equal(60, UiMath.GroupOffset(120, 72, 48));
+
+        [Fact]
+        public void GroupOffset_NeverDropsBelowMinimum() =>
+            Assert.Equal(48, UiMath.GroupOffset(40, 72, 48));
+
+        [Fact]
+        public void GroupOffset_NegativeSpaceStillReturnsMinimum() =>
+            Assert.Equal(48, UiMath.GroupOffset(-90, 72, 48));
 
         [Theory]
         [InlineData(0, -1, 3)]

@@ -13,21 +13,19 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>Главное меню мода. Четыре боковых вкладки: Главное, NPC, Настройки, Инфо.</summary>
+    /// <summary>Главное меню мода. Пять боковых вкладок: Главное, Маршруты, NPC, Настройки, Инфо.</summary>
     public partial class TrackingMenu : IClickableMenu
     {
         // ── Размеры ──────────────────────────────────────────────────────────────────
-        private const int BOX_W_MAX = 580;
-        private const int BOX_H_MAX = 660;
-        private const int BOX_W_MIN = 440;
+        private const int BOX_W = 580;
+        private const int BOX_H = 660;
         // Размер полосы вкладок считается по подписям: длинное имя вкладки не должно резаться.
-        // Вкладки — горизонтальные плашки слева от панели, ширина по подписи.
-        private int[] _tabWidths = new int[4];
+        private int[] _tabWidths = new int[5];
         private int   _tabW = 150;
-        private const int TAB_H   = 54;
-        private const int TAB_GAP = 6;
-        private const int PAD       = 22;
-        private const int NPC_ROW_H = 52;
+        private int TAB_H   => UiMetrics.TabH;
+        private int TAB_GAP => UiMetrics.TabGap;
+        private int PAD       => UiMetrics.Pad;
+        private int NPC_ROW_H => UiMetrics.NpcRowH;
 
         // ── Зависимости ──────────────────────────────────────────────────────────────
         private readonly IMonitor            _monitor;
@@ -42,30 +40,58 @@ namespace NpcTrackerMod.UI
         // Правый клик по строке NPC: открыть инспектор тайла (реализация в ModEntry).
         private readonly Action<string> _openInspector;
 
+        // Запрос догрузки дневных маршрутов после выбора NPC в списке шагов.
+        private readonly Action _requestNpcRoutes;
+
         // ── Состояние вкладок ─────────────────────────────────────────────────────────
         private string[] _tabLabels;
         private int      _activeTab;
 
+        // ID вкладок не зависят от порядка: LastActiveTab из старых конфигов остаётся валидным.
+        private const int TabMain     = 0;
+        private const int TabNpc      = 1;
+        private const int TabSettings = 2;
+        private const int TabInfo     = 3;
+        private const int TabRoutes   = 4;
+        private static readonly int[] TabOrder =
+            { TabMain, TabRoutes, TabNpc, TabSettings, TabInfo };
+
         // Главное
-        private ClickableCheckbox    _mainTracker;
-        private ClickableCheckbox    _mainGrid;
+        private ClickableCheckbox     _mainTracker;
+        private ClickableCheckbox     _mainGrid;
+        private ClickableActionButton _mainQuickNpc;
+        private ClickableActionButton _mainQuickRoutes;
+
+        // Маршруты
         private ClickableCheckbox    _mainStep;
         private ClickableCheckbox    _mainStepArrows;
         private ClickableStateButton _mainLocations;
         private ClickableStateButton _mainRoute;
 
+        // Выбор маршрута для пошагового просмотра — собственный список с прокруткой.
+        private bool _stepNpcDropdownOpen;
+        private int  _stepNpcDropdownSelected;
+        private int  _stepNpcDropdownScroll;
+        private bool _stepNpcDropdownScrollbarDragging;
+        private List<string> _stepNpcDropdownValues = new List<string>();
+        private List<string> _stepNpcDropdownFull = new List<string>();
+        private List<string> _stepNpcDropdownShort = new List<string>();
+        private List<VariantIcon[]> _stepNpcDropdownIcons = new List<VariantIcon[]>();
+        private string _stepNpcDropdownNpc;
+        private string _stepNpcDropdownActiveKey;
+        private int _stepNpcDropdownSeason = -1;
+        private List<string> _stepNpcDropdownSource;
+        private int _stepNpcDropdownKeyCount = -1;
+
         // NPC
-        private string       _npcSearch      = string.Empty;
-        private string       _npcModFilter;
         private bool         _searchFocused;
         private int          _npcScrollOffset;
-        private List<string> _filteredNpcs   = new List<string>();
-        private bool         _availableOnly;  // Filter: only NPCs in current location
 
         // Настройки — клавиши и слайдеры
         private string _rebindTarget;
         private int    _timeFilterIndex;
         private bool   _draggingSlider;
+        private bool   _draggingTimeline;
         private int    _routeColorIndex;
         private int    _positionColorIndex;
 
@@ -75,7 +101,7 @@ namespace NpcTrackerMod.UI
 
         // Кеш группировки NPC по источникам (вкладка «Инфо»).
         private List<(string Source, int Count)> _sourceGroupCache;
-        private int _sourceGroupCacheCount = -1;
+        private int _sourceGroupCacheVersion = -1;
 
         // Кнопка закрытия
         private ClickableTextureComponent _closeBtn;
@@ -86,11 +112,11 @@ namespace NpcTrackerMod.UI
         // Конфиг пишется на диск при закрытии меню, а не на каждое переключение вкладки.
         private bool _configDirty;
 
-        // Геймпад: интерактивные регионы текущей вкладки + индекс фокуса.
-        private readonly List<(Rectangle Rect, Action Action)> _interactive
-            = new List<(Rectangle, Action)>();
+        // Интерактивные регионы текущей вкладки, их описания и индекс фокуса (геймпад и клавиатура).
+        private readonly List<(Rectangle Rect, Action Action, string Hint)> _interactive
+            = new List<(Rectangle, Action, string)>();
         private int  _snapIndex;
-        private bool _gamepadActive;
+        private bool _focusActive;
 
         // Короткие ссылки на позиции окна
         private int BX => xPositionOnScreen;
@@ -98,11 +124,11 @@ namespace NpcTrackerMod.UI
 
         // Текущие размеры окна: ширина подстраивается под вьюпорт, чтобы вкладки остались видимы.
         private int BoxW => width;
-        private int BoxH => height;
+        private int BoxH => Math.Max(1, height);
 
-        // Сколько строк NPC влезает между шапкой списка и нижней подсказкой.
+        // Сколько строк NPC влезает между шапкой списка и нижней границей окна.
         private int NpcVisibleRows =>
-            UiMath.VisibleRows(NpcListY, BY + BoxH - PAD - 36, NPC_ROW_H, 3, 14);
+            UiMath.VisibleRows(NpcListY, NpcListBottomY, NPC_ROW_H, 3, 14);
 
         // ── Конструктор ───────────────────────────────────────────────────────────────
 
@@ -115,8 +141,9 @@ namespace NpcTrackerMod.UI
             Action              saveConfig,
             ITranslationHelper  i18n = null,
             Func<RouteSyncState> syncState = null,
-            Action<string>      openInspector = null)
-            : base(0, 0, BOX_W_MAX, BOX_H_MAX)
+            Action<string>      openInspector = null,
+            Action              requestNpcRoutes = null)
+            : base(0, 0, BOX_W, BOX_H)
         {
             _monitor    = monitor    ?? throw new ArgumentNullException(nameof(monitor));
             _state      = state      ?? throw new ArgumentNullException(nameof(state));
@@ -124,13 +151,16 @@ namespace NpcTrackerMod.UI
             _tiles      = tiles      ?? throw new ArgumentNullException(nameof(tiles));
             _config     = config     ?? throw new ArgumentNullException(nameof(config));
             _openInspector = openInspector;
+            _requestNpcRoutes = requestNpcRoutes;
             _saveConfig = saveConfig ?? throw new ArgumentNullException(nameof(saveConfig));
             _i18n       = i18n;
             _syncState  = syncState;
+            _npcTable   = new NpcTableModel(_registry, _state, _i18n);
 
             _tabLabels = new[]
             {
                 T("tab.main"),
+                T("tab.routes"),
                 T("tab.npc"),
                 T("tab.settings"),
                 T("tab.info")
@@ -146,9 +176,9 @@ namespace NpcTrackerMod.UI
             _customRouteColor   = ModConfig.ParseColor(_config.RouteColor, Color.Green);
             _customPosColor     = ModConfig.ParseColor(_config.PositionColor, Color.Blue);
 
-            // Восстанавливаем последнюю открытую вкладку
+            // Восстанавливаем последнюю открытую вкладку по стабильному ID, а не по позиции.
             int savedTab = _config.LastActiveTab;
-            _activeTab = (savedTab >= 0 && savedTab < _tabLabels.Length) ? savedTab : 0;
+            _activeTab = Array.IndexOf(TabOrder, savedTab) >= 0 ? savedTab : TabMain;
 
             Game1.game1.Window.TextInput += OnWindowTextInput;
 
@@ -167,15 +197,18 @@ namespace NpcTrackerMod.UI
         /// <summary>True пока поле поиска NPC в фокусе.</summary>
         public bool IsSearchFocused => _searchFocused;
 
+        /// <summary>True пока в настройках ждём новую клавишу.</summary>
+        public bool IsRebinding => _rebindTarget != null;
+
         // ── Инициализация ──────────────────────────────────────────────────────────────
 
         private void OnWindowTextInput(object sender, TextInputEventArgs e)
         {
             if (!_searchFocused) return;
-            if (_npcSearch.Length >= 30) return;
+            if (_npcTable.Search.Length >= 30) return;
             if (char.IsControl(e.Character)) return;
 
-            _npcSearch += e.Character;
+            _npcTable.Search += e.Character;
             _npcScrollOffset = 0;
             RebuildNpcFilter();
         }
@@ -184,6 +217,7 @@ namespace NpcTrackerMod.UI
         {
             Game1.game1.Window.TextInput -= OnWindowTextInput;
             CloseModDropdown();
+            CloseStepNpcDropdown();
 
             if (_configDirty)
             {
@@ -198,14 +232,13 @@ namespace NpcTrackerMod.UI
         private void MeasureTabs()
         {
             _tabWidths = new int[_tabLabels.Length];
-            int widest = 106;
+            int widest = 150;
 
             for (int i = 0; i < _tabLabels.Length; i++)
             {
                 // Подпись рисуется нативным dialogueFont, ширина меряется без масштаба.
-                _tabWidths[i] = MathHelper.Clamp(
-                    (int)Game1.dialogueFont.MeasureString(_tabLabels[i]).X + 44,
-                    110, 260);
+                int labelWidth = (int)Math.Ceiling(Game1.dialogueFont.MeasureString(_tabLabels[i]).X);
+                _tabWidths[i] = MathHelper.Clamp(labelWidth + 44, 110, 260);
 
                 if (_tabWidths[i] > widest) widest = _tabWidths[i];
             }
@@ -218,8 +251,14 @@ namespace NpcTrackerMod.UI
             // Панель и полоса вкладок должны помещаться целиком даже в узком окне.
             // Полоса вкладок слева не должна отнимать у панели больше, чем позволяет вьюпорт.
             width = Math.Min(Game1.uiViewport.Width - 12,
-                Math.Max(240, UiMath.PanelWidth(Game1.uiViewport.Width, _tabW, BOX_W_MAX, 20)));
-            height = BOX_H_MAX;
+                Math.Max(240, UiMath.PanelWidth(Game1.uiViewport.Width, _tabW, BOX_W, 20)));
+            // На узком окне под чекбоксом шагов появляется отдельная строка поля маршрута.
+            int baseHeight = BOX_H + (StepRouteStacked ? STEP_STACK_EXTRA : 0);
+            // При увеличенном UI Main и Routes резервируют высоту, чтобы содержимое осталось внутри.
+            int requiredHeight = _activeTab == TabMain ? MainRequiredHeight
+                : _activeTab == TabRoutes ? RoutesRequiredHeight
+                : 0;
+            height = Math.Max(baseHeight, requiredHeight);
 
             // Вкладки живут слева от панели: leftX — минимальный отступ для них.
             int leftX   = _tabW + 16;
@@ -244,26 +283,46 @@ namespace NpcTrackerMod.UI
 
             // Кнопка закрытия внутри рамки, а не над верхней границей окна.
             _closeBtn = new ClickableTextureComponent(
-                new Rectangle(BX + BoxW - 54, BY + 14, 38, 38),
+                CloseButtonRect(),
                 Game1.mouseCursors, new Rectangle(337, 494, 12, 12), 3.1f);
+        }
+
+        private Rectangle CloseButtonRect() =>
+            new Rectangle(BX + BoxW - 54, BY + 14, 38, 38);
+
+        /// <summary>После прокрутки окна построенные контролы должны переехать вместе с панелью.</summary>
+        private void RefreshScrolledLayout()
+        {
+            _closeBtn.bounds = CloseButtonRect();
+
+            if (_activeTab == TabMain) BuildMainControls();
+            else if (_activeTab == TabRoutes) BuildRoutesControls();
+            else if (_activeTab == TabNpc)
+            {
+                BuildNpcSettingsChecks();
+                SyncModDropdown();
+            }
+            else if (_activeTab == TabSettings) BuildSettingsChecks();
+
+            RebuildInteractive();
         }
 
         // ── Прокрутка окна (когда оно выше вьюпорта) ─────────────────────────────────
 
         /// <summary>Насколько окно выше вьюпорта (0 — помещается целиком).</summary>
-        private int MaxMenuScroll => UiMath.ScrollMax(BoxH, Game1.uiViewport.Height - 16);
+        private int MaxMenuScroll => UiMath.ScrollMax(height, Game1.uiViewport.Height - 16);
 
         /// <summary>Полоска прокрутки справа от окна, фиксирована на экране.</summary>
         private Rectangle MenuScrollTrackRect()
         {
-            int x = Math.Min(BX + BoxW + 6, Game1.uiViewport.Width - 14);
-            return new Rectangle(x, 8, 8, Game1.uiViewport.Height - 16);
+            int x = Math.Min(BX + BoxW + 6, Game1.uiViewport.Width - 18);
+            return new Rectangle(x, 8, 12, Game1.uiViewport.Height - 16);
         }
 
         private int MenuScrollThumbH()
         {
             var track = MenuScrollTrackRect();
-            return UiMath.ThumbHeight(track.Height, BoxH, track.Height, 20);
+            return UiMath.ThumbHeight(track.Height, height, track.Height, 20);
         }
 
         private int MenuScrollThumbY()
@@ -275,10 +334,7 @@ namespace NpcTrackerMod.UI
         private void DrawMenuScrollbar(SpriteBatch b)
         {
             var track = MenuScrollTrackRect();
-            b.Draw(Game1.staminaRect, track, new Color(180, 165, 140, 100));
-            b.Draw(Game1.staminaRect,
-                new Rectangle(track.X, MenuScrollThumbY(), track.Width, MenuScrollThumbH()),
-                new Color(130, 100, 60, 200));
+            UiTheme.DrawScrollbar(b, track, MenuScrollThumbY(), MenuScrollThumbH());
         }
 
         private void ApplyMenuScrollFromY(int y)
@@ -287,138 +343,347 @@ namespace NpcTrackerMod.UI
             if (max <= 0) return;
 
             var track = MenuScrollTrackRect();
+            int previous = _menuScroll;
             _menuScroll = UiMath.ScrollFromThumbY(y, track.Y, track.Height,
                 MenuScrollThumbH(), max);
             yPositionOnScreen = 8 - _menuScroll;
+
+            if (_menuScroll != previous)
+                RefreshScrolledLayout();
         }
 
         private void RebuildTab()
         {
+            CloseStepNpcDropdown();
             _mainTracker   = null;
             _mainGrid      = null;
+            _mainQuickNpc  = null;
+            _mainQuickRoutes = null;
             _mainStep      = null;
             _mainStepArrows = null;
             _mainLocations = null;
             _mainRoute     = null;
 
-            if (_activeTab == 0) BuildMainControls();
-            if (_activeTab == 1) RebuildNpcFilter();
-            if (_activeTab == 2) BuildSettingsChecks();
+            if (_activeTab == TabMain) BuildMainControls();
+            if (_activeTab == TabRoutes) BuildRoutesControls();
+            if (_activeTab == TabNpc) RebuildNpcFilter();
+            if (_activeTab == TabSettings) BuildSettingsChecks();
 
-            RebuildInteractive();
+            // Новая вкладка или новый размер окна начинают фокус с первого элемента.
+            RebuildInteractive(keepFocus: false);
         }
 
-        /// <summary>Переключает вкладку (мышь, клавиатура и геймпад используют один путь).</summary>
+        /// <summary>Переключает вкладку по стабильному ID (мышь, клавиатура и геймпад используют один путь).</summary>
         private void SwitchTab(int tab)
         {
-            int next = (tab + _tabLabels.Length) % _tabLabels.Length;
-            if (_activeTab == next) return;
+            if (Array.IndexOf(TabOrder, tab) < 0 || _activeTab == tab) return;
 
-            _activeTab     = next;
+            _activeTab     = tab;
+            _focusActive   = false;
             _searchFocused = false;
             CloseModDropdown();
+            CloseStepNpcDropdown();
             _draggingSlider = false;
+            _draggingTimeline = false;
+            _infoScrollbarDragging = false;
+            _settingsScrollbarDragging = false;
+            _settingsScroll = 0;
+            // Новая вкладка открывается сверху: иначе старый скролл оставит первый элемент за экраном.
+            _menuScroll = 0;
             _rebindTarget  = null;
             _pickingColor  = null;
+            _notificationsOpen = false;
+            InitPosition();
             RebuildTab();
             Game1.playSound("shwip");
 
             // Запоминаем вкладку в памяти; запись на диск — при закрытии меню.
-            _config.LastActiveTab = next;
+            _config.LastActiveTab = tab;
             _configDirty = true;
+        }
+
+        /// <summary>Переключает вкладку по порядку отображения: стрелки, плечи геймпада.</summary>
+        private void SwitchRelativeTab(int direction)
+        {
+            int current = Array.IndexOf(TabOrder, _activeTab);
+            if (current < 0) current = 0;
+
+            int next = (current + direction + TabOrder.Length) % TabOrder.Length;
+            SwitchTab(TabOrder[next]);
+        }
+
+        /// <summary>Номер вкладки по клавише 1–5 или цифровому блоку; -1 для остальных клавиш.</summary>
+        private static int HotkeyTabSlot(Keys key)
+        {
+            switch (key)
+            {
+                case Keys.D1:
+                case Keys.NumPad1: return 0;
+                case Keys.D2:
+                case Keys.NumPad2: return 1;
+                case Keys.D3:
+                case Keys.NumPad3: return 2;
+                case Keys.D4:
+                case Keys.NumPad4: return 3;
+                case Keys.D5:
+                case Keys.NumPad5: return 4;
+                default: return -1;
+            }
         }
 
         // ── Геймпад: интерактивные регионы ───────────────────────────────────────
 
-        /// <summary>Пересобирает список интерактивных регионов текущей вкладки.</summary>
-        private void RebuildInteractive()
+        /// <summary>Пересобирает интерактивные регионы вкладки, сохраняя фокус на том же месте.</summary>
+        private void RebuildInteractive(bool keepFocus = true)
         {
+            int focused = keepFocus ? _snapIndex : 0;
             _interactive.Clear();
-            _snapIndex = 0;
 
             switch (_activeTab)
             {
-                case 0:
+                case TabMain:
                     if (_mainTracker == null) break;
 
-                    _interactive.Add((_mainTracker.Bounds,   () => _mainTracker.Toggle()));
-                    _interactive.Add((_mainGrid.Bounds,      () => _mainGrid.Toggle()));
-                    _interactive.Add((_mainLocations.Bounds, () => _mainLocations.Activate()));
-                    _interactive.Add((_mainRoute.Bounds,     () => _mainRoute.Activate()));
-                    _interactive.Add((_mainStep.Bounds,      () => _mainStep.Toggle()));
-                    if (StepNavVisible() && StepArrowsVisible())
-                        _interactive.Add((_mainStepArrows.Bounds, () => _mainStepArrows.Toggle()));
-                    _interactive.Add((TimeSliderHitRect(),   () => CycleTimeFilter()));
-
-                    if (StepNavVisible())
-                    {
-                        int navY = MainStepNavY();
-                        _interactive.Add((StepPrevBtn(navY), () => ChangeStep(-1)));
-                        _interactive.Add((StepNextBtn(navY), () => ChangeStep(+1)));
-                        _interactive.Add((TimelineRect(navY), () => ChangeStepToNext()));
-                    }
-
-                    if (VariantsVisible())
-                    {
-                        int chipStartX = MainLeft;
-                        int chipStartY = VariantsBlockY() + 34;
-                        int chipMaxW   = BoxW - PAD * 2 - 12;
-
-                        foreach (var (key, rect) in ComputeVariantChipRects(chipStartX, chipStartY, chipMaxW))
-                        {
-                            string k = key;
-                            _interactive.Add((rect, () => SelectVariant(k)));
-                        }
-                    }
+                    _interactive.Add((_mainTracker.Bounds,   () => _mainTracker.Toggle(),
+                        T("main.enable.tip")));
+                    _interactive.Add((_mainGrid.Bounds,      () => _mainGrid.Toggle(),
+                        T("main.grid.tip")));
+                    if (_mainQuickNpc != null)
+                        _interactive.Add((_mainQuickNpc.Bounds, _mainQuickNpc.Activate, null));
+                    if (_mainQuickRoutes != null)
+                        _interactive.Add((_mainQuickRoutes.Bounds, _mainQuickRoutes.Activate, null));
                     break;
 
-                case 1:
-                    _interactive.Add((NpcSearchRect(), FocusNpcSearch));
-                    _interactive.Add((NpcModBtnRect(), CycleModFilter));
-                    _interactive.Add((NpcAvailableRect(), ToggleAvailableOnly));
-                    _interactive.Add((NpcSortBtnRect(), CycleNpcSort));
-                    _interactive.Add((NpcResetBtnRect(), ResetNpcSelection));
+                case TabRoutes:
+                    AddRoutesInteractive();
+                    break;
 
-                    if (NpcListScrollable)
+                case TabNpc:
+                    _interactive.Add((NpcSettingsBtnRect(), ToggleNpcSettings,
+                        T("npc.settings.tip")));
+                    if (_npcSettingsOpen && _npcAvailableCheck != null)
+                        _interactive.Add((NpcAvailableCheckRect(), () => _npcAvailableCheck.Toggle(),
+                            T("npc.filter.available.tip")));
+                    if (_npcSettingsOpen && _npcHideNoRouteCheck != null)
+                        _interactive.Add((NpcHideNoRouteCheckRect(), () => _npcHideNoRouteCheck.Toggle(),
+                            T("npc.filter.hideNoRoute.tip")));
+                    if (_npcSettingsOpen && _npcOnlyIssuesCheck != null)
+                        _interactive.Add((NpcOnlyIssuesCheckRect(), () => _npcOnlyIssuesCheck.Toggle(),
+                            T("npc.filter.onlyIssues.tip")));
+                    if (_npcSettingsOpen && _npcSelectedFirstCheck != null)
+                        _interactive.Add((NpcSelectedFirstCheckRect(), () => _npcSelectedFirstCheck.Toggle(),
+                            T("npc.filter.selectedFirst.tip")));
+                    _interactive.Add((NpcSearchRect(), FocusNpcSearch, T("npc.search.tip")));
+                    _interactive.Add((NpcModBtnRect(), CycleModFilter, null));
+                    _interactive.Add((NpcSortBtnRect(), CycleNpcSort,
+                        T("npc.sort.tip", new { mode = NpcSortLabel })));
+                    _interactive.Add((NpcResetBtnRect(), () =>
                     {
-                        _interactive.Add((NpcScrollUpRect(), () => ScrollNpc(-1)));
-                        _interactive.Add((NpcScrollDownRect(), () => ScrollNpc(1)));
-                    }
+                        if (HasNpcSelection) ResetNpcSelection();
+                    }, T("npc.reset.tip")));
 
-                    int listW = BoxW - PAD * 2 - (NpcListScrollable ? SCROLL_W + 8 : 0);
+                    // Действие строки зависит от её состояния: выбрать или снять выбор.
+                    string trackHint   = T("npc.info.track");
+                    string untrackHint = T("npc.info.untrack");
+                    int listW = NpcListWidth;
                     for (int i = _npcScrollOffset;
-                         i < Math.Min(_npcScrollOffset + NpcVisibleRows, _filteredNpcs.Count);
+                         i < Math.Min(_npcScrollOffset + NpcVisibleRows, _npcTable.FilteredNpcs.Count);
                          i++)
                     {
                         int idx = i;
                         _interactive.Add((
                             NpcRowRect(idx - _npcScrollOffset, listW),
-                            () => ToggleNpcRow(idx)));
+                            () => ToggleNpcRow(idx),
+                            NpcRowSelected(idx) ? untrackHint : trackHint));
                     }
                     break;
 
-                case 2:
-                    _interactive.Add((MenuKeyBtnRect(),      () => StartRebind("menu")));
-                    _interactive.Add((DebugKeyBtnRect(),     () => StartRebind("debug")));
-                    _interactive.Add((SelectNpcKeyBtnRect(), () => StartRebind("select")));
-                    _interactive.Add((ColorPrevBtn(RouteColorRowY), () => CycleRouteColor(-1)));
-                    _interactive.Add((ColorNextBtn(RouteColorRowY), () => CycleRouteColor(+1)));
-                    _interactive.Add((ColorPrevBtn(PosColorRowY),   () => CyclePosColor(-1)));
-                    _interactive.Add((ColorNextBtn(PosColorRowY),   () => CyclePosColor(+1)));
-                    if (_perfCheck != null)
-                        _interactive.Add((_perfCheck.Bounds, () => _perfCheck.Toggle()));
+                case TabSettings:
+                    if (SettingsScrollable)
+                        _interactive.Add((SettingsScrollTrackRect(), () => ScrollSettings(-1), null));
+
+                    _interactive.Add((MenuKeyBtnRect(), () => StartRebind("menu"),
+                        T("settings.keybind.tip")));
+#if DEV_BUILD
+                    _interactive.Add((DebugKeyBtnRect(), () => StartRebind("debug"),
+                        T("settings.keybind.tip")));
+#endif
+                    _interactive.Add((SelectNpcKeyBtnRect(), () => StartRebind("select"),
+                        T("settings.keybind.tip")));
+                    RegisterClippedSettingsLabels();
+
+                    int routeColorY = _settingsLayout?.RouteColorY ?? -1;
+                    int posColorY = _settingsLayout?.PosColorY ?? -1;
+                    _interactive.Add((ColorPrevBtn(routeColorY), () => CycleRouteColor(-1),
+                        T("settings.routeColor.tip")));
+                    _interactive.Add((ColorNextBtn(routeColorY), () => CycleRouteColor(+1),
+                        T("settings.routeColor.tip")));
+                    _interactive.Add((ColorPrevBtn(posColorY), () => CyclePosColor(-1),
+                        T("settings.positionColor.tip")));
+                    _interactive.Add((ColorNextBtn(posColorY), () => CyclePosColor(+1),
+                        T("settings.positionColor.tip")));
+                    if (_gameFaceCheck != null)
+                        _interactive.Add((_gameFaceCheck.Bounds, () => _gameFaceCheck.Toggle(),
+                            T("settings.gameFaces.tip")));
                     if (_mapCheck != null)
-                        _interactive.Add((_mapCheck.Bounds, () => _mapCheck.Toggle()));
-                    _interactive.Add((ResetSettingsBtnRect(), ResetSettings));
+                        _interactive.Add((_mapCheck.Bounds, () => _mapCheck.Toggle(),
+                            T("settings.mapPreview.tip")));
+                    if (_layerCheck != null)
+                        _interactive.Add((_layerCheck.Bounds, () => _layerCheck.Toggle(),
+                            T("settings.routeLayer.tip")));
+                    if (_mapRoutesCheck != null)
+                        _interactive.Add((_mapRoutesCheck.Bounds, () => _mapRoutesCheck.Toggle(),
+                            T("settings.mapRoutes.tip")));
+                    if (_mapRouteColorsCheck != null)
+                        _interactive.Add((_mapRouteColorsCheck.Bounds,
+                            () => _mapRouteColorsCheck.Toggle(),
+                            T("settings.mapRoutes.colors.tip")));
+
+                    if (_notificationsButton != null)
+                        _interactive.Add((_notificationsButton.Bounds, _notificationsButton.Activate,
+                            T("settings.notifications.tip")));
+                    if (_notificationsOpen)
+                    {
+                        _interactive.Add((NotifyPrevRect(), () => CycleAlertMinutes(-1),
+                            T("settings.notifications.threshold.tip")));
+                        _interactive.Add((NotifyNextRect(), () => CycleAlertMinutes(+1),
+                            T("settings.notifications.threshold.tip")));
+                        if (_quietCheck != null)
+                            _interactive.Add((_quietCheck.Bounds, () => _quietCheck.Toggle(),
+                                T("settings.notifications.quiet.tip")));
+                        if (_muteSelectedButton != null)
+                            _interactive.Add((_muteSelectedButton.Bounds, _muteSelectedButton.Activate,
+                                T(HasNpcSelection
+                                    ? "settings.notifications.muteSelected.tip"
+                                    : "settings.notifications.muteSelected.disabled")));
+                        if (_clearMutedButton != null && NotifyClearRect().Width > 0)
+                            _interactive.Add((_clearMutedButton.Bounds, _clearMutedButton.Activate,
+                                T("settings.notifications.clearMuted.tip")));
+                    }
+                    _interactive.Add((ResetSettingsBtnRect(), ResetSettings,
+                        T("settings.reset.tip")));
+                    break;
+
+                case TabInfo:
+                    // Info — режим чтения: фокус листает текст страницами через полосы у скроллбара.
+                    _infoContentHeight = MeasureInfoContent();
+                    if (MaxInfoScroll > 0)
+                    {
+                        var track = InfoScrollTrackRect();
+                        int half = Math.Max(24, track.Height / 2);
+                        _interactive.Add((new Rectangle(track.X - 4, track.Y, track.Width + 8, half),
+                            () => ScrollInfo(INFO_SCROLL_STEP), T("info.scroll.down")));
+                        _interactive.Add((new Rectangle(track.X - 4, track.Y + half,
+                                track.Width + 8, track.Height - half),
+                            () => ScrollInfo(-INFO_SCROLL_STEP), T("info.scroll.up")));
+                    }
                     break;
             }
+
+            // Обход идёт сверху вниз и слева направо, как элементы стоят на экране.
+            _interactive.Sort((a, b) => a.Rect.Y != b.Rect.Y
+                ? a.Rect.Y.CompareTo(b.Rect.Y)
+                : a.Rect.X.CompareTo(b.Rect.X));
+
+            _snapIndex = UiMath.FocusIndex(focused, _interactive.Count);
+        }
+
+        /// <summary>Фокус клавиатуры по _interactive: Tab и ↑/↓ ходят, Enter/Space активируют.</summary>
+        private bool HandleFocusKey(Microsoft.Xna.Framework.Input.Keys key)
+        {
+            if (_interactive.Count == 0) return false;
+
+            bool up   = key == Microsoft.Xna.Framework.Input.Keys.Up;
+            bool down = key == Microsoft.Xna.Framework.Input.Keys.Down;
+
+            // Info — только текст: ↑/↓ сразу листают страницу, не требуя наводить фокус.
+            if (_activeTab == TabInfo && (up || down) && MaxInfoScroll > 0)
+            {
+                ScrollInfo(up ? -INFO_SCROLL_STEP : INFO_SCROLL_STEP);
+                return true;
+            }
+
+            // На вкладке NPC ↑/↓ листают строки списка: там фокус ходит только по Tab.
+            bool move = key == Microsoft.Xna.Framework.Input.Keys.Tab
+                || ((up || down) && _activeTab != TabNpc);
+            if (move)
+            {
+                if (!_focusActive)
+                {
+                    // Первое нажатие показывает фокус на текущем элементе, а не уводит его.
+                    _focusActive = true;
+                    EnsureFocusVisible();
+                    return true;
+                }
+
+                bool back = key == Microsoft.Xna.Framework.Input.Keys.Tab ? IsShiftHeld() : up;
+                MoveSnap(back ? -1 : +1);
+                return true;
+            }
+
+            if (!_focusActive) return false;
+            if (key == Microsoft.Xna.Framework.Input.Keys.Enter ||
+                key == Microsoft.Xna.Framework.Input.Keys.Space)
+            {
+                EnsureFocusVisible();
+                ActivateSnapped();
+                return true;
+            }
+
+            return false;
+        }
+
+        private static bool IsShiftHeld()
+        {
+            var keyboard = Microsoft.Xna.Framework.Input.Keyboard.GetState();
+            return keyboard.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.LeftShift)
+                || keyboard.IsKeyDown(Microsoft.Xna.Framework.Input.Keys.RightShift);
         }
 
         private void MoveSnap(int delta)
         {
             if (_interactive.Count == 0) return;
             _snapIndex = UiMath.WrapIndex(_snapIndex, delta, _interactive.Count);
+            EnsureSettingsSnapVisible();
+            EnsureFocusVisible();
             Game1.playSound("smallSelect");
+        }
+
+        /// <summary>Подводит прокрутку Settings к элементу, выбранному геймпадом.</summary>
+        private void EnsureSettingsSnapVisible()
+        {
+            if (_activeTab != TabSettings || _settingsLayout == null || _interactive.Count == 0)
+                return;
+
+            var rect = _interactive[_snapIndex].Rect;
+            int target = _settingsScroll;
+            if (rect.Y < SettingsContentTop)
+                target += rect.Y - SettingsContentTop;
+            else if (rect.Bottom > SettingsContentBottom)
+                target += rect.Bottom - SettingsContentBottom;
+
+            target = MathHelper.Clamp(target, 0, SettingsScrollMax);
+            if (target == _settingsScroll) return;
+
+            _settingsScroll = target;
+            BuildSettingsChecks();
+            RebuildInteractive();
+        }
+
+        /// <summary>Подводит окно к элементу в фокусе на любой вкладке, когда панель выше вьюпорта.</summary>
+        private void EnsureFocusVisible()
+        {
+            int max = MaxMenuScroll;
+            if (max <= 0 || _interactive.Count == 0 || _snapIndex >= _interactive.Count) return;
+
+            var rect = _interactive[_snapIndex].Rect;
+            int target = UiMath.FocusScroll(rect.Y - BY, rect.Height, _menuScroll, max,
+                Game1.uiViewport.Height);
+            if (target == _menuScroll) return;
+
+            _menuScroll = target;
+            yPositionOnScreen = 8 - _menuScroll;
+            RefreshScrolledLayout();
         }
 
         private void ActivateSnapped()
@@ -429,18 +694,18 @@ namespace NpcTrackerMod.UI
 
         public override void receiveGamePadButton(Buttons b)
         {
-            _gamepadActive = true;
+            _focusActive = true;
             try
             {
                 switch (b)
                 {
                     case Buttons.LeftShoulder:
                     case Buttons.LeftTrigger:
-                        SwitchTab(_activeTab - 1);
+                        SwitchRelativeTab(-1);
                         break;
                     case Buttons.RightShoulder:
                     case Buttons.RightTrigger:
-                        SwitchTab(_activeTab + 1);
+                        SwitchRelativeTab(+1);
                         break;
                     case Buttons.DPadUp:
                     case Buttons.LeftThumbstickUp:
@@ -459,9 +724,16 @@ namespace NpcTrackerMod.UI
                         MoveSnap(+1);
                         break;
                     case Buttons.A:
+                        EnsureFocusVisible();
                         ActivateSnapped();
                         break;
                     case Buttons.B:
+                        if (_activeTab == TabRoutes && _stepNpcDropdownOpen)
+                        {
+                            CloseStepNpcDropdown();
+                            RebuildInteractive();
+                            break;
+                        }
                         exitThisMenu();
                         Game1.playSound("bigDeSelect");
                         break;
@@ -501,10 +773,11 @@ namespace NpcTrackerMod.UI
 
                 switch (_activeTab)
                 {
-                    case 0: DrawMainTab(b);     break;
-                    case 1: DrawNpcTab(b);      break;
-                    case 2: DrawSettingsTab(b); break;
-                    case 3: DrawInfoTab(b);     break;
+                    case TabMain:     DrawMainTab(b);     break;
+                    case TabRoutes:   DrawRoutesTab(b);   break;
+                    case TabNpc:      DrawNpcTab(b);      break;
+                    case TabSettings: DrawSettingsTab(b); break;
+                    case TabInfo:     DrawInfoTab(b);     break;
                 }
 
                 DrawSnapFocus(b);
@@ -517,7 +790,7 @@ namespace NpcTrackerMod.UI
 
                 // Hover-тултип — только когда курсор над элементом с подсказкой.
                 if (!string.IsNullOrEmpty(_hoverText))
-                    IClickableMenu.drawHoverText(b, _hoverText, Game1.smallFont);
+                    IClickableMenu.drawHoverText(b, WrapHoverText(_hoverText), Game1.smallFont);
 
                 drawMouse(b);
             }
@@ -529,30 +802,94 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        /// <summary>Рисует золотую рамку вокруг элемента, сфокусированного геймпадом.</summary>
+        /// <summary>Переносит hover-подсказку по словам: drawHoverText не переносит строки и обрезается краем экрана.</summary>
+        private static string WrapHoverText(string text)
+        {
+            // Плашка стоит на 32 px правее курсора и добавляет по 16 px отступа с каждой стороны.
+            int width = Math.Min(Game1.uiViewport.Width, Utility.getSafeArea().Width);
+            int maxWidth = Math.Max(160, width - 96);
+            return string.Join("\n", UiText.Wrap(Game1.smallFont, text, maxWidth));
+        }
+
+        /// <summary>Рисует рамку фокуса (геймпад или клавиатура) и описание элемента, если оно задано.</summary>
         private void DrawSnapFocus(SpriteBatch b)
         {
-            if (!_gamepadActive || _interactive.Count == 0) return;
+            if (!_focusActive || _interactive.Count == 0) return;
             if (_snapIndex >= _interactive.Count) return;
 
-            var r = _interactive[_snapIndex].Rect;
+            var entry = _interactive[_snapIndex];
+            var r = entry.Rect;
             UiTheme.DrawInkBox(b, new Rectangle(r.X - 4, r.Y - 4, r.Width + 8, r.Height + 8),
                 new Color(255, 236, 170));
+
+            // Мышь и фокус — разные устройства ввода: hover над другим элементом плашку не скрывает.
+            if (string.IsNullOrEmpty(entry.Hint)) return;
+            DrawFocusHint(b, r, entry.Hint);
+        }
+
+        /// <summary>Плашка с описанием элемента под фокусом: тот же деревянный стиль, без новых полос.</summary>
+        private void DrawFocusHint(SpriteBatch b, Rectangle focus, string hint)
+        {
+            int pad = Math.Max(12, UiMetrics.Gap + 6);
+            // Панель может быть выше вьюпорта: плашка не должна уходить за экран.
+            int left   = Math.Max(BX + PAD, 8);
+            int right  = Math.Min(BX + BoxW - PAD, Game1.uiViewport.Width - 8);
+            int viewTop = Math.Max(BY + PAD, 8);
+            int viewBottom = Math.Min(BY + BoxH - PAD, Game1.uiViewport.Height - 8);
+
+            int width = Math.Max(160, Math.Min(420, right - left));
+            int lineH = Math.Max(1, UiMetrics.SmallLineH);
+            int maxLines = Math.Max(1, (viewBottom - viewTop - pad * 2) / lineH);
+
+            var lines = UiText.Wrap(Game1.smallFont, hint, width - pad * 2);
+            if (lines.Count > maxLines)
+            {
+                // Высота плашки ограничена панелью; полный текст длинного варианта остаётся в hover.
+                lines.RemoveRange(maxLines, lines.Count - maxLines);
+                lines[maxLines - 1] = UiText.Fit(Game1.smallFont,
+                    lines[maxLines - 1] + "...", width - pad * 2);
+            }
+
+            int height = lines.Count * lineH + pad * 2;
+
+            int x = MathHelper.Clamp(focus.X, left, Math.Max(left, right - width));
+            int y = focus.Bottom + 8;
+            if (y + height > viewBottom)
+                y = focus.Y - height - 8;
+            y = MathHelper.Clamp(y, viewTop, Math.Max(viewTop, viewBottom - height));
+
+            var plate = new Rectangle(x, y, width, height);
+            UiTheme.DrawPanel(b, plate);
+
+            for (int i = 0; i < lines.Count; i++)
+            {
+                UiText.Draw(b, Game1.smallFont, lines[i],
+                    new Rectangle(plate.X + pad, plate.Y + pad + i * lineH,
+                        plate.Width - pad * 2, lineH),
+                    UiColors.Ink, UiTextAlign.Left, 1f, false, 0.9f);
+            }
         }
 
         private void DrawSideTabs(SpriteBatch b)
         {
             // Сначала неактивные, затем активная: она выступает и лежит поверх соседних.
-            for (int i = 0; i < _tabLabels.Length; i++)
-                if (i != _activeTab) UiTheme.DrawTab(b, TabRect(i), _tabLabels[i], false);
+            for (int i = 0; i < TabOrder.Length; i++)
+                if (TabOrder[i] != _activeTab) UiTheme.DrawTab(b, TabRect(i), _tabLabels[i], false);
 
-            for (int i = 0; i < _tabLabels.Length; i++)
+            for (int i = 0; i < TabOrder.Length; i++)
             {
-                if (i != _activeTab) continue;
+                if (TabOrder[i] != _activeTab) continue;
 
                 var r = TabRect(i);
                 UiTheme.DrawTab(b, new Rectangle(r.X - 12, r.Y - 3, r.Width + 12, r.Height + 6),
                     _tabLabels[i], true);
+            }
+
+            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            for (int i = 0; i < TabOrder.Length; i++)
+            {
+                if (TabRect(i).Contains(mouse.X, mouse.Y))
+                    _hoverText = T("tab.hotkey", new { number = i + 1, name = _tabLabels[i] });
             }
         }
 
@@ -561,7 +898,7 @@ namespace NpcTrackerMod.UI
         /// <summary>Правый клик: на вкладке NPC открывает инспектор тайла для строки под курсором.</summary>
         public override void receiveRightClick(int x, int y, bool playSound = true)
         {
-            if (_activeTab != 1) return;
+            if (_activeTab != TabNpc) return;
 
             ClickNpcRight(x, y);
         }
@@ -570,8 +907,8 @@ namespace NpcTrackerMod.UI
         {
             try
             {
-                // Мышь перехватывает управление: золотая рамка геймпада больше не актуальна.
-                _gamepadActive = false;
+                // Мышь перехватывает управление: золотая рамка фокуса больше не актуальна.
+                _focusActive = false;
 
                 base.receiveLeftClick(x, y, playSound);
 
@@ -591,18 +928,20 @@ namespace NpcTrackerMod.UI
                     return;
                 }
 
-                for (int i = 0; i < _tabLabels.Length; i++)
+                for (int i = 0; i < TabOrder.Length; i++)
                 {
                     if (!TabRect(i).Contains(x, y)) continue;
-                    SwitchTab(i);
+                    SwitchTab(TabOrder[i]);
                     return;
                 }
 
                 switch (_activeTab)
                 {
-                    case 0: ClickMain(x, y, playSound);     break;
-                    case 1: ClickNpc(x, y, playSound);      break;
-                    case 2: ClickSettings(x, y, playSound); break;
+                    case TabMain:     ClickMain(x, y, playSound);     break;
+                    case TabRoutes:   ClickRoutes(x, y, playSound);   break;
+                    case TabNpc:      ClickNpc(x, y, playSound);      break;
+                    case TabSettings: ClickSettings(x, y, playSound); break;
+                    case TabInfo:     ClickInfo(x, y);                break;
                 }
             }
             catch (Exception ex)
@@ -615,10 +954,18 @@ namespace NpcTrackerMod.UI
         {
             if (_draggingMenuScroll) ApplyMenuScrollFromY(y);
             if (_npcScrollbarDragging) ApplyNpcScrollFromY(y);
+            if (_activeTab == TabInfo && _infoScrollbarDragging)
+                ApplyInfoScrollFromY(y);
+            if (_activeTab == TabSettings && _settingsScrollbarDragging)
+                ApplySettingsScrollFromY(y);
+            if (_activeTab == TabRoutes && _stepNpcDropdownScrollbarDragging)
+                ApplyStepNpcScrollFromY(y);
             if (_modDropdownOpen) _modDropdown?.leftClickHeld(x, y);
 
-            // Слайдер времени живёт на вкладке «Главное», а не в настройках.
-            if (_activeTab == 0 && _draggingSlider) ApplyTimeSliderX(x);
+            // Слайдер времени и таймлайн шагов живут на вкладке «Маршруты».
+            if (_activeTab == TabRoutes && _draggingSlider) ApplyTimeSliderX(x);
+            if (_activeTab == TabRoutes && _draggingTimeline && StepNavVisible())
+                ChangeStepFromX(x, MainStepNavY());
             base.leftClickHeld(x, y);
         }
 
@@ -626,7 +973,11 @@ namespace NpcTrackerMod.UI
         {
             _draggingMenuScroll    = false;
             _draggingSlider        = false;
+            _draggingTimeline      = false;
             _npcScrollbarDragging  = false;
+            _infoScrollbarDragging = false;
+            _settingsScrollbarDragging = false;
+            _stepNpcDropdownScrollbarDragging = false;
 
             // Список закрывается только выбором пункта: отпускание кнопки мыши его не прячет.
             if (_modDropdownOpen && _modDropdown != null && _modDropdownPressOnItem)
@@ -643,6 +994,12 @@ namespace NpcTrackerMod.UI
 
         public override void receiveKeyPress(Microsoft.Xna.Framework.Input.Keys key)
         {
+            if (_pickingColor != null && key == Microsoft.Xna.Framework.Input.Keys.Escape)
+            {
+                _pickingColor = null;
+                return;
+            }
+
             if (_rebindTarget != null)
             {
                 if (key != Microsoft.Xna.Framework.Input.Keys.Escape)
@@ -664,16 +1021,30 @@ namespace NpcTrackerMod.UI
                 {
                     _searchFocused = false;
                 }
-                else if (key == Microsoft.Xna.Framework.Input.Keys.Back && _npcSearch.Length > 0)
+                else if (key == Microsoft.Xna.Framework.Input.Keys.Back && _npcTable.Search.Length > 0)
                 {
-                    _npcSearch = _npcSearch.Substring(0, _npcSearch.Length - 1);
+                    _npcTable.Search = _npcTable.Search.Substring(0, _npcTable.Search.Length - 1);
                     RebuildNpcFilter();
                 }
                 return;
             }
 
+            // Цифры 1–5 переключают вкладки; модальные выборы цвета и уведомления их не перехватывают.
+            if (_pickingColor == null && !_notificationsOpen)
+            {
+                int hotkeyTab = HotkeyTabSlot(key);
+                if (hotkeyTab >= 0)
+                {
+                    SwitchTab(TabOrder[hotkeyTab]);
+                    return;
+                }
+            }
+
+            // Tab и ↑/↓ водят клавиатурный фокус; на вкладке NPC ↑/↓ остаются за списком.
+            if (_pickingColor == null && !_notificationsOpen && HandleFocusKey(key)) return;
+
             // На вкладке NPC стрелки и PageUp/PageDown работают со списком.
-            if (_activeTab == 1 && !_searchFocused)
+            if (_activeTab == TabNpc && !_searchFocused)
             {
                 switch (key)
                 {
@@ -701,7 +1072,7 @@ namespace NpcTrackerMod.UI
                 key == Microsoft.Xna.Framework.Input.Keys.Right)
             {
                 int dir = key == Microsoft.Xna.Framework.Input.Keys.Right ? 1 : -1;
-                SwitchTab(_activeTab + dir);
+                SwitchRelativeTab(dir);
                 return;
             }
 
@@ -710,8 +1081,15 @@ namespace NpcTrackerMod.UI
 
         public override void receiveScrollWheelAction(int direction)
         {
-            // Главная: скролл листает шаги пошагового режима
-            if (_activeTab == 0
+            // Открытый список маршрутов листается колесом, не меняя шаг.
+            if (_activeTab == TabRoutes && _stepNpcDropdownOpen)
+            {
+                ScrollStepNpcDropdown(direction > 0 ? -1 : 1);
+                return;
+            }
+
+            // Маршруты: скролл листает шаги пошагового режима.
+            if (_activeTab == TabRoutes
                 && _state.RouteStepMode
                 && _state.SwitchTargetNPC
                 && !_state.SwitchGlobalNpcPath
@@ -722,30 +1100,49 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            if (_activeTab == 1)
+            if (_activeTab == TabNpc)
             {
                 int delta = direction > 0 ? -1 : 1;
 
                 _npcScrollOffset = UiMath.ClampScroll(
-                    _npcScrollOffset + delta, _filteredNpcs.Count, NpcVisibleRows);
+                    _npcScrollOffset + delta, _npcTable.FilteredNpcs.Count, NpcVisibleRows);
 
                 // Регионы строк сдвинулись вместе со списком — иначе геймпад выберет соседа.
                 RebuildInteractive();
                 return;
             }
 
-            // Настройки: колёсико больше не меняет фильтр времени.
+            // Инфо: колёсико листает содержимое, если оно не помещается.
+            if (_activeTab == TabInfo && MaxInfoScroll > 0)
+            {
+                ScrollInfo(direction > 0 ? -INFO_SCROLL_STEP : INFO_SCROLL_STEP);
+                return;
+            }
+
+            // Настройки: сначала прокручиваем собственный контент вкладки.
+            if (_activeTab == TabSettings && SettingsScrollable)
+            {
+                ScrollSettings(direction);
+                return;
+            }
+
+            // Если контент помещается, остаётся общий скролл высокого окна.
             if (MaxMenuScroll > 0)
             {
+                int previous = _menuScroll;
                 _menuScroll = MathHelper.Clamp(
                     _menuScroll + (direction > 0 ? -24 : 24), 0, MaxMenuScroll);
                 yPositionOnScreen = 8 - _menuScroll;
+
+                if (_menuScroll != previous)
+                    RefreshScrolledLayout();
             }
         }
 
         public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds)
         {
             base.gameWindowSizeChanged(oldBounds, newBounds);
+            MeasureTabs();
             InitPosition();
             RebuildTab();
         }

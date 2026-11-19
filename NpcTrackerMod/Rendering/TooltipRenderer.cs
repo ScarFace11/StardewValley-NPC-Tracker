@@ -28,9 +28,10 @@ namespace NpcTrackerMod.Rendering
         private readonly ITranslationHelper _i18n;
         private readonly IMonitor           _monitor;
 
-        // Строки страницы и отдельная подсказка об инспекторе.
+        // Строки страницы и отдельные подсказки об инспекторе и выборе NPC.
         private readonly List<string> _lines = new List<string>();
         private string _hint;
+        private string _selectHint;
 
         // Окно списка: сбрасывается при переходе на другой тайл.
         private Point _hovered = new Point(int.MinValue, int.MinValue);
@@ -109,6 +110,9 @@ namespace NpcTrackerMod.Rendering
 
             _hint = LocalizationHelper.Get(_i18n, "tooltip.inspector",
                 new { key = _config.SelectNpcKey });
+            _selectHint = _config.SelectNpcKey == SButton.MouseLeft
+                ? null
+                : LocalizationHelper.Get(_i18n, "tooltip.selectAll");
 
             DrawPlate(batch);
         }
@@ -123,11 +127,14 @@ namespace NpcTrackerMod.Rendering
             int arrowCol = pages > 1 ? CornerArrowW + 6 : 0;
 
             float textW = Game1.smallFont.MeasureString(_hint ?? string.Empty).X;
+            textW = Math.Max(textW, Game1.smallFont.MeasureString(_selectHint ?? string.Empty).X);
             foreach (string line in _lines)
                 textW = Math.Max(textW, Game1.smallFont.MeasureString(line).X);
 
+            int hintLines = string.IsNullOrEmpty(_selectHint) ? 1 : 2;
             int w = (int)Math.Ceiling(textW) + Padding * 2 + arrowCol;
-            int h = _lines.Count * lineH + HintGap + (int)Math.Ceiling(capH) + Padding * 2;
+            int h = _lines.Count * lineH + HintGap
+                + (int)Math.Ceiling(capH) + (hintLines - 1) * lineH + Padding * 2;
 
             int x = Math.Max(8, Math.Min(Game1.getMouseX() + 32,
                 Game1.uiViewport.Width - w - 8));
@@ -148,6 +155,9 @@ namespace NpcTrackerMod.Rendering
             // Подсказка отделена отступом, без плашки: плашка читалась как полоса прокрутки.
             batch.DrawString(Game1.smallFont, _hint ?? string.Empty,
                 new Vector2(x + Padding, ty + HintGap), Game1.textColor);
+            if (!string.IsNullOrEmpty(_selectHint))
+                batch.DrawString(Game1.smallFont, _selectHint,
+                    new Vector2(x + Padding, ty + HintGap + lineH), Game1.textColor);
 
             if (pages > 1)
                 DrawPageArrows(batch, x, y, w, h);
@@ -189,20 +199,14 @@ namespace NpcTrackerMod.Rendering
         {
             try
             {
-                NPC npc = null;
-                var gameNpcs = _registry.GameNpcs;
-                if (gameNpcs != null)
-                {
-                    foreach (var n in gameNpcs)
-                    {
-                        if (n?.Name == npcName) { npc = n; break; }
-                    }
-                }
+                NPC npc = _registry.FindNpc(npcName);
                 return ScheduleDisplayHelper.GetNextDestinationLabel(npc, _i18n);
             }
             catch (Exception ex)
             {
-                _monitor.Log($"GetNextScheduleLabel({npcName}): {ex.Message}", LogLevel.Trace);
+                _monitor.Log(
+                    $"Не удалось получить следующую остановку для {npcName}: {ex.Message}",
+                    LogLevel.Trace);
                 return null;
             }
         }

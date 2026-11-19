@@ -55,6 +55,16 @@ namespace NpcTrackerMod.Tests
             Assert.False(RouteSyncEnvelope.TryUnpack(envelope, out _));
         }
 
+        [Fact]
+        public void TryUnpack_RejectsWrongVersionInsideSnapshot()
+        {
+            var snapshot = new RouteSnapshot { Version = RouteSnapshot.CurrentVersion + 1 };
+            var envelope = RouteSyncEnvelope.Pack(snapshot);
+
+            Assert.Equal(RouteSnapshot.CurrentVersion, envelope.Version);
+            Assert.False(RouteSyncEnvelope.TryUnpack(envelope, out _));
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(1)]

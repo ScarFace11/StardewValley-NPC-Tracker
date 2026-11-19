@@ -5,7 +5,7 @@ type: reference
 aliases:
   - API
   - Классы и методы
-updated: 2026-11-06
+updated: 2026-11-12
 ---
 
 # Справочник API
@@ -17,27 +17,33 @@ updated: 2026-11-06
 | Тип | Файл | Роль |
 | --- | --- | --- |
 | `ModEntry : Mod` | `ModEntry.cs` | точка входа, события SMAPI |
-| `ModConfig` | `ModConfig.cs` | `config.json`, `ParseColor`, `ResetToDefaults` |
+| `ModConfig` | `ModConfig.cs` | `config.json`, `MenuKey`, `DebugKey`, `SelectNpcKey`, `RouteColor`, `PositionColor`, `LastActiveTab`, `ShowMapPreview`, `ShowMapRoutes`, `MapRoutesSingleColor`, `ShowGameFaces`, `DrawRoutesOnTop`, `DebugRouteBreaks`, `EnableRouteCache`, `ShowTechnicalNames`, `DepartureAlertMinutes`, `QuietMode`, `DepartureAlertMutedNpcs`, `DepartureAlertCooldownMinutes`, `ParseColor`, `ResetToDefaults`; `PerfDiagnostics` только в DEBUG |
 
 ## Core
 
 | Тип | Ключевые члены |
 | --- | --- |
 | `ModState` | `EnableDisplay`, `DisplayGrid`, `SwitchTargetNPC`, `SwitchGetNpcPath`, `SwitchGlobalNpcPath`, `SwitchTargetLocations`, `TimeFilter`, `RouteStep*`, `SelectedVariantKey`, `SwitchBuildVariant`, `NpcPreviousPositions`, `LocationSet`, `SelectedNpcNames`, `CurrentNpcName`, `CurrentNpcList`, `PreviousLocationName` |
-| `NpcPathStore` | `DayPaths`, `GlobalPaths`, `TimedDayPaths`, `VariantTimedPaths`, `VariantRawSchedules`, `ActiveScheduleKeys`, `AddPath`, `SetVariantRawSchedule`, `MergeSegments`, `ClearDay`, `ClearAll`, `GetStepKeys`, `GetVariantStepKeys` |
+| `NpcPathStore` | `DayPaths`, `GlobalPaths`, `TimedDayPaths`, `TimedDaySteps`, `VariantTimedPaths`, `VariantTimedSteps`, `VariantRawSchedules`, `ActiveScheduleKeys`, `Breaks`, `AddPath(string, target, route)`, `AddBreak`, `SetVariantRawSchedule`, `MergeSegments`, `ClearDay`, `ClearAll`, `InvalidateStepKeys`, `InvalidateVariantStepKeys`, `GetStepKeys`, `GetVariantStepKeys` |
 | `RouteSnapshot` | `CurrentVersion = 4`, `Capture`, `ApplyTo`, `ToList*`, `ToSet*` |
 | `TilePoint` | `X`, `Y`, `Equals`, `GetHashCode`, `ToString` |
-| `LocalizationHelper` | `static string Get(i18n, key, tokens = null)` |
+| `LocalizationHelper` | `static string Get(i18n, key, tokens = null)`, `static bool TryGet(i18n, key, out text)` — без подстановки ключа |
+| `DisplayText` | `Time`, `Date`, `Season`, `Weather`, `Key`, `Location`, `Source`; `ShowTechnicalNames` для диагностики |
 | `ScheduleDisplayHelper` | `static string GetNextDestinationLabel(NPC, i18n)` |
 | `ScheduleSpanGrouper` | `Group(entries)` — склеивает стоянки |
 | `ScheduleView` | `Create(spans, time, currentLocation)`, `Current`, `Next`, `HiddenRows`, `CurrentSpanIndex` |
+| `LocationTravel` | `FindPath(from, to)` — BFS по варпам и дверям, `EstimateTimes(fromTime, toTime, hops)` |
+| `ScheduleTime` | `EstimateTimes`, `ToMinutes`, `FromMinutes` — арифметика игрового времени без XNA |
 
 ## Tracking
 
 | Тип | Ключевые члены |
 | --- | --- |
-| `NpcRegistry` | `TotalNpcList`, `GameNpcs`, `NpcModSource`, `NpcVariantKeys`, `Store`, `RefreshGameNpcs`, `ClearDay`, `SyncFromSnapshot` |
+| `NpcRegistry` | `TotalNpcList`, `GameNpcs`, `NpcModSource`, `NpcModIds`, `NpcVariantKeys`, `Store`, `HasScheduleData`, `RefreshGameNpcs`, `ClearDay`, `SyncFromSnapshot` |
 | `NpcTracker` | `DrawPaths`, `InvalidateNpcCache` |
+| `NpcRow` | `Name`, `ModSource`, `RawLocation`, `DisplayLocation`, `StatusRank`, `SortLocation` |
+| `NpcListQuery` | `Matches(row, query)`, `FilterAndSort(rows, query, modFilter, availableLocation, sortMode)` |
+| `NpcTableModel` (internal, файл в `UI/`) | `Rebuild`, `Search`, `ModFilter`, `AvailableOnly`, `HideNoRoute`, `SortMode`, `FilteredNpcs`, `HasRoute`, `Info`, `Portraits` |
 
 ## Scheduling
 
@@ -46,9 +52,13 @@ updated: 2026-11-06
 | `ScheduleProcessor` | `BuildDayRoutes`, `BuildGlobalRoute`, `BuildVariantTimedRoute`, `BuildTimedRoute`, `RegisterCustomSchedule`, `FilterRouteByLocation` |
 | `ScheduleEntryParser` | `Parse`, `IsValid`, `ShouldSkip` |
 | `ScheduleTargetParser` | `Parse(raw, bedLocation)` — цели слотов без pathfinding |
+| `RouteSegmenter` | `Split(points, startLocation, resolveDestination)` — режет маршрут по локациям без XNA/SMAPI |
+| `RouteSplit` | `Segments`, `OrderedSegments`, `Jumps`, `EndLocation` |
+| `RouteJump` | `Location`, `From`, `To`, `Destination`, `NoWarp` |
 | `ScheduleVariantResolver` | `GetActiveKey`, `GetActiveKeyFromKeys`, `GetActiveSchedule` |
+| `ScheduleTokenResolver` | `TryResolve`, `ResolveTokenTree` |
 | `LocationMapper` | `TeleportCoords`, `BuildFromGame`, `GetDestination` |
-| `CustomScheduleLoader` | `LoadAll`, `TransferToProcessor`, `NpcModNames` |
+| `CustomScheduleLoader` | `LoadAll`, `TransferToProcessor`, `NpcModNames`, `NpcModIds` |
 | `JsonUtils` | `RemoveComments` |
 
 ## Rendering
@@ -64,16 +74,18 @@ updated: 2026-11-06
 | Тип | Ключевые члены |
 | --- | --- |
 | `TrackingMenu` | `IsSearchFocused`, `draw`, `receiveLeftClick`, `receiveKeyPress`, `receiveScrollWheelAction`, `receiveGamePadButton` |
-| `TileInspectMenu` | конструктор с callbacks, `draw`, `receiveLeftClick`, `receiveKeyPress`, `receiveGamePadButton` |
+| `TileInspectMenu` | конструктор с callbacks, `draw`, `receiveLeftClick`, `receiveKeyPress`, `receiveGamePadButton`; использует `ScheduleView`, `ScheduleDisplayHelper`, а через `TileInspectProvider` — `ScheduleTargetParser` и `ScheduleSpanGrouper` |
+| `TileInspectProvider` (internal) | `Build(registry, state, owners, gameNpcs)` — карточки без отрисовки |
 | `ClickableCheckbox` (internal) | `Bounds`, `IsChecked`, `Toggle`, `Draw` |
-| `NpcStatus` (internal enum) | `Available`, `Leaving`, `Unavailable`, `Offline` |
+| `NpcStatus` (internal enum) | `Available`, `Unavailable`, `Offline` |
 
 ## Multiplayer
 
 | Тип | Ключевые члены |
 | --- | --- |
-| `RouteSync` | `MessageType = "RouteSnapshot"`, `ShouldSkipLocalBuild`, `WaitForHostRoutes`, `BroadcastDayRoutes`, `SendSnapshotToPeer`, `Tick`, `HandleModMessageReceived`, `OnDayEnding` |
+| `RouteSync` | `MessageType = "RouteSnapshot"`, `State`, `ShouldSkipLocalBuild`, `WaitForHostRoutes`, `BroadcastDayRoutes`, `SendSnapshotToPeer`, `Tick`, `HandleModMessageReceived`, `OnDayEnding` |
 | `RouteSyncEnvelope` | `Version`, `Data`, `Pack`, `TryUnpack` |
+| `RouteSyncState` | `Singleplayer`, `WaitingForHost`, `Synced`, `Fallback`, `SendFailed`, `VersionMismatch`, `SnapshotTooLarge` |
 
 ## Соглашения вызовов
 
@@ -81,9 +93,11 @@ updated: 2026-11-06
 // строки
 LocalizationHelper.Get(_i18n, "npc.count", new { count = 5 });
 
-// время
-RouteRenderer.FormatTime(930);      // "09:30"
-RouteRenderer.FormatTime(2450);     // "00:50"
+// время и подписи
+DisplayText.Time(930);              // "09:30"
+DisplayText.Time(2450);             // "00:50"
+DisplayText.Location("Custom_Farm", _i18n);
+DisplayText.Source("Author.Mod", "Mod name", _i18n);
 
 // тайлы
 _tiles.MarkTile(new Point(x, y), color, priority: 2);

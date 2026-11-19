@@ -24,15 +24,28 @@ status: stable
 | Свойство | Тип | По умолчанию | Смысл |
 | --- | --- | --- | --- |
 | `MenuKey` | `SButton` | `G` | открыть меню |
-| `DebugKey` | `SButton` | `Z` | вывод варпов в лог |
+| `DebugKey` | `SButton` | `Z` | dev-сборка: граф варпов и вывод варпов в лог |
 | `SelectNpcKey` | `SButton` | `MouseMiddle` | инспектор тайла под курсором |
-| `RouteColor` | `string` | `"Green"` | цвет маршрута |
+| `RouteColor` | `string` | `"Green"` | цвет маршрута в мире; карта NPC использует отдельную палитру |
 | `PositionColor` | `string` | `"Blue"` | цвет позиции NPC |
-| `LastActiveTab` | `int` | `0` | последняя вкладка меню (0–3) |
+| `LastActiveTab` | `int` | `0` | последняя вкладка меню по стабильному ID: 0 Main, 1 NPC, 2 Settings, 3 Info, 4 Routes |
+| `PerfDiagnostics` (только DEBUG) | `bool` | `false` | писать в лог замеры отрисовки и построения маршрутов; в Release-сборке поля нет |
+| `ShowMapPreview` | `bool` | `true` | карта локации в подсказке инспектора тайла |
+| `ShowMapRoutes` | `bool` | `true` | маршруты NPC на игровой карте в `GameMenu` |
+| `MapRoutesSingleColor` | `bool` | `false` | красить все маршруты на карте одним `RouteColor` вместо цветов по NPC; действует только при `ShowMapRoutes` |
+| `DrawRoutesOnTop` | `bool` | `true` | рисовать клетки поверх мира; `false` — до мира, как плитка пола |
+| `ShowGameFaces` | `bool` | `true` | `true` — игровые лица из спрайта, `false` — портреты; в настройках галочка «Портреты NPC» использует обратное значение |
+| `DebugRouteBreaks` | `bool` | `false` | красные кресты в точках обрыва дневного маршрута |
+| `EnableRouteCache` | `bool` | `false` | кэш дневных и глобальных маршрутов после профилирования |
+| `ShowTechnicalNames` | `bool` | `false` | диагностический режим: внутренние имена локаций и `UniqueID` модов вместо читаемых подписей |
+| `DepartureAlertMinutes` | `int` | `10` | порог уведомления об уходе: 5, 10 или 15 игровых минут |
+| `QuietMode` | `bool` | `false` | не показывать уведомления об уходе |
+| `DepartureAlertMutedNpcs` | `List<string>` | пусто | NPC, для которых уведомления отключены |
+| `DepartureAlertCooldownMinutes` | `int` | `30` | минимальный интервал между уведомлениями об одном NPC |
 
 Методы:
 
-- `ResetToDefaults()` — восстанавливает ключи, цвета, прозрачность (кнопка «Reset to defaults»). `LastActiveTab` **не** сбрасывает.
+- `ResetToDefaults()` — восстанавливает ключи, цвета, прозрачность, уведомления и диагностический режим (кнопка «Сбросить настройки»). `LastActiveTab` **не** сбрасывает.
 - `static ParseColor(string name, Color fallback)` — именованные цвета (`green`, `blue`, `red`, `yellow`, `orange`, `purple`, `white`, `cyan`, `pink`) или HEX `#RRGGBB`; иначе `fallback`.
 
 > [!note] Почему цвет — строка
@@ -50,6 +63,7 @@ status: stable
 | Свойство | Смысл |
 | --- | --- |
 | `SelectedNpcNames` | выбранные на этом экране NPC |
+| `SelectedNpcVersion` | версия набора выбранных NPC для кешей карты |
 | `CurrentNpcName` | последний выбранный NPC этого экрана |
 | `CurrentNpcList` | NPC текущей локации игрока этого экрана |
 | `PreviousLocationName` | локация последнего перестроения тайлов |
@@ -88,7 +102,8 @@ status: stable
 
 ### Прочее
 
-- `ModConfig.DebugRouteBreaks` — красные кресты на точках обрыва дневного маршрута (`NpcPathStore.Breaks`); по умолчанию выключено.
+- `ModConfig.DebugRouteBreaks` — красные кресты на точках обрыва дневного маршрута (`NpcPathStore.Breaks`); по умолчанию выключено, чекбокса в меню нет — только `config.json`.
+- `ModConfig.ShowTechnicalNames` — диагностический режим без отдельного декора: локации показываются внутренним именем, источники — `UniqueID` мода.
 
 - `NpcPreviousPositions: Dictionary<string, Point>` — предыдущий тайл NPC, чтобы стереть синий тайл после движения.
 - `LocationSet: bool` — варп-таблица построена.

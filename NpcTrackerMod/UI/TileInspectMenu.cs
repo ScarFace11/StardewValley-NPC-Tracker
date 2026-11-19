@@ -19,15 +19,24 @@ namespace NpcTrackerMod.UI
     {
         // ── Размеры ───────────────────────────────────────────────────────────────
         private const int BOX_W_MAX = 720;
-        private const int PAD       = 20;
-        private const int HEADER_H  = 92;
-        private const int CARD_H    = 240;
-        private const int ROW_H     = 28;
-        private const int DETAIL_H  = 26;
-        private const int ROWS_TOP  = 104;
+        private int PAD       => UiMetrics.InspectPad;
+        private int HEADER_H  => UiMetrics.InspectHeaderH;
+        private int CARD_H    => UiMetrics.InspectCardH;
+        private int ROW_H     => UiMetrics.InspectRowH;
+        private int DETAIL_H  => UiMetrics.InspectDetailH;
+        // Единый верхний отступ шапки: строки расписания не наезжают на статус при крупном шрифте.
+        private int CardTopInset => Math.Max(14, UiMetrics.Gap * 2);
+        private int ROWS_TOP  => Math.Max(126,
+            CardTopInset + CardStatusY + UiMetrics.SmallLineH + CardStatusGap);
+        // Единый левый отступ карточки: строки расписания и подсказки не липнут к рамке.
+        private int CARD_INSET => Math.Max(28, PAD + 6);
         // На 1440p и выше окно не должно оставаться трёхкарточным: потолок выше, низ окна всё равно держит VisibleCards.
         private const int CARD_MAX  = 5;
-        private const int BTN_H     = 32;
+        private int BTN_H     => UiMetrics.InspectButtonH;
+        private int MORE_H    => UiMetrics.InspectButtonH;
+        private int CardRouteY => Math.Max(56, UiMetrics.DialogueLineH + 20);
+        private int CardStatusY => Math.Max(80, CardRouteY + UiMetrics.SmallLineH - 2);
+        private int AvatarSize => UiMetrics.AvatarSize;
 
         // Место справа под полоску прокрутки, чтобы карточки не упирались в неё.
         private const int SCROLL_RESERVE = 26;
@@ -42,9 +51,11 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Высота меню зависит от числа NPC и от высоты окна; снизу остаётся место под счётчик.</summary>
         private int BoxH =>
-            HEADER_H + 8
+            HEADER_H + UiMetrics.Gap
             + Math.Min(_npcData.Count, VisibleCards) * CARD_H
-            + (_npcData.Count > VisibleCards ? 26 : 24);
+            + (_npcData.Count > VisibleCards
+                ? Math.Max(26, UiMetrics.SmallLineH) + UiMetrics.Gap
+                : Math.Max(24, UiMetrics.SmallLineH));
 
         // ── Зависимости ───────────────────────────────────────────────────────────
         private readonly IMonitor _monitor;
@@ -65,6 +76,11 @@ namespace NpcTrackerMod.UI
         private readonly string _locationName;
 
         private readonly List<NpcCardData> _npcData;
+        private readonly List<(string NpcName, string TimeInfo)> _owners;
+        private readonly Func<Point, List<(string NpcName, string TimeInfo)>> _refreshOwners;
+        private int _dataRevision;
+        private string _selectionSignature;
+        private double _updatedAtMs = -10000;
 
         // ── Скролл ────────────────────────────────────────────────────────────────
         private float _scrollPixels;
@@ -84,8 +100,24 @@ namespace NpcTrackerMod.UI
         private int _expandedCard = -1;
         private int _detailCard = -1;
         private int _detailRow = -1;
-        private readonly List<(string Text, Color Color)> _detailLines
-            = new List<(string, Color)>();
+        private readonly List<DetailLine> _detailLines = new List<DetailLine>();
+
+        // Строка подмаршрута: время и локация выровнены по колонкам.
+        private readonly struct DetailLine
+        {
+            public DetailLine(string time, string location, Color timeColor, Color locationColor)
+            {
+                Time = time;
+                Location = location;
+                TimeColor = timeColor;
+                LocationColor = locationColor;
+            }
+
+            public string Time { get; }
+            public string Location { get; }
+            public Color TimeColor { get; }
+            public Color LocationColor { get; }
+        }
 
         // ── Превью карты ──────────────────────────────────────────────────────────
         private string _previewLocation;
@@ -96,6 +128,20 @@ namespace NpcTrackerMod.UI
 
         // Карту в инспекторе можно выключить в настройках.
         private readonly bool _showMapPreview;
+
+        // Игровые лица включены в настройках; иначе сначала берётся портрет.
+        private readonly bool _useGameFaces;
+
+        // Цвет маршрута берётся из той же настройки, что и в мире.
+        private readonly Color _routeColor;
+
+        // Буфер time filter для превью: не аллоцируем наборы на каждый кадр.
+        private readonly Dictionary<string, HashSet<TilePoint>> _previewRouteBuffer
+            = new Dictionary<string, HashSet<TilePoint>>(StringComparer.Ordinal);
+
+        // Общий набор тайлов текущих маршрутов в кадре превью; пересобирается только при смене состояния.
+        private readonly HashSet<TilePoint> _previewRouteTiles = new HashSet<TilePoint>();
+        private string _previewRouteKey;
 
         // Ширина кадра превью в тайлах: колесо мыши приближает и отдаляет в этих пределах.
         private const int PREVIEW_TILES_MIN  = 7;
@@ -123,7 +169,10 @@ namespace NpcTrackerMod.UI
             Action<string> onToggleNpc = null,
             string locationName = null,
             Action<string> onOpenInMenu = null,
-            bool showMapPreview = true)
+            bool showMapPreview = true,
+            bool useGameFaces = true,
+            Func<Point, List<(string NpcName, string TimeInfo)>> refreshOwners = null,
+            string routeColor = null)
             : base(0, 0, BOX_W_MAX, 0)
         {
             _monitor     = monitor  ?? throw new ArgumentNullException(nameof(monitor));
@@ -135,8 +184,15 @@ namespace NpcTrackerMod.UI
             _onToggleNpc = onToggleNpc;
             _onOpenInMenu = onOpenInMenu;
             _showMapPreview = showMapPreview;
+            _useGameFaces = useGameFaces;
+            _routeColor = ModConfig.ParseColor(routeColor, Color.Green);
+            _refreshOwners = refreshOwners;
+            _owners = owners ?? new List<(string NpcName, string TimeInfo)>();
+            _dataRevision = _registry.Store.Revision;
+            _selectionSignature = SelectionSignature();
 
-            _npcData = BuildNpcData(owners, gameNpcs ?? new List<NPC>());
+            _npcData = TileInspectProvider.Build(
+                _registry, _state, _owners, gameNpcs, _state.SelectedNpcNames);
 
             InitPosition();
         }
@@ -170,108 +226,20 @@ namespace NpcTrackerMod.UI
             RebuildInteractive();
         }
 
-        // ── Сборка данных карточек ────────────────────────────────────────────────
-
-        private List<NpcCardData> BuildNpcData(
-            List<(string NpcName, string TimeInfo)> owners,
-            List<NPC> gameNpcs)
-        {
-            var result = new List<NpcCardData>();
-
-            foreach (var (npcName, timeInfo) in owners)
-            {
-                // Пустое имя сломало бы карточку: SeekByName вернул бы первого NPC без имени.
-                if (string.IsNullOrEmpty(npcName)) continue;
-
-                var npc = gameNpcs.FirstOrDefault(n => n?.Name == npcName)
-                          ?? Game1.getCharacterFromName(npcName);
-
-                _registry.NpcModSource.TryGetValue(npcName, out string source);
-
-                result.Add(new NpcCardData
-                {
-                    Name     = npcName,
-                    TimeInfo = timeInfo,
-                    Source   = source ?? "—",
-                    Npc      = npc,
-                    Schedule = BuildSchedule(npc, npcName),
-                    Portrait = npc?.Portrait
-                });
-            }
-
-            return result;
-        }
-
-        /// <summary>Сырые цели варианта, иначе игровое расписание, иначе тайминговый fallback.</summary>
-        private List<ScheduleSpan> BuildSchedule(NPC npc, string npcName)
-        {
-            var store = _registry.Store;
-            string variant = _state.SelectedVariantKey;
-
-            // Для выбранного варианта точную цель знает только его сырая строка.
-            if (!string.IsNullOrEmpty(variant)
-                && store.VariantRawSchedules.TryGetValue(npcName, out var variantRaw)
-                && variantRaw.TryGetValue(variant, out string rawVariant))
-                return GroupSchedule(ScheduleTargetParser.Parse(rawVariant, npc?.DefaultMap));
-
-            if (!string.IsNullOrEmpty(variant)
-                && store.VariantTimedPaths.TryGetValue(npcName, out var variants)
-                && variants.TryGetValue(variant, out var variantTimed))
-                return GroupTimed(variantTimed);
-
-            // Активное игровое расписание: targetLocationName, а не все локации пути.
-            if (npc?.Schedule != null && npc.Schedule.Count > 0)
-            {
-                var raw = new List<(int Time, string Location)>(npc.Schedule.Count);
-                foreach (int t in npc.Schedule.Keys.OrderBy(k => k))
-                    raw.Add((t, npc.Schedule[t]?.targetLocationName));
-
-                return GroupSchedule(raw);
-            }
-
-            if (store.TimedDayPaths.TryGetValue(npcName, out var timed))
-                return GroupTimed(timed);
-
-            return new List<ScheduleSpan>();
-        }
-
-        /// <summary>Fallback по тайминговому пути: из всех локаций шага берём последнюю цель.</summary>
-        private static List<ScheduleSpan> GroupTimed(
-            Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timed)
-        {
-            var raw = new List<(int Time, string Location)>();
-            if (timed != null)
-            {
-                foreach (int t in timed.Keys.OrderBy(k => k))
-                {
-                    // Сегменты добавляются в порядке пути: последний ключ — цель шага.
-                    string target = timed[t].Keys.LastOrDefault();
-
-                    if (!string.IsNullOrEmpty(target)) raw.Add((t, target));
-                }
-            }
-
-            return GroupSchedule(raw);
-        }
-
-        /// <summary>Склеивает подряд идущие записи одной локации; пустые цели пропускает.</summary>
-        private static List<ScheduleSpan> GroupSchedule(
-            IEnumerable<(int Time, string Location)> raw) =>
-            ScheduleSpanGrouper.Group(raw)
-                .Where(span => !string.IsNullOrEmpty(span.Location))
-                .ToList();
-
         /// <summary>Время отрезка: «09:30» для мгновенной записи и «09:30–15:00» для стоянки.</summary>
         private static string FormatSpanTime(ScheduleSpan span) =>
             FormatSpanTime(span.Start, span.End);
 
         private static string FormatSpanTime(int start, int end) =>
             start == end
-                ? RouteRenderer.FormatTime(start)
-                : RouteRenderer.FormatTime(start) + "–" + RouteRenderer.FormatTime(end);
+                ? DisplayText.Time(start)
+                : DisplayText.Time(start) + "–" + DisplayText.Time(end);
+
+        private string ForecastTime(int time) =>
+            T("inspect.forecast", new { time = DisplayText.Time(time) });
 
         /// <summary>Локализованное имя локации с очисткой внутренних имён модовых карт.</summary>
-        private static string DisplayLocation(string name) => LocationNames.Clean(name);
+        private string DisplayLocation(string name) => DisplayText.Location(name, _i18n);
 
         /// <summary>Запись расписания скрыта фильтром времени?</summary>
         private bool IsFiltered(int time) => _state.TimeFilter >= 0 && time > _state.TimeFilter;
@@ -282,6 +250,7 @@ namespace NpcTrackerMod.UI
         {
             try
             {
+                RefreshIfDirty();
                 int h = BoxH;
                 _lineTip      = null;
                 ClampScrollState();
@@ -294,20 +263,32 @@ namespace NpcTrackerMod.UI
                 // Плашка сидит по центру верхней границы, как у остальных окон мода.
                 UiTheme.DrawTitlePlate(b, panel, T("inspect.title"));
 
-                string coords = UiTextFit.Fit(Game1.smallFont, T("inspect.coords", new
+                int lineH = UiMetrics.SmallLineH;
+                int coordsY = BY + Math.Max(54, HEADER_H - lineH * 2 + 14);
+                UiText.Draw(b, Game1.smallFont, T("inspect.coords", new
                 {
                     location = DisplayLocation(_locationName),
                     x = _tile.X,
                     y = _tile.Y,
                     count = _npcData.Count
-                }), contentW);
-                var coordSz = Game1.smallFont.MeasureString(coords);
-                UiTheme.DrawText(b, coords, Game1.smallFont,
-                    new Vector2(BX + (BoxW - coordSz.X) / 2f, BY + 54), UiColors.InkSoft);
+                }), new Rectangle(BX + PAD, coordsY, contentW, lineH),
+                    UiColors.InkSoft, UiTextAlign.Center, 1f, false, 0f,
+                    full => _lineTip = full);
+
+                if (Game1.currentGameTime != null
+                    && Game1.currentGameTime.TotalGameTime.TotalMilliseconds - _updatedAtMs < 2500)
+                {
+                    string updated = T("inspect.updated");
+                    var updatedSz = Game1.smallFont.MeasureString(updated);
+                    UiTheme.DrawText(b, updated, Game1.smallFont,
+                        new Vector2(BX + (BoxW - updatedSz.X) / 2f,
+                            coordsY + Math.Max(20, lineH - 6)), UiColors.Muted);
+                }
 
                 if (_npcData.Count == 0)
                 {
-                    DrawCentered(b, T("inspect.empty"), BY + HEADER_H + 40, UiColors.InkSoft);
+                    DrawCentered(b, T("inspect.empty"),
+                        BY + HEADER_H + Math.Max(40, UiMetrics.SmallLineH + 14), UiColors.InkSoft);
                 }
                 else
                 {
@@ -341,18 +322,44 @@ namespace NpcTrackerMod.UI
             }
             catch (Exception ex)
             {
-                _monitor.Log($"TileInspectMenu.draw: {ex.Message}", LogLevel.Error);
+                _monitor.Log($"Ошибка отрисовки инспектора тайла: {ex.Message}", LogLevel.Error);
                 base.draw(b);
                 drawMouse(b);
             }
         }
 
+        /// <summary>Обновляет открытый инспектор, когда маршруты изменились, не закрывая меню.</summary>
+        private void RefreshIfDirty()
+        {
+            int revision = _registry.Store.Revision;
+            string selection = SelectionSignature();
+            if (revision == _dataRevision && selection == _selectionSignature) return;
+
+            _dataRevision = revision;
+            _selectionSignature = selection;
+            var owners = _refreshOwners?.Invoke(_tile) ?? _owners;
+
+            _npcData.Clear();
+            _npcData.AddRange(TileInspectProvider.Build(
+                _registry, _state, owners, _registry.GameNpcs, _state.SelectedNpcNames));
+
+            if (_expandedCard >= _npcData.Count) _expandedCard = -1;
+            if (_detailCard >= _npcData.Count) ClearDetail();
+            _updatedAtMs = Game1.currentGameTime?.TotalGameTime.TotalMilliseconds ?? 0;
+            RebuildInteractive();
+            ClampScrollState();
+        }
+
+        private string SelectionSignature() =>
+            string.Join("|", _state.SelectedNpcNames.OrderBy(n => n, StringComparer.Ordinal));
+
         private void DrawCentered(SpriteBatch b, string text, int y, Color color)
         {
-            string shown = UiTextFit.Fit(Game1.smallFont, text, BoxW - PAD * 2);
-            var sz = Game1.smallFont.MeasureString(shown);
-            UiTheme.DrawText(b, shown, Game1.smallFont,
-                new Vector2(BX + (BoxW - sz.X) / 2f, y), color);
+            int lineH = (int)Math.Ceiling(Game1.smallFont.MeasureString("Ag").Y);
+            UiText.Draw(b, Game1.smallFont, text,
+                new Rectangle(BX + PAD, y, BoxW - PAD * 2, lineH),
+                color, UiTextAlign.Center, 1f, false, 0f,
+                full => _lineTip = full);
         }
 
         /// <summary>Рисует золотую рамку вокруг элемента, сфокусированного клавиатурой/геймпадом.</summary>
@@ -485,14 +492,55 @@ namespace NpcTrackerMod.UI
         // ── Карточка ──────────────────────────────────────────────────────────────
 
         private Rectangle CardRect(int index) =>
-            new Rectangle(BX + PAD, CardTopFor(index) + 4,
-                BoxW - PAD * 2 - SCROLL_RESERVE, CardSlotHeight(index) - 14);
+            new Rectangle(BX + PAD, CardTopFor(index) + Math.Max(4, UiMetrics.Gap / 2),
+                BoxW - PAD * 2 - SCROLL_RESERVE,
+                CardSlotHeight(index) - Math.Max(14, UiMetrics.Gap * 2));
+
+        private int CardInnerLeft(Rectangle card) => card.X + Math.Max(20, PAD);
+        private int CardInnerRight(Rectangle card) => card.Right - Math.Max(20, PAD);
+        private int CardNameX(Rectangle card) =>
+            CardInnerLeft(card) + AvatarSize + Math.Max(12, UiMetrics.Gap);
+        private int CardStatusGap => Math.Max(6, UiMetrics.Gap - 1);
+
+        /// <summary>Строки статуса переносятся по ширине карточки, поэтому высота шапки не фиксирована.</summary>
+        private List<string> CardStatusLines(NpcCardData data, int index)
+        {
+            int cardX = BX + PAD;
+            int cardRight = cardX + BoxW - PAD * 2 - SCROLL_RESERVE;
+            int nameX = cardX + Math.Max(20, PAD) + AvatarSize + Math.Max(12, UiMetrics.Gap);
+            string status = BuildStatusLine(data, out _, out _, out _);
+            return UiText.Wrap(Game1.smallFont, status,
+                Math.Max(1, cardRight - Math.Max(20, PAD) - nameX));
+        }
+
+        private int CardRowsTop(int index)
+        {
+            if (index < 0 || index >= _npcData.Count) return ROWS_TOP;
+
+            int lines = Math.Max(1, CardStatusLines(_npcData[index], index).Count);
+            return Math.Max(ROWS_TOP,
+                CardTopInset + CardStatusY + lines * UiMetrics.SmallLineH + CardStatusGap);
+        }
+
+        /// <summary>Зона закрепления карточки: с отступом от края; раскрытая карточка закрепляется только за шапку.</summary>
+        private Rectangle CardClickRect(int index)
+        {
+            var card = CardRect(index);
+            int height = _expandedCard == index || _detailCard == index
+                ? Math.Min(card.Height, CardRowsTop(index) - 12)
+                : card.Height - 12;
+
+            int inset = Math.Max(6, UiMetrics.Gap - 1);
+            return new Rectangle(card.X + inset, card.Y + inset,
+                Math.Max(1, card.Width - inset * 2), Math.Max(1, height));
+        }
 
         /// <summary>Портрет в карточке: наведение на него показывает карточку локации NPC.</summary>
         private Rectangle PortraitRect(int index)
         {
             var card = CardRect(index);
-            return new Rectangle(card.X + 16, card.Y + 10, 40, 40);
+            return new Rectangle(card.X + Math.Max(16, PAD - 6),
+                card.Y + Math.Max(10, UiMetrics.Gap + 3), AvatarSize, AvatarSize);
         }
 
         private string SelectLabel(bool selected) =>
@@ -507,8 +555,8 @@ namespace NpcTrackerMod.UI
         private Rectangle SelectBtnRect(int index)
         {
             var card = CardRect(index);
-            return new Rectangle(card.Right - 16 - SelectBtnW, card.Bottom - 12 - BTN_H,
-                SelectBtnW, BTN_H);
+            return new Rectangle(card.Right - Math.Max(16, PAD - 6) - SelectBtnW,
+                card.Bottom - Math.Max(12, UiMetrics.Gap + 5) - BTN_H, SelectBtnW, BTN_H);
         }
 
         /// <summary>Кнопка «Меню» в нижнем ряду карточки, слева от кнопки выбора.</summary>
@@ -516,7 +564,8 @@ namespace NpcTrackerMod.UI
         {
             var card = CardRect(index);
             var select = SelectBtnRect(index);
-            return new Rectangle(select.X - 8 - MenuBtnW, select.Y, MenuBtnW, BTN_H);
+            return new Rectangle(select.X - Math.Max(8, UiMetrics.Gap + 1) - MenuBtnW,
+                select.Y, MenuBtnW, BTN_H);
         }
 
         /// <summary>Превью строится в update: пока курсор на портрете карточки, SpriteBatch не активен.</summary>
@@ -629,6 +678,9 @@ namespace NpcTrackerMod.UI
             {
                 b.Draw(texture, inner, source, Color.White);
 
+                // Маршруты лежат на карте под спрайтом NPC, как слой пола в мире.
+                DrawPreviewRoute(b, inner, source);
+
                 // Техническую рамку заменил сам житель: в превью видно NPC, а не метку его тайла.
                 DrawPreviewNpc(b, inner, source);
             }
@@ -646,14 +698,102 @@ namespace NpcTrackerMod.UI
             var strip = new Rectangle(inner.X, inner.Bottom + 2, inner.Width, 28);
             b.Draw(Game1.staminaRect, strip, new Color(246, 233, 200));
 
-            string caption = UiTextFit.Fit(Game1.smallFont,
-                DisplayLocation(_previewLocation) + "   ·   " + T("inspect.map.zoomHint"),
-                strip.Width - 10);
-            var captionSize = Game1.smallFont.MeasureString(caption);
-            UiTheme.DrawText(b, caption, Game1.smallFont,
-                new Vector2(strip.X + (strip.Width - captionSize.X) / 2f,
-                            strip.Y + (strip.Height - captionSize.Y) / 2f),
-                UiColors.Ink);
+            UiText.Draw(b, Game1.smallFont,
+                DisplayLocation(_previewLocation) + "      " + T("inspect.map.zoomHint"),
+                new Rectangle(strip.X + 5, strip.Y, strip.Width - 10, strip.Height),
+                UiColors.Ink, UiTextAlign.Center, 1f, true, 0f,
+                full => _lineTip = full);
+        }
+
+        /// <summary>Рисует тайлы всех маршрутов, которые сейчас видны в мире, тем же цветом.</summary>
+        private void DrawPreviewRoute(SpriteBatch b, Rectangle inner, Rectangle source)
+        {
+            var tiles = PreviewRouteTiles();
+            if (tiles.Count == 0) return;
+
+            float scale = inner.Width / (float)source.Width;
+            // Не приглушаем RGB: иначе светло-зелёный маршрут становится тёмно-зелёным.
+            Color color = new Color((int)_routeColor.R, (int)_routeColor.G, (int)_routeColor.B, 190);
+
+            foreach (var tile in tiles)
+            {
+                // Соседние тайлы делят округлённые границы, поэтому при дробном масштабе нет щелей и наложений.
+                int left = inner.X + (int)Math.Round((tile.X * 16 - source.X) * scale);
+                int right = inner.X + (int)Math.Round(((tile.X + 1) * 16 - source.X) * scale);
+                int top = inner.Y + (int)Math.Round((tile.Y * 16 - source.Y) * scale);
+                int bottom = inner.Y + (int)Math.Round(((tile.Y + 1) * 16 - source.Y) * scale);
+                var dest = new Rectangle(left, top, Math.Max(1, right - left), Math.Max(1, bottom - top));
+
+                var visible = Rectangle.Intersect(dest, inner);
+                if (visible.Width > 0 && visible.Height > 0)
+                    b.Draw(Game1.staminaRect, visible, color);
+            }
+        }
+
+        /// <summary>Собирает тайлы всех маршрутов, которые сейчас отображаются в мире.</summary>
+        private HashSet<TilePoint> PreviewRouteTiles()
+        {
+            string key = PreviewRouteKey();
+            if (string.Equals(key, _previewRouteKey, StringComparison.Ordinal))
+                return _previewRouteTiles;
+
+            _previewRouteKey = key;
+            _previewRouteTiles.Clear();
+            if (string.IsNullOrEmpty(_previewLocation)) return _previewRouteTiles;
+
+            // В пошаговом режиме мир показывает только текущего NPC.
+            if (_state.RouteStepMode && !_state.SwitchGlobalNpcPath)
+            {
+                AddPreviewRouteTiles(_previewRouteTiles, _state.CurrentNpcName);
+                return _previewRouteTiles;
+            }
+
+            if (_state.SwitchTargetNPC)
+            {
+                foreach (string name in _state.SelectedNpcNames)
+                    AddPreviewRouteTiles(_previewRouteTiles, name);
+                return _previewRouteTiles;
+            }
+
+            foreach (string name in _registry.TotalNpcList)
+                AddPreviewRouteTiles(_previewRouteTiles, name);
+
+            return _previewRouteTiles;
+        }
+
+        /// <summary>Ключ пересборки тайлов: меняется вместе с маршрутом, выбором и кадром.</summary>
+        private string PreviewRouteKey() => string.Join("|",
+            _previewLocation,
+            _registry.Store.Revision,
+            _selectionSignature,
+            _state.SwitchTargetNPC,
+            _state.CurrentNpcName ?? string.Empty,
+            _state.SwitchGlobalNpcPath,
+            _state.RouteStepMode,
+            _state.RouteStepIndex,
+            _state.TimeFilter,
+            _state.SelectedVariantKey ?? string.Empty,
+            _registry.TotalNpcList.Count);
+
+        /// <summary>Добавляет в набор тайлы маршрута одного NPC для текущей локации превью.</summary>
+        private void AddPreviewRouteTiles(HashSet<TilePoint> result, string npcName)
+        {
+            if (result == null || string.IsNullOrEmpty(npcName)
+                || string.IsNullOrEmpty(_previewLocation)) return;
+
+            RouteTileSelection selection = RouteTileSelector.Select(
+                _registry.Store, _state, npcName, _previewRouteBuffer);
+            if (!selection.HasSegments) return;
+
+            var segments = selection.Segments;
+            // В дневном режиме превью сохраняет старый fallback на global, если локации нет в дне.
+            if (selection.Mode == RouteTileMode.Day
+                && !segments.ContainsKey(_previewLocation)
+                && selection.FallbackSegments != null)
+                segments = selection.FallbackSegments;
+
+            if (segments.TryGetValue(_previewLocation, out var tiles) && tiles != null)
+                result.UnionWith(tiles);
         }
 
         /// <summary>Рисует NPC в кадре превью тем же кадром спрайта, что видит игрок в мире.</summary>
@@ -725,7 +865,7 @@ namespace NpcTrackerMod.UI
                 statusLine = T("inspect.stayUntil", new
                 {
                     location = currentLoc,
-                    time     = RouteRenderer.FormatTime(stayUntil)
+                    time     = DisplayText.Time(stayUntil)
                 });
             }
             else
@@ -734,34 +874,26 @@ namespace NpcTrackerMod.UI
                 {
                     location = currentLoc,
                     next     = DisplayLocation(nextLocation),
-                    time     = RouteRenderer.FormatTime(nextTime)
+                    time     = DisplayText.Time(nextTime)
                 });
             }
 
             if (!string.IsNullOrEmpty(data.TimeInfo))
                 statusLine += $"  ({data.TimeInfo})";
 
-            bool hereNow = data.Npc != null
-                           && !string.IsNullOrEmpty(_locationName)
-                           && data.Npc.currentLocation?.Name == _locationName
-                           && data.Npc.TilePoint.X == _tile.X
-                           && data.Npc.TilePoint.Y == _tile.Y;
-            if (hereNow)
-                statusLine += "  ● " + T("inspect.hereNow");
-
             return statusLine;
         }
 
-        /// <summary>Портрет с подписью-заглушкой для карточки NPC и карточки локации.</summary>
-        private void DrawCardPortrait(SpriteBatch b, NpcCardData data, Rectangle face)
+        /// <summary>Лицо или портрет NPC; без портрета всегда рисуется голова из спрайта.</summary>
+        private void DrawCardPortrait(SpriteBatch b, NpcCardData data, Rectangle portraitRect)
         {
-            if (PortraitDraw.IsUsable(data.Portrait))
-            {
-                PortraitDraw.Draw(b, data.Portrait, face);
-                return;
-            }
+            var face = new Rectangle(portraitRect.X + 2, portraitRect.Y + 2,
+                portraitRect.Width - 4, portraitRect.Height - 4);
 
-            b.Draw(Game1.staminaRect, face, new Color(198, 178, 142));
+            if (NpcAvatarDraw.TryDraw(b, data.Npc, data.Portrait, face,
+                preferPortrait: !_useGameFaces))
+                return;
+
             string initial = data.Name.Length > 0
                 ? data.Name.Substring(0, 1).ToUpperInvariant()
                 : "?";
@@ -838,11 +970,11 @@ namespace NpcTrackerMod.UI
             DrawCardBackground(b, card, cardTint);
 
             // Если от карточки видна только полоска у кромки, текст не должен вылезать за неё.
-            if (card.Y + 60 > ContentBottom) return;
+            if (card.Y + Math.Max(60, UiMetrics.DialogueH + UiMetrics.SmallH) > ContentBottom) return;
 
-            int px = card.X + 20;
-            int py = card.Y + 14;
-            int contentRight = card.Right - 20;
+            int px = CardInnerLeft(card);
+            int py = card.Y + Math.Max(14, UiMetrics.Gap * 2);
+            int contentRight = CardInnerRight(card);
 
             // Шапка не должна вылезать в заголовок окна при пиксельной прокрутке.
             bool headerVisible = card.Y >= ContentTop;
@@ -850,15 +982,13 @@ namespace NpcTrackerMod.UI
             {
 
             // ── Строка 1: портрет, имя, чип источника ──
-            const int avatar = 40;
-            var face = PortraitRect(index);
-            DrawCardPortrait(b, data, new Rectangle(face.X + 2, face.Y + 2,
-                face.Width - 4, face.Height - 4));
+            int avatar = AvatarSize;
+            DrawCardPortrait(b, data, PortraitRect(index));
 
-            int nameX = px + avatar + 12;
+            int nameX = px + avatar + Math.Max(12, UiMetrics.Gap);
 
             // Имя получает всю ширину: чип мода больше не отнимает её у названия.
-            string name = UiTextFit.Fit(Game1.dialogueFont, data.Name,
+            string name = UiText.Fit(Game1.dialogueFont, data.Name,
                 contentRight - nameX);
             float nameY = py + (avatar - Game1.dialogueFont.MeasureString(name).Y) / 2f;
 
@@ -874,33 +1004,52 @@ namespace NpcTrackerMod.UI
                 _lineTip = data.Name;
             }
 
-            // Источник — мелким шрифтом справа от имени, если остаётся место.
-            if (name == data.Name && !string.IsNullOrEmpty(data.Source))
+            // ── Строка 2: маршрут; мод и пояснения остаются в подсказке ──
+            string issue = DescribeIssue(data);
+            if (!string.IsNullOrEmpty(data.BuildError))
+                issue = T("npc.issue.error") + ": " + data.BuildError;
+
+            string routeLine = T("inspect.route", new
             {
-                float sourceX = nameX + Game1.dialogueFont.MeasureString(name).X + 10f;
-                if (contentRight - sourceX > 60)
-                {
-                    string source = UiTextFit.Fit(Game1.smallFont,
-                        "· " + data.Source, contentRight - sourceX);
-                    UiTheme.DrawText(b, source, Game1.smallFont,
-                        new Vector2(sourceX,
-                            py + (avatar - Game1.smallFont.MeasureString(source).Y) / 2f),
-                        UiColors.Dim);
-                }
+                route = string.IsNullOrEmpty(data.RouteKey)
+                    ? "—"
+                    : data.RouteKey.Replace('_', ' ')
+            });
+
+            string routeTip = routeLine;
+            if (!string.IsNullOrEmpty(data.Source))
+                routeTip += " · " + data.Source;
+            if (!string.IsNullOrEmpty(issue))
+                routeTip += " · " + issue;
+
+            string routeShown = UiText.Fit(Game1.smallFont, routeLine, contentRight - nameX);
+            int routeY = py + CardRouteY;
+            UiTheme.DrawText(b, routeShown, Game1.smallFont,
+                new Vector2(nameX, routeY), UiColors.Muted);
+
+            if ((routeShown != routeLine || routeTip != routeLine)
+                && new Rectangle(nameX, routeY, contentRight - nameX, UiMetrics.SmallLineH)
+                    .Contains(Game1.getMouseX(), Game1.getMouseY()))
+            {
+                _lineTip = routeTip;
             }
 
-            // ── Строка 2: статус ──
-            // Статус общий с карточкой локации: не дублируем правила «до» в двух местах.
+            // ── Строка 3: статус под маршрутом; длинная строка переносится, а не обрезается ──
             string statusLine = BuildStatusLine(data, out bool hasNext, out _, out _);
-            string statusShown = UiTextFit.Fit(Game1.smallFont, statusLine, contentRight - nameX);
+            var statusLines = UiText.Wrap(Game1.smallFont, statusLine,
+                Math.Max(1, contentRight - nameX));
+            int statusY = py + CardStatusY;
+            foreach (string statusPart in statusLines)
+            {
+                UiTheme.DrawText(b, statusPart, Game1.smallFont,
+                    new Vector2(nameX, statusY),
+                    hasNext ? UiColors.InkSoft : UiColors.Dim);
+                statusY += UiMetrics.SmallLineH;
+            }
 
-            UiTheme.DrawText(b, statusShown, Game1.smallFont,
-                new Vector2(nameX, py + 50),
-                hasNext ? UiColors.InkSoft : UiColors.Dim);
-
-            if (statusShown != statusLine
-                && new Rectangle(nameX, py + 50, contentRight - nameX, 18)
-                    .Contains(Game1.getMouseX(), Game1.getMouseY()))
+            if (statusLines.Count == 1 && statusLines[0] != statusLine
+                && new Rectangle(nameX, py + CardStatusY, contentRight - nameX,
+                    UiMetrics.SmallLineH).Contains(Game1.getMouseX(), Game1.getMouseY()))
             {
                 _lineTip = statusLine;
             }
@@ -922,7 +1071,7 @@ namespace NpcTrackerMod.UI
                     bool isHover = rect.Contains(mouse);
 
                     if (isCurrent || isHover)
-                        b.Draw(Game1.staminaRect, rect,
+                        UiTheme.DrawRowFill(b, rect,
                             isHover ? UiColors.RowHover * 0.75f : UiColors.RowCurrent * 0.62f);
 
                     DrawScheduleRow(b, data, row, rect);
@@ -933,7 +1082,7 @@ namespace NpcTrackerMod.UI
             }
             else
             {
-                DrawQuickSchedule(b, view, card);
+                DrawQuickSchedule(b, view, card, index);
             }
 
             if (HasHiddenRows(index))
@@ -941,16 +1090,26 @@ namespace NpcTrackerMod.UI
                 var link = MoreLinkRect(index);
                 if (link.Y >= ContentTop && link.Bottom <= ContentBottom)
                 {
-                bool linkHover = link.Contains(mouse);
-                if (linkHover || _expandedCard == index)
-                    b.Draw(Game1.staminaRect,
-                        new Rectangle(link.X - 2, link.Y, link.Width + 4, link.Height),
-                        Color.Wheat * 0.55f);
+                    bool linkHover = link.Contains(mouse);
+                    bool expanded = _expandedCard == index;
 
-                string more = _expandedCard == index
-                    ? T("inspect.less")
-                    : T("inspect.more", new { count = HiddenRows(index) });
-                b.DrawString(Game1.smallFont, more, new Vector2(link.X, link.Y), UiColors.Dim);
+                    // Ссылка выглядит кнопкой: ванильная плашка, а не строка текста.
+                    UiTheme.DrawRowBox(b, link,
+                        linkHover ? new Color(255, 236, 190) : Color.White);
+
+                    var labelRect = new Rectangle(link.X + 10, link.Y,
+                        Math.Max(1, link.Width - 30), link.Height);
+                    UiText.Draw(b, Game1.smallFont, MoreLabel(index),
+                        labelRect, expanded || linkHover ? UiColors.Ink : UiColors.Muted,
+                        UiTextAlign.Left, 1f, false, 0f);
+
+                    if (!expanded)
+                    {
+                        // Ванильная стрелка справа: ссылка читается как переход, а не как подпись.
+                        b.Draw(Game1.mouseCursors,
+                            new Rectangle(link.Right - 20, link.Y + (link.Height - 11) / 2, 12, 11),
+                            new Rectangle(365, 495, 12, 11), Color.White);
+                    }
                 }
             }
 
@@ -962,17 +1121,8 @@ namespace NpcTrackerMod.UI
             bool selectHover = selectBtn.Contains(mouse);
 
             if (menuBtn.Y >= ContentTop && menuBtn.Bottom <= ContentBottom)
-                drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60),
-                    menuBtn.X, menuBtn.Y, menuBtn.Width, menuBtn.Height,
-                    menuHover ? new Color(90, 110, 150) : new Color(70, 88, 120), 0.8f, false);
-
-            string menuLabel = T("inspect.btn.menu");
-            var menuSz = Game1.smallFont.MeasureString(menuLabel);
-            if (menuBtn.Y >= ContentTop && menuBtn.Bottom <= ContentBottom)
-                UiTheme.DrawText(b, menuLabel, Game1.smallFont,
-                    new Vector2(menuBtn.X + (menuBtn.Width - menuSz.X) / 2f,
-                                menuBtn.Y + (menuBtn.Height - menuSz.Y) / 2f),
-                    Color.White);
+                UiTheme.DrawButton(b, menuBtn, T("inspect.btn.menu"), menuHover,
+                    menuHover ? UiColors.Gold : UiColors.Ink);
 
             // Ванильная деревянная кнопка: тёмный текст читается на пергаменте.
             if (selectBtn.Y >= ContentTop && selectBtn.Bottom <= ContentBottom)
@@ -981,14 +1131,32 @@ namespace NpcTrackerMod.UI
 
         }
 
-        /// <summary>Счётчик на нижней рамке окна: номер первого видимого NPC и всего на тайле.</summary>
+        private string DescribeIssue(NpcCardData data)
+        {
+            NpcScheduleIssue issue = data.Issue;
+            var labels = new List<string>(4);
+            if ((issue & NpcScheduleIssue.Building) != 0)
+                labels.Add(T(data.ScheduleLoaded
+                    ? "npc.issue.routePending" : "npc.issue.building"));
+            if ((issue & NpcScheduleIssue.BuildError) != 0) labels.Add(T("npc.issue.error"));
+            if ((issue & NpcScheduleIssue.NpcNotFound) != 0) labels.Add(T("npc.issue.npcNotFound"));
+            if ((issue & NpcScheduleIssue.TokenSkipped) != 0) labels.Add(T("npc.issue.tokenSkipped"));
+            if ((issue & NpcScheduleIssue.ConditionFalse) != 0) labels.Add(T("npc.issue.conditionFalse"));
+            if ((issue & NpcScheduleIssue.SourceSkipped) != 0) labels.Add(T("npc.issue.sourceSkipped"));
+            if ((issue & NpcScheduleIssue.NoSchedule) != 0)
+                labels.Add(T(data.ScheduleLoaded
+                    ? "npc.issue.routePending" : "npc.issue.noSchedule"));
+            return labels.Count > 0 ? string.Join(" · ", labels) : null;
+        }
+
+        /// <summary>Счётчик на нижней рамке окна: номер последнего видимого NPC и всего на тайле.</summary>
         private void DrawCounterPlate(SpriteBatch b, int boxH)
         {
             if (_npcData.Count == 0) return;
 
             string counter = T("inspect.counter", new
             {
-                index = FirstVisibleCard + 1,
+                index = LastVisibleCard + 1,
                 total = _npcData.Count
             });
             var sz = Game1.smallFont.MeasureString(counter);
@@ -1009,7 +1177,8 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Высота списка внутри окна: нижний отступ оставляет место плашке счётчика.</summary>
         private int ContentHeight => Math.Max(1,
-            Math.Min(VisibleCards * CARD_H, BoxH - HEADER_H - 24));
+            Math.Min(VisibleCards * CARD_H, BoxH - HEADER_H
+                - Math.Max(24, UiMetrics.SmallLineH)));
 
         private int ContentBottom => ContentTop + ContentHeight;
 
@@ -1037,28 +1206,20 @@ namespace NpcTrackerMod.UI
         private int CardTopFor(int index) =>
             ContentTop + CardContentTop(index) - ScrollPixels;
 
-        private int FirstVisibleCard
+        private int LastVisibleCard
         {
             get
             {
-                int bestIndex = -1;
-                int bestVisible = 0;
+                int last = -1;
 
                 for (int i = 0; i < _npcData.Count; i++)
                 {
                     int top = Math.Max(CardTopFor(i), ContentTop);
                     int bottom = Math.Min(CardTopFor(i) + CardSlotHeight(i), ContentBottom);
-                    int visible = bottom - top;
-                    if (visible <= 0) continue;
-
-                    if (visible > bestVisible)
-                    {
-                        bestVisible = visible;
-                        bestIndex = i;
-                    }
+                    if (bottom > top) last = i;
                 }
 
-                return bestIndex >= 0 ? bestIndex : 0;
+                return last >= 0 ? last : 0;
             }
         }
 
@@ -1099,17 +1260,27 @@ namespace NpcTrackerMod.UI
             if (index < 0 || index >= _npcData.Count) return CARD_H;
 
             var data = _npcData[index];
-            int scheduleH = SingleColumn(index) ? ShownRows(index) * ROW_H : ROW_H;
-            int linkH = HasHiddenRows(index) ? 22 : 0;
+            int gap = Math.Max(8, UiMetrics.Gap);
+            int scheduleH = SingleColumn(index)
+                ? ShownRows(index) * ROW_H
+                : QuickScheduleRows(index) * ROW_H;
+            int linkH = HasHiddenRows(index) ? MORE_H : 0;
 
-            int content = ROWS_TOP + scheduleH + DetailBlockHeight(index)
-                + linkH + 10 + BTN_H + 12;
+            int content = CardRowsTop(index) + scheduleH + DetailBlockHeight(index)
+                + linkH + gap + BTN_H + Math.Max(12, gap + 4);
 
-            return Math.Max(CARD_H, content + 14);
+            return Math.Max(CARD_H, content + Math.Max(14, gap * 2));
         }
 
         private bool SingleColumn(int index) =>
             _expandedCard == index || _detailCard == index;
+
+        /// <summary>Свёрнутая карточка показывает текущую и следующую остановку отдельными полными строками.</summary>
+        private int QuickScheduleRows(int index)
+        {
+            var view = ViewFor(index);
+            return view.Current.HasValue && view.Next.HasValue ? 2 : 1;
+        }
 
         private int ShownRows(int index) =>
             _expandedCard == index ? _npcData[index].Schedule.Count : 0;
@@ -1136,10 +1307,11 @@ namespace NpcTrackerMod.UI
             // В свёрнутой карточке строки заменены одной горизонтальной строкой «сейчас → далее».
             if (!SingleColumn(index)) return result;
 
-            int y = card.Y + ROWS_TOP;
+            int y = card.Y + CardRowsTop(index);
             for (int row = 0; row < ShownRows(index); row++)
             {
-                result.Add((row, new Rectangle(card.X + 20, y, card.Width - 40, 20)));
+                result.Add((row, new Rectangle(card.X + CARD_INSET, y,
+                    card.Width - CARD_INSET - 20, Math.Max(20, ROW_H - 8))));
                 y += ROW_H;
                 if (_detailCard == index && _detailRow == row)
                     y += DetailBlockHeight(index);
@@ -1157,15 +1329,19 @@ namespace NpcTrackerMod.UI
         private bool IsPastSpan(ScheduleSpan span) =>
             Game1.timeOfDay > span.End;
 
-        private Color SpanTimeColor(ScheduleSpan span) =>
-            IsFiltered(span.Start) || IsPastSpan(span) ? UiColors.Dim
-            : IsCurrentSpan(span) ? UiColors.Leaf
-            : UiColors.Time;
+        private Color SpanTimeColor(ScheduleSpan span)
+        {
+            if (IsFiltered(span.Start)) return UiColors.Muted;
+            if (IsPastSpan(span)) return UiColors.Dim;
+            return IsCurrentSpan(span) ? UiColors.Leaf : UiColors.Time;
+        }
 
-        private Color SpanLocationColor(ScheduleSpan span) =>
-            IsFiltered(span.Start) || IsPastSpan(span) ? UiColors.Dim
-            : IsCurrentSpan(span) ? UiColors.Ink
-            : UiColors.InkSoft;
+        private Color SpanLocationColor(ScheduleSpan span)
+        {
+            if (IsFiltered(span.Start)) return UiColors.Muted;
+            if (IsPastSpan(span)) return UiColors.Dim;
+            return IsCurrentSpan(span) ? UiColors.Ink : UiColors.InkSoft;
+        }
 
         private void DrawScheduleRow(SpriteBatch b, NpcCardData data, int row, Rectangle rect)
         {
@@ -1176,34 +1352,43 @@ namespace NpcTrackerMod.UI
                 new Vector2(rect.X, rect.Y), SpanTimeColor(entry));
 
             float timeW = ScheduleTimeColumnWidth;
-            string loc = UiTextFit.Fit(Game1.smallFont, DisplayLocation(entry.Location),
+            string display = DisplayLocation(entry.Location);
+            string loc = UiText.Fit(Game1.smallFont, display,
                 rect.Width - timeW - 6);
 
             UiTheme.DrawText(b, loc, Game1.smallFont,
                 new Vector2(rect.X + timeW + 6, rect.Y), SpanLocationColor(entry));
+
+            if (loc != display && rect.Contains(Game1.getMouseX(), Game1.getMouseY()))
+                _lineTip = display;
         }
 
         /// <summary>Свёрнутая строка: текущая стоянка и следующая остановка.</summary>
-        private void DrawQuickSchedule(SpriteBatch b, ScheduleView view, Rectangle card)
+        private void DrawQuickSchedule(SpriteBatch b, ScheduleView view, Rectangle card, int index)
         {
             if (!view.Current.HasValue && !view.Next.HasValue) return;
 
-            int x = card.X + 20;
-            int y = card.Y + ROWS_TOP;
+            int x = card.X + CARD_INSET;
+            int y = card.Y + CardRowsTop(index);
             if (y < ContentTop || y + ROW_H > ContentBottom) return;
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
-            int width = card.Width - 40;
-            int gap = (int)Math.Ceiling(Game1.smallFont.MeasureString("  →  ").X);
-            int slot = view.Next.HasValue ? Math.Max(80, (width - gap) / 2) : width;
+            int width = card.Width - CARD_INSET - 12;
 
+            // Полная ширина строки: длинные английские локации не обрезаются в двух колонках.
             if (view.Current.HasValue)
-                DrawQuickStop(b, view.Current.Value, x, y, slot, mouse);
+                DrawQuickStop(b, view.Current.Value, x, y, width, mouse);
             if (view.Next.HasValue)
             {
-                UiTheme.DrawText(b, "  →  ", Game1.smallFont,
-                    new Vector2(x + slot, y), UiColors.Dim);
-                DrawQuickStop(b, view.Next.Value, x + slot + gap, y, slot, mouse);
+                int nextY = y + ROW_H;
+                if (nextY + ROW_H <= ContentBottom)
+                {
+                    UiTheme.DrawText(b, ">  ", Game1.smallFont,
+                        new Vector2(x, nextY), UiColors.Dim);
+                    int indent = Math.Max(24, UiMetrics.SmallH + 4);
+                    DrawQuickStop(b, view.Next.Value, x + indent, nextY,
+                        Math.Max(1, width - indent), mouse);
+                }
             }
         }
 
@@ -1211,7 +1396,7 @@ namespace NpcTrackerMod.UI
         {
             if (stop.NowOnly) return T("inspect.now");
             if (stop.UntilOnly)
-                return T("inspect.until", new { time = RouteRenderer.FormatTime(stop.End) });
+                return T("inspect.until", new { time = DisplayText.Time(stop.End) });
 
             return FormatSpanTime(stop.Start, stop.End);
         }
@@ -1222,14 +1407,16 @@ namespace NpcTrackerMod.UI
             string time = FormatStopTime(stop);
             float timeW = Game1.smallFont.MeasureString(time).X;
             string display = DisplayLocation(stop.Location);
-            string loc = UiTextFit.Fit(Game1.smallFont, display,
+            string loc = UiText.Fit(Game1.smallFont, display,
                 Math.Max(1, width - timeW - 6));
 
             Color timeColor = stop.IsCurrent ? UiColors.Leaf
-                : stop.IsPast || IsFiltered(stop.Start) ? UiColors.Dim
+                : IsFiltered(stop.Start) ? UiColors.Muted
+                : stop.IsPast ? UiColors.Dim
                 : UiColors.Time;
             Color locColor = stop.IsCurrent ? UiColors.Ink
-                : stop.IsPast || IsFiltered(stop.Start) ? UiColors.Dim
+                : IsFiltered(stop.Start) ? UiColors.Muted
+                : stop.IsPast ? UiColors.Dim
                 : UiColors.InkSoft;
 
             UiTheme.DrawText(b, time, Game1.smallFont,
@@ -1245,8 +1432,9 @@ namespace NpcTrackerMod.UI
         private void DrawInlineDetail(SpriteBatch b, Rectangle rowRect)
         {
             int y = rowRect.Bottom + 8;
-            int x = rowRect.X + 14;
-            int width = rowRect.Width - 14;
+            int x = rowRect.X + 18;
+            int width = rowRect.Width - 18;
+            float timeW = ScheduleTimeColumnWidth;
 
             foreach (var line in _detailLines)
             {
@@ -1257,20 +1445,31 @@ namespace NpcTrackerMod.UI
                     continue;
                 }
 
-                string shown = UiTextFit.Fit(Game1.smallFont, line.Text, width);
-                UiTheme.DrawText(b, shown, Game1.smallFont,
-                    new Vector2(x, y), line.Color);
+                UiTheme.DrawText(b, line.Time, Game1.smallFont,
+                    new Vector2(x, y), line.TimeColor);
+
+                string location = UiText.Fit(Game1.smallFont, line.Location,
+                    Math.Max(1, width - (int)timeW - 8));
+                UiText.Draw(b, Game1.smallFont, location,
+                    new Rectangle(x + (int)timeW + 8, y,
+                        Math.Max(1, width - (int)timeW - 8), DETAIL_H),
+                    line.LocationColor, UiTextAlign.Left, 1f, false, 0f,
+                    full => _lineTip = full);
                 y += DETAIL_H;
             }
         }
 
-        private List<(string Text, Color Color)> BuildDetailLines(NpcCardData data, int row)
+        private List<DetailLine> BuildDetailLines(NpcCardData data, int row)
         {
-            var lines = new List<(string, Color)>();
+            var lines = new List<DetailLine>();
             if (data?.Schedule == null || row < 0 || row >= data.Schedule.Count)
                 return lines;
 
             var span = data.Schedule[row];
+            bool current = IsCurrentSpan(span);
+            Color timeColor = current ? UiColors.Leaf : UiColors.Time;
+            int arrival = span.Start;
+            bool hasForecast = false;
 
             if (row > 0)
             {
@@ -1278,58 +1477,103 @@ namespace NpcTrackerMod.UI
                 if (!string.Equals(previous.Location, span.Location,
                         StringComparison.OrdinalIgnoreCase))
                 {
-                    lines.Add((T("inspect.list.start", new
-                    {
-                        location = DisplayLocation(previous.Location),
-                        time     = RouteRenderer.FormatTime(previous.End)
-                    }), UiColors.InkSoft));
+                    lines.Add(new DetailLine(
+                        DisplayText.Time(previous.End),
+                        DisplayLocation(previous.Location),
+                        timeColor, UiColors.InkSoft));
 
-                    var path = LocationTravel.FindPath(previous.Location, span.Location);
-                    if (path.Count > 2)
-                    {
-                        var times = LocationTravel.EstimateTimes(
-                            previous.End, span.Start, path.Count - 1);
+                    Dictionary<string, List<TilePoint>> segments = null;
+                    data.RouteSteps?.TryGetValue(span.Start, out segments);
 
-                        for (int i = 1; i < path.Count - 1; i++)
+                    if (segments != null && segments.Count > 0)
+                    {
+                        var estimate = NpcTravelTime.Estimate(
+                            span.Start, segments, TravelSpeed(data),
+                            _state.RealMillisecondsPerGameMinute);
+                        hasForecast = true;
+                        // Строка локации — момент входа в неё; путь до тайла внутри неё не показываем.
+                        arrival = estimate.DestinationTime;
+
+                        // Источник уже показан строкой выше; остальные локации — время входа в них.
+                        for (int i = 1; i < estimate.Stops.Count - 1; i++)
                         {
-                            lines.Add((T("inspect.list.via", new
-                            {
-                                time     = RouteRenderer.FormatTime(times[i]),
-                                location = DisplayLocation(path[i])
-                            }), UiColors.Time));
+                            var stop = estimate.Stops[i];
+                            lines.Add(new DetailLine(
+                                ForecastTime(stop.Time),
+                                "> " + DisplayLocation(stop.Location),
+                                timeColor, UiColors.InkSoft));
                         }
                     }
-                    else if (path.Count == 0)
+                    else if (data.RouteSteps == null)
                     {
-                        lines.Add((T("inspect.list.noPath"), UiColors.Dim));
+                        // Старые/неполные данные: прежняя оценка по числу переходов.
+                        var path = LocationTravel.FindPath(previous.Location, span.Location);
+                        if (path.Count > 1)
+                        {
+                            hasForecast = true;
+                            var times = LocationTravel.EstimateTravelTimes(
+                                previous.End, span.Start, path.Count - 1);
+                            arrival = times[times.Count - 1];
+
+                            for (int i = 1; i < path.Count - 1; i++)
+                            {
+                                lines.Add(new DetailLine(
+                                    ForecastTime(times[i]),
+                                    "> " + DisplayLocation(path[i]),
+                                    timeColor, UiColors.InkSoft));
+                            }
+                        }
+                        else if (path.Count == 0)
+                        {
+                            lines.Add(new DetailLine(
+                                string.Empty, T("inspect.list.noPath"),
+                                UiColors.Time, UiColors.Dim));
+                        }
                     }
                 }
             }
 
-            lines.Add((T("inspect.list.finish", new
-            {
-                location = DisplayLocation(span.Location),
-                time     = RouteRenderer.FormatTime(span.Start)
-            }), UiColors.Ink));
+            lines.Add(new DetailLine(
+                hasForecast ? ForecastTime(arrival) : DisplayText.Time(span.Start),
+                DisplayLocation(span.Location),
+                timeColor,
+                current ? UiColors.Ink : UiColors.InkSoft));
 
             return lines;
         }
 
-        /// <summary>Ссылка «Ещё N» / «Свернуть» под расписанием.</summary>
-        private Rectangle MoreLinkRect(int index)
+        /// <summary>Фактическая скорость NPC с учётом модов, меняющих speed/addedSpeed.</summary>
+        private static double TravelSpeed(NpcCardData data)
         {
-            var card = CardRect(index);
+            NPC npc = data?.Npc;
+            if (npc == null && !string.IsNullOrEmpty(data?.Name))
+                npc = Game1.getCharacterFromName(data.Name);
 
-            string label = _expandedCard == index
+            return npc == null
+                ? NpcTravelTime.DefaultSpeed
+                : Math.Max(1.0, npc.Speed + npc.addedSpeed);
+        }
+
+        private string MoreLabel(int index) =>
+            _expandedCard == index
                 ? T("inspect.less")
                 : T("inspect.more", new { count = HiddenRows(index) });
 
-            int y = card.Y + ROWS_TOP + (SingleColumn(index)
-                ? ShownRows(index) * ROW_H
-                : ROW_H) + DetailBlockHeight(index) + 4;
+        /// <summary>Кнопка «Ещё N» / «Свернуть» под расписанием.</summary>
+        private Rectangle MoreLinkRect(int index)
+        {
+            var card = CardRect(index);
+            string label = MoreLabel(index);
 
-            return new Rectangle(card.X + 20, y,
-                (int)Math.Ceiling(Game1.smallFont.MeasureString(label).X) + 4, 20);
+            int y = card.Y + CardRowsTop(index) + (SingleColumn(index)
+                ? ShownRows(index) * ROW_H
+                : QuickScheduleRows(index) * ROW_H) + DetailBlockHeight(index) + 4;
+
+            int x = card.X + CARD_INSET;
+            int width = Math.Min(card.Right - 20 - x,
+                (int)Math.Ceiling(Game1.smallFont.MeasureString(label).X) + 38);
+
+            return new Rectangle(x, y, Math.Max(76, width), MORE_H);
         }
 
         private void ToggleExpanded(int index)
@@ -1345,7 +1589,6 @@ namespace NpcTrackerMod.UI
                 ClearDetail();
             }
 
-            ScrollToCardTop(index);
             RebuildInteractive();
         }
 
@@ -1362,10 +1605,6 @@ namespace NpcTrackerMod.UI
             _detailRow = row;
             _detailLines.Clear();
             _detailLines.AddRange(BuildDetailLines(_npcData[index], row));
-
-            if (CardContentTop(index) + CardSlotHeight(index) >
-                (int)Math.Round(_scrollTarget) + ContentHeight)
-                ScrollToCardTop(index);
 
             RebuildInteractive();
         }
@@ -1414,6 +1653,9 @@ namespace NpcTrackerMod.UI
         {
             try
             {
+                // Клики вне окна инспектора не должны закреплять карточку или нажимать кнопки.
+                if (!new Rectangle(BX, BY, BoxW, BoxH).Contains(x, y)) return;
+
                 // Мышь снимает фокус клавиатуры: золотая рамка не должна оставаться после клика.
                 _snapVisible = false;
 
@@ -1477,11 +1719,20 @@ namespace NpcTrackerMod.UI
                         ToggleNpc(data.Name, playSound);
                         return;
                     }
+
+                    // Только фон карточки поднимает её наверх; строки и подробности — в своей зоне.
+                    var clickZone = Rectangle.Intersect(CardClickRect(i),
+                        new Rectangle(BX, ContentTop, BoxW, ContentHeight));
+                    if (clickZone.Contains(x, y))
+                    {
+                        ScrollToCardTop(i);
+                        return;
+                    }
                 }
             }
             catch (Exception ex)
             {
-                _monitor.Log($"TileInspectMenu.receiveLeftClick: {ex.Message}", LogLevel.Error);
+                _monitor.Log($"Ошибка клика в инспекторе тайла: {ex.Message}", LogLevel.Error);
             }
         }
 
@@ -1550,21 +1801,5 @@ namespace NpcTrackerMod.UI
             InitPosition();
         }
 
-        // ── Внутренняя модель данных ──────────────────────────────────────────────
-
-        private class NpcCardData
-        {
-            public string Name;
-            public string TimeInfo;
-            public string Source;
-
-            /// <summary>Ссылка на игрового NPC — «Сейчас» и «следующий пункт» читаются живьём.</summary>
-            public NPC Npc;
-
-            /// <summary>Склеенные отрезки расписания; отображаемое имя считается при рисовании.</summary>
-            public List<ScheduleSpan> Schedule;
-
-            public Texture2D Portrait;
-        }
     }
 }

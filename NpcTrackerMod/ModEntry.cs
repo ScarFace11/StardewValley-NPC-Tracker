@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using HarmonyLib;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using NpcTrackerMod.Core;
@@ -23,6 +24,11 @@ namespace NpcTrackerMod
     /// <summary>Точка входа мода. Создаёт все сервисы, подписывается на события SMAPI. Не хранит публичного состояния — всё через ModState.</summary>
     public partial class ModEntry : Mod
     {
+        private static ModEntry _instance;
+        private Harmony _harmony;
+
+        internal static ModEntry Instance => _instance;
+
         // ── Сервисы, общие для всех экранов ──────────────────────────────────────
         private NpcPathStore _pathStore;
         private LocationMapper _locationMapper;
@@ -39,6 +45,7 @@ namespace NpcTrackerMod
             public RouteRenderer Routes;
             public TooltipRenderer Tooltip;
             public NpcTracker Tracker;
+            public WorldMapRouteRenderer WorldMap;
         }
 
         private readonly PerScreen<ScreenRuntime> _runtimes = new PerScreen<ScreenRuntime>();
@@ -60,7 +67,8 @@ namespace NpcTrackerMod
                     Tiles   = tiles,
                     Routes  = routes,
                     Tooltip = new TooltipRenderer(tiles, _registry, _config, Helper.Translation, Monitor),
-                    Tracker = new NpcTracker(state, _registry, routes, tiles)
+                    Tracker = new NpcTracker(state, _registry, routes, tiles),
+                    WorldMap = new WorldMapRouteRenderer(_pathStore, _registry, state, _config)
                 };
 
                 _runtimes.Value = runtime;
@@ -73,28 +81,49 @@ namespace NpcTrackerMod
         private RouteRenderer _routeRenderer => Runtime.Routes;
         private TooltipRenderer _tooltipRenderer => Runtime.Tooltip;
         private NpcTracker _tracker => Runtime.Tracker;
+        private WorldMapRouteRenderer _worldMapRouteRenderer => Runtime.WorldMap;
 
         // ── Служебное состояние ───────────────────────────────────────────────────
         private bool _dayActive;
+        private bool _clockSampleValid;
+        private int _clockSampleMinute;
+        private double _clockSampleRealMs;
+        private double _observedGameMinuteMs = NpcTravelTime.RealMillisecondsPerGameMinute;
+#if DEV_BUILD
+        private bool _debugWarpGraph;
+        private bool _debugWarpGraphRouteOnly;
+#endif
         private RouteSync _routeSync;
+        private RouteCacheService _routeCache;
 
         // Отложенное построение маршрутов: небольшой бюджет на тик вместо длинного прохода на DayStarted.
         private const double RouteBuildBudgetMs = 2.0;
         private const double RouteBuildHitchMs  = 8.0;
-        private readonly Queue<Action> _routeBuildQueue = new Queue<Action>();
+        private readonly Queue<RouteBuildTask> _routeBuildQueue = new Queue<RouteBuildTask>();
         private bool   _routeBuildRunning;
         private Action _routeBuildOnCompleted;
         private int    _routeBuildPauseTicks;
+        private bool   _broadcastAfterRoutePreload;
+        // Фарм-хэнд строит локально только в fallback; после снапшота хоста фоновые достройки запрещены.
+        private bool   _localFallbackBuild;
 
         // Построенные сегодня маршруты: считаем только для нужных локаций, остальное — по требованию.
         private readonly HashSet<string> _dayRoutesQueued = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _globalRoutesQueued = new HashSet<string>(StringComparer.Ordinal);
+
+        // Один HUD-алерт на NPC и конкретный переход; сбрасывается в начале дня.
+        private readonly HashSet<string> _departureAlertsShown = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _departureAlertLastAt =
+            new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _arrivalAlertLastAt =
+            new Dictionary<string, int>(StringComparer.Ordinal);
         private ScheduleTransferResult _lastTransfer;
 
-        // Локальное dev-меню: реализация лежит в ignored-файле NpcTrackerMod/Dev.
+        // Dev-меню компилируется только при DeveloperBuild=true.
         partial void HandleDevKey(SButton button);
         partial void DrawDevOverlay(SpriteBatch batch);
 
+#if DEBUG
         // Замеры для диагностики лагов (включаются флагом PerfDiagnostics в config.json).
         private double _perfDrawMs;
         private double _perfDrawMaxMs;
@@ -102,25 +131,47 @@ namespace NpcTrackerMod
         private double _perfBuildMs;
         private int    _perfBuildCount;
         private double _perfBuildMaxItemMs;
+#endif
 
         // ── Entry ─────────────────────────────────────────────────────────────────
 
         public override void Entry(IModHelper helper)
         {
+            _instance = this;
             _config = helper.ReadConfig<ModConfig>();
+#if DEBUG
             LogSettings.Verbose = _config.PerfDiagnostics;
+#endif
+            DisplayText.ShowTechnicalNames = _config.ShowTechnicalNames;
+
+            // В config.json допустимы только три порога; ручное значение сводим к ближайшему.
+            _config.DepartureAlertMinutes = _config.DepartureAlertMinutes <= 5 ? 5
+                : _config.DepartureAlertMinutes >= 15 ? 15 : 10;
+            if (_config.DepartureAlertCooldownMinutes < 0)
+                _config.DepartureAlertCooldownMinutes = 30;
+
+            // Порядок карты: маршруты вставляются после текстуры и до подсказок локаций.
+            _harmony = new Harmony(ModManifest.UniqueID);
+            try
+            {
+                _harmony.PatchAll(typeof(ModEntry).Assembly);
+            }
+            catch (Exception ex)
+            {
+                Monitor.Log($"Не удалось применить Harmony-патч карты: {ex.Message}", LogLevel.Error);
+            }
 
             // Core
-            _pathStore = new NpcPathStore(Monitor);
+            _pathStore = new NpcPathStore();
 
             LocalizationHelper.Init(Monitor);
-            LocationMapPreview.Init(Monitor);
 
             // Scheduling
             _locationMapper = new LocationMapper(Monitor);
             _registry = new NpcRegistry(Monitor, _pathStore);
             _scheduleProcessor = new ScheduleProcessor(Monitor, _pathStore, _registry, _locationMapper);
             _scheduleLoader = new CustomScheduleLoader(Monitor, helper, _scheduleProcessor, _registry);
+            _routeCache = new RouteCacheService(helper, Monitor);
 
             // Подписки на события, не требующие графики
             helper.Events.GameLoop.GameLaunched += OnGameLaunched;
@@ -131,7 +182,38 @@ namespace NpcTrackerMod
 
             // Загружаем JSON-расписания модов заранее, чтобы они были готовы к DayStarted
             _scheduleLoader.LoadAll();
+
+#if DEBUG
+            Helper.ConsoleCommands.Add(
+                "npctracker_report",
+                "Log a schedule diagnostic report: npctracker_report [NPC]",
+                LogScheduleReport);
+#endif
         }
+
+#if DEBUG
+        /// <summary>Печатает в лог отчёт для выбранного или указанного NPC.</summary>
+        private void LogScheduleReport(string command, string[] args)
+        {
+            if (!Context.IsWorldReady)
+            {
+                Monitor.Log("NPC Tracker: world is not ready.", LogLevel.Warn);
+                return;
+            }
+
+            string npcName = args != null && args.Length > 0
+                ? string.Join(" ", args)
+                : _state.CurrentNpcName ?? _state.SelectedNpcNames.FirstOrDefault();
+
+            if (string.IsNullOrEmpty(npcName))
+            {
+                Monitor.Log("NPC Tracker: select an NPC or pass its name.", LogLevel.Warn);
+                return;
+            }
+
+            Monitor.Log(ScheduleDiagnosticReport.Build(_registry, npcName), LogLevel.Info);
+        }
+#endif
 
 
     }

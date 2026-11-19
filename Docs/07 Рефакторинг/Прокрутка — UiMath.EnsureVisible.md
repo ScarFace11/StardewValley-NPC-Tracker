@@ -7,16 +7,17 @@ file: NpcTrackerMod/UI/UiMath.cs
 aliases:
   - UiMath.EnsureVisible
   - Прокрутка под фокус
-updated: 2026-11-09
+updated: 2026-11-12
 ---
 
 # Прокрутка — UiMath.EnsureVisible
 
-> [!note] Инспектор тайла больше не использует `EnsureVisible`: после перехода на пиксельную прокрутку `EnsureSnapCardVisible` считает цель через `CardContentTop` и `ContentHeight`.
+> [!note] `EnsureVisible` сейчас не вызывается в рабочем коде
+> После перехода на пиксельную прокрутку `TileInspectMenu.EnsureSnapCardVisible` считает цель через `CardContentTop`/`CardSlotHeight` и `ContentHeight`, а не через номер строки. `UiMath.EnsureVisible` остаётся общей утилитой для будущих строковых списков и покрыта тестами; других production-вызовов нет.
 
 **Файл:** `NpcTrackerMod/UI/UiMath.cs`
 **Тесты:** `NpcTrackerMod.Tests/UiMathEnsureVisibleTests.cs` (6)
-**Затронут:** `NpcTrackerMod/UI/TileInspectMenu.cs`
+**Исторический вызывающий код:** `NpcTrackerMod/UI/TileInspectMenu.cs`
 
 ## Что было
 
@@ -54,17 +55,21 @@ public static int EnsureVisible(int offset, int index, int visible, int itemCoun
 | пустой список | `0` |
 | `index < 0` | только зажим текущего смещения |
 
-## Что изменилось в вызывающем коде
+## Текущее состояние вызывающего кода
 
-`EnsureSnapCardVisible` в `TileInspectMenu`:
+`TileInspectMenu.EnsureSnapCardVisible` больше не вызывает `UiMath.EnsureVisible`: после перехода на пиксельную прокрутку он работает с `_scrollTarget`, `CardContentTop(card)` и `ContentHeight`. Строковый пример ниже — исторический, а не текущий код:
 
 ```csharp
+// Было до пиксельной прокрутки; сейчас этот вызов не используется.
 int card      = _snapIndex / 2;
 int newOffset = UiMath.EnsureVisible(_scrollOffset, card, VisibleCards, _npcData.Count);
 if (newOffset == _scrollOffset) return;
 ```
 
 `MathHelper.Clamp` и локальная `maxOffset` убраны — зажим теперь внутри `EnsureVisible` (через `ScrollMax`/`Clamp`). Пересборка интерактивных регионов после смены смещения осталась прежней.
+
+> [!tip] Если helper не понадобится
+> `UiMath.EnsureVisible` и `UiMathEnsureVisibleTests` можно удалить одним изменением: в production у него нет вызовов.
 
 ## Тесты
 

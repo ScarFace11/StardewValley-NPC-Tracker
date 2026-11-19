@@ -33,6 +33,8 @@ status: stable
 | `Version` | `int` | версия формата, по умолчанию `CurrentVersion` |
 | `DayPaths` | `NPC → Loc → List<TilePoint>` | дневные маршруты |
 | `GlobalPaths` | `NPC → Loc → List<TilePoint>` | глобальные (только в полном снимке) |
+| `IncludeGlobalPaths` | `bool` | снимок содержит полный набор глобальных путей и может заменить их у получателя |
+| `ApproximatePaths` | `List<string>` | NPC с приблизительным маршрутом из-за `When` |
 | `TimedDayPaths` | `NPC → Time → Loc → List<TilePoint>` | дневные по времени |
 | `VariantTimedPaths` | `NPC → Variant → Time → Loc → List<TilePoint>` | построенные варианты |
 | `TimedDaySteps` | `NPC → Time → Loc → List<TilePoint>` | упорядоченный путь дневного шага для стрелок |
@@ -52,8 +54,8 @@ status: stable
 RouteSnapshot.Capture(NpcPathStore store, NpcRegistry registry, bool includeGlobalPaths = true)
 ```
 
-- `includeGlobalPaths: true` — полный снимок (подключение нового игрока).
-- `includeGlobalPaths: false` — ежедневная рассылка: глобальные пути **не** включаются, фарм-хэнд сохраняет старые.
+- `includeGlobalPaths: true` — полный снимок: глобальные пути включаются и заменяют их у получателя.
+- `includeGlobalPaths: false` — промежуточная ежедневная рассылка: глобальные пути **не** включаются, фарм-хэнд сохраняет старые. После предзагрузки хост отправляет полный снимок, чтобы убрать устаревшие пути.
 
 ## ApplyTo
 
@@ -64,12 +66,12 @@ snapshot.ApplyTo(NpcPathStore store, NpcRegistry registry)
 Двухфазное применение, чтобы исключение не оставило хранилище в полупустом состоянии:
 
 1. **Фаза построения.** Все `List` конвертируются в `HashSet`; упорядоченные шаги и `VariantRawSchedules` копируются как списки/строки. Создаются новые словари, хранилище не трогается.
-2. **Фаза замены.** `store.ClearDay()` (сохраняет `GlobalPaths`), затем подстановка новых словарей; `registry.SyncFromSnapshot(...)`.
+2. **Фаза замены.** `store.ClearDay()` (сохраняет `GlobalPaths`), затем подстановка новых словарей; при `IncludeGlobalPaths` глобальные пути заменяются целиком, затем `registry.SyncFromSnapshot(...)` с `ApproximatePaths`.
 
 > [!note] Почему `ClearDay`, а не `ClearAll`
-> Со 2-го дня в снимке нет глобальных путей — если их стереть, режим «Global route» у фарм-хэнда станет пустым.
+> Промежуточный снимок не содержит глобальных путей: если их стереть, режим «Global route» у фарм-хэнда станет пустым. Поэтому `GlobalPaths` очищаются только снимком с `IncludeGlobalPaths`.
 
-Пользовательский выбор NPC при этом **сохраняется**: `SyncFromSnapshot` меняет только `TotalNpcList` и `NpcVariantKeys`. Выбор и текущий список локации хранятся в `ModState` каждого экрана и снимком не затрагиваются.
+Пользовательский выбор NPC при этом **сохраняется**: `SyncFromSnapshot` меняет только `TotalNpcList`, `NpcVariantKeys` и `ApproximatePaths`. Выбор и текущий список локации хранятся в `ModState` каждого экрана и снимком не затрагиваются.
 
 ## Конверсии
 

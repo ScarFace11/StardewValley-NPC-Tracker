@@ -3,6 +3,7 @@
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>10.0</LangVersion>
     <EnableHarmony>true</EnableHarmony>
     <NoWarn>8632</NoWarn>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -11,10 +12,92 @@
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 
+  <!-- В Visual Studio Debug — это dev-сборка; Release остаётся обычной. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' and '$(DeveloperBuild)' == ''">
+    <DeveloperBuild>true</DeveloperBuild>
+  </PropertyGroup>
+
+  <!-- Обычная сборка не содержит dev-кода; для мододелов: -p:DeveloperBuild=true. -->
+  <PropertyGroup Condition="'$(DeveloperBuild)' == 'true'">
+    <DefineConstants>$(DefineConstants);DEV_BUILD</DefineConstants>
+    <BaseOutputPath>bin\Developer\</BaseOutputPath>
+    <ModFolderName>NpcTrackerMod-Dev</ModFolderName>
+    <!-- У dev-сборки свой манифест; пакет не должен собирать обычный zip. -->
+    <DeveloperDeploy Condition="'$(EnableModDeploy)' != 'false'">true</DeveloperDeploy>
+    <DeveloperDeploy Condition="'$(DeveloperDeploy)' == ''">false</DeveloperDeploy>
+    <EnableModZip>false</EnableModZip>
+    <EnableModDeploy>false</EnableModDeploy>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(DeveloperBuild)' == 'true'">
+    <DevI18n Include="i18n\**\*" />
+  </ItemGroup>
+
+  <!-- Версию dev-манифеста берём из основного manifest.json, чтобы пакеты не расходились. -->
+  <PropertyGroup Condition="'$(DeveloperBuild)' == 'true'">
+    <MainManifestText>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/manifest.json'))</MainManifestText>
+    <MainManifestVersion>$([System.Text.RegularExpressions.Regex]::Match($(MainManifestText), '"Version"\s*:\s*"([^"]+)"').Groups[1].Value)</MainManifestVersion>
+    <DevManifestTemplate>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/Dev/manifest.json'))</DevManifestTemplate>
+    <DevManifestText>$([System.Text.RegularExpressions.Regex]::Replace($(DevManifestTemplate), '"Version"\s*:\s*"[^"]*"', '"Version": "$(MainManifestVersion)"'))</DevManifestText>
+    <!-- Штатный DeployModTask тоже должен видеть версию основного манифеста в dev-сборке. -->
+    <Version>$(MainManifestVersion)</Version>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(DeveloperBuild)' != 'true'">
+    <Compile Remove="Dev\**\*.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Пин на версию, которую предоставляет SMAPI (smapi-internal): рантайм-привязка идёт к ней. -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
     <PackageReference Include="Pathoschild.Stardew.ModBuildConfig" Version="4.4.0" />
   </ItemGroup>
+
+  <!-- Отдельный dev-пакет: манифест Dev/manifest.json с собственным UniqueID. -->
+  <Target Name="CreateDeveloperPackage" AfterTargets="Build"
+          Condition="'$(DeveloperBuild)' == 'true'">
+    <PropertyGroup>
+      <DevPackageDir>$(MSBuildProjectDirectory)\obj\developer-package\</DevPackageDir>
+    </PropertyGroup>
+
+    <!-- Убираем старый обычный zip, оставшийся от прежней Debug-сборки. -->
+    <ItemGroup>
+      <StaleNormalZip Include="$(TargetDir)$(AssemblyName) *.zip" />
+    </ItemGroup>
+    <Delete Files="@(StaleNormalZip)" />
+
+    <!-- Убираем прошлый пакет и готовую папку: иначе DeployModTask зашьёт их в новый zip. -->
+    <RemoveDir Directories="$(DevPackageDir)" />
+    <RemoveDir Directories="$(TargetDir)$(ModFolderName)" />
+
+    <MakeDir Directories="$(DevPackageDir)i18n" />
+    <Error Condition="'$(MainManifestVersion)' == ''"
+           Text="Не удалось прочитать Version из manifest.json." />
+    <WriteLinesToFile File="$(DevPackageDir)manifest.json"
+                      Lines="$(DevManifestText)"
+                      Overwrite="true"
+                      Encoding="ASCII" />
+    <Copy SourceFiles="@(DevI18n)"
+          DestinationFiles="@(DevI18n->'$(DevPackageDir)i18n\%(RecursiveDir)%(Filename)%(Extension)')" />
+
+    <DeployModTask
+      ModDllName="$(TargetName)"
+      ModFolderName="$(ModFolderName)"
+      ModZipPath="$(TargetDir)"
+      ProjectVersion="$(MainManifestVersion)"
+      EnableModDeploy="$(DeveloperDeploy)"
+      EnableModZip="true"
+      ProjectDir="$(DevPackageDir)"
+      TargetDir="$(TargetDir)"
+      GameModsDir="$(GameModsPath)"
+      BundleExtraAssemblies="$(BundleExtraAssemblies)" />
+
+    <!-- Рядом с zip лежит готовая папка для ручной установки в Mods. -->
+    <MakeDir Directories="$(TargetDir)$(ModFolderName)\i18n" />
+    <Copy SourceFiles="$(DevPackageDir)manifest.json;$(TargetDir)$(TargetName).dll"
+          DestinationFolder="$(TargetDir)$(ModFolderName)" />
+    <Copy SourceFiles="@(DevI18n)"
+          DestinationFolder="$(TargetDir)$(ModFolderName)\i18n" />
+  </Target>
 
 </Project>

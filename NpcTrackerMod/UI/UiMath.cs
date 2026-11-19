@@ -54,6 +54,34 @@ namespace NpcTrackerMod.UI
             return trackX + (int)((long)i * trackWidth / steps);
         }
 
+        /// <summary>Отступ группы: предпочтительный, сжатый по остатку высоты, но не ниже минимума.</summary>
+        public static int GroupOffset(int space, int preferred, int minimum)
+        {
+            if (preferred <= minimum) return preferred;
+            if (space >= preferred * 2) return preferred;
+
+            return Math.Max(minimum, Math.Max(0, space) / 2);
+        }
+
+        /// <summary>Индекс фокуса после пересборки списка: не выходит за его границы.</summary>
+        public static int FocusIndex(int index, int count) =>
+            Math.Max(0, Math.Min(index, count - 1));
+
+        /// <summary>Прокрутка окна, при которой элемент виден во вьюпорте целиком.</summary>
+        public static int FocusScroll(int localTop, int localHeight, int scroll,
+            int maxScroll, int viewportHeight)
+        {
+            if (maxScroll <= 0 || viewportHeight <= 0) return 0;
+
+            const int margin = 16;
+            int topLimit    = localTop - margin + 8;
+            int bottomLimit = localTop + localHeight - viewportHeight + margin + 8;
+            int low  = Math.Max(0, Math.Min(bottomLimit, maxScroll));
+            int high = Math.Min(maxScroll, Math.Max(low, topLimit));
+
+            return Clamp(scroll, low, high);
+        }
+
         /// <summary>Сколько позиций прокрутки есть при данном числе строк и видимых строк.</summary>
         public static int ScrollMax(int itemCount, int visible) =>
             Math.Max(0, itemCount - Math.Max(1, visible));

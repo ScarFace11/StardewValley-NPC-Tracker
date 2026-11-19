@@ -12,6 +12,12 @@ namespace NpcTrackerMod.Core
         /// <summary>Множество NPC, выбранных для одновременного отслеживания на этом экране.</summary>
         public HashSet<string> SelectedNpcNames { get; } = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>Версия набора выбранных NPC: кеши карты не перебирают имена каждый кадр.</summary>
+        public int SelectedNpcVersion { get; private set; }
+
+        /// <summary>Сообщает, что набор SelectedNpcNames изменился.</summary>
+        public void NotifySelectedNpcNamesChanged() => SelectedNpcVersion++;
+
         /// <summary>Имя последнего выбранного NPC на этом экране.</summary>
         public string CurrentNpcName { get; set; }
 
@@ -60,8 +66,16 @@ namespace NpcTrackerMod.Core
         /// <summary>Фильтр по времени дня. -1 = полный дневной маршрут. Иначе — только отрезки до указанного игрового времени (например, 900, 1200).</summary>
         public int TimeFilter { get; set; } = -1;
 
+        /// <summary>Наблюдаемая длительность игровой минуты; учитывает моды скорости времени.</summary>
+        public double RealMillisecondsPerGameMinute { get; set; }
+            = NpcTravelTime.RealMillisecondsPerGameMinute;
+
         /// <summary>Предыдущие позиции NPC по имени (для восстановления цвета тайла при движении).</summary>
         public Dictionary<string, Point> NpcPreviousPositions { get; } = new Dictionary<string, Point>();
+
+        /// <summary>Последняя известная локация выбранных NPC для уведомлений о приходе.</summary>
+        public Dictionary<string, string> LastNpcLocations { get; }
+            = new Dictionary<string, string>(StringComparer.Ordinal);
 
         // ── Пошаговый режим ───────────────────────────────────────────────────────
 

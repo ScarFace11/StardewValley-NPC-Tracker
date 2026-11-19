@@ -203,6 +203,22 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void JsonRoundTrip_PreservesGlobalPathReplacementFlagAndApproximatePaths()
+        {
+            var snapshot = new RouteSnapshot
+            {
+                IncludeGlobalPaths = true,
+                ApproximatePaths = new List<string> { "Abigail", "Penny" }
+            };
+
+            string json = JsonConvert.SerializeObject(snapshot);
+            var restored = JsonConvert.DeserializeObject<RouteSnapshot>(json);
+
+            Assert.True(restored.IncludeGlobalPaths);
+            Assert.Equal(new[] { "Abigail", "Penny" }, restored.ApproximatePaths);
+        }
+
+        [Fact]
         public void Version_DefaultsToCurrentFormat()
         {
             Assert.Equal(RouteSnapshot.CurrentVersion, new RouteSnapshot().Version);

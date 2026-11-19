@@ -7,7 +7,7 @@ file: NpcTrackerMod/Multiplayer/RouteSyncEnvelope.cs
 aliases:
   - RouteSyncEnvelope
   - Конверт
-updated: 2026-11-06
+updated: 2026-11-14
 status: stable
 ---
 
@@ -37,7 +37,8 @@ public byte[] Data { get; set; }   // gzip(UTF8(JSON))
 - `Version != RouteSnapshot.CurrentVersion`;
 - `Data == null` или пуст;
 - распаковка/десериализация бросила исключение;
-- получился `null`.
+- получился `null`;
+- версия внутри самого `RouteSnapshot` не совпала с `CurrentVersion`.
 
 ## Поток
 
@@ -53,6 +54,12 @@ flowchart LR
 
 > [!note] `Version` дублируется
 > Версия есть и в конверте, и в самом `RouteSnapshot`. Конверт проверяется первым — так несовместимый формат отсекается до десериализации.
+
+## Версии 3, 4 и fallback
+
+`Pack` всегда ставит `Version = RouteSnapshot.CurrentVersion`, а `TryUnpack` проверяет и версию конверта, и версию внутри `RouteSnapshot`: обе должны совпадать с `CurrentVersion`. При несовпадении возвращается `false`, `RouteSync.HandleModMessageReceived` пишет `Warn` и запускает локальное построение (`TriggerFallback`). Это ожидаемое поведение при рассинхроне версий модов, а не ошибка gzip.
+
+Версии 3 и 4 меняют только JSON-схему (`VariantRawSchedules`, затем `TimedDaySteps`/`VariantTimedSteps`, `IncludeGlobalPaths`, `ApproximatePaths`); формат `Data` остаётся `gzip(UTF8(JSON))`. При изменении схемы поднимается `RouteSnapshot.CurrentVersion`; если когда-нибудь изменится само сжатие, нужно менять `Pack`/`TryUnpack` и тесты вместе с версией, иначе старый конверт нельзя будет распаковать.
 
 ## Сериализация
 

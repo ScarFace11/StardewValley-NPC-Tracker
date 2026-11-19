@@ -1,13 +1,13 @@
 using System.Collections.Generic;
-using StardewModdingAPI;
-using StardewValley;
 
 namespace NpcTrackerMod.Core
 {
     /// <summary>Чистое хранилище путей NPC. Никакой игровой логики — только данные и merge-операции.</summary>
     public class NpcPathStore
     {
-        private readonly IMonitor _monitor;
+
+        /// <summary>Поколение данных маршрутов: UI обновляет открытый инспектор по нему.</summary>
+        public int Revision { get; private set; }
 
         /// <summary>Дневные пути: NPC → локация → набор тайлов.</summary>
         public Dictionary<string, Dictionary<string, HashSet<TilePoint>>> DayPaths { get; }
@@ -49,24 +49,20 @@ namespace NpcTrackerMod.Core
         private readonly Dictionary<string, Dictionary<string, List<int>>> _variantStepKeyCache
             = new Dictionary<string, Dictionary<string, List<int>>>();
 
-        public NpcPathStore(IMonitor monitor)
-        {
-            _monitor = monitor;
-        }
-
         // ── Запись ───────────────────────────────────────────────────────────────
 
         /// <summary>Добавляет маршрут NPC в указанный словарь. Если NPC или локация уже есть — тайлы объединяются (UnionWith).</summary>
-        public void AddPath(NPC npc,
+        public void AddPath(string npcName,
             Dictionary<string, Dictionary<string, HashSet<TilePoint>>> target,
             Dictionary<string, HashSet<TilePoint>> route)
         {
-            if (npc?.Name == null) return;
+            if (string.IsNullOrEmpty(npcName)) return;
 
-            if (!target.TryGetValue(npc.Name, out var npcPaths))
+            Revision++;
+            if (!target.TryGetValue(npcName, out var npcPaths))
             {
                 npcPaths = new Dictionary<string, HashSet<TilePoint>>();
-                target[npc.Name] = npcPaths;
+                target[npcName] = npcPaths;
             }
 
             foreach (var kvp in route)
@@ -85,8 +81,9 @@ namespace NpcTrackerMod.Core
         /// <summary>Удаляет глобальный маршрут одного NPC: набор расписаний изменился между днями.</summary>
         public void RemoveGlobalPath(string npcName)
         {
-            if (!string.IsNullOrEmpty(npcName))
-                GlobalPaths.Remove(npcName);
+            if (string.IsNullOrEmpty(npcName)) return;
+            if (GlobalPaths.Remove(npcName))
+                Revision++;
         }
 
         /// <summary>Обрывы дневного маршрута: локация, точки до и после прыжка и признак «варп не найден».</summary>
@@ -110,6 +107,7 @@ namespace NpcTrackerMod.Core
             if (string.IsNullOrEmpty(npcName) || string.IsNullOrEmpty(variantKey)
                 || string.IsNullOrEmpty(raw)) return;
 
+            Revision++;
             if (!VariantRawSchedules.TryGetValue(npcName, out var variants))
             {
                 variants = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
@@ -148,6 +146,25 @@ namespace NpcTrackerMod.Core
             Breaks.Clear();
             _sortedStepKeyCache.Clear();
             _variantStepKeyCache.Clear();
+            Revision++;
+        }
+
+        /// <summary>Сбрасывает кэш временных ключей после изменения дневного маршрута.</summary>
+        public void InvalidateStepKeys(string npcName)
+        {
+            if (!string.IsNullOrEmpty(npcName))
+                _sortedStepKeyCache.Remove(npcName);
+        }
+
+        /// <summary>Сбрасывает кэш временных ключей конкретного варианта.</summary>
+        public void InvalidateVariantStepKeys(string npcName, string variantKey)
+        {
+            if (string.IsNullOrEmpty(npcName) || string.IsNullOrEmpty(variantKey)) return;
+            if (!_variantStepKeyCache.TryGetValue(npcName, out var cache)) return;
+
+            cache.Remove(variantKey);
+            if (cache.Count == 0)
+                _variantStepKeyCache.Remove(npcName);
         }
 
         /// <summary>Полная очистка всех данных.</summary>
@@ -164,6 +181,7 @@ namespace NpcTrackerMod.Core
             VariantRawSchedules.Clear();
             _sortedStepKeyCache.Clear();
             _variantStepKeyCache.Clear();
+            Revision++;
         }
 
         // ── Пошаговый доступ ─────────────────────────────────────────────────────

@@ -18,7 +18,9 @@ updated: 2026-11-06
 | --- | --- |
 | `actions/checkout@v5` | код |
 | `actions/setup-dotnet@v5` (8.0.x) | SDK |
+| `actions/setup-python@v5` | Python для проверки i18n |
 | Validate JSON | `node -e` парсит `manifest.json`, `i18n/default.json`, `i18n/ru.json` — падает на невалидном JSON |
+| Validate i18n | `python tools/check_i18n.py`: одинаковый набор ключей, отсутствующие/лишние ключи, `{{tokens}}`, все статические `T("...")` и известные динамические префиксы |
 | Build & run tests | `dotnet test NpcTrackerMod.Tests/...` |
 | Compile mod (optional) | только если задана переменная репозитория `GAME_PATH` |
 
@@ -47,7 +49,7 @@ gh release create --generate-notes (+ upload *.zip если собрался)
 | --- | --- |
 | `STEAM_USERNAME`, `STEAM_PASSWORD` | скачивание игры через SteamCMD (app 413150) и автосборка zip |
 
-Без секретов релиз всё равно создаётся, но zip нужно приложить вручную (он лежит в `NpcTrackerMod/bin/Release/net6.0/` после локальной сборки).
+Без секретов релиз всё равно создаётся, но zip нужно приложить вручную (он лежит в `NpcTrackerMod/bin/Release/net6.0/` после локальной сборки). Инструкция по локальной сборке — в [README, раздел For developers](../../README.md#for-developers).
 
 ## Чек-лист релиза
 
@@ -61,6 +63,7 @@ gh release create --generate-notes (+ upload *.zip если собрался)
    git push origin v1.2.0
    ```
 6. Проверить, что workflow сверил версию и создал релиз.
+7. Если SteamCMD не скачал игру или zip не собрался, собрать локально по [README](../../README.md#for-developers) и прикрепить `NpcTrackerMod/bin/Release/net6.0/*.zip` к релизу вручную.
 
 > [!warning] Рассинхрон версии и тега — красный билд
 > `Verify manifest version matches tag` падает, если `v<Version> != tag`. Это защита от релиза «не той» сборки.
@@ -71,12 +74,21 @@ gh release create --generate-notes (+ upload *.zip если собрался)
 # JSON
 python -c "import json;[json.load(open(f,encoding='utf-8')) for f in ['NpcTrackerMod/manifest.json','NpcTrackerMod/i18n/default.json','NpcTrackerMod/i18n/ru.json']];print('OK')"
 
+# Ключи, токены, статические T() и псевдо-длины
+python tools/check_i18n.py
+python tools/check_i18n.py --pseudo
+
 # Тесты
 dotnet test NpcTrackerMod.Tests/NpcTrackerMod.Tests.csproj -v minimal
 
 # Мод (нужна игра)
 dotnet build NpcTrackerMod/NpcTrackerMod.csproj -c Release -p:EnableModDeploy=false -v minimal
+
+# Dev-сборка (F8, граф варпов, Dev/)
+dotnet build NpcTrackerMod/NpcTrackerMod.csproj -c Debug -p:DeveloperBuild=true -p:EnableModDeploy=false -v minimal
 ```
+
+Релизный workflow собирает обычную сборку без `Dev/`; dev-сборка не публикуется вместе с релизом.
 
 ## Связанные заметки
 

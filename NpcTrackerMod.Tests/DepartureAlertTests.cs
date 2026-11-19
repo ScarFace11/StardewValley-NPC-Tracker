@@ -1,0 +1,178 @@
+using System.Collections.Generic;
+using NpcTrackerMod.Core;
+using Xunit;
+
+namespace NpcTrackerMod.Tests
+{
+    public class DepartureAlertTests
+    {
+        private static NpcPathStore Store(params (int Time, string[] Locations)[] entries)
+        {
+            var store = new NpcPathStore();
+            var timed = new Dictionary<int, Dictionary<string, HashSet<TilePoint>>>();
+
+            foreach (var entry in entries)
+            {
+                var segments = new Dictionary<string, HashSet<TilePoint>>();
+                foreach (string location in entry.Locations)
+                    segments[location] = new HashSet<TilePoint> { new TilePoint(1, 1) };
+                timed[entry.Time] = segments;
+            }
+
+            store.TimedDayPaths["Abigail"] = timed;
+            return store;
+        }
+
+        [Fact]
+        public void TryGet_ReturnsDepartureWithinTenMinutes()
+        {
+            var store = Store(
+                (900, new[] { "Farm" }),
+                (1000, new[] { "Farm", "Town" }));
+
+            Assert.True(DepartureAlert.TryGet(store, "Abigail", "Farm", 950, 10,
+                out var notice));
+            Assert.Equal(1000, notice.Time);
+            Assert.Equal("Town", notice.Location);
+            Assert.Equal(10, notice.MinutesLeft);
+        }
+
+        [Fact]
+        public void TryGet_IgnoresLaterDeparture()
+        {
+            var store = Store(
+                (1000, new[] { "Farm", "Town" }),
+                (1200, new[] { "Farm", "Beach" }));
+
+            Assert.True(DepartureAlert.TryGet(store, "Abigail", "Farm", 950, 10,
+                out var notice));
+            Assert.Equal(1000, notice.Time);
+        }
+
+        [Fact]
+        public void TryGet_ReturnsFalseWhenOnlySameLocationRemains()
+        {
+            var store = Store((1000, new[] { "Farm" }));
+
+            Assert.False(DepartureAlert.TryGet(store, "Abigail", "Farm", 950, 10,
+                out _));
+        }
+
+        [Fact]
+        public void TryGet_ReturnsFalseWhenDepartureIsTooFarAway()
+        {
+            var store = Store((1200, new[] { "Farm", "Town" }));
+
+            Assert.False(DepartureAlert.TryGet(store, "Abigail", "Farm", 900, 10,
+                out _));
+        }
+
+        [Fact]
+        public void TryGet_HandlesMissingStoreAndNpc()
+        {
+            Assert.False(DepartureAlert.TryGet(null, "Abigail", "Farm", 950, 10, out _));
+            Assert.False(DepartureAlert.TryGet(new NpcPathStore(), "Abigail", "Farm", 950, 10, out _));
+        }
+
+        [Fact]
+        public void TryGetMeeting_CurrentStayReturnsEndAndDirection()
+        {
+            var store = Store(
+                (900, new[] { "Farm" }),
+                (1000, new[] { "Town" }));
+
+            Assert.True(DepartureAlert.TryGetMeeting(store, "Abigail", "Farm", 950,
+                out var notice));
+            Assert.True(notice.HereNow);
+            Assert.Equal(1000, notice.Time);
+            Assert.Equal("Town", notice.Direction);
+            Assert.Equal(10, notice.MinutesLeft);
+        }
+
+        [Fact]
+        public void TryGetMeeting_FutureArrivalReturnsTimeAndDirection()
+        {
+            var store = Store(
+                (900, new[] { "Farm" }),
+                (1000, new[] { "Town" }),
+                (1200, new[] { "Beach" }));
+
+            Assert.True(DepartureAlert.TryGetMeeting(store, "Abigail", "Town", 900,
+                out var notice));
+            Assert.False(notice.HereNow);
+            Assert.Equal(1000, notice.Time);
+            Assert.Equal("Beach", notice.Direction);
+            Assert.Equal(60, notice.MinutesLeft);
+        }
+
+        [Fact]
+        public void TryGetMeeting_ReturnsFalseWithoutMatchingLocation()
+        {
+            var store = Store((900, new[] { "Farm" }));
+
+            Assert.False(DepartureAlert.TryGetMeeting(store, "Abigail", "Town", 800, out _));
+        }
+
+        [Fact]
+        public void TryGetMeeting_CurrentStayAtLastKnownSlotHasNoDirection()
+        {
+            var store = Store(
+                (900, new[] { "Farm" }),
+                (1200, new[] { "Farm" }));
+
+            Assert.True(DepartureAlert.TryGetMeeting(store, "Abigail", "Farm", 950,
+                out var notice));
+            Assert.True(notice.HereNow);
+            Assert.Equal(1200, notice.Time);
+            Assert.Null(notice.Direction);
+            Assert.Equal(130, notice.MinutesLeft);
+        }
+
+        [Fact]
+        public void TryGetMeeting_FutureArrivalAtLastSlotHasNoDirection()
+        {
+            var store = Store((1000, new[] { "Town" }));
+
+            Assert.True(DepartureAlert.TryGetMeeting(store, "Abigail", "Town", 900,
+                out var notice));
+            Assert.False(notice.HereNow);
+            Assert.Equal(1000, notice.Time);
+            Assert.Null(notice.Direction);
+            Assert.Equal(60, notice.MinutesLeft);
+        }
+
+        [Fact]
+        public void TryGetMeeting_MatchesLocationCaseInsensitively()
+        {
+            var store = Store(
+                (900, new[] { "Farm" }),
+                (1000, new[] { "Town" }));
+
+            Assert.True(DepartureAlert.TryGetMeeting(store, "Abigail", "farm", 950,
+                out var notice));
+            Assert.Equal("Town", notice.Direction);
+            Assert.Equal(10, notice.MinutesLeft);
+        }
+
+        [Fact]
+        public void TryGetMeeting_HandlesMissingInput()
+        {
+            Assert.False(DepartureAlert.TryGetMeeting(null, "Abigail", "Farm", 950, out _));
+            Assert.False(DepartureAlert.TryGetMeeting(new NpcPathStore(), "Abigail", "Farm", 950, out _));
+            Assert.False(DepartureAlert.TryGetMeeting(Store((900, new[] { "Farm" })),
+                "Abigail", null, 950, out _));
+        }
+
+        [Fact]
+        public void TryGet_CrossesMidnight()
+        {
+            var store = Store((20, new[] { "Farm", "Town" }));
+
+            Assert.True(DepartureAlert.TryGet(store, "Abigail", "Farm", 2350, 60,
+                out var notice));
+            Assert.Equal(20, notice.Time);
+            Assert.Equal("Town", notice.Location);
+            Assert.Equal(30, notice.MinutesLeft);
+        }
+    }
+}

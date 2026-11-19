@@ -7,7 +7,7 @@ file: NpcTrackerMod/Scheduling/ScheduleProcessor.cs, NpcTrackerMod/Scheduling/Sc
 aliases:
   - ScheduleProcessor
   - Построитель маршрутов
-updated: 2026-11-06
+updated: 2026-11-11
 status: refactor
 ---
 
@@ -18,7 +18,7 @@ status: refactor
 | Файл | Содержимое |
 | --- | --- |
 | `ScheduleProcessor.cs` | дневные/глобальные/вариантные маршруты, разбор сегментов |
-| `ScheduleProcessor.TimedRoute.cs` | `BuildTimedRoute` — построение из одной строки кастомного расписания |
+| `ScheduleProcessor.TimedRoute.cs` | `BuildTimedRoute` и общий `WalkScheduleSlots` — один обход слотов для дневного, глобального и вариантного маршрутов |
 
 ## Зависимости
 
@@ -36,7 +36,8 @@ Dictionary<string, Dictionary<string, List<string>>> _customSchedules;
 | --- | --- | --- |
 | `BuildDayRoutes(NPC)` | `DayStarted` (каждый день) | дневной маршрут из `npc.Schedule`; при пустом — кастомные расписания или `rawData` |
 | `BuildGlobalRoute(NPC, name, customPath, customPathKey)` | раз за сессию, плюс для каждого кастомного пути | маршрут по **всем** ключам сырого расписания |
-| `BuildVariantTimedRoute(NPC, variantKey)` | клик по чипу варианта | тайминговый маршрут одного варианта |
+| `BuildVariantTimedRoute(NPC, variantKey)` | выбор варианта в списке маршрутов | тайминговый маршрут одного варианта |
+| `BuildTimedRoute(NPC, key, raw)` | дневной fallback и кастомные пути | разбирает одну строку расписания и пишет `TimedDayPaths`/`DayPaths` |
 | `RegisterCustomSchedule(npc, key, rawValue)` | `CustomScheduleLoader.TransferToProcessor` | накапливает расписания модов |
 | `FilterRouteByLocation(start, Stack<Point>, ref lastLocation)` | внутри построения | адаптер над `RouteSegmenter.Split`: пишет разрывы в `NpcPathStore` и двигает `lastLocation` |
 
@@ -51,37 +52,39 @@ flowchart TD
     D -- нет --> F["BuildDayRoutesFromRawData"]
     C --> G["TotalNpcList.Add + TimedDayPaths + ActiveScheduleKeys + PopulateVariantKeys + AddPath(DayPaths)"]
     E --> H["активный ключ через GetActiveKeyFromKeys<br/>→ BuildTimedRoute по активным путям"]
-    F --> I["BuildMasterSchedule → парсинг слотов → TimedDayPaths"]
+    F --> I["active key + GOTO → BuildTimedRoute → TimedDayPaths"]
     G --> J{"totalPath пуст?"}
 ```
 
 > [!note] Почему `npc.Schedule` может быть пустым
 > Content Patcher применяет патчи расписаний **после** `DayStarted`. У модовых NPC `npc.Schedule` пуст, а `getMasterScheduleRawData()` тоже может быть пуст — тогда единственный источник это JSON мода, собранный [[LocationMapper и CustomScheduleLoader|CustomScheduleLoader]] заранее.
 
-Если `totalPath` пуст, `BuildDayRoutes` откатывается на `BuildGlobalRoute`.
+Если `totalPath` пуст, `BuildDayRoutes` откатывается на `BuildGlobalRoute`; для кастомного и rawData-пути действует тот же fallback.
 
 ## BuildGlobalRoute
 
 - берёт **все** записи `rawData` (не только активный вариант) — так работает режим «Global route»;
 - разрешает `GOTO` с ограничением в 10 редиректов;
-- для каждой записи вызывает `ProcessMasterScheduleEntry`, передавая `lastLocationName`/`endLocationName` **по ref** — состояние прохода не хранится в полях, поэтому исключение не портит следующий ключ;
+- для каждой записи вызывает `ProcessMasterScheduleEntry`, передавая `endLocationName` **по ref** — состояние прохода не хранится в полях, поэтому исключение не портит следующий ключ;
 - ошибки логируются и не прерывают обход.
 
-## ProcessMasterScheduleEntry — сердце построения
+## WalkScheduleSlots — общий обход слотов
+
+`ProcessMasterScheduleEntry`, `BuildTimedRoute` и `BuildVariantTimedRoute` больше не содержат собственных копий цикла: общий разбор слота, `bed`, проверка `CanReach`, pathfind и `FilterRouteByLocation` живут в `WalkScheduleSlots`. Отличаются только параметры:
+
+| Вызов | Что делает с найденными сегментами |
+| --- | --- |
+| `ProcessMasterScheduleEntry` | `MergeSegments(totalPath)`, без таймингов и без записи breaks |
+| `BuildTimedRoute` | `MergeSegments` + `TimedDayPaths` + `TimedDaySteps` |
+| `BuildVariantTimedRoute` | `VariantTimedPaths` + `VariantTimedSteps`, без pathfind для `bed` |
+
+Состояние прохода (`lastLocation`, `npcX/npcY`) остаётся локальным для вызова; у глобального маршрута конечная локация всё так же передаётся в следующий ключ через `endLocationName`.
+
+## ProcessMasterScheduleEntry — глобальный маршрут
 
 ```text
 startLocName = endLocationName ?? npc.currentLocation.Name
-lastLocation = startLocName; npcX/npcY = npc.TilePoint
-foreach slot:
-    skip  MAIL / friendship / GOTO / NO_SCHEDULE
-    "TIME bed"     → дом = npc.DefaultMap, точка входа = первый warp дома
-    parts <= 2     → skip
-    Parse(...)     → time, location, x, y, facing, behavior, message
-    IsAnimationLocation("a1000") → skip
-    pathfindToNextScheduleLocation(...) → route
-    FilterRouteByLocation(...) → MergeSegments(totalPath)
-    lastLocation = location; npcX = x; npcY = y
-endLocationName = lastLocation
+WalkScheduleSlots(startLocName, onPath: MergeSegments(totalPath), out endLocationName)
 ```
 
 > [!warning] Слот `bed`
@@ -105,12 +108,12 @@ bool adjacent = Math.Abs(pt.X - prevCoord.X) <= 1 && Math.Abs(pt.Y - prevCoord.Y
 
 ## BuildVariantTimedRoute
 
-1. Если вариант уже построен — выход (защита от повторных кликов); сырая строка к этому моменту уже сохранена.
+1. Если непустой вариант уже построен — выход (защита от повторных кликов); пустой результат не кэшируется и перестраивается при повторе.
 2. Значение ищется в `rawData`, затем в `_customSchedules` (последняя зарегистрированная версия).
 3. `GOTO` разрешается до 10 раз.
 4. Слоты разбираются так же, как в дневном маршруте (включая `bed` и анимации).
 5. Разрешённая строка без `GOTO` сохраняется в `VariantRawSchedules[npc][key]` до pathfinding — инспектору нужна цель каждого слота, а не только тайлы.
-6. Результат пишется в `VariantTimedPaths[npc][key]`.
+6. Непустой результат пишется в `VariantTimedPaths[npc][key]`; пустой удаляет старый ключ и старые шаги.
 
 > [!note] Для варианта `bed` только меняет позицию
 > Pathfinding до дома не строится — считается, что возвращение домой не нужно отображать; обновляются `lastLocation`/`npcX`/`npcY`.
@@ -121,8 +124,8 @@ bool adjacent = Math.Abs(pt.X - prevCoord.X) <= 1 && Math.Abs(pt.Y - prevCoord.Y
 | --- | --- |
 | `PopulateVariantKeys(npc)` | заполняет `NpcVariantKeys` из `rawData` или кастомных расписаний, сортирует |
 | `IsAnimationLocation(name)` | `a` + только цифры (`a1000`, `a1200`) — SpaceCore-анимация |
-| `FindNpcByName(name)` | поиск по `GameNpcs` без учёта регистра |
-| `BuildMasterSchedule(...)` | активное расписание + разрешение `GOTO` |
+| `FindNpcByName(name)` | `NpcRegistry.FindNpc` — O(1) по индексу имён без учёта регистра |
+| `BuildDayRoutesFromRawData(npc)` | активный ключ + `GOTO` → `BuildTimedRoute` |
 | `AppendSegment(...)` | merge сегмента в результат |
 | `TryGetVariantValue(...)` | значение варианта из `rawData` / кастомных |
 

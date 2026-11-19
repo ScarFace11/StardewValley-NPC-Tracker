@@ -1,0 +1,10 @@
+{
+  "Name": "NPC Tracker Dev",
+  "Author": "ScarFace",
+  "Version": "%ProjectVersion%",
+  "Description": "Developer build of NPC Tracker: F8 tools, route diagnostics and the warp graph.",
+  "UniqueID": "ScarFace.NpcTrackerMod.Dev",
+  "EntryDll": "NpcTrackerMod.dll",
+  "MinimumApiVersion": "4.0.0",
+  "MinimumGameVersion": "1.6.0"
+}

@@ -35,8 +35,15 @@ namespace NpcTrackerMod.Tracking
         /// <summary>Сигнализирует, что список NPC нужно пересобрать при следующем кадре.</summary>
         public void InvalidateNpcCache() => _npcCacheDirty = true;
 
-        /// <summary>Главный метод отрисовки — вызывается в OnRenderedWorld каждый кадр.</summary>
+        /// <summary>Главный метод отрисовки — вызывается после мира, когда клетки рисуются поверх.</summary>
         public void DrawPaths(SpriteBatch spriteBatch, Vector2 cameraOffset)
+        {
+            PreparePaths();
+            _tileRenderer.DrawAll(spriteBatch, cameraOffset);
+        }
+
+        /// <summary>Отмечает тайлы маршрутов; вызывается до или после мира, рисует их отдельно.</summary>
+        public void PreparePaths()
         {
             bool allLocations = _state.SwitchTargetLocations || _state.SwitchGlobalNpcPath;
 
@@ -48,18 +55,26 @@ namespace NpcTrackerMod.Tracking
                 RebuildNpcCache(allLocations);
             }
 
+            // Пошаговый маршрут показывает только выбранный NPC, а не всех отмеченных.
+            bool stepOnlyCurrent = _state.RouteStepMode && !_state.SwitchGlobalNpcPath;
+
             foreach (var npc in _cachedNpcs)
             {
                 if (!_state.SwitchTargetNPC || _state.SelectedNpcNames.Contains(npc.Name))
                 {
-                    _routeRenderer.DrawRoute(npc);
+                    if (!stepOnlyCurrent || npc.Name == _state.CurrentNpcName)
+                        _routeRenderer.DrawRoute(npc);
+
                     _routeRenderer.DrawPositionTile(npc);
                 }
             }
 
-            _tileRenderer.DrawAll(spriteBatch, cameraOffset);
             _state.SwitchGetNpcPath = false;
         }
+
+        /// <summary>Рисует уже отмеченные клетки и стрелки — до мира для слоя «как пол».</summary>
+        public void DrawTiles(SpriteBatch spriteBatch, Vector2 cameraOffset) =>
+            _tileRenderer.DrawAll(spriteBatch, cameraOffset);
 
         /// <summary>Пересобирает список NPC для отрисовки без LINQ-аллокаций. В обычном режиме — только NPC текущей локации.</summary>
         private void RebuildNpcCache(bool allLocations)

@@ -55,7 +55,8 @@ NpcTrackerMod/
 │                          CustomScheduleLoader, JsonUtils
 ├── Rendering/             RouteRenderer, TileRenderer, TooltipRenderer
 ├── UI/                    TrackingMenu (partial: 6 файлов), TileInspectMenu,
-│                          MenuComponents
+│                          UiTheme/UiColors/UiText/UiMeasure/UiButton,
+│                          NpcPortraitDrawing, NpcStatus
 ├── Multiplayer/           RouteSync, RouteSyncEnvelope
 └── i18n/                  default.json, ru.json
 ```
@@ -214,7 +215,7 @@ Multiplayer/RouteSyncEnvelope.cs
 
 | Что | Правило |
 | --- | --- |
-| Версия C# | `LangVersion` не задан; не менять и не использовать фичи новее целевой платформы |
+| Версия C# | `LangVersion` закреплён как `10.0`; не повышать и не использовать фичи новее целевой платформы |
 | Зависимости | не добавлять/не обновлять без запроса; `Newtonsoft.Json` запинен на 13.0.1 (версия SMAPI) |
 | Формат снимка | изменение = `CurrentVersion++` + тесты + проверка размера gzip |
 | i18n | новый ключ — в `default.json` **и** `ru.json` |
@@ -301,7 +302,7 @@ Multiplayer/RouteSyncEnvelope.cs
 | Задача | Файлы |
 | --- | --- |
 | Новая горячая клавиша | `ModConfig.cs`, `ModEntry.OnButtonPressed`, `TrackingMenu.SettingsTab.cs` |
-| Новый режим отображения | `ModState.cs`, `TrackingMenu.MainTab.cs`, `RouteRenderer.cs` / `NpcTracker.cs` |
+| Новый режим отображения | `ModState.cs`, `TrackingMenu.MainTab.cs` / `TrackingMenu.RoutesTab.cs`, `RouteRenderer.cs` / `NpcTracker.cs` |
 | Новый фильтр NPC | `TrackingMenu.NpcTab.cs`, `NpcRegistry` |
 | Новый способ строить маршрут | `ScheduleProcessor.cs` (+ `NpcPathStore`) |
 | Новый источник расписаний | `CustomScheduleLoader.cs` → `ScheduleProcessor.RegisterCustomSchedule` |

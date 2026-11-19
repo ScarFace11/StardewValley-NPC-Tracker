@@ -18,6 +18,10 @@ namespace NpcTrackerMod.Scheduling
         {
             public string Raw;
             public JToken When;
+            public string Key;
+            public string FilePath;
+            public int PatchIndex;
+            public string WhenText;
         }
 
         private readonly IMonitor _monitor;
@@ -38,14 +42,17 @@ namespace NpcTrackerMod.Scheduling
 
         private string _currentNpcName;
         private string _currentModName;
+        private string _currentModId;
 
         // Счётчики для одной сводки вместо строки на каждый файл.
-        private int _skippedI18n;
         private int _skippedNoEntries;
         private int _unknownNpcSchedules;
 
         /// <summary>Имя NPC → название мода-источника (из manifest.json).</summary>
         public Dictionary<string, string> NpcModNames { get; } = new Dictionary<string, string>();
+
+        /// <summary>Имя NPC → UniqueID мода-источника для необязательных алиасов.</summary>
+        public Dictionary<string, string> NpcModIds { get; } = new Dictionary<string, string>();
 
         public CustomScheduleLoader(
             IMonitor monitor,
@@ -75,13 +82,14 @@ namespace NpcTrackerMod.Scheduling
                     if (!string.IsNullOrEmpty(schedulesFolder))
                     {
                         _currentModName = GetModDisplayName(modFolder);
+                        _currentModId = GetModId(modFolder);
                         LoadFolder(schedulesFolder);
                     }
                 }
 
                 _monitor.Log(
                     $"[CustomScheduleLoader] расписания загружены: NPC {_rawPaths.Count}, " +
-                    $"i18n-патчей {_skippedI18n}, без Entries {_skippedNoEntries}.",
+                    $"без Entries {_skippedNoEntries}.",
                     LogLevel.Debug);
             }
             catch (Exception ex)
@@ -113,6 +121,7 @@ namespace NpcTrackerMod.Scheduling
                 if (actualName == null)
                 {
                     _unknownNpcSchedules++;
+                    _registry.AddScheduleIssue(rawName, NpcScheduleIssue.NpcNotFound);
                     if (LogSettings.Verbose)
                         _monitor.Log(
                             $"Пропуск кастомного расписания: '{rawName}' не является активным NPC",
@@ -128,17 +137,155 @@ namespace NpcTrackerMod.Scheduling
                     NpcModNames[actualName] = modName;
                 }
 
+                if (NpcModIds.TryGetValue(rawName, out string modId) &&
+                    !string.Equals(rawName, actualName, StringComparison.Ordinal))
+                {
+                    NpcModIds.Remove(rawName);
+                    NpcModIds[actualName] = modId;
+                }
+
                 var selected = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var verdicts = new Dictionary<string, WhenVerdict>(StringComparer.OrdinalIgnoreCase);
+                var selectedPatches = new Dictionary<string, SchedulePatch>(StringComparer.OrdinalIgnoreCase);
+                bool anySkipped = false;
+                bool tokenSkipped = false;
+                var unresolvedTokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var signature = new StringBuilder();
 
-                foreach (var keyEntry in npcEntry.Value)
+                var npc = _registry.FindNpc(actualName);
+                var context = npc != null
+                    ? today.WithNpcGender(ScheduleVariantResolver.GetGenderKey(npc))
+                    : today;
+
+                // Сначала разворачиваем ключи и значения: Content Patcher отключает патч с недоступным токеном.
+                var resolvedEntries = new Dictionary<string, List<SchedulePatch>>(StringComparer.OrdinalIgnoreCase);
+                foreach (var rawKeyEntry in npcEntry.Value)
                 {
-                    SchedulePatch chosen = SelectForToday(keyEntry.Value, today, actualName, keyEntry.Key);
-                    if (chosen == null) continue;
+                    ScheduleTokenResolver.CollectUnresolvedTokens(new JValue(rawKeyEntry.Key), context, unresolvedTokens);
+                    if (!ScheduleTokenResolver.TryResolve(rawKeyEntry.Key, context, out string resolvedKey,
+                        unresolvedTokens))
+                    {
+                        tokenSkipped = true;
+                        continue;
+                    }
+
+                    List<SchedulePatch> resolvedPatches = null;
+                    foreach (var patch in rawKeyEntry.Value)
+                    {
+                        if (patch == null) continue;
+                        ScheduleTokenResolver.CollectUnresolvedTokens(patch.When, context, unresolvedTokens);
+                        if (!ScheduleTokenResolver.TryResolve(patch.Raw, context, out string resolvedRaw,
+                            unresolvedTokens))
+                        {
+                            tokenSkipped = true;
+                            continue;
+                        }
+
+                        if (resolvedPatches == null)
+                        {
+                            if (!resolvedEntries.TryGetValue(resolvedKey, out resolvedPatches))
+                            {
+                                resolvedPatches = new List<SchedulePatch>();
+                                resolvedEntries[resolvedKey] = resolvedPatches;
+                            }
+                        }
+
+                        resolvedPatches.Add(new SchedulePatch
+                        {
+                            Raw = resolvedRaw,
+                            When = patch.When,
+                            Key = rawKeyEntry.Key,
+                            FilePath = patch.FilePath,
+                            PatchIndex = patch.PatchIndex,
+                            WhenText = patch.WhenText
+                        });
+                    }
+                }
+
+                foreach (var keyEntry in resolvedEntries)
+                {
+                    SchedulePatch chosen = SelectForToday(keyEntry.Value, context, actualName,
+                        keyEntry.Key, out var verdict, out bool keySkipped);
+                    if (chosen == null)
+                    {
+                        anySkipped |= keySkipped;
+                        continue;
+                    }
 
                     selected[keyEntry.Key] = chosen.Raw;
+                    selectedPatches[keyEntry.Key] = chosen;
+                    verdicts[keyEntry.Key] = verdict;
                     signature.Append(keyEntry.Key).Append('=').Append(chosen.Raw).Append(';');
                 }
+
+                // Если игра уже дала NPC расписание, кастомный загрузчик не влияет на дневной маршрут.
+                int rawCount = npc?.getMasterScheduleRawData()?.Count ?? 0;
+                bool usesCustomDay = npc != null && npc.Schedule?.Any() != true
+                    && (selected.Count > 0 || rawCount == 0);
+                string activeKey = null;
+                if (usesCustomDay && selected.Count == 0)
+                {
+                    // Условия не пропускают ни один вариант: это не ошибка загрузки источника.
+                    if (anySkipped)
+                        _registry.AddScheduleIssue(actualName, NpcScheduleIssue.ConditionFalse);
+                }
+                else if (usesCustomDay && npc != null)
+                {
+                    activeKey = ScheduleVariantResolver.GetActiveKeyFromKeys(
+                        npc, _monitor, selected.Keys);
+                    if (!string.IsNullOrEmpty(activeKey)
+                        && verdicts.TryGetValue(activeKey, out var activeVerdict)
+                        && activeVerdict == WhenVerdict.Unknown)
+                    {
+                        // Непроверяемое условие важно только у маршрута, который реально выбран.
+                        _registry.ApproximatePaths.Add(actualName);
+                        _registry.AddScheduleIssue(actualName, NpcScheduleIssue.ConditionUnverified);
+                    }
+                }
+
+                if (tokenSkipped && usesCustomDay)
+                    _registry.AddScheduleIssue(actualName, NpcScheduleIssue.TokenSkipped);
+
+#if DEBUG
+                SchedulePatch firstPatch = null;
+                foreach (var rawKeyEntry in npcEntry.Value)
+                {
+                    firstPatch = rawKeyEntry.Value?.FirstOrDefault(patch => patch != null);
+                    if (firstPatch != null) break;
+                }
+
+                string diagnosticKey = activeKey;
+                if (string.IsNullOrEmpty(diagnosticKey) && selectedPatches.Count > 0)
+                    diagnosticKey = selectedPatches.Keys.First();
+
+                SchedulePatch diagnosticPatch = null;
+                if (!string.IsNullOrEmpty(diagnosticKey))
+                    selectedPatches.TryGetValue(diagnosticKey, out diagnosticPatch);
+                diagnosticPatch ??= firstPatch;
+
+                // Пустой список патчей не должен выглядеть как «все пропущено».
+                if (diagnosticPatch != null)
+                {
+                    _registry.SetDiagnostic(new ScheduleDiagnostic
+                    {
+                        NpcName = actualName,
+                        SourceMod = NpcModNames.TryGetValue(actualName, out string sourceMod)
+                            ? sourceMod : null,
+                        SourceModId = NpcModIds.TryGetValue(actualName, out string sourceModId)
+                            ? sourceModId : null,
+                        FilePath = diagnosticPatch.FilePath,
+                        PatchIndex = diagnosticPatch.PatchIndex,
+                        PatchKey = diagnosticPatch.Key,
+                        ActiveKey = diagnosticKey,
+                        WhenText = diagnosticPatch.WhenText,
+                        Verdict = ScheduleWhenEvaluator.Evaluate(diagnosticPatch.When, context),
+                        RawValue = diagnosticPatch.Raw,
+                        AllPatchesSkipped = selected.Count == 0,
+                        SelectedKeyCount = selected.Count,
+                        UnresolvedTokens = unresolvedTokens.OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList()
+                    });
+                }
+#endif
 
                 string signatureText = signature.ToString();
                 bool changed = !_selectionSignatures.TryGetValue(actualName, out string previous)
@@ -150,9 +297,6 @@ namespace NpcTrackerMod.Scheduling
                 foreach (var kvp in selected)
                 {
                     _processor.RegisterCustomSchedule(actualName, kvp.Key, kvp.Value);
-
-                    // Глобальный маршрут строится позже, в очереди ModEntry.
-                    result.GlobalWork.Add((actualName, kvp.Key, kvp.Value));
                 }
             }
 
@@ -160,21 +304,34 @@ namespace NpcTrackerMod.Scheduling
         }
 
         /// <summary>Возвращает все варианты расписаний из файлов модов без отбора по условиям When.</summary>
-        public Dictionary<string, List<(string Key, string Raw)>> GetAllVariants()
+        public Dictionary<string, List<(string Key, string Raw)>> GetAllVariants(ScheduleWhenContext today)
         {
             var result = new Dictionary<string, List<(string Key, string Raw)>>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var npcEntry in _rawPaths)
             {
+                var npc = _registry.FindNpc(npcEntry.Key);
+                if (npc == null && _registry.GameNpcs != null)
+                {
+                    npc = _registry.GameNpcs.FirstOrDefault(n =>
+                        string.Equals(n.Name, npcEntry.Key, StringComparison.OrdinalIgnoreCase));
+                }
+                var context = npc != null
+                    ? today.WithNpcGender(ScheduleVariantResolver.GetGenderKey(npc))
+                    : today;
                 var list = new List<(string Key, string Raw)>();
 
                 foreach (var keyEntry in npcEntry.Value)
                 {
                     if (keyEntry.Value == null) continue;
+                    if (!ScheduleTokenResolver.TryResolve(keyEntry.Key, context, out string key)) continue;
 
                     foreach (var patch in keyEntry.Value)
-                        if (!string.IsNullOrEmpty(patch.Raw))
-                            list.Add((keyEntry.Key, patch.Raw));
+                    {
+                        if (string.IsNullOrEmpty(patch.Raw)) continue;
+                        if (!ScheduleTokenResolver.TryResolve(patch.Raw, context, out string raw)) continue;
+                        list.Add((key, raw));
+                    }
                 }
 
                 if (list.Count > 0)
@@ -186,34 +343,16 @@ namespace NpcTrackerMod.Scheduling
 
         // ── Выбор патча на день ───────────────────────────────────────────────────
 
-        /// <summary>Выбирает самый приоритетный действующий патч: подходящий по условию важнее неопределённого, поздний в файле важнее раннего.</summary>
+        /// <summary>Выбирает самый приоритетный действующий патч; поздний в файле важнее раннего.</summary>
         private SchedulePatch SelectForToday(
-            List<SchedulePatch> patches, ScheduleWhenContext today, string npcName, string key)
+            List<SchedulePatch> patches, ScheduleWhenContext context, string npcName, string key,
+            out WhenVerdict verdict, out bool skipped)
         {
-            SchedulePatch best     = null;
-            int           bestRank = -1;
-            bool          skipped  = false;
-
-            foreach (var patch in patches)
-            {
-                var verdict = ScheduleWhenEvaluator.Evaluate(patch.When, today);
-
-                if (verdict == WhenVerdict.False)
-                {
-                    skipped = true;
-                    continue;
-                }
-
-                int rank = verdict == WhenVerdict.True ? 2 : 1;
-                if (rank <= bestRank) continue;
-
-                best     = patch;
-                bestRank = rank;
-            }
-
-            // Выбран патч с непроверяемым условием — маршрут может не совпасть с тем, что делает игра.
-            if (best != null && bestRank == 1)
-                _registry.ApproximatePaths.Add(npcName);
+            var choice = ScheduleWhenEvaluator.SelectBestPatch(
+                patches.Select(patch => patch.When), context);
+            SchedulePatch best = choice.Index >= 0 ? patches[choice.Index] : null;
+            verdict = choice.Verdict;
+            skipped = choice.AnyFalse;
 
             if (best == null && skipped && LogSettings.Verbose)
             {
@@ -256,7 +395,7 @@ namespace NpcTrackerMod.Scheduling
                 else
                 {
                     _currentNpcName = _fileFallbackNpc;
-                    AddScheduleEntries(root, filePath, 0, whenToken: null);
+                    AddScheduleEntries(root, null, filePath, 0);
                 }
             }
             catch (Exception ex)
@@ -296,8 +435,13 @@ namespace NpcTrackerMod.Scheduling
                         LogLevel.Trace);
                 }
 
+                // Патчи строк, диалогов и картинок не являются расписаниями NPC.
+                string targetNpc = GetNpcNameFromTarget(change);
+                if (string.IsNullOrEmpty(targetNpc))
+                    continue;
+
                 // У каждого патча свой Target, поэтому и свой NPC — файл может содержать нескольких.
-                _currentNpcName = GetNpcNameFromTarget(change) ?? _fileFallbackNpc;
+                _currentNpcName = targetNpc;
 
                 if (change["Entries"] is not JToken entriesToken)
                 {
@@ -307,25 +451,15 @@ namespace NpcTrackerMod.Scheduling
                     continue;
                 }
 
-                if (ContainsI18nTokens(entriesToken))
-                {
-                    _skippedI18n++;
-                    if (LogSettings.Verbose)
-                        _monitor.Log(
-                            $"[CustomScheduleLoader] {filePath} патч #{patchIdx}: " +
-                            "расписание содержит i18n-токены — пропуск (не поддерживается).",
-                            LogLevel.Trace);
-                    continue;
-                }
-
                 if (entriesToken is JObject entriesObj)
                 {
                     try
                     {
-                        AddScheduleEntries(entriesObj, filePath, patchIdx, whenToken);
+                        AddScheduleEntries(entriesObj, whenToken, filePath, patchIdx);
                     }
                     catch (Exception ex)
                     {
+                        _registry.AddScheduleIssue(_currentNpcName, NpcScheduleIssue.SourceSkipped);
                         _monitor.Log(
                             $"[CustomScheduleLoader] Ошибка разбора патча #{patchIdx} в {filePath}: {ex.Message}",
                             LogLevel.Error);
@@ -340,7 +474,8 @@ namespace NpcTrackerMod.Scheduling
             }
         }
 
-        private void AddScheduleEntries(JObject entries, string filePath, int patchIdx, JToken whenToken)
+        private void AddScheduleEntries(JObject entries, JToken whenToken,
+            string filePath, int patchIndex)
         {
             if (string.IsNullOrEmpty(_currentNpcName)) return;
 
@@ -350,6 +485,8 @@ namespace NpcTrackerMod.Scheduling
                 _rawPaths[_currentNpcName] = npcSchedule;
                 if (!NpcModNames.ContainsKey(_currentNpcName))
                     NpcModNames[_currentNpcName] = _currentModName ?? "Unknown";
+                if (!NpcModIds.ContainsKey(_currentNpcName))
+                    NpcModIds[_currentNpcName] = _currentModId ?? "unknown";
             }
 
             string whenText = whenToken?.ToString();
@@ -357,27 +494,6 @@ namespace NpcTrackerMod.Scheduling
             foreach (var entry in entries)
             {
                 string rawValue = entry.Value?.ToString() ?? string.Empty;
-
-                // Content Patcher tokens ({{Season}}, {{Day}}, {{i18n:…}}, {{FromFile:…}})
-                if (entry.Key.Contains("{{"))
-                {
-                    if (LogSettings.Verbose)
-                        _monitor.Log(
-                            $"[CustomScheduleLoader] {filePath ?? "?"} патч #{patchIdx}: " +
-                            $"ключ '{entry.Key}' содержит CP-токен — пропуск.",
-                            LogLevel.Trace);
-                    continue;
-                }
-
-                if (rawValue.Contains("{{"))
-                {
-                    if (LogSettings.Verbose)
-                        _monitor.Log(
-                            $"[CustomScheduleLoader] {filePath ?? "?"} патч #{patchIdx} ключ '{entry.Key}': " +
-                            "значение содержит CP-токен — пропуск.",
-                            LogLevel.Trace);
-                    continue;
-                }
 
                 if (!npcSchedule.TryGetValue(entry.Key, out var patches))
                 {
@@ -390,13 +506,21 @@ namespace NpcTrackerMod.Scheduling
                     p.Raw == rawValue && p.When?.ToString() == whenText);
                 if (duplicate) continue;
 
-                patches.Add(new SchedulePatch { Raw = rawValue, When = whenToken });
+                patches.Add(new SchedulePatch
+                {
+                    Raw = rawValue,
+                    When = whenToken,
+                    Key = entry.Key,
+                    FilePath = filePath,
+                    PatchIndex = patchIndex,
+                    WhenText = whenText
+                });
             }
         }
 
         // ── Извлечение имени NPC ──────────────────────────────────────────────────
 
-        /// <summary>Имя NPC из Target вида Data/Characters/Abigail, Characters/Schedules/Abigail.</summary>
+        /// <summary>Имя NPC только из Target вида Characters/Schedules/Abigail; остальные данные не трогаем.</summary>
         private static string GetNpcNameFromTarget(JToken change)
         {
             string target = change?["Target"]?.ToString();
@@ -406,18 +530,13 @@ namespace NpcTrackerMod.Scheduling
 
             int charactersIdx = Array.FindIndex(parts,
                 p => p.Equals("Characters", StringComparison.OrdinalIgnoreCase));
-            if (charactersIdx < 0) return null;
+            if (charactersIdx < 0 || charactersIdx + 2 >= parts.Length) return null;
 
-            int nameIdx = charactersIdx + 1;
-            if (nameIdx < parts.Length &&
-                parts[nameIdx].Equals("Schedules", StringComparison.OrdinalIgnoreCase))
-            {
-                nameIdx++;
-            }
+            // Data/Characters, Characters/Peaches и Strings/schedules/... — не расписания.
+            if (!parts[charactersIdx + 1].Equals("Schedules", StringComparison.OrdinalIgnoreCase))
+                return null;
 
-            if (nameIdx >= parts.Length) return null;
-
-            string name = parts[nameIdx].Trim();
+            string name = parts[charactersIdx + 2].Trim();
             return name.Length > 0 ? name : null;
         }
 
@@ -448,6 +567,23 @@ namespace NpcTrackerMod.Scheduling
             return Path.GetFileName(modFolder);
         }
 
+        private static string GetModId(string modFolder)
+        {
+            try
+            {
+                string manifestPath = Path.Combine(modFolder, "manifest.json");
+                if (File.Exists(manifestPath))
+                {
+                    var manifest = Newtonsoft.Json.JsonConvert.DeserializeObject<JObject>(
+                        JsonUtils.RemoveComments(File.ReadAllText(manifestPath)));
+                    string id = manifest?["UniqueID"]?.ToString();
+                    if (!string.IsNullOrEmpty(id)) return id;
+                }
+            }
+            catch { /* fallback to folder name */ }
+            return Path.GetFileName(modFolder);
+        }
+
         private static string FindSchedulesFolder(string modRoot)
         {
             try
@@ -461,21 +597,11 @@ namespace NpcTrackerMod.Scheduling
             catch { return string.Empty; }
         }
 
-        private static bool ContainsI18nTokens(JToken token)
-        {
-            if (token is not JObject obj) return false;
-            foreach (var prop in obj)
-                if (prop.Value.ToString().Contains("{{i18n:")) return true;
-            return false;
-        }
     }
 
-    /// <summary>Итог ежедневного отбора: работы по глобальным маршрутам и NPC, у которых набор расписаний изменился.</summary>
+    /// <summary>Итог ежедневного отбора: NPC, у которых набор расписаний изменился.</summary>
     public sealed class ScheduleTransferResult
     {
-        public List<(string Npc, string Key, string Path)> GlobalWork { get; }
-            = new List<(string, string, string)>();
-
         public HashSet<string> ChangedNpcs { get; }
             = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     }

@@ -58,5 +58,38 @@ namespace NpcTrackerMod.Tests
         {
             Assert.Empty(ScheduleTime.EstimateTimes(800, 900, 0));
         }
+
+        [Fact]
+        public void EstimateTravelTimes_ZeroGapStillMovesBetweenLocations()
+        {
+            var times = ScheduleTime.EstimateTravelTimes(1500, 1500, 2);
+
+            Assert.Equal(new List<int> { 1500, 1510, 1520 }, times);
+        }
+
+        [Fact]
+        public void EstimateTravelTimes_DoesNotExceedShortScheduleGap()
+        {
+            var times = ScheduleTime.EstimateTravelTimes(1500, 1505, 1);
+
+            Assert.Equal(new List<int> { 1500, 1505 }, times);
+        }
+
+        [Fact]
+        public void EstimateTravelTimes_CrossesMidnight()
+        {
+            var times = ScheduleTime.EstimateTravelTimes(2330, 10, 2);
+
+            Assert.Equal(new List<int> { 2330, 2340, 2350 }, times);
+        }
+
+        [Theory]
+        [InlineData(600, "06:00")]
+        [InlineData(930, "09:30")]
+        [InlineData(1600, "16:00")]
+        [InlineData(2400, "00:00")]
+        [InlineData(2450, "00:50")]
+        public void Format_UsesTwentyFourHourClock(int gameTime, string expected) =>
+            Assert.Equal(expected, ScheduleTime.Format(gameTime));
     }
 }

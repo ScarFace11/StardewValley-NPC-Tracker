@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using StardewModdingAPI;
 using StardewValley;
 using xTile.Layers;
 using xTile.Tiles;
@@ -18,15 +17,6 @@ namespace NpcTrackerMod.UI
         private static readonly Dictionary<string, Texture2D> SheetCache
             = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
 
-        private static IMonitor _monitor;
-
-        // Листы каждой локации пишутся в лог один раз: по нему видно, какой лист не совпал с текстурой.
-        private static readonly HashSet<string> LoggedLocations
-            = new HashSet<string>(StringComparer.Ordinal);
-
-        /// <summary>Даёт превью доступ к логу SMAPI для разового разбора листов.</summary>
-        public static void Init(IMonitor monitor) => _monitor = monitor;
-
         // Слои самой карты: остальное (AlwaysFront) — наложения поверх игрока, в превью они лишние.
         private static readonly HashSet<string> WorldLayers
             = new HashSet<string>(StringComparer.Ordinal) { "Back", "Buildings", "Paths", "Front" };
@@ -38,6 +28,18 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Готовая текстура превью (null, пока карта не построена).</summary>
         public static Texture2D Texture => _target;
+
+        /// <summary>Освобождает RenderTarget и ссылки на листы при смене сохранения.</summary>
+        public static void ClearCache()
+        {
+            _target?.Dispose();
+            _target = null;
+            _key = null;
+            BuiltLocation = null;
+            _width = 0;
+            _height = 0;
+            SheetCache.Clear();
+        }
 
         /// <summary>Локация, чья карта лежит в текстуре: по ней проверяется, что рисуется нужный участок.</summary>
         public static string BuiltLocation { get; private set; }
@@ -78,13 +80,10 @@ namespace NpcTrackerMod.UI
                 device.SetRenderTarget(target);
                 device.Clear(new Color(24, 18, 12));
 
-                var sheets  = new List<TileSheet>();
-                var skipped = new Dictionary<TileSheet, int>();
-
                 using (var batch = new SpriteBatch(device))
                 {
                     batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-                    DrawLayers(batch, map, sheets, skipped);
+                    DrawLayers(batch, map);
                     batch.End();
                 }
 
@@ -98,8 +97,6 @@ namespace NpcTrackerMod.UI
                 BuiltLocation  = locationName;
                 _width  = pixelW;
                 _height = pixelH;
-
-                LogSheets(locationName, sheets, skipped);
             }
             catch
             {
@@ -107,8 +104,7 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        private static void DrawLayers(SpriteBatch batch, xTile.Map map,
-            List<TileSheet> sheets, Dictionary<TileSheet, int> skipped)
+        private static void DrawLayers(SpriteBatch batch, xTile.Map map)
         {
             foreach (Layer layer in map.Layers)
             {
@@ -122,8 +118,6 @@ namespace NpcTrackerMod.UI
 
                         var sheet = tile.TileSheet;
                         if (sheet == null) continue;
-
-                        if (!sheets.Contains(sheet)) sheets.Add(sheet);
 
                         var texture = GetSheetTexture(sheet);
                         if (texture == null) continue;
@@ -147,10 +141,7 @@ namespace NpcTrackerMod.UI
                         // Тайл за пределами текстуры — верный признак, что лист не совпал с её описанием.
                         if (source.X < 0 || source.Y < 0
                             || source.Right > texture.Width || source.Bottom > texture.Height)
-                        {
-                            skipped[sheet] = skipped.TryGetValue(sheet, out int n) ? n + 1 : 1;
                             continue;
-                        }
 
                         // Карта рисуется по одному тайл-пикселю сетки, как в игре.
                         batch.Draw(texture,
@@ -158,31 +149,6 @@ namespace NpcTrackerMod.UI
                             source, Color.White);
                     }
                 }
-            }
-        }
-
-        /// <summary>Пишет в лог листы локации один раз: id, ассет, размеры листа и загруженной текстуры.</summary>
-        private static void LogSheets(string locationName, List<TileSheet> sheets, Dictionary<TileSheet, int> skipped)
-        {
-            if (_monitor == null || !LoggedLocations.Add(locationName)) return;
-
-            _monitor.Log($"[MapPreview] '{locationName}': листов {sheets.Count}", LogLevel.Info);
-
-            foreach (var sheet in sheets)
-            {
-                var texture = GetSheetTexture(sheet);
-                skipped.TryGetValue(sheet, out int skippedTiles);
-
-                string textureInfo = texture == null
-                    ? "текстура не загрузилась"
-                    : $"{texture.Width}x{texture.Height}";
-
-                _monitor.Log(
-                    $"[MapPreview]   '{sheet.Id}' → '{sheet.ImageSource}': "
-                    + $"сетка {sheet.SheetWidth}x{sheet.SheetHeight}, тайл {sheet.TileSize.Width}x{sheet.TileSize.Height}, "
-                    + $"текстура {textureInfo}, spacing {sheet.Spacing.Width}x{sheet.Spacing.Height}, "
-                    + $"margin {sheet.Margin.Width}x{sheet.Margin.Height}, пропущено тайлов {skippedTiles}",
-                    LogLevel.Info);
             }
         }
 
@@ -204,7 +170,9 @@ namespace NpcTrackerMod.UI
                 texture = null;
             }
 
-            SheetCache[assetName] = texture;
+            // Ошибку загрузки не кешируем: контент может стать доступен позже.
+            if (texture != null)
+                SheetCache[assetName] = texture;
             return texture;
         }
     }

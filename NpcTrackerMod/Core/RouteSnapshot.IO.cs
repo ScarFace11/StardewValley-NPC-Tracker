@@ -19,12 +19,14 @@ namespace NpcTrackerMod.Core
                 GlobalPaths = includeGlobalPaths
                     ? ToListPaths(store.GlobalPaths)
                     : new Dictionary<string, Dictionary<string, List<TilePoint>>>(),
+                IncludeGlobalPaths = includeGlobalPaths,
                 TimedDayPaths = ToListTimedPaths(store.TimedDayPaths),
                 TimedDaySteps = CopyTimedStepPaths(store.TimedDaySteps),
                 VariantTimedPaths = ToListVariantPaths(store.VariantTimedPaths),
                 VariantTimedSteps = CopyVariantStepPaths(store.VariantTimedSteps),
                 VariantRawSchedules = CopyVariantRaw(store.VariantRawSchedules),
-                ActiveScheduleKeys = new Dictionary<string, string>(store.ActiveScheduleKeys)
+                ActiveScheduleKeys = new Dictionary<string, string>(store.ActiveScheduleKeys),
+                ApproximatePaths = new List<string>(registry.ApproximatePaths)
             };
 
             foreach (var name in registry.TotalNpcList)
@@ -61,7 +63,7 @@ namespace NpcTrackerMod.Core
 
             foreach (var kvp in dayPaths)
                 store.DayPaths[kvp.Key] = kvp.Value;
-            if (globalPaths.Count > 0)
+            if (IncludeGlobalPaths)
             {
                 store.GlobalPaths.Clear();
                 foreach (var kvp in globalPaths)
@@ -81,7 +83,7 @@ namespace NpcTrackerMod.Core
                 store.ActiveScheduleKeys[kvp.Key] = kvp.Value;
 
             // Реестр: заменяются только данные маршрутов; пользовательский выбор
-            registry.SyncFromSnapshot(TotalNpcList, NpcVariantKeys);
+            registry.SyncFromSnapshot(TotalNpcList, NpcVariantKeys, ApproximatePaths);
         }
 
         /// <summary>Копирует строки вариантов, чтобы снимок не делил словари с хранилищем.</summary>

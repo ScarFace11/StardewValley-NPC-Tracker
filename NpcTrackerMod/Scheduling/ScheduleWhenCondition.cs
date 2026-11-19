@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json.Linq;
 
 namespace NpcTrackerMod.Scheduling
@@ -11,12 +13,31 @@ namespace NpcTrackerMod.Scheduling
         True    = 2
     }
 
+    /// <summary>Выбранный патч расписания: индекс, вердикт и были ли отброшенные условия.</summary>
+    public readonly struct SchedulePatchSelection
+    {
+        public SchedulePatchSelection(int index, WhenVerdict verdict, bool anyFalse)
+        {
+            Index    = index;
+            Verdict  = verdict;
+            AnyFalse = anyFalse;
+        }
+
+        public int        Index    { get; }
+        public WhenVerdict Verdict { get; }
+        public bool       AnyFalse { get; }
+    }
+
     /// <summary>Состояние дня для вычисления условий When. Чистая структура без Game1, поэтому тестируется отдельно.</summary>
     public readonly partial struct ScheduleWhenContext
     {
         public ScheduleWhenContext(
             string season, int day, string dayOfWeek,
-            bool isRaining, bool isSnowing, bool isStormy, bool isWindy, bool isGreenRain)
+            bool isRaining, bool isSnowing, bool isStormy, bool isWindy, bool isGreenRain,
+            string npcGender = null,
+            IEnumerable<string> seenEvents = null,
+            IEnumerable<string> mailFlags = null,
+            string spouse = null)
         {
             Season      = (season ?? string.Empty).ToLowerInvariant();
             Day         = day;
@@ -26,6 +47,10 @@ namespace NpcTrackerMod.Scheduling
             IsStormy    = isStormy;
             IsWindy     = isWindy;
             IsGreenRain = isGreenRain;
+            NpcGender   = NormalizeGender(npcGender);
+            SeenEvents  = BuildSet(seenEvents);
+            MailFlags   = BuildSet(mailFlags);
+            Spouse      = spouse;
         }
 
         public string Season      { get; }
@@ -37,17 +62,117 @@ namespace NpcTrackerMod.Scheduling
         public bool   IsWindy     { get; }
         public bool   IsGreenRain { get; }
 
+        /// <summary>Пол NPC: male, female или undefined; null — пол неизвестен.</summary>
+        public string NpcGender { get; }
+
+        /// <summary>Просмотренные события текущего игрока; пустой набор — событий не было.</summary>
+        public HashSet<string> SeenEvents { get; }
+
+        /// <summary>Флаги почты и мира текущего игрока (`HasFlag`).</summary>
+        public HashSet<string> MailFlags { get; }
+
+        /// <summary>NPC-супруг игрока; null — неизвестно, пустая строка — брака нет.</summary>
+        public string Spouse { get; }
+
         /// <summary>Погода «Sunny»: нет дождя, снега, грозы и зелёного дождя.</summary>
         public bool IsSunny => !IsRaining && !IsSnowing && !IsStormy && !IsGreenRain;
+
+        /// <summary>Копия контекста с полом конкретного NPC.</summary>
+        public ScheduleWhenContext WithNpcGender(string npcGender) => new ScheduleWhenContext(
+            Season, Day, DayOfWeek,
+            IsRaining, IsSnowing, IsStormy, IsWindy, IsGreenRain,
+            npcGender, SeenEvents, MailFlags, Spouse);
+
+        /// <summary>Стабильная подпись состояния дня для кэша маршрутов.</summary>
+        public string CacheSignature() =>
+            string.Join("|",
+                Season,
+                Day,
+                DayOfWeek,
+                IsRaining,
+                IsSnowing,
+                IsStormy,
+                IsWindy,
+                IsGreenRain,
+                JoinForSignature(SeenEvents),
+                JoinForSignature(MailFlags),
+                Spouse ?? string.Empty);
+
+        private static string JoinForSignature(IEnumerable<string> values) =>
+            values == null
+                ? string.Empty
+                : string.Join(",", values.OrderBy(v => v, StringComparer.Ordinal));
+
+        private static HashSet<string> BuildSet(IEnumerable<string> values)
+        {
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (values == null) return set;
+
+            foreach (string value in values)
+                if (!string.IsNullOrWhiteSpace(value)) set.Add(value.Trim());
+
+            return set;
+        }
+
+        private static string NormalizeGender(string value)
+        {
+            switch ((value ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "male": return "male";
+                case "female": return "female";
+                case "undefined":
+                case "nonbinary":
+                case "nb": return "undefined";
+                default: return null;
+            }
+        }
     }
 
-    /// <summary>Вычисляет условие Content Patcher When для сезона, дня, дня недели и погоды. Неподдерживаемые условия дают Unknown.</summary>
+    /// <summary>Вычисляет условие Content Patcher When для сезона, дня, дня недели, погоды, пола NPC, событий и флагов. Неподдерживаемые условия дают Unknown.</summary>
     public static class ScheduleWhenEvaluator
     {
+        /// <summary>Выбирает подходящий патч; при равном вердикте побеждает более поздний в файле.</summary>
+        public static SchedulePatchSelection SelectBestPatch(
+            IEnumerable<JToken> whens, ScheduleWhenContext context)
+        {
+            int        bestIndex   = -1;
+            int        bestRank    = -1;
+            bool       anyFalse    = false;
+            WhenVerdict bestVerdict = WhenVerdict.Unknown;
+            int        index       = 0;
+
+            if (whens != null)
+            {
+                foreach (var when in whens)
+                {
+                    var verdict = Evaluate(when, context);
+                    if (verdict == WhenVerdict.False)
+                    {
+                        anyFalse = true;
+                    }
+                    else
+                    {
+                        int rank = verdict == WhenVerdict.True ? 2 : 1;
+                        if (rank >= bestRank)
+                        {
+                            bestIndex   = index;
+                            bestRank    = rank;
+                            bestVerdict = verdict;
+                        }
+                    }
+
+                    index++;
+                }
+            }
+
+            return new SchedulePatchSelection(bestIndex, bestVerdict, anyFalse);
+        }
+
         /// <summary>Проверяет условие: ключи внутри When объединяются по «И», массивы значений — по «ИЛИ».</summary>
         public static WhenVerdict Evaluate(JToken when, ScheduleWhenContext context)
         {
             if (when == null || when.Type == JTokenType.Null) return WhenVerdict.True;
+            when = ScheduleTokenResolver.ResolveTokenTree(when, context);
             if (when is not JObject obj) return WhenVerdict.Unknown;
             if (!obj.HasValues) return WhenVerdict.True;
 
@@ -63,9 +188,26 @@ namespace NpcTrackerMod.Scheduling
             return hasUnknown ? WhenVerdict.Unknown : WhenVerdict.True;
         }
 
-        private static WhenVerdict EvaluateProperty(string key, JToken value, ScheduleWhenContext ctx)
+        private static WhenVerdict EvaluateProperty(string rawKey, JToken value, ScheduleWhenContext ctx)
         {
-            switch ((key ?? string.Empty).ToLowerInvariant())
+            if (!TrySplitKey(rawKey, out string key, out string contains))
+                return WhenVerdict.Unknown;
+
+            string normalized = (key ?? string.Empty).ToLowerInvariant();
+            if (contains != null)
+            {
+                switch (normalized)
+                {
+                    case "hasseenevent":
+                        return MatchSetContains(value, contains, ctx.SeenEvents);
+                    case "hasflag":
+                        return MatchSetContains(value, contains, ctx.MailFlags);
+                    default:
+                        return WhenVerdict.Unknown;
+                }
+            }
+
+            switch (normalized)
             {
                 case "season":
                     return MatchTokens(value, token => MatchSeason(token, ctx.Season));
@@ -88,9 +230,51 @@ namespace NpcTrackerMod.Scheduling
                     return MatchBool(value, ctx.IsWindy);
                 case "isgreenrain":
                     return MatchBool(value, ctx.IsGreenRain);
+                case "gender":
+                case "npcgender":
+                case "npc_gender":
+                    return MatchTokens(value, token => MatchGender(token, ctx.NpcGender));
+                case "hasseenevent":
+                    return MatchTokens(value, token =>
+                        string.IsNullOrWhiteSpace(token) ? (bool?)null : ctx.SeenEvents.Contains(token));
+                case "hasflag":
+                    return MatchTokens(value, token =>
+                        string.IsNullOrWhiteSpace(token) ? (bool?)null : ctx.MailFlags.Contains(token));
+                case "spouse":
+                    return MatchTokens(value, token => MatchSpouse(token, ctx.Spouse));
                 default:
                     return WhenVerdict.Unknown;
             }
+        }
+
+        /// <summary>Разбирает `Key |contains=value`; false — неизвестный квалификатор.</summary>
+        private static bool TrySplitKey(string rawKey, out string key, out string contains)
+        {
+            key = (rawKey ?? string.Empty).Trim();
+            contains = null;
+
+            int pipe = key.IndexOf('|');
+            if (pipe < 0) return true;
+
+            string qualifier = key.Substring(pipe + 1).Trim();
+            key = key.Substring(0, pipe).Trim();
+
+            const string prefix = "contains=";
+            if (!qualifier.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            contains = qualifier.Substring(prefix.Length).Trim();
+            return contains.Length > 0;
+        }
+
+        /// <summary>Проверяет `Key |contains=value` для набора событий или флагов.</summary>
+        private static WhenVerdict MatchSetContains(JToken value, string token,
+            HashSet<string> set)
+        {
+            if (set == null || string.IsNullOrWhiteSpace(token) || token.Contains("{{"))
+                return WhenVerdict.Unknown;
+
+            return MatchBool(value, set.Contains(token.Trim()));
         }
 
         // ── Разбор значений ───────────────────────────────────────────────────────
@@ -197,17 +381,43 @@ namespace NpcTrackerMod.Scheduling
             }
         }
 
+        private static bool? MatchGender(string token, string npcGender)
+        {
+            if (string.IsNullOrEmpty(npcGender)) return null;
+
+            switch ((token ?? string.Empty).Trim().ToLowerInvariant())
+            {
+                case "nonbinary":
+                case "nb":
+                    return npcGender == "undefined";
+                case "male":
+                case "female":
+                case "undefined":
+                    return (token ?? string.Empty).Trim().ToLowerInvariant() == npcGender;
+                default:
+                    return null;
+            }
+        }
+
+        private static bool? MatchSpouse(string token, string spouse)
+        {
+            if (spouse == null || string.IsNullOrWhiteSpace(token)) return null;
+            return string.Equals(token.Trim(), spouse.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
         private static bool? MatchWeather(string token, ScheduleWhenContext ctx)
         {
             switch ((token ?? string.Empty).Trim().ToLowerInvariant())
             {
+                case "sun":       return ctx.IsSunny && !ctx.IsWindy;
                 case "sunny":     return ctx.IsSunny;
-                case "rainy":
-                case "rain":      return ctx.IsRaining || ctx.IsStormy;
-                case "stormy":
-                case "storm":     return ctx.IsStormy;
-                case "snowy":
-                case "snow":      return ctx.IsSnowing;
+                case "rain":      return ctx.IsRaining && !ctx.IsStormy && !ctx.IsGreenRain;
+                case "rainy":     return ctx.IsRaining;
+                case "storm":
+                case "stormy":    return ctx.IsStormy;
+                case "snow":
+                case "snowy":     return ctx.IsSnowing;
+                case "wind":
                 case "windy":     return ctx.IsWindy;
                 case "greenrain": return ctx.IsGreenRain;
                 default:          return null;

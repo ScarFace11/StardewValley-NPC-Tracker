@@ -63,11 +63,12 @@ On first launch the mod creates `config.json` next to `manifest.json`.
 
 | Action | Default |
 | --- | --- |
-| Open / close the tracker | `G` |
-| Select or deselect an NPC under the cursor | Middle mouse |
-| Log warps of the current location (debug) | `Z` |
+| Open / close the tracker | `G` (pressing it again closes the tracker) |
+| Open the tile inspector under the cursor | Middle mouse |
+| Select all NPCs whose route crosses the tile in the current route mode | Left mouse |
+| Log warps and toggle the warp graph (developer build only) | `Z` |
 
-All three are rebindable in `config.json` or on the **Settings** tab in game.
+The key-bound actions are rebindable in `config.json` or on the **Settings** tab in game; left-click selection is fixed. The `Z` warp graph is available only in the developer build.
 
 ---
 
@@ -89,11 +90,12 @@ All three are rebindable in `config.json` or on the **Settings** tab in game.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `MenuKey` | `G` | opens the tracker |
-| `DebugKey` | `Z` | writes the current location's warps and doors to the SMAPI log |
+| `DebugKey` | `Z` | developer build: writes the current location's warps and doors to the SMAPI log and toggles the warp graph |
 | `SelectNpcKey` | `MouseMiddle` | selects an NPC / opens the tile inspector |
 | `RouteColor` | `Green` | route tile colour |
 | `PositionColor` | `Blue` | current-position tile colour |
 | `LastActiveTab` | `0` | last opened tab (managed by the mod) |
+| `ShowGameFaces` | `true` | use in-game sprite faces for avatars; `false` uses dialogue portraits |
 
 Colours accept names (`Green`, `Blue`, `Red`, `Yellow`, `Orange`, `Purple`, `White`, `Cyan`, `Pink`) or `#RRGGBB`. An unknown value falls back to the default colour instead of crashing.
 
@@ -114,7 +116,7 @@ Colours accept names (`Green`, `Blue`, `Red`, `Yellow`, `Orange`, `Purple`, `Whi
 - **Game:** 1.6.x (built against 1.6, `MinimumGameVersion` 1.6.0).
 - **SMAPI:** 4.0+.
 - **Platforms:** Windows, Linux and macOS (no platform-specific code).
-- **Modded NPCs:** schedules are read from other mods' `Schedules/*.json`. Content Patcher `When` conditions are **not** evaluated, and entries containing CP tokens (`{{Season}}`, `{{i18n:…}}`, `{{FromFile:…}}`) are skipped — the route may be incomplete for heavily conditional schedules.
+- **Modded NPCs:** schedules are read from other mods' `Schedules/*.json`. Common Content Patcher `When` conditions and the base `{{Season}}`, `{{Day}}`, `{{DayOfWeek}}`, `{{Weather}}` and `{{Gender}}` tokens are evaluated; `{{i18n:…}}`, `{{FromFile:…}}` and other tokens are still skipped, so heavily conditional schedules may be incomplete.
 - **Other mods:** does not patch game data, so it does not conflict with content mods. It only reads NPC schedules and draws an overlay.
 
 ---
@@ -142,7 +144,7 @@ Make sure host and farmhand run the same mod version; otherwise the farmhand fal
 ## Known limitations
 
 - Only the current location is drawn.
-- Global route data is built once per session and reset when a save is loaded.
+- Global route data is built once per save load and reset when another save is loaded.
 - The tile inspector builds its cards when opened; schedule changes during the day do not refresh an already open window.
 - Schedule key `bed` is approximated by the first warp of the NPC's home, so a route "home" can stop at the door.
 
@@ -156,9 +158,14 @@ dotnet test NpcTrackerMod.Tests/NpcTrackerMod.Tests.csproj
 
 # build the mod (needs Stardew Valley + SMAPI installed)
 dotnet build NpcTrackerMod/NpcTrackerMod.csproj -c Release
+
+# developer build with the F8 dev menu (separate output folder)
+dotnet build NpcTrackerMod/NpcTrackerMod.csproj -c Debug -p:DeveloperBuild=true
 ```
 
-The build produces a ready-to-upload zip in `NpcTrackerMod/bin/Release/net6.0/`. CI runs the tests on Windows, Linux and macOS and validates the JSON files; the release workflow creates a GitHub release on a `v*` tag.
+Building the `Debug` configuration (including Visual Studio's **Rebuild Solution**) produces the developer build automatically. The project targets .NET 6 and pins **C# 10** (`LangVersion` 10.0). A normal build produces a ready-to-upload zip in `NpcTrackerMod/bin/Release/net6.0/` without `Dev/` sources and without the F8 menu. The developer build uses `NpcTrackerMod/bin/Developer/Debug/net6.0/` and produces both a zip and a ready-to-copy `NpcTrackerMod-Dev/` folder; it contains the F8 menu, warp graph and extra diagnostics. Its `manifest.json` uses `ScarFace.NpcTrackerMod.Dev` and takes its `Version` from `NpcTrackerMod/manifest.json` during the build, so it can be installed next to the normal mod and follows the next release; run one version at a time to avoid drawing every route twice. CI runs the tests on Windows, Linux and macOS and validates the JSON files; the release workflow creates a GitHub release on a `v*` tag.
+
+If the release workflow cannot download the game (missing Steam secrets, Steam Guard, or a SteamCMD failure), build locally with the command above and attach `NpcTrackerMod/bin/Release/net6.0/*.zip` to the GitHub release. The release checklist is in [`Docs/05 Разработка/CI и релизы.md`](Docs/05%20Разработка/CI%20и%20релизы.md).
 
 Architecture notes and per-component documentation live in [`Docs/`](Docs/) (an Obsidian vault; open the folder as a vault and start from the index note). `Agent.md` contains the rules for AI assistants working on this repository.
 
@@ -180,6 +187,6 @@ Bug reports and pull requests are welcome — please open an issue first for lar
 
 **Кратко по-русски**
 
-Установите SMAPI, распакуйте архив в `Stardew Valley/Mods/`. Клавиша **G** открывает трекер, **средняя кнопка мыши** — инспектор тайла. Маршруты строятся на старте игрового дня. В мультиплеере маршруты считает хост и рассылает остальным; версии мода у всех должны совпадать.
+Установите SMAPI, распакуйте архив в `Stardew Valley/Mods/`. Клавиша **G** открывает трекер, **средняя кнопка мыши** — инспектор тайла, **левая кнопка по видимому маршруту** выделяет всех NPC, проходящих через этот тайл. Маршруты строятся на старте игрового дня. В мультиплеере маршруты считает хост и рассылает остальным; версии мода у всех должны совпадать.
 
 </div>

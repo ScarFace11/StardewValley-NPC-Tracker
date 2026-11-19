@@ -7,7 +7,7 @@ using StardewValley;
 namespace NpcTrackerMod.Rendering
 {
     /// <summary>Отрисовывает цветные тайлы и сетку на игровом мире. Не содержит логики NPC — только примитивы рисования.</summary>
-    public class TileRenderer
+    public class TileRenderer : IDisposable
     {
         /// <summary>Состояние тайлов: тайл → (исходный цвет, текущий цвет, приоритет).</summary>
         public Dictionary<Point, (Color Original, Color Current, int Priority)> TileStates { get; }
@@ -34,6 +34,7 @@ namespace NpcTrackerMod.Rendering
         private string _cachedGridLocation;
         private int    _cachedGridWidth;
         private int    _cachedGridHeight;
+        private string _tileLocation;
 
         public TileRenderer(GraphicsDevice graphicsDevice)
         {
@@ -46,23 +47,29 @@ namespace NpcTrackerMod.Rendering
         /// <summary>Помечает тайл для отрисовки с заданным приоритетом. Тайл с более высоким приоритетом перекрывает предыдущий цвет.</summary>
         public void MarkTile(Point tile, Color color, int priority)
         {
+            EnsureLocation();
             if (!TileStates.TryGetValue(tile, out var cur) || cur.Priority < priority)
                 TileStates[tile] = (cur.Original, color, priority);
         }
 
         /// <summary>Помечает стрелку направления на тайле текущего шага.</summary>
-        public void MarkStepArrow(Point tile, int direction) => StepArrows[tile] = direction;
-
-        /// <summary>Помечает тайл как позицию NPC (синий, приоритет 1).</summary>
-        public void MarkNpcPosition(Point tile, Color color, int priority)
+        public void MarkStepArrow(Point tile, int direction)
         {
+            EnsureLocation();
+            StepArrows[tile] = direction;
+        }
+
+        /// <summary>Помечает тайл как позицию NPC: рисуется поверх маршрута.</summary>
+        public void MarkNpcPosition(Point tile, Color color)
+        {
+            EnsureLocation();
             NpcPositionColors[tile] = color;
-            MarkTile(tile, color, priority);
         }
 
         /// <summary>Регистрирует NPC как владельца тайла (для тултипа). Дубликаты одного NPC на том же тайле игнорируются.</summary>
         public void RegisterOwner(Point tile, string npcName, string timeInfo = null)
         {
+            EnsureLocation();
             if (!TileOwners.TryGetValue(tile, out var list))
             {
                 list = new List<(string, string)>();
@@ -77,8 +84,6 @@ namespace NpcTrackerMod.Rendering
         public void RestorePosition(Point tile)
         {
             NpcPositionColors.Remove(tile);
-            if (TileStates.TryGetValue(tile, out var state) && state.Priority == 1)
-                TileStates.Remove(tile);
         }
 
         // ── Отрисовка ────────────────────────────────────────────────────────────
@@ -86,6 +91,7 @@ namespace NpcTrackerMod.Rendering
         /// <summary>Рисует зарегистрированные цветные тайлы, видимые в текущем вьюпорте.</summary>
         public void DrawAll(SpriteBatch batch, Vector2 cameraOffset)
         {
+            EnsureLocation();
             // Границы вьюпорта в тайловых координатах (+1 запас по краям).
             int vpLeft   = (int)(cameraOffset.X / TileSize) - 1;
             int vpTop    = (int)(cameraOffset.Y / TileSize) - 1;
@@ -99,15 +105,26 @@ namespace NpcTrackerMod.Rendering
                 if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
 
                 var pos = new Vector2(tx * TileSize, ty * TileSize) - cameraOffset;
-                // Позицию NPC перекрывает только тайл приоритета 1: для маршрута поиск не нужен.
-                var color = kvp.Value.Priority == 1
-                            && NpcPositionColors.TryGetValue(kvp.Key, out var positionColor)
-                    ? positionColor
-                    : kvp.Value.Current;
-                DrawFilledTile(batch, pos, color);
+                DrawFilledTile(batch, pos, kvp.Value.Current);
             }
 
+            DrawNpcPositions(batch, cameraOffset, vpLeft, vpTop, vpRight, vpBottom);
             DrawStepArrows(batch, cameraOffset, vpLeft, vpTop, vpRight, vpBottom);
+        }
+
+        /// <summary>Рисует позиции NPC отдельным слоем поверх маршрута.</summary>
+        private void DrawNpcPositions(SpriteBatch batch, Vector2 cameraOffset,
+            int vpLeft, int vpTop, int vpRight, int vpBottom)
+        {
+            foreach (var kvp in NpcPositionColors)
+            {
+                int tx = kvp.Key.X;
+                int ty = kvp.Key.Y;
+                if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
+
+                var pos = new Vector2(tx * TileSize, ty * TileSize) - cameraOffset;
+                DrawFilledTile(batch, pos, kvp.Value);
+            }
         }
 
         /// <summary>Рисует ванильные стрелки в размер тайла поверх маршрута текущего шага.</summary>
@@ -144,6 +161,7 @@ namespace NpcTrackerMod.Rendering
         /// <summary>Рисует тайловую сетку для текущей локации. Рисуются только тайлы в пределах видимого вьюпорта — O(видимые тайлы), а не O(все тайлы карты).</summary>
         public void DrawGrid(SpriteBatch batch, Vector2 cameraOffset)
         {
+            EnsureLocation();
             string locName = Game1.currentLocation?.Name;
             if (locName != _cachedGridLocation)
             {
@@ -198,6 +216,22 @@ namespace NpcTrackerMod.Rendering
             TileStates.Clear();
             TileOwners.Clear();
             StepArrows.Clear();
+            NpcPositionColors.Clear();
+            _cachedGridLocation = null;
+            _tileLocation = null;
+        }
+
+        /// <summary>Сбрасывает тайлы при смене локации, даже если событие варпа не пришло.</summary>
+        private void EnsureLocation()
+        {
+            string location = Game1.currentLocation?.Name;
+            if (string.Equals(location, _tileLocation, StringComparison.Ordinal)) return;
+
+            _tileLocation = location;
+            TileStates.Clear();
+            TileOwners.Clear();
+            StepArrows.Clear();
+            NpcPositionColors.Clear();
             _cachedGridLocation = null;
         }
 
@@ -208,6 +242,9 @@ namespace NpcTrackerMod.Rendering
             var rect = new Rectangle((int)pos.X, (int)pos.Y, TileSize, TileSize);
             batch.Draw(_lineTexture, rect, new Color(color, RouteAlpha));
         }
+
+        /// <summary>Освобождает служебную текстуру; вызывается при завершении экранного runtime.</summary>
+        public void Dispose() => _lineTexture?.Dispose();
 
     }
 }

@@ -6,7 +6,9 @@ namespace NpcTrackerMod.Tests
 {
     public class ScheduleWhenConditionTests
     {
-        private static ScheduleWhenContext SpringMonday() => new ScheduleWhenContext(
+        private static ScheduleWhenContext SpringMonday(string npcGender = null,
+            string[] seenEvents = null, string[] mailFlags = null,
+            string spouse = null) => new ScheduleWhenContext(
             season: "spring",
             day: 1,
             dayOfWeek: "Mon",
@@ -14,7 +16,11 @@ namespace NpcTrackerMod.Tests
             isSnowing: false,
             isStormy: false,
             isWindy: false,
-            isGreenRain: false);
+            isGreenRain: false,
+            npcGender: npcGender,
+            seenEvents: seenEvents,
+            mailFlags: mailFlags,
+            spouse: spouse);
 
         private static WhenVerdict Eval(string json, ScheduleWhenContext? context = null) =>
             ScheduleWhenEvaluator.Evaluate(
@@ -105,12 +111,141 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void GenderMatch_IsTrue()
+        {
+            Assert.Equal(WhenVerdict.True,
+                Eval("{\"Gender\":\"female\"}", SpringMonday("female")));
+            Assert.Equal(WhenVerdict.True,
+                Eval("{\"NPCGender\":\"Male\"}", SpringMonday("male")));
+        }
+
+        [Fact]
+        public void GenderMismatch_IsFalse()
+        {
+            Assert.Equal(WhenVerdict.False,
+                Eval("{\"Gender\":\"male\"}", SpringMonday("female")));
+        }
+
+        [Fact]
+        public void GenderArray_MatchesAny()
+        {
+            Assert.Equal(WhenVerdict.True,
+                Eval("{\"Gender\":[\"male\",\"female\"]}", SpringMonday("female")));
+        }
+
+        [Fact]
+        public void NonbinaryGender_MatchesUndefined()
+        {
+            Assert.Equal(WhenVerdict.True,
+                Eval("{\"Gender\":\"nonbinary\"}", SpringMonday("undefined")));
+        }
+
+        [Fact]
+        public void GenderWithoutNpcContext_IsUnknown()
+        {
+            Assert.Equal(WhenVerdict.Unknown,
+                Eval("{\"Gender\":\"female\"}", SpringMonday()));
+        }
+
+        [Fact]
+        public void SpouseMatch_IsTrue() =>
+            Assert.Equal(WhenVerdict.True,
+                Eval("{\"Spouse\":\"Lance\"}", SpringMonday(spouse: "Lance")));
+
+        [Fact]
+        public void SpouseMismatch_IsFalse() =>
+            Assert.Equal(WhenVerdict.False,
+                Eval("{\"Spouse\":\"Lance\"}", SpringMonday(spouse: "Abigail")));
+
+        [Fact]
+        public void SpouseContextMissing_IsUnknown() =>
+            Assert.Equal(WhenVerdict.Unknown,
+                Eval("{\"Spouse\":\"Lance\"}", SpringMonday()));
+
+        [Fact]
+        public void HasSeenEvent_MatchesSeenEvent() =>
+            Assert.Equal(WhenVerdict.True,
+                Eval("{\"HasSeenEvent\":\"191393\"}",
+                    SpringMonday(seenEvents: new[] { "191393" })));
+
+        [Fact]
+        public void HasSeenEvent_MissingEvent_IsFalse() =>
+            Assert.Equal(WhenVerdict.False, Eval("{\"HasSeenEvent\":\"191393\"}"));
+
+        [Fact]
+        public void HasSeenEvent_ContainsFalse_MatchesUnseenEvent() =>
+            Assert.Equal(WhenVerdict.True,
+                Eval("{\"HasSeenEvent |contains=191393\":false}"));
+
+        [Fact]
+        public void HasSeenEvent_ContainsFalse_RejectsSeenEvent() =>
+            Assert.Equal(WhenVerdict.False,
+                Eval("{\"HasSeenEvent |contains=191393\":false}",
+                    SpringMonday(seenEvents: new[] { "191393" })));
+
+        [Fact]
+        public void HasFlag_MatchesMailFlag() =>
+            Assert.Equal(WhenVerdict.True,
+                Eval("{\"HasFlag\":\"ccMovieTheater\"}",
+                    SpringMonday(mailFlags: new[] { "ccMovieTheater" })));
+
+        [Fact]
+        public void HasFlag_MissingFlag_IsFalse() =>
+            Assert.Equal(WhenVerdict.False, Eval("{\"HasFlag\":\"ccMovieTheater\"}"));
+
+        [Fact]
+        public void HasFlag_ContainsFalse_MatchesMissingFlag() =>
+            Assert.Equal(WhenVerdict.True,
+                Eval("{\"HasFlag |contains=ccMovieTheater\":false}"));
+
+        [Fact]
+        public void HasFlag_ContainsTrue_MatchesPresentFlag() =>
+            Assert.Equal(WhenVerdict.True,
+                Eval("{\"HasFlag |contains=ccMovieTheater\":true}",
+                    SpringMonday(mailFlags: new[] { "ccMovieTheater" })));
+
+        [Fact]
+        public void CacheSignature_ChangesWithSeenEvent() =>
+            Assert.NotEqual(
+                SpringMonday().CacheSignature(),
+                SpringMonday(seenEvents: new[] { "191393" }).CacheSignature());
+
+        [Fact]
+        public void CacheSignature_ChangesWithMailFlag() =>
+            Assert.NotEqual(
+                SpringMonday().CacheSignature(),
+                SpringMonday(mailFlags: new[] { "ccMovieTheater" }).CacheSignature());
+
+        [Fact]
+        public void CacheSignature_ChangesWithSpouse() =>
+            Assert.NotEqual(
+                SpringMonday().CacheSignature(),
+                SpringMonday(spouse: "Lance").CacheSignature());
+
+        [Fact]
+        public void CacheSignature_IgnoresSetOrder() =>
+            Assert.Equal(
+                SpringMonday(seenEvents: new[] { "b", "a" },
+                    mailFlags: new[] { "y", "x" }).CacheSignature(),
+                SpringMonday(seenEvents: new[] { "a", "b" },
+                    mailFlags: new[] { "x", "y" }).CacheSignature());
+
+        [Fact]
+        public void UnknownQualifier_IsUnknown() =>
+            Assert.Equal(WhenVerdict.Unknown,
+                Eval("{\"HasFlag |equals=ccMovieTheater\":true}"));
+
+        [Fact]
         public void UnknownKey_IsUnknown() =>
             Assert.Equal(WhenVerdict.Unknown, Eval("{\"HasMod\":\"Some.Mod\"}"));
 
         [Fact]
-        public void TokenValue_IsUnknown() =>
-            Assert.Equal(WhenVerdict.Unknown, Eval("{\"Season\":\"{{season}}\"}"));
+        public void TokenValue_Resolves() =>
+            Assert.Equal(WhenVerdict.True, Eval("{\"Season\":\"{{season}}\"}"));
+
+        [Fact]
+        public void UnknownTokenValue_IsUnknown() =>
+            Assert.Equal(WhenVerdict.Unknown, Eval("{\"Season\":\"{{i18n:season}}\"}"));
 
         [Fact]
         public void NonObjectWhen_IsUnknown() =>
@@ -150,6 +285,45 @@ namespace NpcTrackerMod.Tests
         {
             Assert.Equal(WhenVerdict.False,
                 Eval("{\"Season\":\"winter\",\"Hearts\":\"5\"}"));
+        }
+
+        [Fact]
+        public void SelectBestPatch_LaterEqualVerdictWins()
+        {
+            var choice = ScheduleWhenEvaluator.SelectBestPatch(new[]
+            {
+                JToken.Parse("{\"Season\":\"spring\"}"),
+                JToken.Parse("{\"Season\":\"spring\"}")
+            }, SpringMonday());
+
+            Assert.Equal(1, choice.Index);
+            Assert.Equal(WhenVerdict.True, choice.Verdict);
+        }
+
+        [Fact]
+        public void SelectBestPatch_TrueBeatsUnknown()
+        {
+            var choice = ScheduleWhenEvaluator.SelectBestPatch(new[]
+            {
+                JToken.Parse("{\"Season\":\"spring\",\"Hearts\":\"5\"}"),
+                JToken.Parse("{\"Season\":\"spring\"}")
+            }, SpringMonday());
+
+            Assert.Equal(1, choice.Index);
+            Assert.Equal(WhenVerdict.True, choice.Verdict);
+        }
+
+        [Fact]
+        public void SelectBestPatch_AllFalse_HasNoSelection()
+        {
+            var choice = ScheduleWhenEvaluator.SelectBestPatch(new[]
+            {
+                JToken.Parse("{\"Season\":\"winter\"}"),
+                JToken.Parse("{\"Day\":2}")
+            }, SpringMonday());
+
+            Assert.Equal(-1, choice.Index);
+            Assert.True(choice.AnyFalse);
         }
     }
 }

@@ -110,57 +110,27 @@ namespace NpcTrackerMod.Rendering
                     return;
                 }
 
+                RouteTileSelection selection = RouteTileSelector.Select(
+                    _store, _state, npc.Name, _timedPathBuffer);
+                if (!selection.HasSegments) return;
+
                 string timeLabel = null;
-                Dictionary<string, HashSet<TilePoint>> pathData = null;
-
-                if (_state.SwitchGlobalNpcPath)
+                if (selection.Mode == RouteTileMode.TimeFilter)
                 {
-                    // Маршрут мог ещё не построиться: рисуем то, что есть, без спама в лог.
-                    if (!_store.GlobalPaths.TryGetValue(npc.Name, out pathData) || pathData == null)
-                        return;
-                }
-                else if (_state.TimeFilter >= 0 &&
-                         _store.TimedDayPaths.TryGetValue(npc.Name, out var timedPath) &&
-                         timedPath.Count > 0)
-                {
-                    _timedPathBuffer.Clear();
-                    int lastTime = -1;
-                    // Обычный цикл вместо LINQ-Where — нет аллокаций каждый кадр.
-                    foreach (var kvp in timedPath)
+                    if (selection.FilterTime != _cachedUpToTime)
                     {
-                        if (kvp.Key > _state.TimeFilter) continue;
-                        foreach (var loc in kvp.Value)
-                        {
-                            if (!_timedPathBuffer.TryGetValue(loc.Key, out var pts))
-                                _timedPathBuffer[loc.Key] = new HashSet<TilePoint>(loc.Value);
-                            else
-                                pts.UnionWith(loc.Value);
-                        }
-                        lastTime = kvp.Key;
-                    }
-                    if (_timedPathBuffer.Count == 0) return;
-
-                    if (lastTime != _cachedUpToTime)
-                    {
-                        _cachedUpToTime  = lastTime;
-                        _cachedUpToLabel = T("route.upTo", new { time = FormatTime(lastTime) });
+                        _cachedUpToTime  = selection.FilterTime;
+                        _cachedUpToLabel = T("route.upTo",
+                            new { time = FormatTime(selection.FilterTime) });
                     }
                     timeLabel = _cachedUpToLabel;
-                    pathData = _timedPathBuffer;
                 }
-                else
-                {
-                    if (!_store.DayPaths.TryGetValue(npc.Name, out pathData) || pathData == null)
-                        _store.GlobalPaths.TryGetValue(npc.Name, out pathData);
-                }
-
-                if (pathData == null) return;
 
                 var routeColor = RouteColor;
 
                 // Определяем локацию для отрисовки тайлов:
                 string drawLocation = Game1.currentLocation?.Name ?? string.Empty;
-                if (pathData.TryGetValue(drawLocation, out var tileSet))
+                if (selection.Segments.TryGetValue(drawLocation, out var tileSet))
                 {
                     foreach (var coord in tileSet)
                     {
@@ -234,80 +204,40 @@ namespace NpcTrackerMod.Rendering
                 _tiles.RestorePosition(prev);
 
             _state.NpcPreviousPositions[name] = currentTile;
-            _tiles.MarkNpcPosition(currentTile, PositionColor, 1);
+            _tiles.MarkNpcPosition(currentTile, PositionColor);
             _tiles.RegisterOwner(currentTile, name, HereNowLabel);
         }
 
         // ── Утилита ───────────────────────────────────────────────────────────────
 
         /// <summary>Форматирует игровое время: 930 → "09:30".</summary>
-        public static string FormatTime(int gameTime)
-        {
-            int display = gameTime >= 2400 ? gameTime - 2400 : gameTime;
-            return $"{display / 100:D2}:{display % 100:D2}";
-        }
+        public static string FormatTime(int gameTime) => DisplayText.Time(gameTime);
 
         // ── Пошаговый режим ───────────────────────────────────────────────────────
 
         /// <summary>Отображает один временной слот маршрута NPC. Если выбран вариант расписания — использует VariantTimedPaths.</summary>
         private void DrawStepRoute(NPC npc)
         {
-            // Шаги считает RouteStepInfo: навигатор в меню не должен зависеть от того, включена ли отрисовка.
-            bool useVariant = RouteStepInfo.UseVariant(_store, _state, npc.Name);
-            List<int> keys  = RouteStepInfo.GetKeys(_store, _state, npc.Name, useVariant);
+            // Шаги считает RouteStepInfo: навигатор в меню не должен зависеть от включённой отрисовки.
+            RouteTileSelection selection = RouteTileSelector.Select(_store, _state, npc.Name);
 
-            // Состояние навигатора пишет только NPC из CurrentNpcName, иначе при нескольких выбранных шаг прыгал бы между ними.
-            if (npc.Name == _state.CurrentNpcName)
-                RouteStepInfo.Refresh(_store, _state, npc.Name, keys);
+            // Состояние навигатора пишет только NPC из CurrentNpcName, иначе шаг прыгал бы между NPC.
+            if (selection.IsStepMode && npc.Name == _state.CurrentNpcName)
+                RouteStepInfo.Refresh(_store, _state, npc.Name, selection.StepKeys);
 
-            Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timedPath;
-
-            if (useVariant)
-                _store.VariantTimedPaths[npc.Name].TryGetValue(_state.SelectedVariantKey, out timedPath);
-            else
-                _store.TimedDayPaths.TryGetValue(npc.Name, out timedPath);
-
-            if (keys.Count == 0)
-            {
-                // Тайминговых данных нет — для варианта просто ждём построения;
-                if (useVariant) return;
-
-                if (!_store.DayPaths.TryGetValue(npc.Name, out var fallback) || fallback == null)
-                    return;
-
-                string targetLoc = _state.SwitchTargetLocations
-                    ? (Game1.player.currentLocation?.Name ?? string.Empty)
-                    : (npc.currentLocation?.Name ?? string.Empty);
-
-                if (fallback.TryGetValue(targetLoc, out var fallbackTiles))
-                {
-                    var routeColor = RouteColor;
-                    foreach (var coord in fallbackTiles)
-                    {
-                        var tile = new Point(coord.X, coord.Y);
-                        _tiles.MarkTile(tile, routeColor, 2);
-                        _tiles.RegisterOwner(tile, npc.Name, null);
-                    }
-                }
-                return;
-            }
-
-            // Шаг берём по индексу навигатора, но зажат он в диапазон ключей именно этого NPC.
-            int idx     = Math.Max(0, Math.Min(_state.RouteStepIndex, keys.Count - 1));
-            int timeKey = keys[idx];
-
-            if (timedPath == null || !timedPath.TryGetValue(timeKey, out var stepPath))
-                return;
+            if (!selection.HasSegments) return;
 
             string targetLocation = _state.SwitchTargetLocations
                 ? (Game1.player.currentLocation?.Name ?? string.Empty)
                 : (npc.currentLocation?.Name ?? string.Empty);
 
-            if (!stepPath.TryGetValue(targetLocation, out var tileSet))
+            if (!selection.Segments.TryGetValue(targetLocation, out var tileSet))
                 return;
 
             // Метка для тултипа: время и порядковый номер шага.
-            string label = $"{FormatTime(timeKey)}  ({idx + 1}/{keys.Count})";
+            string label = selection.Mode == RouteTileMode.Step
+                ? $"{FormatTime(selection.StepTimeKey)}  ({selection.StepIndex + 1}/{selection.StepKeys.Count})"
+                : null;
             var stepRouteColor = RouteColor;
             foreach (var coord in tileSet)
             {
@@ -317,13 +247,15 @@ namespace NpcTrackerMod.Rendering
             }
 
             // Стрелки направления: порядок тайлов сохранён при построении шага.
-            if (_state.ShowStepArrows
-                && TryGetOrderedStep(useVariant, npc.Name, timeKey, targetLocation, out var ordered))
+            if (selection.Mode == RouteTileMode.Step && _state.ShowStepArrows
+                && TryGetOrderedStep(selection.UseVariant, npc.Name,
+                    selection.StepTimeKey, targetLocation, out var ordered))
                 DrawStepArrows(ordered);
 
             // Стартовый/конечный тайлы только для активного дневного расписания
-            if (!useVariant)
-                DrawStepEndpoints(npc, keys, idx, timeKey, targetLocation, label);
+            if (selection.Mode == RouteTileMode.Step && !selection.UseVariant)
+                DrawStepEndpoints(npc, selection.StepKeys, selection.StepIndex,
+                    selection.StepTimeKey, targetLocation, label);
         }
 
         /// <summary>Берёт упорядоченный путь шага для текущей локации.</summary>

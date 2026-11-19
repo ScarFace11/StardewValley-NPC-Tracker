@@ -26,7 +26,7 @@ updated: 2026-11-09
 | `ModEntry.cs` | 134 | поля, `ScreenRuntime`, `Runtime`, `_state`/`_tileRenderer`/`_routeRenderer`/`_tooltipRenderer`/`_tracker`, `Entry` |
 | `ModEntry.Events.cs` | 233 | `OnGameLaunched`, `OnDayStarted`, `OnDayEnding`, `OnSaveLoaded`, `OnModMessageReceived`, `OnPeerConnected`, `OnButtonPressed`, `OnRenderedWorld`, `OnPlayerWarped` |
 | `ModEntry.Update.cs` | 125 | `OnUpdateTicked`, `BuildSelectedVariantRoute` |
-| `ModEntry.RouteBuild.cs` | 218 | `StartRouteBuild`, `QueueRoutesForNeededNpcs`, `QueueGlobalRoutes`, `SeedTrackedNpcList`, `ProcessRouteBuildQueue`, `CompleteRouteBuild`, `LogPerf` |
+| `ModEntry.RouteBuild.cs` | 286 | `StartRouteBuild`, `QueueRoutesForNeededNpcs`, `QueueGlobalRoutes`, `SeedTrackedNpcList`, `ProcessRouteBuildQueue`, `CompleteRouteBuild`, `LogPerf` |
 | `ModEntry.Screen.cs` | 191 | `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay` |
 
 У каждого файла собственный `/// <summary>` над классом: по нему видно, за что он отвечает. Полный набор `using` продублирован осознанно — лишние директивы не ломают сборку и не дают предупреждений, зато перенос метода между файлами не требует правки заголовка.

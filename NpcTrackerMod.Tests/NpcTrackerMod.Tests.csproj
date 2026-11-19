@@ -31,12 +31,18 @@
              Link="Scheduling/ScheduleVariantSelector.cs" />
     <Compile Include="../NpcTrackerMod/Scheduling/ScheduleWhenCondition.cs"
              Link="Scheduling/ScheduleWhenCondition.cs" />
+    <Compile Include="../NpcTrackerMod/Scheduling/ScheduleTokenResolver.cs"
+             Link="Scheduling/ScheduleTokenResolver.cs" />
+    <Compile Include="../NpcTrackerMod/Scheduling/ScheduleGotoResolver.cs"
+             Link="Scheduling/ScheduleGotoResolver.cs" />
     <Compile Include="../NpcTrackerMod/Scheduling/RouteSegmenter.cs"
              Link="Scheduling/RouteSegmenter.cs" />
     <Compile Include="../NpcTrackerMod/Tracking/NpcListQuery.cs"
              Link="Tracking/NpcListQuery.cs" />
     <Compile Include="../NpcTrackerMod/Core/TilePoint.cs"
              Link="Core/TilePoint.cs" />
+    <Compile Include="../NpcTrackerMod/Core/NpcPathStore.cs"
+             Link="Core/NpcPathStore.cs" />
     <Compile Include="../NpcTrackerMod/Core/RouteSnapshot.cs"
              Link="Core/RouteSnapshot.cs" />
     <Compile Include="../NpcTrackerMod/Multiplayer/RouteSyncEnvelope.cs"
@@ -49,6 +55,8 @@
              Link="Core/ScheduleView.cs" />
     <Compile Include="../NpcTrackerMod/Core/ScheduleTime.cs"
              Link="Core/ScheduleTime.cs" />
+    <Compile Include="../NpcTrackerMod/Core/NpcTravelTime.cs"
+             Link="Core/NpcTravelTime.cs" />
     <Compile Include="../NpcTrackerMod/Core/TooltipPaging.cs"
              Link="Core/TooltipPaging.cs" />
     <Compile Include="../NpcTrackerMod/Core/LocationPath.cs"
@@ -57,6 +65,16 @@
              Link="Core/NextStopStatus.cs" />
     <Compile Include="../NpcTrackerMod/Core/NextSchedulePicker.cs"
              Link="Core/NextSchedulePicker.cs" />
+    <Compile Include="../NpcTrackerMod/Core/DepartureAlert.cs"
+             Link="Core/DepartureAlert.cs" />
+    <Compile Include="../NpcTrackerMod/Core/RouteBuildStatus.cs"
+             Link="Core/RouteBuildStatus.cs" />
+    <Compile Include="../NpcTrackerMod/Core/NpcSelection.cs"
+             Link="Core/NpcSelection.cs" />
+    <Compile Include="../NpcTrackerMod/Rendering/WorldMapProjection.cs"
+             Link="Rendering/WorldMapProjection.cs" />
+    <Compile Include="../NpcTrackerMod/Rendering/MapRoutePalette.cs"
+             Link="Rendering/MapRoutePalette.cs" />
   </ItemGroup>
 
 </Project>

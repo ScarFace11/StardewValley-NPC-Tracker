@@ -19,6 +19,10 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
       - name: Validate JSON (manifest + i18n)
         shell: bash
         run: |
@@ -34,6 +38,9 @@ jobs:
             console.log('OK ' + f);
           }
           "
+
+      - name: Validate i18n keys, tokens and static T() calls
+        run: python tools/check_i18n.py
 
       - name: Build & run tests
         run: dotnet test NpcTrackerMod.Tests/NpcTrackerMod.Tests.csproj -v minimal

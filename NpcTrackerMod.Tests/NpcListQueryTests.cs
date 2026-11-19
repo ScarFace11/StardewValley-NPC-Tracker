@@ -122,6 +122,17 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void FilterAndSort_SelectedFirst_KeepsSelectedAtTop()
+        {
+            var selected = new HashSet<string> { "Marnie" };
+
+            var result = NpcListQuery.FilterAndSort(
+                Sample(), null, null, null, 0, selected, selectedFirst: true);
+
+            Assert.Equal(new[] { "Marnie", "Abigail", "Gunther" }, Names(result));
+        }
+
+        [Fact]
         public void FilterAndSort_NullRows_ReturnsEmpty()
         {
             Assert.Empty(NpcListQuery.FilterAndSort(null, null, null, null, 0));

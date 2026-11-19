@@ -14,6 +14,19 @@ namespace NpcTrackerMod.Core
         /// <summary>Даёт хелперу лог SMAPI, чтобы в DEBUG-сборке были видны забытые ключи.</summary>
         public static void Init(IMonitor monitor) => _monitor = monitor;
 
+        /// <summary>Пробует получить перевод, не подставляя ключ вместо текста.</summary>
+        public static bool TryGet(ITranslationHelper i18n, string key, out string text)
+        {
+            text = null;
+            if (i18n == null || string.IsNullOrEmpty(key)) return false;
+
+            var translation = i18n.Get(key);
+            if (!translation.HasValue()) return false;
+
+            text = translation.ToString();
+            return !string.IsNullOrEmpty(text);
+        }
+
         /// <summary>Возвращает перевод по ключу с необязательными токенами. Если i18n == null или ключ не найден — возвращает ключ как есть (не бросает исключений).</summary>
         public static string Get(ITranslationHelper i18n, string key, object tokens = null)
         {

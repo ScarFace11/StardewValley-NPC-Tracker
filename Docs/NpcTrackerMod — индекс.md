@@ -5,7 +5,7 @@ type: index
 aliases:
   - Индекс документации
   - Home
-updated: 2026-11-08
+updated: 2026-11-12
 ---
 
 # 🌾 NpcTrackerMod — индекс документации
@@ -60,7 +60,9 @@ updated: 2026-11-08
 **NPC и расписания**
 
 - [[NpcRegistry и NpcTracker]] — реестр NPC и оркестрация отрисовки
+- [[Список NPC — NpcListQuery]] — чистые поиск, фильтры и сортировка списка NPC
 - [[ScheduleProcessor]] — построение маршрутов (самый большой компонент)
+- [[Маршрут — RouteSegmenter]] — разбиение маршрута по локациям и разрывы
 - [[Парсинг расписаний]] — `ScheduleEntryParser`, `ScheduleTargetParser`, `JsonUtils`
 - [[ScheduleVariantResolver]] — выбор активного ключа расписания
 - [[LocationMapper и CustomScheduleLoader]] — варпы и расписания сторонних модов
@@ -69,13 +71,15 @@ updated: 2026-11-08
 
 - [[RouteRenderer]] — маршруты, позиция NPC, пошаговый режим
 - [[TileRenderer и TooltipRenderer]] — тайлы, сетка, тултипы
-- [[TrackingMenu]] — главное меню (4 вкладки, `partial`)
-- [[TileInspectMenu]] — инспектор тайла, `ScheduleView` и `ScheduleTargetParser`
+- [[TrackingMenu]] — главное меню (5 вкладок, `partial`)
+- [[TileInspectMenu]] — инспектор тайла и его отрисовка
+- [[TileInspectProvider]] — сборка карточек инспектора, `ScheduleView` и `ScheduleTargetParser`
 
 **Мультиплеер**
 
 - [[RouteSync]] — host-authoritative синхронизация, fallback
 - [[RouteSyncEnvelope]] — gzip-обёртка сетевого сообщения
+- [[RouteSyncState]] — откуда взялись маршруты и где показан статус
 
 ## ⚙️ 4. Подсистемы
 
@@ -104,7 +108,7 @@ updated: 2026-11-08
 | --- | --- |
 | [[Справочник API]] | Публичные типы и методы по файлам |
 | [[config.json]] | Все поля конфигурации и значения по умолчанию |
-| [[Формат снимка маршрутов]] | Структура `RouteSnapshot` v2, совместимость |
+| [[Формат снимка маршрутов]] | Структура `RouteSnapshot` v4, транспорт, совместимость |
 | [[Известные ограничения]] | Осознанные компромиссы и технический долг |
 | [[Гайд по модингу SDV]] | Конспект официального гайда SMAPI: события, ввод, координаты, UI, тесты, релиз |
 | [[Agent правила для ИИ]] | Правила работы нейросети с проектом (`Agent.md`) |

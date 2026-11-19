@@ -7,14 +7,14 @@ file: NpcTrackerMod/Tracking/NpcListQuery.cs
 aliases:
   - NpcListQuery
   - Список NPC
-updated: 2026-11-09
+updated: 2026-11-12
 ---
 
 # Список NPC — NpcListQuery
 
 **Новый файл:** `NpcTrackerMod/Tracking/NpcListQuery.cs`
 **Тесты:** `NpcTrackerMod.Tests/NpcListQueryTests.cs` (13)
-**Затронут:** `NpcTrackerMod/UI/TrackingMenu.NpcTab.cs`
+**Затронут:** `NpcTrackerMod/UI/NpcTableModel.cs`; исторически — `NpcTrackerMod/UI/TrackingMenu.NpcTab.cs`
 
 ## Что было
 
@@ -64,6 +64,9 @@ public static List<NpcRow> FilterAndSort(
 | Сортировка 2 | `SortLocation`, затем имя; у неизвестной локации ключ `"~"`, который в ordinal-порядке идёт раньше кириллицы |
 
 ## Что изменилось в вызывающем коде
+
+> [!note] Актуальный вызывающий код
+> После выделения `NpcTableModel` вызов находится в `NpcTableModel.Rebuild()`, а построение строк — в `NpcTableModel.BuildRows()`. Фрагмент ниже показывает исторический шаг, когда вызов ещё жил в `TrackingMenu.NpcTab`.
 
 `TrackingMenu.NpcTab.RebuildNpcFilter` стал короче: вместо четырёх `Where` и `SortNpcs` —
 

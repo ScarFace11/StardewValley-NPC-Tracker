@@ -20,6 +20,12 @@ namespace NpcTrackerMod.Core
         public Dictionary<string, Dictionary<string, List<TilePoint>>> GlobalPaths { get; set; }
             = new Dictionary<string, Dictionary<string, List<TilePoint>>>();
 
+        /// <summary>Снимок содержит полный набор глобальных путей и может заменить их у получателя.</summary>
+        public bool IncludeGlobalPaths { get; set; }
+
+        /// <summary>NPC с приблизительным маршрутом из-за непроверяемых условий When.</summary>
+        public List<string> ApproximatePaths { get; set; } = new List<string>();
+
         /// <summary>Дневные пути по временным слотам: NPC → время → локация → тайлы.</summary>
         public Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>> TimedDayPaths { get; set; }
             = new Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>();

@@ -27,6 +27,19 @@ namespace NpcTrackerMod.Scheduling
             return GetActiveKeyCore(npc, monitor, keySet.ToDictionary(k => k, _ => string.Empty));
         }
 
+        /// <summary>Возвращает ключ пола NPC для кастомных расписаний.</summary>
+        public static string GetGenderKey(NPC npc)
+        {
+            if (npc == null) return null;
+
+            switch (npc.Gender)
+            {
+                case Gender.Male: return "male";
+                case Gender.Female: return "female";
+                default: return "undefined";
+            }
+        }
+
         /// <summary>Возвращает только одну запись словаря, соответствующую активному ключу. Если ключ не найден — возвращает всю коллекцию (поведение как раньше).</summary>
         public static Dictionary<string, string> GetActiveSchedule(NPC npc, IMonitor monitor)
         {
@@ -50,25 +63,44 @@ namespace NpcTrackerMod.Scheduling
             string season    = Game1.currentSeason ?? "spring";
             int    day       = Game1.dayOfMonth;
             bool   isRaining = Game1.isRaining || Game1.isLightning;
-            bool   isMarried = Game1.player != null
-                               && Game1.player.isMarriedOrRoommates()
-                               && !string.IsNullOrEmpty(Game1.player.spouse)
-                               && Game1.player.spouse == npc.Name;
+            bool   isMarried = npc.isMarried();
+            bool   isRoommate = npc.isRoommate();
             int    hearts    = Game1.player.getFriendshipHeartLevelForNPC(npc.Name);
+            bool   isGreenRain = Game1.IsGreenRainingHere();
+            int    year      = Game1.year;
 
             string dayOfWeek = ScheduleVariantSelector.GetDayOfWeek(day);
 
+            var passiveFestivals = new List<ScheduleVariantSelector.PassiveFestivalState>();
+            foreach (string festivalId in Game1.netWorldState.Value.ActivePassiveFestivals)
+            {
+                if (!string.IsNullOrWhiteSpace(festivalId))
+                    passiveFestivals.Add(new ScheduleVariantSelector.PassiveFestivalState(
+                        festivalId, Utility.GetDayOfPassiveFestival(festivalId)));
+            }
+
             string key = ScheduleVariantSelector.FindCandidateKey(
-                rawData.Keys, season, day, dayOfWeek, isMarried, isRaining, hearts);
+                rawData.Keys, season, day, dayOfWeek, isMarried, isRaining, hearts,
+                GetGenderKey(npc), npc.Name, isGreenRain, year, passiveFestivals, isRoommate);
 
             if (key != null)
             {
                 if (LogSettings.Verbose)
                     monitor?.Log(
                         $"[ScheduleVariantResolver] {npc.Name}: выбран ключ '{key}'" +
-                        $" (женат={isMarried}, дождь={isRaining}, сердечки={hearts})",
+                        $" (женат={isMarried}, сосед={isRoommate}, дождь={isRaining}, сердечки={hearts})",
                         LogLevel.Trace);
                 return key;
+            }
+
+            if (isMarried)
+            {
+                if (LogSettings.Verbose)
+                    monitor?.Log(
+                        $"[ScheduleVariantResolver] {npc.Name}: брачного ключа нет, " +
+                        "обычное расписание не используется",
+                        LogLevel.Trace);
+                return null;
             }
 
             string fallback = ScheduleVariantSelector.SelectFallback(rawData.Keys);

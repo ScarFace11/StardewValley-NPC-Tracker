@@ -7,6 +7,8 @@ namespace NpcTrackerMod.Multiplayer
         WaitingForHost,
         Synced,
         Fallback,
-        SendFailed
+        SendFailed,
+        VersionMismatch,
+        SnapshotTooLarge
     }
 }

@@ -22,17 +22,19 @@ status: stable
 | Структура | Смысл |
 | --- | --- |
 | `TileStates: Dictionary<Point, (Color Original, Color Current, int Priority)>` | тайлы к заливке |
-| `NpcPositionColors: Dictionary<Point, Color>` | временный цвет позиции NPC (перекрывает `Current`) |
+| `NpcPositionColors: Dictionary<Point, Color>` | временный цвет позиции NPC; рисуется отдельным слоем поверх маршрута |
 | `TileOwners: Dictionary<Point, List<(NpcName, TimeInfo)>>` | кто проходит через тайл, для тултипа и инспектора |
+| `_tileLocation` | локация, для которой собраны тайлы; защищает от чужих координат после варпа |
 | `RouteAlpha` (private const) | фиксированная прозрачность заливки 0.1; не настраивается |
 
 ### Приоритеты
 
 | Приоритет | Источник | Поведение |
 | --- | --- | --- |
-| 1 | позиция NPC | перекрывается любым маршрутным тайлом |
 | 2 | тайл маршрута | базовый |
-| 3 | старт/конец шага | перекрывает всё |
+| 3 | старт/конец шага | перекрывает маршрут |
+
+Позиция NPC не участвует в приоритетах `TileStates`: `NpcPositionColors` рисуется отдельным проходом после маршрута, поэтому не пропадает на тайле, который одновременно принадлежит маршруту.
 
 `MarkTile` заменяет цвет только если новый приоритет **больше** текущего:
 
@@ -41,19 +43,19 @@ if (!TileStates.TryGetValue(tile, out var cur) || cur.Priority < priority)
     TileStates[tile] = (cur.Original, color, priority);
 ```
 
-`RestorePosition(tile)` убирает временный цвет и удаляет тайл целиком, только если он был **только** позицией (`Priority == 1`).
+`RestorePosition(tile)` убирает только временный цвет позиции; маршрутный тайл под ним остаётся.
 
 ### Методы
 
 | Метод | Описание |
 | --- | --- |
 | `MarkTile(tile, color, priority)` | пометить тайл |
-| `MarkNpcPosition(tile, color, priority)` | позиция NPC |
+| `MarkNpcPosition(tile, color)` | позиция NPC отдельным слоем |
 | `RegisterOwner(tile, npc, timeInfo)` | добавить владельца без дубликатов |
 | `RestorePosition(tile)` | стереть позиционный тайл |
-| `DrawAll(batch, camera)` | заливка только видимых тайлов |
+| `DrawAll(batch, camera)` | заливка только видимых тайлов и стрелок; вызывается до мира для слоя «как пол» или после мира для верхнего слоя |
 | `DrawGrid(batch, camera)` | сетка только видимых тайлов |
-| `Clear()` | очистка тайлов, владельцев и кэша сетки |
+| `Clear()` | очистка тайлов, владельцев, стрелок, цветов NPC и кэша сетки |
 
 ### Отсечение по вьюпорту
 
@@ -65,8 +67,7 @@ if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
 
 Даёт O(видимые тайлы) вместо O(все зарегистрированные). Размеры карты для сетки кэшируются по имени локации (`_cachedGridLocation`, `_cachedGridWidth/Height`).
 
-> [!note] `Clear()` не сбрасывает `NpcPositionColors`
-> Поэтому `ModEntry.ClearDay()` чистит этот словарь отдельно. Если добавляете новый сброс — проверяйте оба места.
+Перед изменением состояния и в `DrawAll`/`DrawGrid` вызывается `EnsureLocation()`: при смене `Game1.currentLocation` он сразу очищает тайлы, владельцев, стрелки и цвета NPC. Поэтому старые координаты не остаются на новой карте, даже если событие варпа пропущено; `Clear()` делает то же самое принудительно.
 
 ## TooltipRenderer
 

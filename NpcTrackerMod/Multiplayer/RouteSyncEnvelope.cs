@@ -55,7 +55,7 @@ namespace NpcTrackerMod.Multiplayer
                     string json = reader.ReadToEnd();
                     snapshot = JsonConvert.DeserializeObject<RouteSnapshot>(json);
                 }
-                return snapshot != null;
+                return snapshot != null && snapshot.Version == RouteSnapshot.CurrentVersion;
             }
             catch
             {

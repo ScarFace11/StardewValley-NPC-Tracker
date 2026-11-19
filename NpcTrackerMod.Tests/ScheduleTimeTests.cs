@@ -1,0 +1,49 @@
+using NpcTrackerMod.Core;
+using Xunit;
+
+namespace NpcTrackerMod.Tests
+{
+    public class ScheduleTimeTests
+    {
+        [Theory]
+        [InlineData(950, 590)]
+        [InlineData(1000, 600)]
+        [InlineData(2400, 1440)]
+        [InlineData(2500, 1500)]
+        public void ToMinutes_UsesGameClockFormat(int gameTime, int expected)
+        {
+            Assert.Equal(expected, ScheduleTime.ToMinutes(gameTime));
+        }
+
+        [Theory]
+        [InlineData(590, 950)]
+        [InlineData(600, 1000)]
+        [InlineData(1440, 0)]
+        [InlineData(1500, 100)]
+        public void FromMinutes_WrapsPastMidnight(int minutes, int expected)
+        {
+            Assert.Equal(expected, ScheduleTime.FromMinutes(minutes));
+        }
+
+        [Theory]
+        [InlineData(950, "09:50")]
+        [InlineData(2400, "00:00")]
+        [InlineData(2450, "00:50")]
+        public void Format_UsesTwentyFourHourClock(int gameTime, string expected)
+        {
+            Assert.Equal(expected, ScheduleTime.Format(gameTime));
+        }
+
+        [Fact]
+        public void EstimateTimes_CrossesMidnightInOrder()
+        {
+            Assert.Equal(new[] { 2300, 0, 100 }, ScheduleTime.EstimateTimes(2300, 100, 2));
+        }
+
+        [Fact]
+        public void EstimateTimes_WithoutHopsReturnsEmptyList()
+        {
+            Assert.Empty(ScheduleTime.EstimateTimes(900, 1000, 0));
+        }
+    }
+}

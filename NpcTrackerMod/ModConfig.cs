@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using StardewModdingAPI;
 
@@ -27,14 +28,48 @@ namespace NpcTrackerMod
         /// <summary>Индекс последней открытой вкладки меню (0–3).</summary>
         public int LastActiveTab { get; set; } = 0;
 
-        /// <summary>Писать в лог замеры времени отрисовки и построения маршрутов (для поиска лагов).</summary>
+#if DEBUG
+        /// <summary>Писать в лог замеры времени отрисовки и построения маршрутов (только DEBUG).</summary>
         public bool PerfDiagnostics { get; set; } = false;
+#endif
 
         /// <summary>Показывать карту локации при наведении на портрет NPC в инспекторе тайла.</summary>
         public bool ShowMapPreview { get; set; } = true;
 
+        /// <summary>Показывать маршруты NPC на игровой карте в GameMenu.</summary>
+        public bool ShowMapRoutes { get; set; } = true;
+
+        /// <summary>Красить все маршруты на карте одним цветом RouteColor вместо цветов по NPC.</summary>
+        public bool MapRoutesSingleColor { get; set; } = false;
+
+        /// <summary>Рисовать аватары игровыми лицами из спрайта; выключено — обычными портретами.</summary>
+        public bool ShowGameFaces { get; set; } = true;
+
+        /// <summary>Рисовать клетки маршрута поверх мира. Выключено — клетки лежат на полу под NPC и передним планом.</summary>
+        public bool DrawRoutesOnTop { get; set; } = true;
+
         /// <summary>Помечать красным места, где дневной маршрут обрывается без перехода между локациями (отладка расписаний).</summary>
         public bool DebugRouteBreaks { get; set; } = false;
+
+        /// <summary>Кэшировать дневные и глобальные маршруты; включать только после профилирования.</summary>
+        public bool EnableRouteCache { get; set; } = false;
+
+        /// <summary>Показывать внутренние имена локаций и ID модов в диагностическом режиме.</summary>
+        public bool ShowTechnicalNames { get; set; } = false;
+
+        // ── Уведомления ───────────────────────────────────────────────────────────
+
+        /// <summary>За сколько игровых минут предупреждать об уходе NPC.</summary>
+        public int DepartureAlertMinutes { get; set; } = 10;
+
+        /// <summary>Не показывать HUD-уведомления об уходе.</summary>
+        public bool QuietMode { get; set; } = false;
+
+        /// <summary>NPC, для которых уведомления об уходе отключены.</summary>
+        public List<string> DepartureAlertMutedNpcs { get; set; } = new List<string>();
+
+        /// <summary>Минимальный интервал между уведомлениями об уходе одного NPC.</summary>
+        public int DepartureAlertCooldownMinutes { get; set; } = 30;
 
         // ── Утилиты ───────────────────────────────────────────────────────────────
 
@@ -47,7 +82,20 @@ namespace NpcTrackerMod
             RouteColor    = "Green";
             PositionColor = "Blue";
             ShowMapPreview = true;
+            ShowMapRoutes = true;
+            MapRoutesSingleColor = false;
+            ShowGameFaces = true;
+            DrawRoutesOnTop = true;
             DebugRouteBreaks = false;
+            EnableRouteCache = false;
+            ShowTechnicalNames = false;
+#if DEBUG
+            PerfDiagnostics = false;
+#endif
+            DepartureAlertMinutes = 10;
+            QuietMode = false;
+            DepartureAlertMutedNpcs?.Clear();
+            DepartureAlertCooldownMinutes = 30;
         }
 
         /// <summary>Преобразует строку цвета в XNA Color. Поддерживаются именованные цвета и HEX-строка "#RRGGBB". При неверном значении возвращает .</summary>

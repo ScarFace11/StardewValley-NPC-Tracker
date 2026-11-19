@@ -6,7 +6,7 @@ type: reference
 aliases:
   - config.json
   - Конфигурация
-updated: 2026-11-06
+updated: 2026-11-12
 ---
 
 # config.json
@@ -24,11 +24,23 @@ Mods/NpcTrackerMod/config.json
 | Поле | Тип | По умолчанию | Описание |
 | --- | --- | --- | --- |
 | `MenuKey` | `SButton` | `"G"` | открыть меню |
-| `DebugKey` | `SButton` | `"Z"` | лог варпов текущей локации |
+| `DebugKey` | `SButton` | `"Z"` | только dev-сборка: граф варпов и лог текущей локации |
 | `SelectNpcKey` | `SButton` | `"MouseMiddle"` | инспектор тайла |
 | `RouteColor` | `string` | `"Green"` | цвет маршрута |
 | `PositionColor` | `string` | `"Blue"` | цвет позиции NPC |
-| `LastActiveTab` | `int` | `0` | последняя вкладка (0 Main, 1 NPC, 2 Settings, 3 Info) |
+| `LastActiveTab` | `int` | `0` | последняя вкладка по стабильному ID (0 Main, 1 NPC, 2 Settings, 3 Info, 4 Routes) |
+| `ShowMapPreview` | `bool` | `true` | карта локации при наведении на портрет в инспекторе тайла |
+| `ShowMapRoutes` | `bool` | `true` | маршруты NPC на игровой карте |
+| `MapRoutesSingleColor` | `bool` | `false` | один цвет `RouteColor` для всех маршрутов на карте вместо цветов по NPC; только при `ShowMapRoutes` |
+| `ShowGameFaces` | `bool` | `true` | `true` — игровые лица из спрайта, `false` — обычные портреты; галочка «Портреты NPC» в настройках использует обратное значение |
+| `DrawRoutesOnTop` | `bool` | `true` | клетки маршрута поверх мира; `false` — под NPC, как плитка пола |
+| `DebugRouteBreaks` | `bool` | `false` | только для отладки: красные кресты и линия в местах обрыва дневного маршрута |
+| `EnableRouteCache` | `bool` | `false` | кэш дневных/глобальных маршрутов после профилирования; проверяет save id, дату, `When`, активные ключи и подпись модов |
+| `ShowTechnicalNames` | `bool` | `false` | диагностика: внутренние имена локаций и `UniqueID` модов |
+| `DepartureAlertMinutes` | `int` | `10` | порог уведомления об уходе; в Settings переключается 5/10/15 |
+| `QuietMode` | `bool` | `false` | общий тихий режим уведомлений |
+| `DepartureAlertMutedNpcs` | `List<string>` | `[]` | NPC без уведомлений об уходе |
+| `DepartureAlertCooldownMinutes` | `int` | `30` | пауза между повторными уведомлениями об одном NPC |
 
 ## Пример
 
@@ -39,7 +51,19 @@ Mods/NpcTrackerMod/config.json
   "SelectNpcKey": "MouseMiddle",
   "RouteColor": "Green",
   "PositionColor": "Blue",
-  "LastActiveTab": 0
+  "LastActiveTab": 0,
+  "ShowMapPreview": true,
+  "ShowMapRoutes": true,
+  "MapRoutesSingleColor": false,
+  "ShowGameFaces": true,
+  "DrawRoutesOnTop": true,
+  "DebugRouteBreaks": false,
+  "EnableRouteCache": false,
+  "ShowTechnicalNames": false,
+  "DepartureAlertMinutes": 10,
+  "QuietMode": false,
+  "DepartureAlertMutedNpcs": [],
+  "DepartureAlertCooldownMinutes": 30
 }
 ```
 
@@ -77,8 +101,12 @@ HEX:
 
 ## Ограничения
 
+- `PerfDiagnostics` есть только в DEBUG-сборке: в Release-сборке поле и замеры отсутствуют.
+- `DebugRouteBreaks` — диагностическая настройка: она рисует отладочные пометки поверх маршрута и не нужна в обычной игре.
+- `EnableRouteCache` по умолчанию выключен: кэш (`route-cache.json` в папке мода) стоит включать только после профилирования в DEBUG-сборке, если построение действительно заметно.
+- Уведомления: один HUD-алерт на конкретный переход; `DepartureAlertCooldownMinutes` дополнительно не даёт повторять алерт для одного NPC чаще указанного интервала. `QuietMode` и список `DepartureAlertMutedNpcs` проверяются до показа.
 - `config.json` — **не** хранилище runtime-состояния. Флаги вроде `EnableDisplay` живут в [[ModConfig и ModState|ModState]] и не сохраняются между запусками.
-- `LastActiveTab` меняется при переключении вкладок и сразу сохраняется.
+- `LastActiveTab` меняется при переключении вкладок и записывается в файл при закрытии меню.
 
 ## Связанные заметки
 

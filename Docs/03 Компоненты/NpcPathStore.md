@@ -39,27 +39,33 @@ Dictionary<string, string> ActiveScheduleKeys;
 
 Все ключи первого уровня — **имя NPC** (как `npc.Name`, с сохранением регистра игры).
 
+## Поколение
+
+`Revision` увеличивается при `AddPath`, `RemoveGlobalPath`, `SetVariantRawSchedule`, `ClearDay` и `ClearAll`. Открытый инспектор тайла сравнивает его в `Draw` и пересобирает карточки без закрытия меню; `ClearDay` во время открытого меню тоже даёт обновление.
+
 ## Кэши
 
 | Поле | Что кэширует | Инвалидация |
 | --- | --- | --- |
-| `_sortedStepKeyCache` | отсортированные временные ключи `TimedDayPaths` по NPC | `ClearDay()` / `ClearAll()` |
-| `_variantStepKeyCache` | то же для `VariantTimedPaths` по NPC и варианту | `ClearDay()` / `ClearAll()` |
+| `_sortedStepKeyCache` | отсортированные временные ключи `TimedDayPaths` по NPC | `InvalidateStepKeys()` после записи, `ClearDay()` / `ClearAll()` |
+| `_variantStepKeyCache` | то же для `VariantTimedPaths` по NPC и варианту | `InvalidateVariantStepKeys()` после записи, `ClearDay()` / `ClearAll()` |
 
 ## Методы
 
 | Метод | Описание |
 | --- | --- |
-| `AddPath(npc, target, route)` | сливает `route` в `target` (обычно `DayPaths`/`GlobalPaths`) через `UnionWith` |
+| `AddPath(npcName, target, route)` | сливает `route` в `target` (обычно `DayPaths`/`GlobalPaths`) через `UnionWith`; принимает имя строкой |
 | `MergeSegments(target, source)` | статический merge двух `Location → HashSet<TilePoint>` |
 | `ClearDay()` | очищает дневные данные, `VariantRawSchedules` и кэши; **`GlobalPaths` не трогает** |
 | `ClearAll()` | очищает всё, включая глобальные маршруты |
+| `InvalidateStepKeys(npcName)` | сбрасывает кэш времён после изменения `TimedDayPaths` |
+| `InvalidateVariantStepKeys(npcName, variantKey)` | сбрасывает кэш времён конкретного варианта |
 | `GetStepKeys(npcName)` | отсортированный список времён дневного маршрута (кэшируется) |
 | `GetVariantStepKeys(npcName, variantKey)` | то же для варианта |
 | `SetVariantRawSchedule(npcName, variantKey, raw)` | сохраняет разрешённую строку варианта для карточки инспектора |
 
 > [!important] `ClearDay` не чистит `GlobalPaths`
-> Это критично для мультиплеера: ежедневный снимок не содержит глобальных путей, и фарм-хэнд должен сохранить полученные ранее. См. [[RouteSnapshot]].
+> Это критично для мультиплеера: промежуточный снимок не содержит глобальных путей, и фарм-хэнд должен сохранить полученные ранее; полный снимок после предзагрузки заменяет их. См. [[RouteSnapshot]].
 > Полный сброс (`ClearAll`) вызывается из `ModEntry.OnSaveLoaded` при загрузке другого сохранения.
 
 ## Пример использования
@@ -70,7 +76,7 @@ _registry.TotalNpcList.Add(npc.Name);
 _store.TimedDayPaths[npc.Name] = timedPath;
 _store.SetVariantRawSchedule(npc.Name, variantKey, resolvedRaw);
 _store.ActiveScheduleKeys[npc.Name] = activeKey;
-_store.AddPath(npc, _store.DayPaths, totalPath);
+_store.AddPath(npc.Name, _store.DayPaths, totalPath);
 
 // чтение (RouteRenderer)
 _store.DayPaths.TryGetValue(npc.Name, out var byLocation);

@@ -21,6 +21,17 @@ namespace NpcTrackerMod.Core
         public static List<int> EstimateTimes(int fromTime, int toTime, int hops) =>
             ScheduleTime.EstimateTimes(fromTime, toTime, hops);
 
+        /// <summary>Оценка времени прибытия в промежуточные локации с учётом числа переходов.</summary>
+        public static List<int> EstimateTravelTimes(int fromTime, int toTime, int hops) =>
+            ScheduleTime.EstimateTravelTimes(fromTime, toTime, hops);
+
+        /// <summary>Сбрасывает граф локаций при загрузке другого сохранения.</summary>
+        public static void ClearCache()
+        {
+            _edges = null;
+            _builtDay = -1;
+        }
+
         private static void EnsureGraph()
         {
             if (_edges != null && _builtDay == Game1.dayOfMonth)

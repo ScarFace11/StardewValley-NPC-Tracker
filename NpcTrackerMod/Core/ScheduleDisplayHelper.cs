@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using NpcTrackerMod.Rendering;
 using StardewModdingAPI;
 using StardewValley;
 
@@ -21,7 +20,13 @@ namespace NpcTrackerMod.Core
             foreach (var entry in npc.Schedule)
                 entries.Add((entry.Key, entry.Value?.targetLocationName));
 
-            return NextSchedulePicker.TryPick(entries, Game1.timeOfDay, out time, out location);
+            if (NextSchedulePicker.TryPick(entries, Game1.timeOfDay, out time, out location))
+            {
+                location = BedToHome(npc, location);
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>Время окончания текущего пребывания в локации: первая смена локации или последняя запись.</summary>
@@ -52,9 +57,21 @@ namespace NpcTrackerMod.Core
             foreach (var entry in npc.Schedule)
                 entries.Add((entry.Key, entry.Value?.targetLocationName));
 
-            return NextSchedulePicker.TryPickDifferent(entries, Game1.timeOfDay,
-                npc.currentLocation?.Name, out time, out location);
+            if (NextSchedulePicker.TryPickDifferent(entries, Game1.timeOfDay,
+                npc.currentLocation?.Name, out time, out location))
+            {
+                location = BedToHome(npc, location);
+                return true;
+            }
+
+            return false;
         }
+
+        /// <summary>`bed` в игровом расписании означает дом NPC, а не отдельную локацию.</summary>
+        private static string BedToHome(NPC npc, string location) =>
+            string.Equals(location, "bed", System.StringComparison.OrdinalIgnoreCase)
+                ? npc?.DefaultMap ?? location
+                : location;
 
         /// <summary>Локализованная строка «→ Saloon в 12:00» для следующей записи расписания.</summary>
         public static string GetNextDestinationLabel(NPC npc, ITranslationHelper i18n)
@@ -63,12 +80,12 @@ namespace NpcTrackerMod.Core
                 return null;
 
             // Внутренние имена модовых локаций (Custom_..., WarpRoom) в подсказке нечитаемы.
-            string location = LocationNames.Clean(nextLocation);
+            string location = DisplayText.Location(nextLocation, i18n);
 
             return LocalizationHelper.Get(i18n, "tooltip.nextAt", new
             {
                 location,
-                time = RouteRenderer.FormatTime(nextTime)
+                time = DisplayText.Time(nextTime)
             });
         }
     }

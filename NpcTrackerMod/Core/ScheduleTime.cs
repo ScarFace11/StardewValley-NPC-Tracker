@@ -29,6 +29,37 @@ namespace NpcTrackerMod.Core
             return times;
         }
 
+        /// <summary>Оценка прибытия: не больше 10 минут на переход, но и не дольше окна расписания.</summary>
+        public static List<int> EstimateTravelTimes(int fromTime, int toTime, int hops,
+            int minutesPerHop = 10)
+        {
+            var times = new List<int>();
+            if (hops <= 0) return times;
+
+            int fromMinutes = ToMinutes(fromTime);
+            int toMinutes   = ToMinutes(toTime);
+            if (toMinutes < fromMinutes) toMinutes += 1440;
+
+            int available = toMinutes - fromMinutes;
+            int travel = Math.Max(0, minutesPerHop) * hops;
+            if (available > 0 && available < travel) travel = available;
+
+            for (int i = 0; i <= hops; i++)
+            {
+                int minutes = fromMinutes + (int)Math.Round(travel * i / (double)hops);
+                times.Add(FromMinutes(RoundToStep(minutes, 5)));
+            }
+
+            return times;
+        }
+
+        /// <summary>Время для UI: всегда 24-часовой формат; значения после полуночи сворачиваются.</summary>
+        public static string Format(int gameTime)
+        {
+            int display = gameTime >= 2400 ? gameTime - 2400 : gameTime;
+            return $"{display / 100:D2}:{display % 100:D2}";
+        }
+
         /// <summary>Игровое время (16:00 → 1600) в минуты от полуночи.</summary>
         public static int ToMinutes(int gameTime) => (gameTime / 100) * 60 + gameTime % 100;
 

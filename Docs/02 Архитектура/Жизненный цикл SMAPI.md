@@ -6,7 +6,7 @@ type: architecture
 aliases:
   - Lifecycle
   - Жизненный цикл
-updated: 2026-11-06
+updated: 2026-11-12
 ---
 
 # Жизненный цикл SMAPI
@@ -40,20 +40,28 @@ sequenceDiagram
 ## Загрузка сохранения — `SaveLoaded`
 
 ```text
-_globalRoutesBuilt = false
+_dayRoutesQueued.Clear()
+_globalRoutesQueued.Clear()
 _dayActive = false
+_routeBuildQueue.Clear()
+_routeBuildRunning = false
+_routeBuildOnCompleted = null
+_routeBuildPauseTicks = 0
+_broadcastAfterRoutePreload = false
+_lastTransfer = null
 _state.LocationSet = false
-_state.SelectedVariantKey = null
-_state.SwitchBuildVariant = false
-_state.SwitchGetNpcPath = true
-_state.NpcPreviousPositions.Clear()
+ResetScreenStateForSave(каждый активный экран)
+  → выбор NPC, CurrentNpcName, CurrentNpcList, RouteStep* сбрасываются
+  → SelectedVariantKey/SwitchBuildVariant сбрасываются
+  → PreviousLocationName/NpcCount/NpcSelected сбрасываются
 RouteSync.OnDayEnding()
 NpcPathStore.ClearAll()          → включая GlobalPaths
-NpcRegistry.ClearDay()
+NpcRegistry.ClearDay()           → включая GameNpcs и индекс имён
+LocationTravel.ClearCache()      → граф варпов не переживает другой мир
 TileRenderer.Clear() + NpcPositionColors.Clear()
 ```
 
-Нужно потому, что часть данных строится «раз за сессию»: `GlobalPaths` и таблица варпов. При загрузке другого сохранения в той же сессии они описывали бы прежний мир. `SaveLoaded` приходит **до** `DayStarted`, поэтому `StartRouteBuild()` затем построит глобальные маршруты заново.
+Нужно потому, что `GlobalPaths`, выбор NPC и таблица варпов живут до загрузки сохранения: при загрузке другого сохранения в той же сессии они описывали бы прежний мир. `SaveLoaded` приходит **до** `DayStarted`, поэтому `StartRouteBuild(onCompleted)` затем построит глобальные маршруты заново, а `RefreshGameNpcs` заменит ссылки на NPC.
 
 > [!note] Почему не `ClearDay()`
 > `SaveLoaded` чистит и глобальные маршруты (`ClearAll()`), и дневные (`ClearDay()`). `DayStarted` следом вызывает `ClearDay()` ещё раз — это безопасно и идемпотентно.
@@ -75,9 +83,10 @@ flowchart TD
     I --> J{"снимок уже пришёл?"}
     J -- да --> K["ApplySnapshot()"]
     J -- нет --> L["ожидание 300 тиков"]
-    L --> M["fallback: StartRouteBuild + refresh"]
-    H -- "хост / одиночная игра" --> N["StartRouteBuild()"]
-    N --> O["RouteSync.BroadcastDayRoutes()"]
+    L --> M["fallback: StartRouteBuild(null)"]
+    H -- "хост / одиночная игра" --> N["StartRouteBuild(onCompleted)"]
+    N --> O["очередь → CompleteRouteBuild → onCompleted"]
+    O --> P["RouteSync.BroadcastDayRoutes()"]
 ```
 
 `ClearDay()` (в `ModEntry`) делает:
@@ -86,7 +95,8 @@ flowchart TD
 2. `_state.NpcPreviousPositions.Clear()`, сброс `SwitchGetNpcPath`, `NpcCount = 0`;
 3. сброс выбранного варианта: `SelectedVariantKey = null`, `SwitchBuildVariant = false`;
 4. `_registry.ClearDay()` — списки NPC, выбор, `NpcVariantKeys`;
-5. `_pathStore.ClearDay()` — дневные маршруты и кэши шагов.
+5. `_pathStore.ClearDay()` — дневные маршруты и кэши шагов;
+6. `_routeBuildQueue.Clear()`, `_dayRoutesQueued.Clear()` и сброс флагов очереди; `_globalRoutesQueued` не трогается.
 
 `StartRouteBuild(onCompleted)` — только ставит работу в очередь, сам ничего не считает:
 
@@ -105,13 +115,20 @@ CompleteRouteBuild()                    // onCompleted → BroadcastDayRoutes
 > [!note] Порядок фаз важен
 > Сначала — то, что видно сейчас; снапшот хоста уходит до предзагрузки; остальные дневные маршруты идут до глобальных, чтобы «все локации» открылись раньше режима «весь файл». Все три фазы используют одну очередь и один бюджет, поэтому суммарная работа та же, что при старом построении по нажатию, только начинается раньше.
 >
-> Раньше глобальные маршруты строились «раз за сессию» флагом `_globalRoutesBuilt`; флаг удалён вместе с этим поведением.
+> Глобальные маршруты строятся один раз за загрузку сохранения; смена дня их не сбрасывает и не запускает повторную предзагрузку.
 
 ## Конец дня — `DayEnding`
 
 ```text
 _dayActive = false
-RouteSync.OnDayEnding()   → отменяет ожидание снимка и fallback
+_routeBuildQueue.Clear()      → задачи текущего дня больше не выполняются
+_dayRoutesQueued.Clear()
+_routeBuildRunning = false
+_routeBuildOnCompleted = null
+_routeBuildPauseTicks = 0
+_broadcastAfterRoutePreload = false
+_lastTransfer = null
+RouteSync.OnDayEnding()       → отменяет ожидание снимка и fallback
 ```
 
 ## Апдейт — `UpdateTicked`
@@ -136,19 +153,27 @@ flowchart TD
 | Что | Частота | Почему так |
 | --- | --- | --- |
 | `RouteSync.Tick()` | каждый тик, только экран 0 | нужен точный таймаут fallback |
-| `SwitchBuildVariant` | каждый тик | минимальная задержка после клика по чипу варианта |
+| `SwitchBuildVariant` | каждый тик | минимальная задержка после выбора варианта в списке маршрутов |
 | Проверка числа NPC | раз в 60 тиков (~1 с) | дешёвая эвристика изменения состава |
 
-## Кадр — `RenderedWorld`
+## Кадр — `RenderedStep` / `RenderedWorld`
+
+Слой маршрута зависит от `DrawRoutesOnTop`:
 
 ```text
-if (!EnableDisplay) return
-try:
+RenderedStep(World_Background) — только при DrawRoutesOnTop = false:
+    if (!EnableDisplay || DrawRoutesOnTop) return
+    NpcTracker.PreparePaths()
+    NpcTracker.DrawTiles(batch, camera)
+
+RenderedWorld — при DrawRoutesOnTop = true:
+    if (!EnableDisplay) return
     NpcTracker.DrawPaths(batch, camera)
     if (DisplayGrid) TileRenderer.DrawGrid(...)
     TooltipRenderer.Draw(batch)
-catch (Exception ex) → Monitor.Log(Error)
 ```
+
+`DrawPaths` и `DrawTiles` оба заканчиваются `TileRenderer.DrawAll`; `ModEntry` не рисует тайлы сам.
 
 > [!important] Ошибка отрисовки не должна ломать игру
 > Весь блок обёрнут в `try/catch` с логированием — единственное место, где допустим «широкий» catch, потому что альтернатива — краш кадра.
@@ -159,6 +184,8 @@ catch (Exception ex) → Monitor.Log(Error)
 2. для каждого NPC: `RouteRenderer.DrawRoute(npc)` + `DrawPositionTile(npc)`;
 3. `TileRenderer.DrawAll(...)` — фактическая заливка тайлов;
 4. `_state.SwitchGetNpcPath = false`.
+
+При `DrawRoutesOnTop = false` шаги 1–2 и 4 выполняются в `OnRenderedStep`, а `DrawAll` вызывается через `NpcTracker.DrawTiles` до отрисовки NPC.
 
 ## Смена локации — `Warped`
 
@@ -196,7 +223,7 @@ PeerConnected      → если хост и день активен: RouteSync.S
    - остальные клавиши **подавляются** (`Helper.Input.Suppress`), чтобы не открывались чат/инвентарь.
 2. Если открыто любое меню или игрок не свободен — выход.
 3. `MenuKey` → открыть [[TrackingMenu]].
-4. `DebugKey` → `LogCurrentLocationWarps()`.
+4. `DebugKey` (только `DEV_BUILD`) → переключить граф варпов и `LogCurrentLocationWarps()`.
 5. `SelectNpcKey` + `EnableDisplay` → если на тайле под курсором есть владельцы, открыть [[TileInspectMenu]].
 
 ## Связанные заметки

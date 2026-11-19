@@ -60,7 +60,9 @@ namespace NpcTrackerMod.Tracking
             string query,
             string modFilter,
             string availableLocation,
-            int sortMode)
+            int sortMode,
+            ISet<string> selected = null,
+            bool selectedFirst = false)
         {
             var result = new List<NpcRow>();
             if (rows == null) return result;
@@ -78,29 +80,34 @@ namespace NpcTrackerMod.Tracking
                 result.Add(row);
             }
 
-            result.Sort(ComparerFor(sortMode));
+            result.Sort(ComparerFor(sortMode, selected, selectedFirst));
             return result;
         }
 
-        private static Comparison<NpcRow> ComparerFor(int sortMode)
+        private static Comparison<NpcRow> ComparerFor(
+            int sortMode, ISet<string> selected, bool selectedFirst)
         {
-            switch (sortMode)
+            return (a, b) =>
             {
-                case 1:
-                    return (a, b) =>
-                    {
+                if (selectedFirst)
+                {
+                    bool aSelected = selected?.Contains(a.Name) == true;
+                    bool bSelected = selected?.Contains(b.Name) == true;
+                    if (aSelected != bSelected) return aSelected ? -1 : 1;
+                }
+
+                switch (sortMode)
+                {
+                    case 1:
                         int byStatus = a.StatusRank.CompareTo(b.StatusRank);
                         return byStatus != 0 ? byStatus : string.CompareOrdinal(a.Name, b.Name);
-                    };
-                case 2:
-                    return (a, b) =>
-                    {
+                    case 2:
                         int byLocation = string.CompareOrdinal(a.SortLocation, b.SortLocation);
                         return byLocation != 0 ? byLocation : string.CompareOrdinal(a.Name, b.Name);
-                    };
-                default:
-                    return (a, b) => string.CompareOrdinal(a.Name, b.Name);
-            }
+                    default:
+                        return string.CompareOrdinal(a.Name, b.Name);
+                }
+            };
         }
 
         private static bool Contains(string value, string query) =>

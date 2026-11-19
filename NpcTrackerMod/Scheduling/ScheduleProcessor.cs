@@ -36,7 +36,7 @@ namespace NpcTrackerMod.Scheduling
 
         // ── Публичный API ────────────────────────────────────────────────────────
 
-        /// <summary>Строит дневной маршрут NPC из game.Schedule (предвычисленного движком). Если расписание пустое — делегирует в BuildGlobalRoute.</summary>
+        /// <summary>Строит дневной маршрут NPC из game.Schedule (предвычисленного движком); при пустом — из модов или rawData.</summary>
         public void BuildDayRoutes(NPC npc)
         {
             if (npc.Schedule?.Any() != true)
@@ -62,7 +62,8 @@ namespace NpcTrackerMod.Scheduling
 
             foreach (var entry in npc.Schedule)
             {
-                var segments = FilterRouteByLocation(npc.currentLocation.Name, entry.Value.route,
+                var segments = FilterRouteByLocation(
+                    lastLocationName ?? npc.currentLocation?.Name, entry.Value.route,
                     ref lastLocationName, npc.Name, out var split);
                 NpcPathStore.MergeSegments(totalPath, segments);
                 if (segments.Count > 0)
@@ -72,21 +73,29 @@ namespace NpcTrackerMod.Scheduling
                 }
             }
 
-            // Дневного маршрута нет: глобальный строится отдельно, без тяжёлого фолбэка здесь.
-            if (totalPath.Count == 0) return;
+            // Дневного маршрута нет: используем глобальный, чтобы NPC не остался без пути.
+            if (totalPath.Count == 0)
+            {
+                BuildGlobalRoute(npc, npc.Name, null, null);
+                return;
+            }
 
-            _registry.TotalNpcList.Add(npc.Name);
+            if (_registry.TotalNpcList.Add(npc.Name))
+                _registry.NotifyTotalNpcListChanged();
             _store.TimedDayPaths[npc.Name] = timedPath;
+            _store.InvalidateStepKeys(npc.Name);
 
             // Сохраняем ключ активного расписания (например, "spring_Mon", "marriage").
             string activeKey = ScheduleVariantResolver.GetActiveKey(npc, _monitor);
             if (!string.IsNullOrEmpty(activeKey))
                 _store.ActiveScheduleKeys[npc.Name] = activeKey;
+            else
+                _store.ActiveScheduleKeys.Remove(npc.Name);
 
             // Сохраняем все доступные ключи вариантов расписания.
             PopulateVariantKeys(npc);
 
-            _store.AddPath(npc, _store.DayPaths, totalPath);
+            _store.AddPath(npc.Name, _store.DayPaths, totalPath);
         }
 
         /// <summary>Строит дневной маршрут кастомного NPC (SVE, SpaceCore и т.д.) из зарегистрированных расписаний модов.</summary>
@@ -98,6 +107,10 @@ namespace NpcTrackerMod.Scheduling
             // Устанавливаем активный ключ ДО BuildTimedRoute, чтобы его внутренняя проверка ActiveScheduleKeys не разрешала ключ повторно.
             if (!string.IsNullOrEmpty(activeKey))
                 _store.ActiveScheduleKeys[npc.Name] = activeKey;
+            else
+                _store.ActiveScheduleKeys.Remove(npc.Name);
+
+            bool builtAny = false;
 
             // Тайминговые пути — только активный ключ сегодня (как npc.Schedule у ванильных).
             if (!string.IsNullOrEmpty(activeKey)
@@ -105,8 +118,15 @@ namespace NpcTrackerMod.Scheduling
                 && activePaths != null)
             {
                 foreach (var path in activePaths)
-                    BuildTimedRoute(npc, activeKey, path);
+                {
+                    string resolved = ScheduleGotoResolver.Resolve(custom, path);
+                    if (!string.IsNullOrEmpty(resolved))
+                        builtAny |= BuildTimedRoute(npc, activeKey, resolved);
+                }
             }
+
+            // Если активный вариант не дал пути, пробуем глобальный маршрут.
+            if (!builtAny && !npc.isMarried()) BuildGlobalRoute(npc, npc.Name, null, null);
 
             // Ключи вариантов для чипов пошагового режима.
             keys.Sort(StringComparer.OrdinalIgnoreCase);
@@ -119,110 +139,28 @@ namespace NpcTrackerMod.Scheduling
             if (npc == null) return;
 
             var rawData = npc.getMasterScheduleRawData();
-            if (rawData == null || rawData.Count == 0)
-                return;
+            if (rawData == null || rawData.Count == 0) return;
 
-            var schedule = BuildMasterSchedule(npc, null, null);
-            if (schedule.Count == 0) return;
-
-            var totalPath = new Dictionary<string, HashSet<TilePoint>>();
-            var timedPath = new Dictionary<int, Dictionary<string, HashSet<TilePoint>>>();
-            string lastLocationName = null;
-
-            foreach (var kvp in schedule)
+            // Активный ключ выбирает тот же resolver, что и для обычного расписания.
+            string activeKey = ScheduleVariantResolver.GetActiveKey(npc, _monitor);
+            if (string.IsNullOrEmpty(activeKey)
+                || !rawData.TryGetValue(activeKey, out string rawValue))
             {
-                if (!ScheduleEntryParser.IsValid(kvp.Key, kvp.Value)) continue;
-
-                if (!int.TryParse(kvp.Key, out int timeInt)) continue;
-
-                try
-                {
-                    var slots = kvp.Value.Split('/');
-                    string lastLocation = npc.currentLocation?.Name;
-                    int npcX = npc.TilePoint.X;
-                    int npcY = npc.TilePoint.Y;
-
-                    foreach (var slot in slots)
-                    {
-                        if (ScheduleEntryParser.ShouldSkip(slot)) continue;
-                        var parts = slot.Split(' ');
-
-                        if (parts.Length == 2 && parts[1] == "bed")
-                        {
-                            string homeMap = npc.DefaultMap;
-                            if (!string.IsNullOrEmpty(homeMap))
-                            {
-                                var homeLoc = Game1.getLocationFromName(homeMap);
-                                int bedX = homeLoc?.warps?.Count > 0 ? homeLoc.warps[0].X : 1;
-                                int bedY = homeLoc?.warps?.Count > 0 ? homeLoc.warps[0].Y : 1;
-                                var pathDesc = npc.pathfindToNextScheduleLocation(
-                                    parts[0], lastLocation, npcX, npcY,
-                                    homeMap, bedX, bedY, 2, null, null);
-                                if (pathDesc?.route != null)
-                                {
-                                    var seg = FilterRouteByLocation(
-                                        npc.currentLocation?.Name, pathDesc.route, ref lastLocationName,
-                                        npc.Name, out var split);
-                                    NpcPathStore.MergeSegments(totalPath, seg);
-                                    if (seg.Count > 0 && !timedPath.ContainsKey(timeInt))
-                                    {
-                                        timedPath[timeInt] = seg;
-                                        StoreDayStep(npc.Name, timeInt, split);
-                                    }
-                                }
-                                lastLocation = homeMap;
-                                npcX = bedX;
-                                npcY = bedY;
-                            }
-                            continue;
-                        }
-
-                        if (parts.Length <= 2) continue;
-
-                        ScheduleEntryParser.Parse(parts, lastLocationName,
-                            out string time, out string locationName,
-                            out int x, out int y,
-                            out int facingDir, out string endBehavior, out string endMessage);
-
-                        if (IsAnimationLocation(locationName)) continue;
-
-                        var pd = npc.pathfindToNextScheduleLocation(
-                            time, lastLocation, npcX, npcY,
-                            locationName, x, y, facingDir, endBehavior, endMessage);
-
-                        if (pd?.route != null)
-                        {
-                            var seg = FilterRouteByLocation(
-                                npc.currentLocation?.Name, pd.route, ref lastLocationName,
-                                npc.Name, out var split);
-                            NpcPathStore.MergeSegments(totalPath, seg);
-                            if (seg.Count > 0 && !timedPath.ContainsKey(timeInt))
-                            {
-                                timedPath[timeInt] = seg;
-                                StoreDayStep(npc.Name, timeInt, split);
-                            }
-                        }
-                        lastLocation = locationName;
-                        npcX = x;
-                        npcY = y;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _monitor.Log($"[DayRoutesFromRaw] {npc.Name} @ {kvp.Key}: {ex.Message}", LogLevel.Debug);
-                }
+                _store.ActiveScheduleKeys.Remove(npc.Name);
+                if (!npc.isMarried()) BuildGlobalRoute(npc, npc.Name, null, null);
+                return;
             }
 
-            if (totalPath.Count == 0) return;
+            rawValue = ResolveGoto(rawData, rawValue);
+            if (string.IsNullOrEmpty(rawValue))
+            {
+                BuildGlobalRoute(npc, npc.Name, null, null);
+                return;
+            }
 
-            _registry.TotalNpcList.Add(npc.Name);
-            _store.TimedDayPaths[npc.Name] = timedPath;
-            _store.AddPath(npc, _store.DayPaths, totalPath);
-
-            string activeKey = ScheduleVariantResolver.GetActiveKey(npc, _monitor);
-            if (!string.IsNullOrEmpty(activeKey))
-                _store.ActiveScheduleKeys[npc.Name] = activeKey;
-
+            // Один разбор слотов на все источники: без копии pathfind-логики.
+            bool built = BuildTimedRoute(npc, activeKey, rawValue);
+            if (!built) BuildGlobalRoute(npc, npc.Name, null, null);
             PopulateVariantKeys(npc);
         }
 
@@ -244,24 +182,20 @@ namespace NpcTrackerMod.Scheduling
                 return;
             }
 
+            bool hasCustom = _customSchedules.TryGetValue(npc.Name, out var custom)
+                && custom.Count > 0;
+
+            // У кастомного NPC без npc.Schedule модовые расписания важнее возможного rawData.
+            if (hasCustom && npc.Schedule?.Any() != true)
+            {
+                BuildGlobalRouteFromCustom(npc, custom);
+                return;
+            }
+
             var rawData = npc.getMasterScheduleRawData();
             if (rawData == null || rawData.Count == 0)
             {
-                // Кастомный NPC без rawData: берём всё, что зарегистрировали моды.
-                if (!_customSchedules.TryGetValue(npc.Name, out var custom) || custom.Count == 0)
-                    return;
-
-                var fallback = new Dictionary<string, string>();
-                foreach (var key in custom.Keys)
-                {
-                    var values = custom[key];
-                    if (values == null) continue;
-
-                    for (int i = 0; i < values.Count; i++)
-                        fallback[key + "#" + i] = values[i];
-                }
-
-                BuildGlobalRouteCore(npc, fallback);
+                if (hasCustom) BuildGlobalRouteFromCustom(npc, custom);
                 return;
             }
 
@@ -277,17 +211,24 @@ namespace NpcTrackerMod.Scheduling
             BuildGlobalRouteCore(npc, masterSchedule);
         }
 
-        /// <summary>Строит глобальный маршрут из всех вариантов расписания файла, включая не действующие сегодня.</summary>
-        public void BuildGlobalRouteFromVariants(string npcName, List<(string Key, string Raw)> entries)
+        /// <summary>Строит глобальный маршрут только из кастомных расписаний NPC.</summary>
+        private void BuildGlobalRouteFromCustom(NPC npc, Dictionary<string, List<string>> custom)
         {
-            NPC npc = FindNpcByName(npcName);
-            if (npc == null || entries == null || entries.Count == 0) return;
+            var fallback = new Dictionary<string, string>();
+            foreach (var key in custom.Keys)
+            {
+                var values = custom[key];
+                if (values == null) continue;
 
-            var masterSchedule = new Dictionary<string, string>(entries.Count);
-            for (int i = 0; i < entries.Count; i++)
-                masterSchedule[entries[i].Key + "#" + i] = entries[i].Raw;
+                for (int i = 0; i < values.Count; i++)
+                {
+                    string resolved = ScheduleGotoResolver.Resolve(custom, values[i]);
+                    if (!string.IsNullOrEmpty(resolved))
+                        fallback[key + "#" + i] = resolved;
+                }
+            }
 
-            BuildGlobalRouteCore(npc, masterSchedule);
+            BuildGlobalRouteCore(npc, fallback);
         }
 
         /// <summary>Готовит записи файла расписания по одной, чтобы очередь не строила весь файл за кадр.</summary>
@@ -329,16 +270,23 @@ namespace NpcTrackerMod.Scheduling
         {
             NPC npc = FindNpcByName(npcName);
             if (npc == null || string.IsNullOrEmpty(key) || string.IsNullOrEmpty(raw)) return;
+
+            // Кастомные расписания могут содержать GOTO в самом значении патча.
+            if (raw.StartsWith("GOTO ", StringComparison.Ordinal))
+            {
+                raw = ResolveGotoForNpc(npc, raw);
+                if (string.IsNullOrEmpty(raw)) return;
+            }
+
             if (!ScheduleEntryParser.IsValid(key, raw)) return;
 
             var totalPath = new Dictionary<string, HashSet<TilePoint>>();
-            string lastLocationName = null;
             string endLocationName  = null;
 
             try
             {
                 ProcessMasterScheduleEntry(npc, key, raw, totalPath,
-                    ref lastLocationName, ref endLocationName);
+                    ref endLocationName);
             }
             catch (Exception ex)
             {
@@ -346,23 +294,28 @@ namespace NpcTrackerMod.Scheduling
                 return;
             }
 
-            _registry.TotalNpcList.Add(npc.Name);
-            _store.AddPath(npc, _store.GlobalPaths, totalPath);
+            if (_registry.TotalNpcList.Add(npc.Name))
+                _registry.NotifyTotalNpcListChanged();
+            _store.AddPath(npc.Name, _store.GlobalPaths, totalPath);
         }
 
         /// <summary>Разрешает цепочку GOTO до реального значения расписания.</summary>
-        private static string ResolveGoto(Dictionary<string, string> rawData, string value)
+        private static string ResolveGoto(Dictionary<string, string> rawData, string value) =>
+            ScheduleGotoResolver.Resolve(rawData, value);
+
+        /// <summary>Разрешает GOTO с учётом ванильного и кастомного источника NPC.</summary>
+        private string ResolveGotoForNpc(NPC npc, string value)
         {
-            int redirects = 0;
-            while (value != null && value.StartsWith("GOTO ") && redirects < 10)
+            var rawData = npc.getMasterScheduleRawData();
+            if (rawData != null)
             {
-                string target = value.Substring(5).Trim();
-                if (!rawData.TryGetValue(target, out value))
-                    value = null;
-                redirects++;
+                string resolved = ScheduleGotoResolver.Resolve(rawData, value);
+                if (resolved != null) return resolved;
             }
 
-            return string.IsNullOrEmpty(value) || value.StartsWith("GOTO ") ? null : value;
+            return _customSchedules.TryGetValue(npc.Name, out var custom)
+                ? ScheduleGotoResolver.Resolve(custom, value)
+                : null;
         }
 
         /// <summary>Объединяет маршруты всех переданных записей расписания в один глобальный маршрут.</summary>
@@ -370,12 +323,12 @@ namespace NpcTrackerMod.Scheduling
         {
             if (masterSchedule == null || masterSchedule.Count == 0) return;
 
-            _registry.TotalNpcList.Add(npc.Name);
+            if (_registry.TotalNpcList.Add(npc.Name))
+                _registry.NotifyTotalNpcListChanged();
 
             var totalPath = new Dictionary<string, HashSet<TilePoint>>();
 
             // Состояние прохода по маршруту — локальные переменные, передаются по ref.
-            string lastLocationName = null;
             string endLocationName  = null;
 
             try
@@ -392,13 +345,12 @@ namespace NpcTrackerMod.Scheduling
                     try
                     {
                         ProcessMasterScheduleEntry(npc, kvp.Key, kvp.Value, totalPath,
-                            ref lastLocationName, ref endLocationName);
+                            ref endLocationName);
                     }
                     catch (Exception ex)
                     {
                         _monitor.Log($"Ошибка обработки ключа '{kvp.Key}' для '{npc.Name}': {ex.Message}", LogLevel.Error);
                         // Сбрасываем состояние прохода, чтобы следующий ключ начался чисто.
-                        lastLocationName = null;
                         endLocationName  = null;
                     }
                 }
@@ -408,7 +360,7 @@ namespace NpcTrackerMod.Scheduling
                 _monitor.Log($"Ошибка глобального маршрута '{npc.Name}': {ex.Message}", LogLevel.Error);
             }
 
-            _store.AddPath(npc, _store.GlobalPaths, totalPath);
+            _store.AddPath(npc.Name, _store.GlobalPaths, totalPath);
 
             if (LogSettings.Verbose)
                 _monitor.Log(
@@ -417,7 +369,11 @@ namespace NpcTrackerMod.Scheduling
         }
 
         /// <summary>Сбрасывает зарегистрированные кастомные расписания: они пересобираются каждый день с учётом условий When.</summary>
-        public void ClearCustomSchedules() => _customSchedules.Clear();
+        public void ClearCustomSchedules()
+        {
+            _customSchedules.Clear();
+            _mapper.ClearReachabilityCache();
+        }
 
         /// <summary>Регистрирует кастомное расписание NPC из JSON-файла мода. Вызывается CustomScheduleLoader для каждого ключа каждого кастомного NPC.</summary>
         public void RegisterCustomSchedule(string npcName, string key, string rawValue)
@@ -445,9 +401,10 @@ namespace NpcTrackerMod.Scheduling
         {
             if (npc == null || string.IsNullOrEmpty(variantKey)) return;
 
-            // Пропускаем, если вариант уже построен (защита от повторных кликов по чипам).
+            // Пропускаем только непустой вариант; пустой результат можно перестроить.
             if (_store.VariantTimedPaths.TryGetValue(npc.Name, out var existingVariants)
-                && existingVariants.ContainsKey(variantKey))
+                && existingVariants.TryGetValue(variantKey, out var existingPath)
+                && existingPath != null && existingPath.Count > 0)
                 return;
 
             // Источник: сначала игровой rawData (ванильные NPC), затем зарегистрированные кастомные расписания (моды).
@@ -478,83 +435,38 @@ namespace NpcTrackerMod.Scheduling
                 return;
             }
 
+            // Пустой/перестроенный вариант не должен показывать старые стрелки шагов.
+            if (_store.VariantTimedSteps.TryGetValue(npc.Name, out var oldSteps))
+                oldSteps.Remove(variantKey);
+            _store.InvalidateVariantStepKeys(npc.Name, variantKey);
+
             // Сырая строка нужна карточке инспектора: только она знает цель каждого слота.
             _store.SetVariantRawSchedule(npc.Name, variantKey, value);
 
             var timedPath = new Dictionary<int, Dictionary<string, HashSet<TilePoint>>>();
 
-            string lastLocationName = null;
-            string lastLocation     = npc.currentLocation?.Name;
-            int    npcX             = npc.TilePoint.X;
-            int    npcY             = npc.TilePoint.Y;
+            WalkScheduleSlots(
+                npc, value, npc.currentLocation?.Name, npc.Name,
+                pathfindBed: false, validateStart: false, advanceOnEmptyPath: true,
+                logLevel: LogLevel.Error,
+                onPath: (time, segments, split) =>
+                {
+                    if (time < 0 || segments.Count == 0) return;
+                    timedPath[time] = segments;
+                    StoreVariantStep(npc.Name, variantKey, time, split);
+                },
+                out _);
 
-            var slots = value.Split('/');
-            foreach (var slot in slots)
+            if (timedPath.Count == 0)
             {
-                if (ScheduleEntryParser.ShouldSkip(slot)) continue;
+                _store.InvalidateVariantStepKeys(npc.Name, variantKey);
+                if (_store.VariantTimedPaths.TryGetValue(npc.Name, out var emptyPaths))
+                    emptyPaths.Remove(variantKey);
 
-                var parts = slot.Split(' ');
-
-                // Специальный слот "TIME bed": NPC возвращается домой спать.
-                if (parts.Length == 2 && parts[1] == "bed")
-                {
-                    string homeMap = npc.DefaultMap;
-                    if (!string.IsNullOrEmpty(homeMap))
-                    {
-                        var homeLoc = Game1.getLocationFromName(homeMap);
-                        int bedX = homeLoc?.warps?.Count > 0 ? homeLoc.warps[0].X : 1;
-                        int bedY = homeLoc?.warps?.Count > 0 ? homeLoc.warps[0].Y : 1;
-                        lastLocation = homeMap;
-                        npcX = bedX;
-                        npcY = bedY;
-                    }
-                    continue;
-                }
-
-                if (parts.Length <= 2) continue;
-
-                ScheduleEntryParser.Parse(parts, lastLocationName,
-                    out string time, out string locationName,
-                    out int x, out int y,
-                    out int facingDir, out string endBehavior, out string endMessage);
-
-                if (IsAnimationLocation(locationName)) continue;
-
-                if (!int.TryParse(time, out int timeInt)) continue;
-
-                try
-                {
-                    var pathDesc = npc.pathfindToNextScheduleLocation(
-                        time, lastLocation, npcX, npcY,
-                        locationName, x, y,
-                        facingDir, endBehavior, endMessage);
-
-                    if (pathDesc?.route != null)
-                    {
-                        var segments = FilterRouteByLocation(
-                            npc.currentLocation?.Name, pathDesc.route, ref lastLocationName,
-                            npc.Name, out var split);
-
-                        if (segments.Count > 0)
-                        {
-                            timedPath[timeInt] = segments;
-                            StoreVariantStep(npc.Name, variantKey, timeInt, split);
-                        }
-                    }
-
-                    lastLocation = locationName;
-                    npcX = x;
-                    npcY = y;
-                }
-                catch (Exception ex)
-                {
-                    _monitor.Log(
-                        $"[VariantRoute] Pathfind: {npc.Name} → {locationName}({x},{y}) @ {time}: {ex.Message}",
-                        LogLevel.Error);
-                    lastLocation = locationName;
-                    npcX = x;
-                    npcY = y;
-                }
+                _monitor.Log(
+                    $"[VariantRoute] {npc.Name}: вариант '{variantKey}' не дал тайлов.",
+                    LogLevel.Warn);
+                return;
             }
 
             // Сохраняем в VariantTimedPaths.
@@ -564,6 +476,7 @@ namespace NpcTrackerMod.Scheduling
                 _store.VariantTimedPaths[npc.Name] = variantPaths;
             }
             variantPaths[variantKey] = timedPath;
+            _store.InvalidateVariantStepKeys(npc.Name, variantKey);
 
             _monitor.Log(
                 $"[VariantRoute] {npc.Name}: вариант '{variantKey}' построен, {timedPath.Count} шагов.",
@@ -598,111 +511,19 @@ namespace NpcTrackerMod.Scheduling
             string key,
             string rawData,
             Dictionary<string, HashSet<TilePoint>> totalPath,
-            ref string lastLocationName,
             ref string endLocationName)
         {
-            var slots = rawData.Split('/');
-
-            // Используем TilePoint самого NPC — он всегда валиден, в отличие от поиска
-            string startLocName = endLocationName ?? npc.currentLocation?.Name;
+            string startLocation = endLocationName ?? npc.currentLocation?.Name;
             endLocationName = null;
 
-            if (!Game1.locations.Any(loc => loc.Name == startLocName))
-            {
-                _monitor.Log($"Не найдена локация '{startLocName}' для '{npc.Name}'", LogLevel.Warn);
-                return;
-            }
+            WalkScheduleSlots(
+                npc, rawData, startLocation, breakNpcName: null,
+                pathfindBed: true, validateStart: true, advanceOnEmptyPath: false,
+                logLevel: LogLevel.Error,
+                onPath: (_, segments, __) => NpcPathStore.MergeSegments(totalPath, segments),
+                out string end);
 
-            string lastLocation = startLocName;
-            int npcX = npc.TilePoint.X;
-            int npcY = npc.TilePoint.Y;
-
-            lastLocationName = null;
-
-            foreach (var slot in slots)
-            {
-                if (ScheduleEntryParser.ShouldSkip(slot)) continue;
-                var parts = slot.Split(' ');
-
-                // Специальный слот "TIME bed": NPC возвращается домой спать.
-                if (parts.Length == 2 && parts[1] == "bed")
-                {
-                    string homeMap = npc.DefaultMap;
-                    if (!string.IsNullOrEmpty(homeMap))
-                    {
-                        // Warp-тайл у двери — ближайшая разумная точка внутри дома.
-                        var homeLoc = Game1.getLocationFromName(homeMap);
-                        int bedX = homeLoc?.warps?.Count > 0 ? homeLoc.warps[0].X : 1;
-                        int bedY = homeLoc?.warps?.Count > 0 ? homeLoc.warps[0].Y : 1;
-                        try
-                        {
-                            var pathDesc = npc.pathfindToNextScheduleLocation(
-                                parts[0], lastLocation, npcX, npcY,
-                                homeMap, bedX, bedY, 2, null, null);
-
-                            if (pathDesc?.route != null)
-                            {
-                                NpcPathStore.MergeSegments(totalPath,
-                                    FilterRouteByLocation(npc.currentLocation?.Name, pathDesc.route, ref lastLocationName));
-                            }
-
-                            lastLocation = homeMap;
-                            npcX = bedX;
-                            npcY = bedY;
-                        }
-                        catch (Exception ex)
-                        {
-                            _monitor.Log(
-                                $"Bed pathfind error: {npc.Name} {lastLocation}({npcX},{npcY}) → bed @ {parts[0]}: {ex.Message}",
-                                LogLevel.Error);
-                            lastLocation = homeMap;
-                            npcX = bedX;
-                            npcY = bedY;
-                        }
-                    }
-                    continue;
-                }
-
-                if (parts.Length <= 2) continue;
-
-                ScheduleEntryParser.Parse(parts, lastLocationName,
-                    out string time, out string locationName,
-                    out int x, out int y,
-                    out int facingDir, out string endBehavior, out string endMessage);
-
-                // Анимационные локации SpaceCore вида "a1000", "a1200" и т.д. — NPC не перемещается, просто играет анимацию на месте. Пропускаем.
-                if (IsAnimationLocation(locationName))
-                    continue;
-
-                try
-                {
-                    var pathDesc = npc.pathfindToNextScheduleLocation(
-                        time, lastLocation, npcX, npcY,
-                        locationName, x, y,
-                        facingDir, endBehavior, endMessage);
-
-                    if (pathDesc?.route != null)
-                    {
-                        NpcPathStore.MergeSegments(totalPath,
-                            FilterRouteByLocation(npc.currentLocation?.Name, pathDesc.route, ref lastLocationName));
-                        lastLocation = locationName;
-                        npcX = x;
-                        npcY = y;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _monitor.Log(
-                        $"Pathfind error: {npc.Name} {lastLocation}({npcX},{npcY}) → {locationName}({x},{y}) @ {time}: {ex.Message}",
-                        LogLevel.Error);
-                    lastLocation = locationName;
-                    npcX = x;
-                    npcY = y;
-                }
-            }
-
-            // Сохраняем конечную локацию — следующий вызов ProcessMasterScheduleEntry
-            endLocationName = lastLocation;
+            endLocationName = end;
         }
 
         /// <summary>Разбивает стек точек маршрута на сегменты по локациям. Сама логика — в RouteSegmenter.</summary>
@@ -821,53 +642,7 @@ namespace NpcTrackerMod.Scheduling
             return true;
         }
 
-        private NPC FindNpcByName(string name)
-            => _registry.GameNpcs?.FirstOrDefault(
-                n => string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase));
-
-        private Dictionary<string, string> BuildMasterSchedule(NPC npc, string customPath, string customKey)
-        {
-            if (customPath != null)
-                return new Dictionary<string, string> { [customKey] = customPath };
-
-            if (npc.Schedule == null || !npc.Schedule.Any())
-                return new Dictionary<string, string>();
-
-            // Используем ScheduleVariantResolver для выбора активного варианта расписания.
-            var activeSchedule = ScheduleVariantResolver.GetActiveSchedule(npc, _monitor);
-
-            // Разрешаем GOTO-редиректы верхнего уровня.
-            var rawData = npc.getMasterScheduleRawData();
-            if (rawData == null || rawData.Count == 0)
-                return activeSchedule;
-
-            var resolved = new Dictionary<string, string>(activeSchedule.Count);
-            foreach (var kvp in activeSchedule)
-            {
-                string value = kvp.Value;
-                int redirects = 0;
-                while (value != null && value.StartsWith("GOTO ") && redirects < 10)
-                {
-                    string targetKey = value.Substring(5).Trim();
-                    if (!rawData.TryGetValue(targetKey, out value))
-                    {
-                        _monitor.Log(
-                            $"[BuildMasterSchedule] {npc.Name}: GOTO цель '{targetKey}' не найдена.",
-                            LogLevel.Warn);
-                        value = null;
-                    }
-                    redirects++;
-                }
-
-                if (!string.IsNullOrEmpty(value) && !value.StartsWith("GOTO "))
-                    resolved[kvp.Key] = value;
-                else
-                    _monitor.Log(
-                        $"[BuildMasterSchedule] {npc.Name}: ключ '{kvp.Key}' пропущен после разрешения GOTO.",
-                        LogLevel.Debug);
-            }
-            return resolved;
-        }
+        private NPC FindNpcByName(string name) => _registry.FindNpc(name);
 
     }
 }

@@ -34,19 +34,138 @@ namespace NpcTrackerMod.Tests
 
             Assert.DoesNotContain(keys, k => k.StartsWith("marriage"));
             Assert.DoesNotContain(keys, k => k.Contains("rain"));
+            Assert.DoesNotContain("male", keys);
         }
 
         [Fact]
-        public void CandidateKeys_MarriedAndRaining_StartsWithMarriageRainVariants()
+        public void CandidateKeys_Male_ContainsSpecificGenderKeysBeforeSeason()
         {
-            var keys = Candidates(married: true, raining: true);
+            var keys = Candidates(gender: "male", raining: true);
 
-            Assert.Equal("marriage_spring_rain", keys[0]);
-            Assert.Equal("marriage_rain", keys[1]);
-            Assert.Contains("marriage_spring_1", keys);
-            Assert.Contains("marriage_spring_Mon", keys);
-            Assert.Contains("marriage_spring", keys);
-            Assert.Contains("marriage", keys);
+            Assert.Equal("male_spring_rain", keys[0]);
+            Assert.Contains("male_rain", keys);
+            Assert.Contains("male_spring_1", keys);
+            Assert.Contains("male_spring_Mon", keys);
+            Assert.Contains("male_spring", keys);
+            Assert.Contains("male", keys);
+            Assert.True(keys.ToList().IndexOf("male") < keys.ToList().IndexOf("spring_1"));
+        }
+
+        [Fact]
+        public void CandidateKeys_Female_DoesNotContainMaleKeys()
+        {
+            var keys = Candidates(gender: "female");
+
+            Assert.Contains("female", keys);
+            Assert.DoesNotContain("male", keys);
+        }
+
+        [Fact]
+        public void CandidateKeys_MarriedDryDay_UsesDateThenDayOfWeek()
+        {
+            var keys = Candidates(married: true, npcName: "Abigail");
+
+            Assert.Equal(new[] { "marriage_spring_1", "marriage_Mon" }, keys);
+        }
+
+        [Fact]
+        public void CandidateKeys_MarriedGreenRain_PutsSpecialAndFestivalKeysBeforeMarriageDate()
+        {
+            var festivals = new[]
+            {
+                new ScheduleVariantSelector.PassiveFestivalState("NightMarket", 3)
+            };
+
+            var keys = Candidates(
+                married: true, greenRain: true, passiveFestivals: festivals, npcName: "Abigail");
+
+            Assert.Equal(new[]
+            {
+                "GreenRain",
+                "marriage_NightMarket_3",
+                "marriage_NightMarket",
+                "marriage_spring_1",
+                "marriage_Mon"
+            }, keys);
+        }
+
+        [Fact]
+        public void CandidateKeys_GreenRainInLaterYear_IsNotIncluded()
+        {
+            var keys = Candidates(greenRain: true, year: 2);
+
+            Assert.DoesNotContain("GreenRain", keys);
+        }
+
+        [Fact]
+        public void CandidateKeys_RoommateDryDay_PutsRoommateKeysBeforeMarriageFallback()
+        {
+            var keys = Candidates(married: true, roommate: true, npcName: "Krobus");
+
+            Assert.Equal(new[]
+            {
+                "roommate_spring_1",
+                "roommate_Mon",
+                "roommate",
+                "marriage_spring_1",
+                "marriage_Mon"
+            }, keys);
+        }
+
+        [Fact]
+        public void CandidateKeys_RoommateAndRaining_HasNoWeekdayKeys()
+        {
+            var keys = Candidates(married: true, roommate: true, raining: true, npcName: "Krobus");
+
+            Assert.Equal(new[]
+            {
+                "roommate_spring_1",
+                "roommate",
+                "marriage_spring_1"
+            }, keys);
+        }
+
+        [Fact]
+        public void CandidateKeys_RoommatePassiveFestival_PutsRoommateFestivalKeysBeforeMarriage()
+        {
+            var festivals = new[]
+            {
+                new ScheduleVariantSelector.PassiveFestivalState("NightMarket", 3)
+            };
+
+            var keys = Candidates(
+                married: true, roommate: true, passiveFestivals: festivals, npcName: "Krobus");
+
+            Assert.Equal(new[]
+            {
+                "roommate_NightMarket_3",
+                "roommate_NightMarket",
+                "roommate_spring_1",
+                "roommate_Mon",
+                "roommate",
+                "marriage_NightMarket_3",
+                "marriage_NightMarket",
+                "marriage_spring_1",
+                "marriage_Mon"
+            }, keys);
+        }
+
+        [Fact]
+        public void CandidateKeys_MarriedAndRaining_HasNoMarriageDayOfWeekOrNormalKeys()
+        {
+            var keys = Candidates(married: true, raining: true, npcName: "Abigail");
+
+            Assert.Equal(new[] { "marriage_spring_1" }, keys);
+        }
+
+        [Fact]
+        public void CandidateKeys_Married_DoesNotIncludeGenderOrNormalKeys()
+        {
+            var keys = Candidates(married: true, gender: "female", npcName: "Abigail");
+
+            Assert.DoesNotContain("female", keys);
+            Assert.DoesNotContain("spring", keys);
+            Assert.DoesNotContain("default", keys);
         }
 
         [Fact]
@@ -121,14 +240,194 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void FindCandidateKey_GreenRainWinsOverPassiveFestivalAndMarriageKeys()
+        {
+            var available = new[]
+            {
+                "marriage_NightMarket_3", "marriage_spring_1", "GreenRain"
+            }.ToHashSet();
+            var festivals = new[]
+            {
+                new ScheduleVariantSelector.PassiveFestivalState("NightMarket", 3)
+            };
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 1, "Mon", true, false, 6, null, "Abigail",
+                isGreenRain: true, year: 1, passiveFestivals: festivals);
+
+            Assert.Equal("GreenRain", key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_MarriedNpcPrefersPassiveFestivalDateOverFestivalAndMarriageDate()
+        {
+            var available = new[]
+            {
+                "marriage_spring_1", "marriage_NightMarket", "marriage_NightMarket_3"
+            }.ToHashSet();
+            var festivals = new[]
+            {
+                new ScheduleVariantSelector.PassiveFestivalState("NightMarket", 3)
+            };
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 1, "Mon", true, false, 6, null, "Abigail",
+                passiveFestivals: festivals);
+
+            Assert.Equal("marriage_NightMarket_3", key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_MarriedNpcPrefersPassiveFestivalFallbackOverMarriageDate()
+        {
+            var available = new[]
+            {
+                "marriage_spring_1", "marriage_NightMarket"
+            }.ToHashSet();
+            var festivals = new[]
+            {
+                new ScheduleVariantSelector.PassiveFestivalState("NightMarket", 3)
+            };
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 1, "Mon", true, false, 6, null, "Abigail",
+                passiveFestivals: festivals);
+
+            Assert.Equal("marriage_NightMarket", key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_MarriedNpcIgnoresUnprefixedPassiveFestivalKey()
+        {
+            var available = new[]
+            {
+                "NightMarket_3", "NightMarket", "marriage_spring_1"
+            }.ToHashSet();
+            var festivals = new[]
+            {
+                new ScheduleVariantSelector.PassiveFestivalState("NightMarket", 3)
+            };
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 1, "Mon", true, false, 6, null, "Abigail",
+                passiveFestivals: festivals);
+
+            Assert.Equal("marriage_spring_1", key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_RoommatePrefersRoommateDateOverMarriageDate()
+        {
+            var available = new[] { "marriage_spring_1", "roommate_spring_1" }.ToHashSet();
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 1, "Mon", true, false, 0, null, "Krobus", isRoommate: true);
+
+            Assert.Equal("roommate_spring_1", key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_RoommateFallsBackToMarriageWhenNoRoommateKeyApplies()
+        {
+            var available = new[] { "marriage_spring_1" }.ToHashSet();
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 1, "Mon", true, false, 0, null, "Krobus", isRoommate: true);
+
+            Assert.Equal("marriage_spring_1", key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_RoommateFallbackKeyWinsOverMarriageDate()
+        {
+            var available = new[] { "roommate", "marriage_spring_1" }.ToHashSet();
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 1, "Mon", true, false, 0, null, "Krobus", isRoommate: true);
+
+            Assert.Equal("roommate", key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_RoommateJobSelectedOnGameDay()
+        {
+            var available = new[] { "roommateJob" }.ToHashSet();
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 2, "Tue", true, false, 0, null, "Penny", isRoommate: true);
+
+            Assert.Equal("roommateJob", key);
+        }
+
+        [Fact]
         public void FindCandidateKey_MarriedNpcPrefersMarriageKeyOverRain()
         {
-            var available = new[] { "spring_rain", "marriage_rain", "default" }.ToHashSet();
+            var available = new[] { "spring_rain", "marriage_spring_1", "default" }.ToHashSet();
 
             string key = ScheduleVariantSelector.FindCandidateKey(
                 available, "spring", 1, "Mon", true, true, 6);
 
-            Assert.Equal("marriage_rain", key);
+            Assert.Equal("marriage_spring_1", key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_MarriedNpcDoesNotFallBackToNormalKeys()
+        {
+            var available = new[] { "spring_rain", "spring", "default" }.ToHashSet();
+
+            Assert.Null(ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 1, "Mon", true, true, 6));
+        }
+
+        [Fact]
+        public void FindCandidateKey_MarriedNpcSkipsDayOfWeekKeyWhenRaining()
+        {
+            var available = new[] { "marriage_Mon" }.ToHashSet();
+
+            Assert.Null(ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 1, "Mon", true, true, 6));
+        }
+
+        [Theory]
+        [InlineData("Harvey", 2, "Tue", true)]
+        [InlineData("Harvey", 4, "Thu", true)]
+        [InlineData("Maru", 2, "Tue", true)]
+        [InlineData("Penny", 2, "Tue", true)]
+        [InlineData("Penny", 3, "Wed", true)]
+        [InlineData("Penny", 5, "Fri", true)]
+        [InlineData("Penny", 1, "Mon", false)]
+        [InlineData("Abigail", 2, "Tue", false)]
+        public void FindCandidateKey_MarriageJob_OnlyOnGameDays(
+            string npcName, int day, string dayOfWeek, bool expected)
+        {
+            var available = new[] { "marriageJob" }.ToHashSet();
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", day, dayOfWeek, true, false, 0, null, npcName);
+
+            Assert.Equal(expected ? "marriageJob" : null, key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_GenderKeyWinsOverGenericSeasonDay()
+        {
+            var available = new[] { "spring_1", "male" }.ToHashSet();
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 1, "Mon", false, false, 0, "male");
+
+            Assert.Equal("male", key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_FemaleDoesNotMatchMaleKey()
+        {
+            var available = new[] { "male", "spring" }.ToHashSet();
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 1, "Mon", false, false, 0, "female");
+
+            Assert.Equal("spring", key);
         }
 
         [Fact]
@@ -180,11 +479,14 @@ namespace NpcTrackerMod.Tests
 
         private static string[] Candidates(
             bool married = false, bool raining = false, int hearts = 0,
-            string season = "spring", int day = 1)
+            string season = "spring", int day = 1, string gender = null,
+            string npcName = null, bool greenRain = false, int year = 1,
+            IEnumerable<ScheduleVariantSelector.PassiveFestivalState> passiveFestivals = null,
+            bool roommate = false)
         {
             return ScheduleVariantSelector.CandidateKeys(
                     season, day, ScheduleVariantSelector.GetDayOfWeek(day),
-                    married, raining, hearts)
+                    married, raining, hearts, gender, npcName, greenRain, year, passiveFestivals, roommate)
                 .ToArray();
         }
     }
