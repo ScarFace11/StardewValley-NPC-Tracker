@@ -102,8 +102,13 @@ namespace NpcTrackerMod.Rendering
                     ? o.NpcName
                     : $"{o.NpcName} ({o.TimeInfo})");
 
+                // Сначала где NPC сейчас, затем ближайшая смена локации — маршрут виден целиком.
+                string nowHint = GetScheduleLabel(o.NpcName, current: true);
+                if (nowHint != null)
+                    _lines.Add(nowHint);
+
                 // Текстовая стрелка как в ванильных подсказках: глиф уже внутри строки локализации.
-                string nextHint = GetNextScheduleLabel(o.NpcName);
+                string nextHint = GetScheduleLabel(o.NpcName, current: false);
                 if (nextHint != null)
                     _lines.Add(nextHint);
             }
@@ -194,18 +199,20 @@ namespace NpcTrackerMod.Rendering
             return _tiles.TileOwners.TryGetValue(hovered, out owners) && owners.Count > 0;
         }
 
-        /// <summary>Возвращает локализованную строку «→ Saloon в 12:00» — следующая запись расписания NPC после текущего игрового времени.</summary>
-        private string GetNextScheduleLabel(string npcName)
+        /// <summary>Строка «Сейчас: Saloon до 16:50» или «→ Saloon в 17:00» для одного NPC.</summary>
+        private string GetScheduleLabel(string npcName, bool current)
         {
             try
             {
                 NPC npc = _registry.FindNpc(npcName);
-                return ScheduleDisplayHelper.GetNextDestinationLabel(npc, _i18n);
+                return current
+                    ? ScheduleDisplayHelper.GetCurrentStopLabel(npc, _i18n)
+                    : ScheduleDisplayHelper.GetNextChangeLabel(npc, _i18n);
             }
             catch (Exception ex)
             {
                 _monitor.Log(
-                    $"Не удалось получить следующую остановку для {npcName}: {ex.Message}",
+                    $"Не удалось получить расписание для {npcName}: {ex.Message}",
                     LogLevel.Trace);
                 return null;
             }

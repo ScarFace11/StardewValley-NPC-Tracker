@@ -58,8 +58,12 @@ public static string Get(ITranslationHelper i18n, string key, object tokens = nu
 ## ScheduleDisplayHelper (`Core/ScheduleDisplayHelper.cs`)
 
 ```csharp
+public static string GetCurrentStopLabel(NPC npc, ITranslationHelper i18n)
+public static string GetNextChangeLabel(NPC npc, ITranslationHelper i18n)
 public static string GetNextDestinationLabel(NPC npc, ITranslationHelper i18n)
 ```
+
+`GetCurrentStopLabel` возвращает `Сейчас: Saloon до 16:50` (`tooltip.nowUntil`) для `npc.currentLocation`, а если окончание стоянки неизвестно — `Сейчас: Saloon` (`tooltip.nowAt`). `GetNextChangeLabel` — тот же формат `Saloon at 12:00` (`tooltip.nextAt`), но для `TryGetNextChange`, то есть для первой **другой** локации; в тултипе тайла есть обе строки, поэтому текущая стоянка и следующая точка не повторяют друг друга.
 
 Возвращает локализованную строку `→ Saloon at 12:00` (`tooltip.nextAt`) для **ближайшей будущей** записи `npc.Schedule`, либо `null` если:
 

@@ -73,6 +73,36 @@ namespace NpcTrackerMod.Core
                 ? npc?.DefaultMap ?? location
                 : location;
 
+        /// <summary>Локализованная строка «Сейчас: Saloon до 16:50» — где NPC сейчас и до какого времени.</summary>
+        public static string GetCurrentStopLabel(NPC npc, ITranslationHelper i18n)
+        {
+            string location = npc?.currentLocation?.Name;
+            if (string.IsNullOrEmpty(location)) return null;
+
+            string shown = DisplayText.Location(location, i18n);
+
+            return TryGetStayUntil(npc, location, out int until)
+                ? LocalizationHelper.Get(i18n, "tooltip.nowUntil", new
+                {
+                    location = shown,
+                    time = DisplayText.Time(until)
+                })
+                : LocalizationHelper.Get(i18n, "tooltip.nowAt", new { location = shown });
+        }
+
+        /// <summary>Локализованная строка «→ Saloon в 12:00» для ближайшей смены локации.</summary>
+        public static string GetNextChangeLabel(NPC npc, ITranslationHelper i18n)
+        {
+            if (!TryGetNextChange(npc, out int nextTime, out string nextLocation))
+                return null;
+
+            return LocalizationHelper.Get(i18n, "tooltip.nextAt", new
+            {
+                location = DisplayText.Location(nextLocation, i18n),
+                time = DisplayText.Time(nextTime)
+            });
+        }
+
         /// <summary>Локализованная строка «→ Saloon в 12:00» для следующей записи расписания.</summary>
         public static string GetNextDestinationLabel(NPC npc, ITranslationHelper i18n)
         {

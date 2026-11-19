@@ -298,6 +298,8 @@
   "tooltip.inspector": "[{{key}}] Открыть инспектор",
   "tooltip.selectAll": "ЛКМ — выделить всех NPC на тайле; повторно — снять",
   "tooltip.nextAt": "{{location}} в {{time}}",
+  "tooltip.nowAt": "Сейчас: {{location}}",
+  "tooltip.nowUntil": "Сейчас: {{location}} до {{time}}",
   "map.selection.hint": "ЛКМ — выбрать всех владельцев; повторно — снять",
   "map.legend.title": "Маршруты NPC ({{count}})",
   "map.legend.more": "ещё {{count}}"

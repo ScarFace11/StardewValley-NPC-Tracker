@@ -298,6 +298,8 @@
   "tooltip.inspector": "[{{key}}] Open inspector",
   "tooltip.selectAll": "LMB select all NPCs on this tile; click again to clear",
   "tooltip.nextAt": "{{location}} at {{time}}",
+  "tooltip.nowAt": "Now: {{location}}",
+  "tooltip.nowUntil": "Now: {{location}} until {{time}}",
   "map.selection.hint": "LMB — select all owners; click again to clear",
   "map.legend.title": "NPC routes ({{count}})",
   "map.legend.more": "+{{count}} more"

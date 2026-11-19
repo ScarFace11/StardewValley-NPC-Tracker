@@ -79,7 +79,8 @@ if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
 иначе:
    окно = 3 NPC начиная с _scrollOffset (сбрасывается при смене тайла)
    для каждого в окне: "Имя" или "Имя (09:30)"
-       + следующая точка расписания (ScheduleDisplayHelper)
+       + где NPC сейчас и до какого времени ("Сейчас: Saloon до 16:50")
+       + ближайшая смена локации (ScheduleDisplayHelper)
    если NPC больше трёх → строка "..."
    + подсказка "[MouseMiddle] Open inspector"
    → своя плашка: drawTextureBox + menuTexture, строки рисуются по одной
@@ -100,7 +101,9 @@ if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
 | Буфер строк | `StringBuilder _sb` переиспользуется, не создаётся каждый кадр |
 | Поиск NPC | линейный по `_registry.GameNpcs` |
 | Ошибки | `try/catch` с `LogLevel.Trace` |
-| Строки | `tooltip.inspector`, `tooltip.nextAt` из i18n |
+| Строки | `tooltip.inspector`, `tooltip.nowAt`/`tooltip.nowUntil`, `tooltip.nextAt` из i18n |
+| Текущая точка | `GetCurrentStopLabel`: `npc.currentLocation` + `TryGetStayUntil`; без известного времени окончания — просто `Сейчас: Локация` |
+| Следующая точка | `GetNextChangeLabel` (`TryGetNextChange`): только смена локации, поэтому «стоянка сейчас» и «следующая та же локация» не дублируются. Тот же NPC без смены больше не получает вторую строку — время стоит в строке «Сейчас» |
 
 > [!tip] Тултип и инспектор используют один источник
 > И `TooltipRenderer`, и `TileInspectMenu` читают `TileRenderer.TileOwners` — поэтому «кто на тайле» всегда согласован между подсказкой и меню.
