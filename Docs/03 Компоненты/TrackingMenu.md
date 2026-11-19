@@ -72,7 +72,7 @@ Main — обзор, а не панель маршрутов. Верхняя г�
 | `EnableDisplay` | чекбокс | `main.enable.tip` |
 | `DisplayGrid` | чекбокс | `main.grid.tip` |
 
-Карточка выбранного NPC (`main.selectedNpc`) только читает состояние: аватар через `NpcAvatarDraw`, имя `CurrentNpcName` или первый из `SelectedNpcNames`, последняя известная локация `LastNpcLocations` и `npc.selectedCount`. При пустом выборе показывается `main.selectedNpc.none`; клик по карточке ничего не меняет.
+Карточка выбранного NPC (`main.selectedNpc`) только читает состояние: аватар через `NpcAvatarDraw`, имя `CurrentNpcName` или первый из `SelectedNpcNames`, последняя известная локация `LastNpcLocations` и `npc.selectedCount`. При двух и более выбранных портрет, локация и счётчик убираются: `MainCardListMode` показывает все имена из `SelectedNpcNames` по алфавиту, перенесённые по ширине через `MainSelectedNameLines`, а `MainCardH` растёт под число строк. При пустом выборе показывается `main.selectedNpc.none`; клик по карточке ничего не меняет.
 
 Быстрые действия (`main.group.actions`) — кнопки `main.quick.npc` и `main.quick.routes`. Они вызывают только `SwitchTab(TabNpc)` / `SwitchTab(TabRoutes)` и не меняют режимы маршрута. Состояние синхронизации (`DrawSyncState`, `main.sync.*`) остаётся справа над трекером, как в мультиплеере.
 

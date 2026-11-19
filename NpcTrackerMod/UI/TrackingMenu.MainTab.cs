@@ -24,8 +24,24 @@ namespace NpcTrackerMod.UI
         private int MainContentTop => BY + MainContentOffset;
 
         private int MainCardGap => Math.Max(54, UiMetrics.DialogueLineH + 20);
-        private int MainCardH => Math.Max(124,
-            UiMetrics.AvatarSize + UiMetrics.SmallLineH * 2 + UiMetrics.Gap * 3);
+        // Несколько выбранных показываются списком имён, поэтому карточка растёт под перенос строк.
+        private bool MainCardListMode => _state.SelectedNpcNames.Count > 1;
+        private int MainCardPad => Math.Max(18, PAD);
+        private int MainCardLineH => Math.Max(24, UiMetrics.SmallLineH);
+        private int MainCardTextW => Math.Max(1, MainRight - MainLeft - MainCardPad * 2);
+
+        private int MainCardH
+        {
+            get
+            {
+                int baseH = Math.Max(124,
+                    UiMetrics.AvatarSize + UiMetrics.SmallLineH * 2 + UiMetrics.Gap * 3);
+                if (!MainCardListMode) return baseH;
+
+                return Math.Max(baseH, MainSelectedNameLines().Count * MainCardLineH
+                    + MainCardPad * 2);
+            }
+        }
         private int MainQuickGap => Math.Max(72, UiMetrics.DialogueLineH + 30);
         private int MainQuickH => Math.Max(44, MainRowH - 4);
         private int MainQuickAreaW => Math.Max(0, MainRight - MainLeft);
@@ -225,6 +241,13 @@ namespace NpcTrackerMod.UI
         {
             UiTheme.DrawPanel(b, card);
 
+            // Портрет принадлежит одному NPC: при нескольких выбранных карточка показывает только имена.
+            if (MainCardListMode)
+            {
+                DrawSelectedNameList(b, card);
+                return;
+            }
+
             string npcName = _state.CurrentNpcName;
             if (string.IsNullOrEmpty(npcName) && _state.SelectedNpcNames.Count > 0)
                 npcName = _state.SelectedNpcNames.OrderBy(n => n, StringComparer.Ordinal).First();
@@ -286,6 +309,31 @@ namespace NpcTrackerMod.UI
                     UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                     full => _hoverText = full);
             }
+        }
+
+        /// <summary>Все выбранные имена по алфавиту, без портрета последнего клинутого NPC.</summary>
+        private void DrawSelectedNameList(SpriteBatch b, Rectangle card)
+        {
+            var lines = MainSelectedNameLines();
+            int y = card.Y + Math.Max(MainCardPad,
+                (card.Height - lines.Count * MainCardLineH) / 2);
+
+            for (int i = 0; i < lines.Count; i++)
+            {
+                UiText.Draw(b, Game1.smallFont, lines[i],
+                    new Rectangle(card.X + MainCardPad, y + i * MainCardLineH,
+                        card.Width - MainCardPad * 2, MainCardLineH),
+                    UiColors.Ink, UiTextAlign.Left, 1f, false, 0.87f,
+                    full => _hoverText = full);
+            }
+        }
+
+        /// <summary>Имена всех выбранных по алфавиту, перенесённые по ширине карточки.</summary>
+        private List<string> MainSelectedNameLines()
+        {
+            string text = string.Join(", ",
+                _state.SelectedNpcNames.OrderBy(n => n, StringComparer.Ordinal));
+            return UiText.Wrap(Game1.smallFont, text, MainCardTextW);
         }
 
         // ── Обработка кликов ──────────────────────────────────────────────────────────
