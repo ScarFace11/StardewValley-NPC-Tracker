@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Changed
+- The Main tab no longer repeats navigation: the “Quick actions” row with `Список NPC`/`Настройки маршрута` is gone (it only called `SwitchTab`, while the same tabs sit in the sidebar and on keys 1–5), and the selected-NPC card now also shows the next stop (`main.selectedNpc.next`, or `inspect.scheduleFinished`) next to the known location, which the NPC list does not show.
 - The tile inspector card no longer repeats the stop list in a status line: `Сейчас …, затем …` is gone, `TimeInfo` moved to the route line, and the freed line moved the schedule rows up so a one-NPC inspector is shorter. An empty schedule shows `inspect.scheduleFinished` in place of the rows.
 - When the tile inspector is opened from the NPC tab it now returns to the menu on that tab after closing instead of dropping the player into the world.
 

@@ -59,9 +59,6 @@ namespace NpcTrackerMod.UI
         // Главное
         private ClickableCheckbox     _mainTracker;
 
-        private ClickableActionButton _mainQuickNpc;
-        private ClickableActionButton _mainQuickRoutes;
-
         // Маршруты
         private ClickableCheckbox    _mainStep;
         private ClickableCheckbox    _mainStepArrows;
@@ -363,9 +360,6 @@ namespace NpcTrackerMod.UI
         {
             CloseStepNpcDropdown();
             _mainTracker   = null;
-
-            _mainQuickNpc  = null;
-            _mainQuickRoutes = null;
             _mainStep      = null;
             _mainStepArrows = null;
             _mainLocations = null;
@@ -452,10 +446,6 @@ namespace NpcTrackerMod.UI
 
                     _interactive.Add((_mainTracker.Bounds,   () => _mainTracker.Toggle(),
                         T("main.enable.tip")));
-                    if (_mainQuickNpc != null)
-                        _interactive.Add((_mainQuickNpc.Bounds, _mainQuickNpc.Activate, null));
-                    if (_mainQuickRoutes != null)
-                        _interactive.Add((_mainQuickRoutes.Bounds, _mainQuickRoutes.Activate, null));
                     break;
 
                 case TabRoutes:

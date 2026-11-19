@@ -30,34 +30,26 @@ namespace NpcTrackerMod.UI
         private int MainCardLineH => Math.Max(24, UiMetrics.SmallLineH);
         private int MainCardTextW => Math.Max(1, MainRight - MainLeft - MainCardPad * 2);
 
+        private int MainCardNameH => Math.Max(28, UiMetrics.DialogueLineH);
+        // Имя и три строки: локация, следующая остановка и счётчик выбранных.
+        private int MainCardTextH => MainCardNameH + MainCardLineH * 3;
+
         private int MainCardH
         {
             get
             {
-                int baseH = Math.Max(124,
-                    UiMetrics.AvatarSize + UiMetrics.SmallLineH * 2 + UiMetrics.Gap * 3);
+                int baseH = Math.Max(124, MainCardTextH + MainCardPad * 2);
                 if (!MainCardListMode) return baseH;
 
                 return Math.Max(baseH, MainSelectedNameLines().Count * MainCardLineH
                     + MainCardPad * 2);
             }
         }
-        private int MainQuickGap => Math.Max(72, UiMetrics.DialogueLineH + 30);
-        private int MainQuickH => Math.Max(44, MainRowH - 4);
-        private int MainQuickAreaW => Math.Max(0, MainRight - MainLeft);
-        private const int MainQuickMinW = 150;
-        private bool MainQuickStacked => MainQuickAreaW < MainQuickMinW * 2 + UiMetrics.Gap;
-        private int MainQuickBlockH => MainQuickStacked
-            ? MainQuickH * 2 + UiMetrics.Gap
-            : MainQuickH;
-
         private int MainDisplayBottom => MainContentTop + MainRowH;
         private int MainCardTop => MainDisplayBottom + MainCardGap;
-        private int MainQuickY => MainCardTop + MainCardH + MainQuickGap;
-        private int MainQuickBottom => MainQuickY + MainQuickBlockH;
 
         // Запас по высоте нужен только при увеличенном UI; на стандартном масштабе остаётся 660.
-        private int MainRequiredHeight => MainQuickBottom - BY + PAD;
+        private int MainRequiredHeight => MainCardTop + MainCardH - BY + PAD;
 
         private void BuildMainControls()
         {
@@ -74,22 +66,6 @@ namespace NpcTrackerMod.UI
                     _state.SwitchGetNpcPath = true;
                 });
 
-            int quickH = MainQuickH;
-            // На узкой панели две подписи не помещаются рядом — раскладываем кнопки в две строки.
-            int quickW = MainQuickStacked
-                ? Math.Max(1, Math.Min(MainRowW, MainQuickAreaW))
-                : Math.Max(1, Math.Min(MainRowW,
-                    (MainQuickAreaW - UiMetrics.Gap) / 2));
-            int quick2Y = MainQuickY + quickH + UiMetrics.Gap;
-            _mainQuickNpc = new ClickableActionButton(
-                new Rectangle(x, MainQuickY, quickW, quickH),
-                () => T("main.quick.npc"),
-                () => SwitchTab(TabNpc));
-            _mainQuickRoutes = new ClickableActionButton(
-                new Rectangle(MainQuickStacked ? x : x + quickW + UiMetrics.Gap,
-                    MainQuickStacked ? quick2Y : MainQuickY, quickW, quickH),
-                () => T("main.quick.routes"),
-                () => SwitchTab(TabRoutes));
         }
 
         /// <summary>Ширина кнопки переключателя: по самой длинной из двух подписей, без прыжков при смене состояния.</summary>
@@ -207,18 +183,6 @@ namespace NpcTrackerMod.UI
             DrawSelectedNpcCard(b, new Rectangle(x, MainCardTop,
                 Math.Max(1, MainRight - MainLeft), MainCardH));
 
-            DrawGroupHeader(b, T("main.group.actions"), x, MainQuickY - groupGap);
-            DrawQuickAction(b, _mainQuickNpc, mouse);
-            DrawQuickAction(b, _mainQuickRoutes, mouse);
-        }
-
-        private void DrawQuickAction(SpriteBatch b, ClickableActionButton button, Point mouse)
-        {
-            if (button == null) return;
-
-            button.Draw(b, button.ContainsPoint(mouse.X, mouse.Y));
-            if (button.ContainsPoint(mouse.X, mouse.Y))
-                _hoverText = T(button == _mainQuickNpc ? "main.quick.npc" : "main.quick.routes");
         }
 
         /// <summary>Карточка выбранного NPC: только чтение состояния, без изменения выбора.</summary>
@@ -267,11 +231,12 @@ namespace NpcTrackerMod.UI
 
             int textX = avatarRect.Right + Math.Max(16, UiMetrics.Gap + 4);
             int textW = Math.Max(1, card.Right - pad - textX);
-            int lineH = Math.Max(24, UiMetrics.SmallLineH);
-            int textY = card.Y + Math.Max(pad, (card.Height - lineH * 3) / 2);
+            int lineH = MainCardLineH;
+            int nameH = MainCardNameH;
+            int textY = card.Y + Math.Max(pad, (card.Height - MainCardTextH) / 2);
 
             UiText.Draw(b, Game1.dialogueFont, npcName,
-                new Rectangle(textX, textY, textW, Math.Max(28, UiMetrics.DialogueLineH)),
+                new Rectangle(textX, textY, textW, nameH),
                 UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f,
                 full => _hoverText = full);
 
@@ -280,17 +245,26 @@ namespace NpcTrackerMod.UI
                 : T("main.selectedNpc.unknownLocation");
             UiText.Draw(b, Game1.smallFont,
                 T("main.selectedNpc.location", new { location }),
-                new Rectangle(textX, textY + Math.Max(28, UiMetrics.DialogueLineH),
-                    textW, lineH),
+                new Rectangle(textX, textY + nameH, textW, lineH),
                 UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                full => _hoverText = full);
+
+            // Следующая остановка — то, чего нет в списке NPC: карточка не повторяет только имя.
+            string nextStop = ScheduleDisplayHelper.GetNextChangeLabel(npc, _i18n);
+            UiText.Draw(b, Game1.smallFont,
+                nextStop == null
+                    ? T("inspect.scheduleFinished")
+                    : T("main.selectedNpc.next", new { next = nextStop }),
+                new Rectangle(textX, textY + nameH + lineH, textW, lineH),
+                nextStop == null ? UiColors.Muted : UiColors.InkSoft,
+                UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
 
             if (_state.SelectedNpcNames.Count > 0)
             {
                 UiText.Draw(b, Game1.smallFont,
                     T("npc.selectedCount", new { count = _state.SelectedNpcNames.Count }),
-                    new Rectangle(textX, textY + Math.Max(28, UiMetrics.DialogueLineH) + lineH,
-                        textW, lineH),
+                    new Rectangle(textX, textY + nameH + lineH * 2, textW, lineH),
                     UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                     full => _hoverText = full);
             }
@@ -332,17 +306,6 @@ namespace NpcTrackerMod.UI
                 _mainTracker.Toggle();
                 if (playSound) Game1.playSound("drumkit6");
                 return;
-            }
-            if (_mainQuickNpc != null && _mainQuickNpc.ContainsPoint(x, y))
-            {
-                _mainQuickNpc.Activate();
-                if (playSound) Game1.playSound("smallSelect");
-                return;
-            }
-            if (_mainQuickRoutes != null && _mainQuickRoutes.ContainsPoint(x, y))
-            {
-                _mainQuickRoutes.Activate();
-                if (playSound) Game1.playSound("smallSelect");
             }
         }
     }
