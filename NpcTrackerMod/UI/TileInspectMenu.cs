@@ -26,17 +26,19 @@ namespace NpcTrackerMod.UI
             ROWS_TOP + 2 * ROW_H + CardRowGap + BTN_H + CardBottomPad + CardSlotPad;
         private int ROW_H     => UiMetrics.InspectRowH;
         private int DETAIL_H  => UiMetrics.InspectDetailH;
-        // Единый верхний отступ шапки: строки расписания не наезжают на маршрут при крупном шрифте.
-        private int CardTopInset => Math.Max(14, UiMetrics.Gap * 2);
-        private int ROWS_TOP  => Math.Max(100,
-            CardTopInset + CardRouteY + UiMetrics.SmallLineH + CardRouteGap);
+        // Верхний отступ шапки совпадает с отступом портрета: строка имени и лицо начинаются на одной линии.
+        private int CardTopInset => Math.Max(10, UiMetrics.Gap + 3);
+        // Высота шапки — более высокое из двух: лицо или имя с маршрутом.
+        private int CardHeadH => Math.Max(UiMetrics.AvatarSize, UiMetrics.DialogueLineH);
+        private int ROWS_TOP  =>
+            CardTopInset + CardRouteY + UiMetrics.SmallLineH + CardRouteGap;
         // Единый левый отступ карточки: строки расписания и подсказки не липнут к рамке.
         private int CARD_INSET => Math.Max(28, PAD + 6);
         private const int CARD_MAX  = 5;
         private int BTN_H     => UiMetrics.InspectButtonH;
         private int MORE_H    => UiMetrics.InspectButtonH;
-        private int CardRouteY => Math.Max(56, UiMetrics.DialogueLineH + 20);
-        private int CardSlotPad => Math.Max(16, UiMetrics.Gap * 2);
+        private int CardRouteY => CardHeadH + CardRouteGap;
+        private int CardSlotPad => Math.Max(10, UiMetrics.Gap + 2);
         private int CardRowGap => Math.Max(6, UiMetrics.Gap);
         private int CardBottomPad => Math.Max(12, UiMetrics.Gap + 4);
         // Нижний отступ под счётчик страниц и его вариант, когда карточек больше, чем видно.
@@ -538,7 +540,7 @@ namespace NpcTrackerMod.UI
         {
             var card = CardRect(index);
             return new Rectangle(card.X + Math.Max(16, PAD - 6),
-                card.Y + Math.Max(10, UiMetrics.Gap + 3), AvatarSize, AvatarSize);
+                card.Y + CardTopInset + (CardHeadH - AvatarSize) / 2, AvatarSize, AvatarSize);
         }
 
         private string SelectLabel(bool selected) =>
@@ -931,7 +933,7 @@ namespace NpcTrackerMod.UI
             if (card.Y + Math.Max(60, UiMetrics.DialogueH + UiMetrics.SmallH) > ContentBottom) return;
 
             int px = CardInnerLeft(card);
-            int py = card.Y + Math.Max(14, UiMetrics.Gap * 2);
+            int py = card.Y + CardTopInset;
             int contentRight = CardInnerRight(card);
 
             // Шапка не должна вылезать в заголовок окна при пиксельной прокрутке.
@@ -948,7 +950,7 @@ namespace NpcTrackerMod.UI
             // Имя получает всю ширину: чип мода больше не отнимает её у названия.
             string name = UiText.Fit(Game1.dialogueFont, data.Name,
                 contentRight - nameX);
-            float nameY = py + (avatar - Game1.dialogueFont.MeasureString(name).Y) / 2f;
+            float nameY = py + (CardHeadH - Game1.dialogueFont.MeasureString(name).Y) / 2f;
 
             UiTheme.DrawText(b, name, Game1.dialogueFont,
                 new Vector2(nameX, nameY),
