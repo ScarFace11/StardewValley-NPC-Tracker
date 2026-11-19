@@ -89,10 +89,12 @@ namespace NpcTrackerMod.UI
             public int RouteHeaderY;
             public int RouteColorY;
             public int PosColorY;
+            public Rectangle Visuals;
+            public int VisualsHeaderY;
+            public int VisualsSummaryY;
             public Rectangle Layer;
             public Rectangle MapRoutes;
             public Rectangle MapRouteColors;
-            public int InspectorHeaderY;
             public Rectangle Map;
             public Rectangle Notifications;
             public Rectangle NotifyPrev;
@@ -196,11 +198,16 @@ namespace NpcTrackerMod.UI
         private Rectangle NotificationBtnRect() =>
             _settingsLayout?.Notifications ?? Rectangle.Empty;
 
+        private Rectangle VisualsBtnRect() =>
+            _settingsLayout?.Visuals ?? Rectangle.Empty;
+
         private Rectangle ResetSettingsBtnRect() =>
             _settingsLayout?.Reset ?? Rectangle.Empty;
 
         // ── Карта, слой и дополнительные настройки ───────────────────────────────────
         private ClickableStateButton _notificationsButton;
+        private ClickableStateButton _visualsButton;
+        private bool _visualsOpen;
         private ClickableCheckbox _quietCheck;
         private ClickableStateButton _muteSelectedButton;
         private ClickableStateButton _clearMutedButton;
@@ -358,22 +365,35 @@ namespace NpcTrackerMod.UI
             layout.PosColorY = y;
             y += colorRowH;
 
-            layout.Layer = new Rectangle(
-                SettingsContentLeft, y, contentWidth, checkRowH);
-            y += checkRowH;
+            // Четыре визуальных переключателя живут в сворачиваемом блоке, как уведомления.
+            layout.Visuals = new Rectangle(
+                SettingsContentLeft, y, contentWidth, actionH);
+            y += actionH + gap;
 
-            layout.MapRoutes = new Rectangle(
-                SettingsContentLeft, y, contentWidth, checkRowH);
-            y += checkRowH;
-            layout.MapRouteColors = new Rectangle(
-                SettingsContentLeft, y, contentWidth, checkRowH);
-            y += checkRowH + gap;
+            if (_visualsOpen)
+            {
+                layout.VisualsHeaderY = y;
+                y += headerH;
 
-            layout.InspectorHeaderY = y;
-            y += headerH;
-            layout.Map = new Rectangle(
-                SettingsContentLeft, y, contentWidth, checkRowH);
-            y += checkRowH + gap;
+                layout.VisualsSummaryY = y;
+                y += lineH + 8;
+
+                layout.Layer = new Rectangle(
+                    SettingsContentLeft, y, contentWidth, checkRowH);
+                y += checkRowH;
+
+                layout.MapRoutes = new Rectangle(
+                    SettingsContentLeft, y, contentWidth, checkRowH);
+                y += checkRowH;
+
+                layout.MapRouteColors = new Rectangle(
+                    SettingsContentLeft, y, contentWidth, checkRowH);
+                y += checkRowH;
+
+                layout.Map = new Rectangle(
+                    SettingsContentLeft, y, contentWidth, checkRowH);
+                y += checkRowH + gap;
+            }
 
             layout.Notifications = new Rectangle(
                 SettingsContentLeft, y, contentWidth, actionH);
@@ -515,6 +535,12 @@ namespace NpcTrackerMod.UI
         {
             RefreshSettingsLayout();
 
+            _visualsButton = new ClickableStateButton(
+                VisualsBtnRect(),
+                () => T(_visualsOpen ? "settings.visual.hide" : "settings.visual"),
+                () => _visualsOpen,
+                ToggleVisuals);
+
             _notificationsButton = new ClickableStateButton(
                 NotificationBtnRect(),
                 () => T(_notificationsOpen
@@ -635,6 +661,33 @@ namespace NpcTrackerMod.UI
             RebuildInteractive();
         }
 
+        private void ToggleVisuals()
+        {
+            _visualsOpen = !_visualsOpen;
+            BuildSettingsChecks();
+
+            // Раскрытый блок подводится к верху, как уведомления.
+            if (_visualsOpen && _settingsLayout != null)
+            {
+                int offset = _settingsLayout.VisualsHeaderY - SettingsContentTop + _settingsScroll;
+                _settingsScroll = MathHelper.Clamp(offset, 0, SettingsScrollMax);
+                BuildSettingsChecks();
+            }
+
+            RebuildInteractive();
+        }
+
+        /// <summary>Сколько визуальных переключателей включено: для строки-сводки блока.</summary>
+        private int VisualsOnCount()
+        {
+            int on = 0;
+            if (_config.ShowMapPreview) on++;
+            if (_config.ShowMapRoutes) on++;
+            if (!_config.MapRoutesSingleColor) on++;
+            if (_config.DrawRoutesOnTop) on++;
+            return on;
+        }
+
         private void CycleAlertMinutes(int direction)
         {
             int index = UiMath.WrapIndex(AlertMinutesIndex(), direction, DepartureAlertSteps.Length);
@@ -698,35 +751,15 @@ namespace NpcTrackerMod.UI
             DrawSettingsColorRow(b, layout.PosColorY, T("settings.positionColor"),
                 isRoute: false, "settings.positionColor.tip");
 
-            // Слой клеток маршрута: поверх мира или на полу.
-            if (_layerCheck != null && SettingsRowVisible(_layerCheck.Bounds))
+            // Визуальные переключатели собраны в один сворачиваемый блок.
+            if (_visualsButton != null && SettingsRowVisible(_visualsButton.Bounds))
             {
-                _layerCheck.Draw(b, text => _hoverText = text);
-                TipIfHover(b, _layerCheck.Bounds, "settings.routeLayer.tip");
+                _visualsButton.Draw(b, _visualsButton.Bounds.Contains(mouse));
+                TipIfHover(b, _visualsButton.Bounds, "settings.visual.tip");
             }
 
-            if (_mapRoutesCheck != null && SettingsRowVisible(_mapRoutesCheck.Bounds))
-            {
-                _mapRoutesCheck.Draw(b, text => _hoverText = text);
-                TipIfHover(b, _mapRoutesCheck.Bounds, "settings.mapRoutes.tip");
-            }
-
-            if (_mapRouteColorsCheck != null
-                && SettingsRowVisible(_mapRouteColorsCheck.Bounds))
-            {
-                _mapRouteColorsCheck.Draw(b, text => _hoverText = text);
-                TipIfHover(b, _mapRouteColorsCheck.Bounds, "settings.mapRoutes.colors.tip");
-            }
-
-            // Инспектор тайла
-            if (SettingsHeaderVisible(layout.InspectorHeaderY))
-                DrawSettingsHeader(b, T("settings.inspector"), layout.InspectorHeaderY);
-
-            if (_mapCheck != null && SettingsRowVisible(_mapCheck.Bounds))
-            {
-                _mapCheck.Draw(b, text => _hoverText = text);
-                TipIfHover(b, _mapCheck.Bounds, "settings.mapPreview.tip");
-            }
+            if (_visualsOpen)
+                DrawSettingsVisuals(b, layout);
 
             // Уведомления; в DEBUG рядом появляется раздел диагностики.
             if (_notificationsButton != null && SettingsRowVisible(_notificationsButton.Bounds))
@@ -755,6 +788,46 @@ namespace NpcTrackerMod.UI
                 new Rectangle(SettingsContentLeft, y, SettingsContentWidth, SettingsHeaderH),
                 UiColors.Wood, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
+
+        /// <summary>Развёрнутый блок «Карта и клетки»: превью карты, маршруты на карте, цвета и слой.</summary>
+        private void DrawSettingsVisuals(SpriteBatch b, SettingsLayout layout)
+        {
+            if (SettingsHeaderVisible(layout.VisualsHeaderY))
+                DrawSettingsHeader(b, T("settings.visual.title"), layout.VisualsHeaderY);
+
+            UiText.Draw(b, Game1.smallFont,
+                T("settings.visual.summary", new { on = VisualsOnCount() }),
+                new Rectangle(SettingsContentLeft, layout.VisualsSummaryY,
+                    SettingsContentWidth, SettingsLineH),
+                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                full => _hoverText = full);
+
+            // Слой клеток маршрута: поверх мира или на полу.
+            if (_layerCheck != null && SettingsRowVisible(_layerCheck.Bounds))
+            {
+                _layerCheck.Draw(b, text => _hoverText = text);
+                TipIfHover(b, _layerCheck.Bounds, "settings.routeLayer.tip");
+            }
+
+            if (_mapRoutesCheck != null && SettingsRowVisible(_mapRoutesCheck.Bounds))
+            {
+                _mapRoutesCheck.Draw(b, text => _hoverText = text);
+                TipIfHover(b, _mapRoutesCheck.Bounds, "settings.mapRoutes.tip");
+            }
+
+            if (_mapRouteColorsCheck != null
+                && SettingsRowVisible(_mapRouteColorsCheck.Bounds))
+            {
+                _mapRouteColorsCheck.Draw(b, text => _hoverText = text);
+                TipIfHover(b, _mapRouteColorsCheck.Bounds, "settings.mapRoutes.colors.tip");
+            }
+
+            if (_mapCheck != null && SettingsRowVisible(_mapCheck.Bounds))
+            {
+                _mapCheck.Draw(b, text => _hoverText = text);
+                TipIfHover(b, _mapCheck.Bounds, "settings.mapPreview.tip");
+            }
+        }
 
         /// <summary>Развёрнутая секция уведомлений: порог, тихий режим, выбранные NPC и список отключённых.</summary>
         private void DrawSettingsNotifications(SpriteBatch b, SettingsLayout layout)

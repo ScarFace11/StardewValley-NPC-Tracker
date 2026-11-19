@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- The four visual switches on Settings (map preview, routes on the world map, individual map colours, route tiles on top) are now one collapsible "Map and tiles" block built like the notification section: a wooden toggle button, a header and an "N of 4 on" summary, with the expanded rows joining the focus list only while the block is open. The config keys, handlers and tips are unchanged, and the empty "Tile inspector" header is gone with its key.
 - The Info tab keeps only what is not shown elsewhere: world state (location, weather), route build status with the nearest meeting, the multiplayer block and the usage hint. The selected-NPC block and the notification summary were duplicates of the NPC tab and the Settings section and are gone, together with their unused translation keys.
 - The tile inspector is back to its wider, roomier card (720 px, `ROWS_TOP` 126, `CardRouteY`/`CardStatusY` 56/80, slot paddings 16/12) but shows less text: a finished schedule prints `inspect.scheduleFinished` instead of repeating the location that the stop rows already show, and the unused `inspect.finished` key is gone.
 - The NPC tab is back to its own stacking: the search field and reset button sit under the tab header, the counter and sort button are on their own row under the mod filter, and the list starts below them. A 34 px band is reserved above the `Filters` button so the "click an NPC" hint is printed in free space instead of over the last row.

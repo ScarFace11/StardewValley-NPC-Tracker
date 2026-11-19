@@ -531,19 +531,27 @@ namespace NpcTrackerMod.UI
                     if (_gameFaceCheck != null)
                         _interactive.Add((_gameFaceCheck.Bounds, () => _gameFaceCheck.Toggle(),
                             T("settings.gameFaces.tip")));
-                    if (_mapCheck != null)
-                        _interactive.Add((_mapCheck.Bounds, () => _mapCheck.Toggle(),
-                            T("settings.mapPreview.tip")));
-                    if (_layerCheck != null)
-                        _interactive.Add((_layerCheck.Bounds, () => _layerCheck.Toggle(),
-                            T("settings.routeLayer.tip")));
-                    if (_mapRoutesCheck != null)
-                        _interactive.Add((_mapRoutesCheck.Bounds, () => _mapRoutesCheck.Toggle(),
-                            T("settings.mapRoutes.tip")));
-                    if (_mapRouteColorsCheck != null)
-                        _interactive.Add((_mapRouteColorsCheck.Bounds,
-                            () => _mapRouteColorsCheck.Toggle(),
-                            T("settings.mapRoutes.colors.tip")));
+                    if (_visualsButton != null)
+                        _interactive.Add((_visualsButton.Bounds, _visualsButton.Activate,
+                            T("settings.visual.tip")));
+
+                    // Свёрнутый блок не должен отдавать фокус своим скрытым строкам.
+                    if (_visualsOpen)
+                    {
+                        if (_layerCheck != null)
+                            _interactive.Add((_layerCheck.Bounds, () => _layerCheck.Toggle(),
+                                T("settings.routeLayer.tip")));
+                        if (_mapRoutesCheck != null)
+                            _interactive.Add((_mapRoutesCheck.Bounds, () => _mapRoutesCheck.Toggle(),
+                                T("settings.mapRoutes.tip")));
+                        if (_mapRouteColorsCheck != null)
+                            _interactive.Add((_mapRouteColorsCheck.Bounds,
+                                () => _mapRouteColorsCheck.Toggle(),
+                                T("settings.mapRoutes.colors.tip")));
+                        if (_mapCheck != null)
+                            _interactive.Add((_mapCheck.Bounds, () => _mapCheck.Toggle(),
+                                T("settings.mapPreview.tip")));
+                    }
 
                     if (_notificationsButton != null)
                         _interactive.Add((_notificationsButton.Bounds, _notificationsButton.Activate,
