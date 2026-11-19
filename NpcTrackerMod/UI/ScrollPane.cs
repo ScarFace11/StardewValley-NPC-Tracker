@@ -15,6 +15,9 @@ namespace NpcTrackerMod.UI
         /// <summary>Шаг колеса и клавиш: страница текста на нажатие.</summary>
         public static int Step => Math.Max(48, UiMetrics.SmallLineH * 2);
 
+        /// <summary>Один шаг колеса для всех вкладок и скролла окна: вверх — минус, вниз — плюс.</summary>
+        public static int WheelDelta(int direction) => direction > 0 ? -Step : Step;
+
         private int _offset;
         private int _contentHeight;
         private int _viewportHeight = 1;

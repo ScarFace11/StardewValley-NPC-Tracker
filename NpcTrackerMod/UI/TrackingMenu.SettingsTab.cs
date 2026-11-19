@@ -472,7 +472,7 @@ namespace NpcTrackerMod.UI
 
         private void ScrollSettings(int direction)
         {
-            if (!_settingsPane.ScrollBy(direction > 0 ? -ScrollPane.Step : ScrollPane.Step))
+            if (!_settingsPane.ScrollBy(ScrollPane.WheelDelta(direction)))
                 return;
 
             UpdateSettingsContent();

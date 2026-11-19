@@ -391,7 +391,7 @@ namespace NpcTrackerMod.UI
             _draggingTimeline = false;
             _infoPane.Dragging = false;
             _settingsPane.Dragging = false;
-            _settingsPane.Reset();
+            ResetTabScroll();
             // Новая вкладка открывается сверху: иначе старый скролл оставит первый элемент за экраном.
             _menuScroll = 0;
             _rebindTarget  = null;
@@ -403,6 +403,14 @@ namespace NpcTrackerMod.UI
             // Запоминаем вкладку в памяти; запись на диск — при закрытии меню.
             _config.LastActiveTab = tab;
             _configDirty = true;
+        }
+
+        /// <summary>Вкладка открывается сверху: позиция не запоминается ни одной вкладкой.</summary>
+        private void ResetTabScroll()
+        {
+            _infoPane.Reset();
+            _settingsPane.Reset();
+            _npcScrollOffset = 0;
         }
 
         /// <summary>Переключает вкладку по порядку отображения: стрелки, плечи геймпада.</summary>
@@ -1145,7 +1153,7 @@ namespace NpcTrackerMod.UI
             // Инфо: колёсико листает содержимое, если оно не помещается.
             if (_activeTab == TabInfo && MaxInfoScroll > 0)
             {
-                ScrollInfo(direction > 0 ? -ScrollPane.Step : ScrollPane.Step);
+                ScrollInfo(ScrollPane.WheelDelta(direction));
                 return;
             }
 
@@ -1161,7 +1169,7 @@ namespace NpcTrackerMod.UI
             {
                 int previous = _menuScroll;
                 _menuScroll = MathHelper.Clamp(
-                    _menuScroll + (direction > 0 ? -24 : 24), 0, MaxMenuScroll);
+                    _menuScroll + ScrollPane.WheelDelta(direction), 0, MaxMenuScroll);
                 yPositionOnScreen = 8 - _menuScroll;
 
                 if (_menuScroll != previous)
