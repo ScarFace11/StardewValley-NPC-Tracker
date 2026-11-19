@@ -85,7 +85,6 @@ namespace NpcTrackerMod.UI
 
         // NPC
         private bool         _searchFocused;
-        private int          _npcScrollOffset;
 
         // Удержание Backspace стирает поиск подряд, а не по одной букве на нажатие.
         private bool _searchBackspaceHeld;
@@ -961,7 +960,7 @@ namespace NpcTrackerMod.UI
         public override void leftClickHeld(int x, int y)
         {
             if (_draggingMenuScroll) ApplyMenuScrollFromY(y);
-            if (_npcScrollbarDragging) ApplyNpcScrollFromY(y);
+            if (_npcPane.Dragging) ApplyNpcScrollFromY(y);
             if (_activeTab == TabInfo && _infoPane.Dragging)
                 _infoPane.ApplyFromY(y, Frame);
             if (_activeTab == TabSettings && _settingsPane.Dragging)
@@ -982,7 +981,7 @@ namespace NpcTrackerMod.UI
             _draggingMenuScroll    = false;
             _draggingSlider        = false;
             _draggingTimeline      = false;
-            _npcScrollbarDragging  = false;
+            _npcPane.Dragging       = false;
             _infoPane.Dragging = false;
             _settingsPane.Dragging = false;
             _stepNpcDropdownScrollbarDragging = false;
@@ -1140,13 +1139,8 @@ namespace NpcTrackerMod.UI
 
             if (_activeTab == TabNpc)
             {
-                int delta = direction > 0 ? -1 : 1;
-
-                _npcScrollOffset = UiMath.ClampScroll(
-                    _npcScrollOffset + delta, _npcTable.FilteredNpcs.Count, NpcVisibleRows);
-
-                // Регионы строк сдвинулись вместе со списком — иначе геймпад выберет соседа.
-                RebuildInteractive();
+                // Шаг колеса общий, в строках списка это одна страница прокрутки.
+                ScrollNpc(direction > 0 ? -NpcWheelRows : NpcWheelRows);
                 return;
             }
 

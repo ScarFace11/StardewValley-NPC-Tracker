@@ -16,12 +16,13 @@ namespace NpcTrackerMod.UI
     public partial class TrackingMenu
     {
         // ── Общая раскладка контента ─────────────────────────────────────────────────
-        private int MainLeft  => BX + PAD + 6;
-        private int MainRight => BX + BoxW - PAD - 6;
+        // Main и Routes берут те же края и верх, что Settings и Info: отступы вкладок не расходятся.
+        private int MainLeft  => Frame.Left;
+        private int MainRight => Frame.Right;
         private int MainRowW  => Math.Min(360, MainRight - MainLeft);
         private int MainRowH  => UiMetrics.MainRowH;
-        private int MainContentOffset => Math.Max(100, TAB_H + 46);
-        private int MainContentTop => BY + MainContentOffset;
+        private int MainContentTop => Frame.Top;
+        private int MainContentOffset => MainContentTop - BY;
 
         private int MainCardGap => Math.Max(54, UiMetrics.DialogueLineH + 20);
         // Несколько выбранных показываются списком имён, поэтому карточка растёт под перенос строк.

@@ -35,7 +35,7 @@ namespace NpcTrackerMod.UI
 
         // Прежний ритм, пока остаток высоты его вмещает; иначе два отступа делят остаток.
         private int RoutesGroupOffset => UiMath.GroupOffset(
-            BY + BoxH - PAD - MainContentTop - RoutesFixedH,
+            Frame.Height - RoutesFixedH,
             RoutesGroupOffsetPref, RoutesGroupOffsetMin);
 
         // Крайний масштаб: панель растёт, чтобы даже минимальный отступ групп остался внутри.
@@ -49,8 +49,8 @@ namespace NpcTrackerMod.UI
 
         // Таймлайн шагов: нативный слайдер, как у фильтра времени.
         private Rectangle TimelineRect(int navY) =>
-            new Rectangle(BX + PAD + 6, navY + RoutesTimelineOffset,
-                BoxW - PAD * 2 - 12, RoutesSliderH);
+            new Rectangle(Frame.Left, navY + RoutesTimelineOffset,
+                Frame.Width, RoutesSliderH);
 
         // ── Построение элементов ─────────────────────────────────────────────────────
 

@@ -29,9 +29,15 @@ namespace NpcTrackerMod.UI
         // Один цвет для наведения, клавиатурного фокуса и выбранных строк.
         private static readonly Color NpcRowFrameColor = new Color(214, 164, 50);
 
-        // Место справа под полоску прокрутки.
-        private const int SCROLLBAR_RESERVE = 26;
-        private const int SCROLL_W          = 18;
+        // Список прокручивается через общую полосу вкладок.
+        private readonly ScrollPane _npcPane = new ScrollPane();
+
+        /// <summary>Позиция списка в строках; смещение и клампинг живут в общей панели.</summary>
+        private int _npcScrollOffset
+        {
+            get => _npcPane.Offset;
+            set => _npcPane.SetOffset(value);
+        }
 
         // ── Element positions ─────────────────────────────────────────────────────────
         private static float MeasureSmall(string text) =>
@@ -40,21 +46,24 @@ namespace NpcTrackerMod.UI
         private int ResetBtnW => MathHelper.Clamp(
             (int)MeasureSmall(T("npc.reset")) + 26,
             96,
-            Math.Max(96, (BoxW - PAD * 2) / 2));
+            Math.Max(96, Frame.Width / 2));
 
-        /// <summary>Список прокручивается, поэтому справа нужно место под полоску.</summary>
-        private bool NpcListScrollable => _npcTable.FilteredNpcs.Count > NpcVisibleRows;
+        /// <summary>Список прокручивается, когда строк больше высоты списка.</summary>
+        private bool NpcListScrollable => _npcPane.Scrollable;
 
-        // Верхняя строка идёт сразу под плашкой заголовка и занимает всю ширину панели.
-        private int NpcTop => BY + 36;
+        /// <summary>Шаг колеса над списком в строках: одна страница колеса из общего шага.</summary>
+        private int NpcWheelRows => Math.Max(1, ScrollPane.Step / Math.Max(1, NPC_ROW_H));
+
+        // Верхняя строка идёт от общего верха контента, как на остальных вкладках.
+        private int NpcTop => Frame.Top;
 
         /// <summary>Кнопка сброса прижата к правому краю: поиск забирает всё место до неё.</summary>
         private Rectangle NpcResetBtnRect() =>
-            new Rectangle(BX + BoxW - PAD - ResetBtnW, NpcTop, ResetBtnW, CTRL_H);
+            new Rectangle(Frame.Right - ResetBtnW, NpcTop, ResetBtnW, CTRL_H);
 
         private Rectangle NpcSearchRect() =>
-            new Rectangle(BX + PAD, NpcTop,
-                Math.Max(70, NpcResetBtnRect().X - 10 - (BX + PAD)), CTRL_H);
+            new Rectangle(Frame.Left, NpcTop,
+                Math.Max(70, NpcResetBtnRect().X - 10 - Frame.Left), CTRL_H);
 
         /// <summary>Крестик очистки внутри поля поиска.</summary>
         private Rectangle NpcSearchClearRect()
@@ -66,12 +75,12 @@ namespace NpcTrackerMod.UI
         private int NpcFilterY => NpcTop + CTRL_H + 8;
 
         private Rectangle NpcModBtnRect() =>
-            new Rectangle(BX + PAD, NpcFilterY, BoxW - PAD * 2, MOD_BTN_H);
+            new Rectangle(Frame.Left, NpcFilterY, Frame.Width, MOD_BTN_H);
 
         // Кнопка остаётся на месте; настройки открываются плашкой поверх списка.
         private int NpcSettingsBaseY => BY + BoxH - PAD - 18 - FOOTER_H;
         private Rectangle NpcSettingsBtnBaseRect() =>
-            new Rectangle(BX + PAD, NpcSettingsBaseY, BoxW - PAD * 2, FOOTER_H);
+            new Rectangle(Frame.Left, NpcSettingsBaseY, Frame.Width, FOOTER_H);
         private Rectangle NpcSettingsBtnRect() => NpcSettingsBtnBaseRect();
 
         // Фильтры — отдельная плашка поверх списка, без второй прокрутки.
@@ -79,10 +88,10 @@ namespace NpcTrackerMod.UI
 
         private Rectangle NpcSettingsPanelRect()
         {
-            int width = Math.Min(380, BoxW - PAD * 2);
+            int width = Math.Min(380, Frame.Width);
             int height = NpcSettingsHeaderH + NPC_SETTINGS_CHECK_STEP * 4 + 10;
-            int y = Math.Max(BY + 52, NpcSettingsBtnBaseRect().Y - height - 8);
-            return new Rectangle(BX + (BoxW - width) / 2, y, width, height);
+            int y = Math.Max(Frame.Top, NpcSettingsBtnBaseRect().Y - height - 8);
+            return new Rectangle(Frame.Left + (Frame.Width - width) / 2, y, width, height);
         }
 
         private Rectangle NpcSettingsCheckRect(int index)
@@ -102,21 +111,16 @@ namespace NpcTrackerMod.UI
         // Под списком остаётся полоса подсказки: строка не должна печататься поверх неё.
         private int NpcListBottomY => NpcSettingsBtnBaseRect().Y - 34;
 
-        private int NpcListScrollbarX => BX + BoxW - PAD - SCROLL_W;
-
-        private int NpcListWidth => BoxW - PAD * 2
-            - (NpcListScrollable ? SCROLL_W + 8 : 0);
+        // Ширина списка не зависит от появления полосы: место под неё зарезервировано рамкой.
+        private int NpcListWidth => Frame.Width;
 
         private Rectangle NpcRowRect(int visualIdx, int listW) =>
-            new Rectangle(BX + PAD, NpcListY + visualIdx * NPC_ROW_H,
+            new Rectangle(Frame.Left, NpcListY + visualIdx * NPC_ROW_H,
                 listW, NPC_ROW_H - 2);
 
-        private Rectangle NpcScrollTrackRect()
-        {
-            int top = NpcListY + 4;
-            int bottom = NpcListBottomY - 4;
-            return new Rectangle(NpcListScrollbarX, top, SCROLL_W, Math.Max(10, bottom - top));
-        }
+        /// <summary>Область списка: жёлоб прижимается к правому краю панели, как на остальных вкладках.</summary>
+        private Rectangle NpcScrollArea => new Rectangle(Frame.Left, NpcListY,
+            BX + BoxW - Frame.Left, Math.Max(1, NpcListBottomY - NpcListY));
 
         private bool NpcRowVisible(Rectangle row) =>
             row.Y >= NpcListY && row.Bottom <= NpcListBottomY;
@@ -128,7 +132,6 @@ namespace NpcTrackerMod.UI
         private ClickableCheckbox _npcHideNoRouteCheck;
         private ClickableCheckbox _npcOnlyIssuesCheck;
         private ClickableCheckbox _npcSelectedFirstCheck;
-        private bool _npcScrollbarDragging;
         private int  _npcKeyboardIndex = -1;
         private bool _npcKeyboardActive;
 
@@ -145,7 +148,7 @@ namespace NpcTrackerMod.UI
 
         private int NpcSortBtnW =>
             Math.Min((int)UiMeasure.Width(Game1.smallFont, NpcSortLabel) + 34,
-                BoxW - PAD * 2);
+                Frame.Width);
 
         private Rectangle NpcSortBtnRect()
         {
@@ -156,7 +159,7 @@ namespace NpcTrackerMod.UI
             int textH = (int)Math.Round(Game1.dialogueFont.MeasureString("A").Y);
             int y = NpcCountY + Math.Max(0, (textH - h) / 2);
 
-            return new Rectangle(BX + BoxW - PAD - w, y, w, h);
+            return new Rectangle(Frame.Right - w, y, w, h);
         }
 
 
@@ -167,8 +170,8 @@ namespace NpcTrackerMod.UI
         {
             _npcTable.Rebuild();
 
-            _npcScrollOffset = UiMath.ClampScroll(
-                _npcScrollOffset, _npcTable.FilteredNpcs.Count, NpcVisibleRows);
+            // Состав списка изменился: мерим его здесь, а не в отрисовке.
+            _npcPane.Measure(_npcTable.FilteredNpcs.Count, NpcVisibleRows);
             // Подсветка клавиатуры не включается сама: рамка появляется после первой стрелки.
             _npcKeyboardIndex = _npcTable.FilteredNpcs.Count == 0 || _npcKeyboardIndex < 0
                 ? -1
@@ -333,8 +336,7 @@ namespace NpcTrackerMod.UI
             DrawSortButton(b);
             DrawNpcList(b);
             DrawNpcSettings(b);
-            if (NpcListScrollable)
-                DrawScrollbar(b);
+            DrawScrollbar(b);
 
             // Пока список открыт, поле фильтра остаётся видимым; сам список рисуется поверх строк NPC.
             if (_modDropdownOpen) DrawModField(b);
@@ -511,8 +513,8 @@ namespace NpcTrackerMod.UI
             int reserved = NpcSortBtnW + 12;
             int countH = (int)Math.Ceiling(Game1.dialogueFont.MeasureString("Ag").Y);
             UiText.Draw(b, Game1.dialogueFont, text,
-                new Rectangle(BX + PAD, NpcCountY,
-                    Math.Max(0, BoxW - PAD * 2 - reserved), countH),
+                new Rectangle(Frame.Left, NpcCountY,
+                    Math.Max(0, Frame.Width - reserved), countH),
                 UiColors.Ink, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
         }
@@ -579,7 +581,7 @@ namespace NpcTrackerMod.UI
                 }
 
                 bool hasInfo = _npcTable.TryGetInfo(npc, out var info);
-                int rightReserve = NpcListScrollable ? SCROLLBAR_RESERVE : 4;
+                const int rightReserve = 4;
 
                 // Метки: приблизительное расписание, очередь и отсутствующий маршрут.
                 bool approx = _registry.ApproximatePaths.Contains(npc);
@@ -699,15 +701,7 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        private void DrawScrollbar(SpriteBatch b)
-        {
-            var track = NpcScrollTrackRect();
-            int thumbH = NpcScrollThumbH(track);
-            int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH,
-                _npcScrollOffset, MaxNpcScroll);
-
-            UiTheme.DrawScrollbar(b, track, thumbY, thumbH);
-        }
+        private void DrawScrollbar(SpriteBatch b) => _npcPane.Draw(b, NpcScrollArea);
 
         private void DrawResetButton(SpriteBatch b)
         {
@@ -903,9 +897,9 @@ namespace NpcTrackerMod.UI
             }
 
             // Полоска прокрутки двигает список перетаскиванием, как в инспекторе.
-            if (NpcListScrollable && NpcScrollTrackRect().Contains(x, y))
+            if (NpcListScrollable && _npcPane.Track(NpcScrollArea).Contains(x, y))
             {
-                _npcScrollbarDragging = true;
+                _npcPane.Dragging = true;
                 ApplyNpcScrollFromY(y);
                 if (playSound) Game1.playSound("smallSelect");
                 return;
@@ -957,8 +951,7 @@ namespace NpcTrackerMod.UI
 
         private void ScrollNpc(int delta)
         {
-            _npcScrollOffset = UiMath.ClampScroll(
-                _npcScrollOffset + delta, _npcTable.FilteredNpcs.Count, NpcVisibleRows);
+            if (!_npcPane.ScrollBy(delta)) return;
 
             // Строки переехали: регионы для геймпада нужно пересобрать.
             RebuildInteractive();
@@ -971,20 +964,9 @@ namespace NpcTrackerMod.UI
             Game1.playSound("drumkit6");
         }
 
-        // Предел прокрутки списка NPC.
-        private int MaxNpcScroll => UiMath.ScrollMax(_npcTable.FilteredNpcs.Count, NpcVisibleRows);
-
-        // Высота бегунка одна и та же при отрисовке и перетаскивании.
-        private int NpcScrollThumbH(Rectangle track) =>
-            UiMath.ThumbHeight(track.Height, _npcTable.FilteredNpcs.Count, NpcVisibleRows, 24);
-
         private void ApplyNpcScrollFromY(int y)
         {
-            if (MaxNpcScroll <= 0) return;
-
-            var track = NpcScrollTrackRect();
-            _npcScrollOffset = UiMath.ScrollFromThumbY(y, track.Y, track.Height,
-                NpcScrollThumbH(track), MaxNpcScroll);
+            if (!_npcPane.ApplyFromY(y, NpcScrollArea)) return;
 
             RebuildInteractive();
         }
@@ -997,8 +979,7 @@ namespace NpcTrackerMod.UI
         {
             _npcSettingsOpen = !_npcSettingsOpen;
             BuildNpcSettingsChecks();
-            _npcScrollOffset = UiMath.ClampScroll(
-                _npcScrollOffset, _npcTable.FilteredNpcs.Count, NpcVisibleRows);
+            _npcPane.Measure(_npcTable.FilteredNpcs.Count, NpcVisibleRows);
             RebuildInteractive();
         }
 

@@ -51,9 +51,16 @@ namespace NpcTrackerMod.UI
 
         public void Reset() => _offset = 0;
 
-        public Rectangle Track(MenuFrame frame) =>
-            new Rectangle(frame.Panel.Right - Inset - Width, frame.Top + TrackInsetY,
-                Width, Math.Max(20, frame.Height - TrackInsetY * 2));
+        /// <summary>Область вкладки: жёлоб прижат к правому краю панели, а не контента.</summary>
+        public static Rectangle AreaOf(MenuFrame frame) =>
+            new Rectangle(frame.Panel.X, frame.Top, frame.Panel.Width, frame.Height);
+
+        /// <summary>Жёлоб внутри области: прижат к её правому краю, отступы сверху и снизу одинаковые.</summary>
+        public Rectangle Track(Rectangle area) =>
+            new Rectangle(area.Right - Inset - Width, area.Y + TrackInsetY,
+                Width, Math.Max(20, area.Height - TrackInsetY * 2));
+
+        public Rectangle Track(MenuFrame frame) => Track(AreaOf(frame));
 
         public int ThumbHeight(Rectangle track) =>
             UiMath.ThumbHeight(track.Height, _contentHeight, _viewportHeight, MinThumb);
@@ -61,20 +68,24 @@ namespace NpcTrackerMod.UI
         public int ThumbY(Rectangle track) =>
             UiMath.ThumbY(track.Y, track.Height, ThumbHeight(track), _offset, MaxOffset);
 
-        public void Draw(SpriteBatch b, MenuFrame frame)
+        public void Draw(SpriteBatch b, MenuFrame frame) => Draw(b, AreaOf(frame));
+
+        public void Draw(SpriteBatch b, Rectangle area)
         {
             if (!Scrollable) return;
 
-            var track = Track(frame);
+            var track = Track(area);
             UiTheme.DrawScrollbar(b, track, ThumbY(track), ThumbHeight(track));
         }
 
         /// <summary>Ставит бегунок под курсор; true — смещение изменилось.</summary>
-        public bool ApplyFromY(int y, MenuFrame frame)
+        public bool ApplyFromY(int y, MenuFrame frame) => ApplyFromY(y, AreaOf(frame));
+
+        public bool ApplyFromY(int y, Rectangle area)
         {
             if (!Scrollable) return false;
 
-            var track = Track(frame);
+            var track = Track(area);
             return SetOffset(UiMath.ScrollFromThumbY(y, track.Y, track.Height,
                 ThumbHeight(track), MaxOffset));
         }
