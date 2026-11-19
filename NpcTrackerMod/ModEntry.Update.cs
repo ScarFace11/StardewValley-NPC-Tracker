@@ -24,6 +24,9 @@ namespace NpcTrackerMod
     {
         private void OnUpdateTicked(object sender, UpdateTickedEventArgs e)
         {
+            // Возврат из инспектора работает и тогда, когда день ещё не активен.
+            ReopenMenuAfterInspector();
+
             if (!_dayActive) return;
 
             UpdateGameClockRate();

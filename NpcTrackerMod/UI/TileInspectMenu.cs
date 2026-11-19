@@ -26,17 +26,16 @@ namespace NpcTrackerMod.UI
             ROWS_TOP + 2 * ROW_H + CardRowGap + BTN_H + CardBottomPad + CardSlotPad;
         private int ROW_H     => UiMetrics.InspectRowH;
         private int DETAIL_H  => UiMetrics.InspectDetailH;
-        // Единый верхний отступ шапки: строки расписания не наезжают на статус при крупном шрифте.
+        // Единый верхний отступ шапки: строки расписания не наезжают на маршрут при крупном шрифте.
         private int CardTopInset => Math.Max(14, UiMetrics.Gap * 2);
-        private int ROWS_TOP  => Math.Max(126,
-            CardTopInset + CardStatusY + UiMetrics.SmallLineH + CardStatusGap);
+        private int ROWS_TOP  => Math.Max(100,
+            CardTopInset + CardRouteY + UiMetrics.SmallLineH + CardRouteGap);
         // Единый левый отступ карточки: строки расписания и подсказки не липнут к рамке.
         private int CARD_INSET => Math.Max(28, PAD + 6);
         private const int CARD_MAX  = 5;
         private int BTN_H     => UiMetrics.InspectButtonH;
         private int MORE_H    => UiMetrics.InspectButtonH;
         private int CardRouteY => Math.Max(56, UiMetrics.DialogueLineH + 20);
-        private int CardStatusY => Math.Max(80, CardRouteY + UiMetrics.SmallLineH - 2);
         private int CardSlotPad => Math.Max(16, UiMetrics.Gap * 2);
         private int CardRowGap => Math.Max(6, UiMetrics.Gap);
         private int CardBottomPad => Math.Max(12, UiMetrics.Gap + 4);
@@ -516,27 +515,10 @@ namespace NpcTrackerMod.UI
         private int CardInnerRight(Rectangle card) => card.Right - Math.Max(20, PAD);
         private int CardNameX(Rectangle card) =>
             CardInnerLeft(card) + AvatarSize + Math.Max(12, UiMetrics.Gap);
-        private int CardStatusGap => Math.Max(6, UiMetrics.Gap - 1);
+        private int CardRouteGap => Math.Max(6, UiMetrics.Gap - 1);
 
-        /// <summary>Строки статуса переносятся по ширине карточки, поэтому высота шапки не фиксирована.</summary>
-        private List<string> CardStatusLines(NpcCardData data, int index)
-        {
-            int cardX = BX + PAD;
-            int cardRight = cardX + BoxW - PAD * 2 - SCROLL_RESERVE;
-            int nameX = cardX + Math.Max(20, PAD) + AvatarSize + Math.Max(12, UiMetrics.Gap);
-            string status = BuildStatusLine(data, out _, out _, out _);
-            return UiText.Wrap(Game1.smallFont, status,
-                Math.Max(1, cardRight - Math.Max(20, PAD) - nameX));
-        }
-
-        private int CardRowsTop(int index)
-        {
-            if (index < 0 || index >= _npcData.Count) return ROWS_TOP;
-
-            int lines = Math.Max(1, CardStatusLines(_npcData[index], index).Count);
-            return Math.Max(ROWS_TOP,
-                CardTopInset + CardStatusY + lines * UiMetrics.SmallLineH + CardStatusGap);
-        }
+        /// <summary>Строки расписания начинаются сразу под маршрутом: статуса между ними больше нет.</summary>
+        private int CardRowsTop(int index) => ROWS_TOP;
 
         /// <summary>Зона закрепления карточки: с отступом от края; раскрытая карточка закрепляется только за шапку.</summary>
         private Rectangle CardClickRect(int index)
@@ -850,54 +832,14 @@ namespace NpcTrackerMod.UI
             b.Draw(sprite.Texture, visible, srcPart, Color.White);
         }
 
-        /// <summary>Статус NPC для карточки и всплывающей подсказки.</summary>
-        private string BuildStatusLine(NpcCardData data, out bool hasNext,
-            out int nextTime, out bool currentStay)
+        /// <summary>Пустое расписание: одна приглушённая строка вместо пустой полки под маршрутом.</summary>
+        private void DrawEmptyScheduleHint(SpriteBatch b, Rectangle card, int index)
         {
-            string currentLoc = data.Npc?.currentLocation != null
-                ? DisplayLocation(data.Npc.currentLocation.Name)
-                : "—";
-            string currentInternal = data.Npc?.currentLocation?.Name;
+            int y = card.Y + CardRowsTop(index);
+            if (y < ContentTop || y + ROW_H > ContentBottom) return;
 
-            hasNext = ScheduleDisplayHelper.TryGetNextStop(data.Npc,
-                out nextTime, out string nextLocation);
-            currentStay = false;
-
-            string statusLine;
-            if (!hasNext)
-            {
-                statusLine = T("inspect.scheduleFinished");
-            }
-            else if (NextStopStatus.Classify(currentInternal, nextLocation) == NextStopKind.Stay)
-            {
-                currentStay = true;
-                int stayUntil = nextTime;
-                if (ScheduleDisplayHelper.TryGetStayUntil(data.Npc, currentInternal, out int until))
-                    stayUntil = until;
-
-                // Подсветка времени должна искать конец пребывания, а не первую запись.
-                nextTime = stayUntil;
-
-                statusLine = T("inspect.stayUntil", new
-                {
-                    location = currentLoc,
-                    time     = DisplayText.Time(stayUntil)
-                });
-            }
-            else
-            {
-                statusLine = T("inspect.thenAt", new
-                {
-                    location = currentLoc,
-                    next     = DisplayLocation(nextLocation),
-                    time     = DisplayText.Time(nextTime)
-                });
-            }
-
-            if (!string.IsNullOrEmpty(data.TimeInfo))
-                statusLine += $"  ({data.TimeInfo})";
-
-            return statusLine;
+            UiTheme.DrawText(b, T("inspect.scheduleFinished"), Game1.smallFont,
+                new Vector2(card.X + CARD_INSET, y), UiColors.Dim);
         }
 
         /// <summary>Лицо или портрет NPC; без портрета всегда рисуется голова из спрайта.</summary>
@@ -1032,6 +974,10 @@ namespace NpcTrackerMod.UI
                     : data.RouteKey.Replace('_', ' ')
             });
 
+            // Время прохода по тайлу раньше стояло в строке статуса; метка нужна, а строки больше нет.
+            if (!string.IsNullOrEmpty(data.TimeInfo))
+                routeLine += " · " + data.TimeInfo;
+
             string routeTip = routeLine;
             if (!string.IsNullOrEmpty(data.Source))
                 routeTip += " · " + data.Source;
@@ -1050,25 +996,6 @@ namespace NpcTrackerMod.UI
                 _lineTip = routeTip;
             }
 
-            // ── Строка 3: статус под маршрутом; длинная строка переносится, а не обрезается ──
-            string statusLine = BuildStatusLine(data, out bool hasNext, out _, out _);
-            var statusLines = UiText.Wrap(Game1.smallFont, statusLine,
-                Math.Max(1, contentRight - nameX));
-            int statusY = py + CardStatusY;
-            foreach (string statusPart in statusLines)
-            {
-                UiTheme.DrawText(b, statusPart, Game1.smallFont,
-                    new Vector2(nameX, statusY),
-                    hasNext ? UiColors.InkSoft : UiColors.Dim);
-                statusY += UiMetrics.SmallLineH;
-            }
-
-            if (statusLines.Count == 1 && statusLines[0] != statusLine
-                && new Rectangle(nameX, py + CardStatusY, contentRight - nameX,
-                    UiMetrics.SmallLineH).Contains(Game1.getMouseX(), Game1.getMouseY()))
-            {
-                _lineTip = statusLine;
-            }
             }
 
             // ── Расписание: свёрнуто — одна строка «сейчас → далее», раскрыто — все строки ──
@@ -1078,6 +1005,9 @@ namespace NpcTrackerMod.UI
 
             if (SingleColumn(index))
             {
+                if (data.Schedule == null || data.Schedule.Count == 0)
+                    DrawEmptyScheduleHint(b, card, index);
+
                 foreach (var (row, rect) in ScheduleRowRects(index))
                 {
                     if (rect.Y < ContentTop || rect.Bottom > ContentBottom) continue;
@@ -1379,7 +1309,11 @@ namespace NpcTrackerMod.UI
         /// <summary>Свёрнутая строка: текущая стоянка и следующая остановка.</summary>
         private void DrawQuickSchedule(SpriteBatch b, ScheduleView view, Rectangle card, int index)
         {
-            if (!view.Current.HasValue && !view.Next.HasValue) return;
+            if (!view.Current.HasValue && !view.Next.HasValue)
+            {
+                DrawEmptyScheduleHint(b, card, index);
+                return;
+            }
 
             int x = card.X + CARD_INSET;
             int y = card.Y + CardRowsTop(index);

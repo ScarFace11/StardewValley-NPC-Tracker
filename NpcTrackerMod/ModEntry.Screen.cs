@@ -313,6 +313,8 @@ namespace NpcTrackerMod
 
         private void OpenMenu()
         {
+            _reopenMenuAfterInspector = false;
+
             // Список NPC мог устареть, пока меню было закрыто.
             RefreshCurrentNpcList(_state);
 
@@ -555,6 +557,7 @@ namespace NpcTrackerMod
             if (npc?.currentLocation == null) return;
 
             var tile = new Point(npc.TilePoint.X, npc.TilePoint.Y);
+            _reopenMenuAfterInspector = true;
 
             // На клетке может не быть маршрута (NPC ещё не сдвинулся) — тогда карточка одна.
             if (!_tileRenderer.TileOwners.TryGetValue(tile, out var owners) || owners.Count == 0)
@@ -576,11 +579,25 @@ namespace NpcTrackerMod
         /// <summary>Закрывает инспектор и открывает главное меню с выбранным NPC. Вызывается из TileInspectMenu кнопкой «Меню».</summary>
         private void OpenInspectorNpcInMenu(string npcName)
         {
+            _reopenMenuAfterInspector = false;
+
             // Кнопка «Меню» только открывает меню: NPC не должен становиться выбранным.
             _tileRenderer.Clear();
             _state.CurrentNpcList.Clear();
 
             Game1.activeClickableMenu?.exitThisMenu();
+            OpenMenu();
+        }
+
+        /// <summary>Инспектор, открытый из списка NPC, по закрытию возвращает в меню на ту же вкладку.</summary>
+        private void ReopenMenuAfterInspector()
+        {
+            if (!_reopenMenuAfterInspector || Game1.activeClickableMenu != null) return;
+
+            // Выставляем до OpenMenu: сам метод тоже сбрасывает флаг.
+            _reopenMenuAfterInspector = false;
+            if (!Context.IsWorldReady || Game1.CurrentEvent != null) return;
+
             OpenMenu();
         }
 

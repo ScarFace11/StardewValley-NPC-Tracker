@@ -85,6 +85,8 @@ namespace NpcTrackerMod
 
         // ── Служебное состояние ───────────────────────────────────────────────────
         private bool _dayActive;
+        // Инспектор открыт из вкладки NPC: после закрытия вернуть в меню, а не в мир.
+        private bool _reopenMenuAfterInspector;
         private bool _clockSampleValid;
         private int _clockSampleMinute;
         private double _clockSampleRealMs;

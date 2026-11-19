@@ -4,6 +4,10 @@ All notable changes to this mod are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- The tile inspector card no longer repeats the stop list in a status line: `Сейчас …, затем …` is gone, `TimeInfo` moved to the route line, and the freed line moved the schedule rows up so a one-NPC inspector is shorter. An empty schedule shows `inspect.scheduleFinished` in place of the rows.
+- When the tile inspector is opened from the NPC tab it now returns to the menu on that tab after closing instead of dropping the player into the world.
+
 ### Added
 - The tile tooltip now shows where an NPC is right now next to where they are going: `ScheduleDisplayHelper.GetCurrentStopLabel` prints `Сейчас: Saloon до 16:50` (or `Сейчас: Saloon` when the stay has no known end, `tooltip.nowAt`/`tooltip.nowUntil`), and the upcoming line uses the new `GetNextChangeLabel`, which only names a different location, so the two lines cannot repeat the same stop.
 - Step-by-step view now opens on the segment that is running right now instead of the first one: enabling the mode, switching NPC, picking a schedule variant or rebuilding the route sets `RouteStepIndex` through the new `Core.RouteStepIndex.AtTime` (last step whose time is not later than `Game1.timeOfDay`), requested by `ModState.RouteStepSnapToTime` and consumed in `RouteStepInfo.Refresh`; manual `◄ ►` and timeline clicks stay where the user puts them. The pure helper is covered by `RouteStepIndexTests`.
