@@ -100,8 +100,6 @@ namespace NpcTrackerMod.UI
         private bool _draggingMenuScroll;
 
         // Кеш группировки NPC по источникам (вкладка «Инфо»).
-        private List<(string Source, int Count)> _sourceGroupCache;
-        private int _sourceGroupCacheVersion = -1;
 
         // Кнопка закрытия
         private ClickableTextureComponent _closeBtn;
@@ -259,6 +257,9 @@ namespace NpcTrackerMod.UI
                 : _activeTab == TabRoutes ? RoutesRequiredHeight
                 : 0;
             height = Math.Max(baseHeight, requiredHeight);
+            // На низком экране базовая высота не больше вьюпорта: остаток отдаётся общему скроллу.
+            height = Math.Max(Math.Min(height, Math.Max(320, Game1.uiViewport.Height - 16)),
+                requiredHeight);
 
             // Вкладки живут слева от панели: leftX — минимальный отступ для них.
             int leftX   = _tabW + 16;

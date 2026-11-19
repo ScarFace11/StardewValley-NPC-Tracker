@@ -58,17 +58,21 @@ namespace NpcTrackerMod.UI
         private const int STEP_FIELD_MIN_W    = 120;
         private const int STEP_FIELD_MAX_W    = 210;
         private const int STEP_CHECKBOX_MIN_W = 220;
+
+        // Ширина чекбокса считается по подписи в текущем масштабе UI, а не по константе.
+        private int StepCheckboxMinW => Math.Max(STEP_CHECKBOX_MIN_W,
+            (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, T("main.stepMode"))) + 52);
         private const int STEP_ROW_GAP        = 12;
         private int STEP_STACK_EXTRA => Math.Max(52, UiMetrics.ControlH + UiMetrics.Gap);
 
         private int StepAvailableW => MainRight - MainLeft;
 
         private bool StepRouteStacked => StepAvailableW
-            < STEP_FIELD_MIN_W + STEP_CHECKBOX_MIN_W + STEP_ROW_GAP;
+            < STEP_FIELD_MIN_W + StepCheckboxMinW + STEP_ROW_GAP;
 
         private int StepFieldWidth => StepRouteStacked
             ? Math.Min(STEP_FIELD_MAX_W, Math.Max(STEP_FIELD_MIN_W, StepAvailableW))
-            : MathHelper.Clamp(StepAvailableW - STEP_CHECKBOX_MIN_W - STEP_ROW_GAP,
+            : MathHelper.Clamp(StepAvailableW - StepCheckboxMinW - STEP_ROW_GAP,
                 STEP_FIELD_MIN_W, STEP_FIELD_MAX_W);
 
         private int StepRowWidth => StepRouteStacked
@@ -226,9 +230,13 @@ namespace NpcTrackerMod.UI
                     string route = string.IsNullOrEmpty(routeKey)
                         ? T("main.variant.active")
                         : routeKey;
+                    // Шаги относятся к текущему NPC: при нескольких выбранных имя снимает вопросы.
+                    string routeLine = string.IsNullOrEmpty(_state.CurrentNpcName)
+                        ? T("main.stepRoute", new { route })
+                        : T("main.stepRouteNpc", new { npc = _state.CurrentNpcName, route });
                     DrawCentered(b,
                         UiText.Fit(Game1.smallFont,
-                            T("main.stepRoute", new { route }), BoxW - PAD * 2,
+                            routeLine, BoxW - PAD * 2,
                             UiTextFit.TruncationTolerance),
                         Game1.smallFont, navY + Math.Max(40, UiMetrics.SmallLineH + 14), UiColors.Ink);
 

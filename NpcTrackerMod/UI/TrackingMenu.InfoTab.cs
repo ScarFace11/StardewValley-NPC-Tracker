@@ -13,7 +13,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>Вкладка «Инфо»: текущее состояние мира, статистика NPC, источники.</summary>
+    /// <summary>Вкладка «Инфо»: только то, что нужно игроку: состояние мира, статус маршрутов и выбранные NPC.</summary>
     public partial class TrackingMenu
     {
         private int INFO_ROW_H       => UiMetrics.InfoRowH;
@@ -146,8 +146,6 @@ namespace NpcTrackerMod.UI
 
             if (Context.IsWorldReady)
             {
-                rows.Add(new InfoRow(T("info.date"), DisplayText.Date(), INFO_ROW_H));
-
                 string location = Game1.currentLocation?.Name;
                 rows.Add(new InfoRow(T("info.location"),
                     string.IsNullOrEmpty(location) ? "—" : DisplayLocationName(location), INFO_ROW_H));
@@ -167,6 +165,8 @@ namespace NpcTrackerMod.UI
             rows.Add(new InfoRow(T("info.notifications"), NotificationsLabel(), INFO_ROW_H));
             rows.Add(new InfoRow(T("info.meeting"), MeetingLabel(), INFO_ROW_H));
 
+#if DEBUG
+            // Диагностика модпака остаётся только в отладочной сборке.
             int partial = _registry.PartialScheduleCount;
             if (partial > 0)
                 rows.Add(new InfoRow(T("info.routeStatus.partial"),
@@ -196,7 +196,6 @@ namespace NpcTrackerMod.UI
             rows.Add(new InfoRow(T("info.health.errors"),
                 _registry.CountIssue(NpcScheduleIssue.BuildError).ToString(), INFO_ROW_H));
 
-#if DEBUG
             rows.Add(new InfoRow(null, null, INFO_GAP_H));
             AddDiagnosticRows(rows);
 #endif
@@ -211,10 +210,6 @@ namespace NpcTrackerMod.UI
                 rows.Add(new InfoRow(null, null, INFO_GAP_H));
             }
             rows.Add(new InfoRow(T("info.npcStats"), null, INFO_HEADER_H, header: true));
-            rows.Add(new InfoRow(T("info.tracked"),
-                _registry.TotalNpcList.Count.ToString(), INFO_ROW_H));
-            rows.Add(new InfoRow(T("info.inLocation"),
-                (Game1.currentLocation?.characters.Count ?? 0).ToString(), INFO_ROW_H));
             rows.Add(new InfoRow(T("info.selected"),
                 _state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0
                     ? _state.SelectedNpcNames.Count.ToString()
@@ -225,29 +220,6 @@ namespace NpcTrackerMod.UI
                 rows.Add(new InfoRow(null, null, 6));
                 foreach (var sn in _state.SelectedNpcNames.OrderBy(n => n))
                     rows.Add(new InfoRow(null, "  " + sn, INFO_ROW_H, text: true));
-            }
-
-            rows.Add(new InfoRow(null, null, INFO_GAP_H));
-            rows.Add(new InfoRow(T("info.bySource"), null, INFO_HEADER_H, header: true));
-
-            // Пересчитываем группировку только при изменении состава источников, а не каждый кадр.
-            if (_sourceGroupCache == null || _sourceGroupCacheVersion != _registry.ModSourceVersion)
-            {
-                _sourceGroupCache = BuildSourceGroups();
-                _sourceGroupCacheVersion = _registry.ModSourceVersion;
-            }
-
-            if (_sourceGroupCache.Count == 0)
-            {
-                rows.Add(new InfoRow(null, T("info.noData"), INFO_ROW_H, text: true));
-            }
-            else
-            {
-                foreach (var group in _sourceGroupCache)
-                {
-                    rows.Add(new InfoRow(group.Item1,
-                        T("info.sourceCount", new { count = group.Item2 }), INFO_ROW_H));
-                }
             }
 
             rows.Add(new InfoRow(null, null, INFO_GAP_H));
@@ -436,27 +408,6 @@ namespace NpcTrackerMod.UI
             _infoScrollbarDragging = true;
             ApplyInfoScrollFromY(y);
             Game1.playSound("smallSelect");
-        }
-
-        /// <summary>Строит список пар (источник, количество NPC) для вкладки «Инфо». Вызывается только при изменении NpcModSource, а не каждый кадр.</summary>
-        private List<(string Source, int Count)> BuildSourceGroups()
-        {
-            var dict = new Dictionary<string, int>();
-            foreach (var kvp in _registry.NpcModSource)
-            {
-                if (dict.TryGetValue(kvp.Value, out int cnt))
-                    dict[kvp.Value] = cnt + 1;
-                else
-                    dict[kvp.Value] = 1;
-            }
-
-            var list = new List<(string Source, int Count)>(dict.Count);
-            foreach (var kvp in dict)
-                list.Add((kvp.Key, kvp.Value));
-
-            // Сортируем по имени источника без LINQ-аллокаций.
-            list.Sort((a, b) => string.Compare(a.Source, b.Source, StringComparison.Ordinal));
-            return list;
         }
     }
 }
