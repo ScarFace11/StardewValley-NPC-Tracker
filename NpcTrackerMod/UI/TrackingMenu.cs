@@ -18,7 +18,7 @@ namespace NpcTrackerMod.UI
     {
         // ── Размеры ──────────────────────────────────────────────────────────────────
         private const int BOX_W = 580;
-        private const int BOX_H = 660;
+        internal const int BOX_H = 660;
         // Размер полосы вкладок считается по подписям: длинное имя вкладки не должно резаться.
         private int[] _tabWidths = new int[5];
         private int   _tabW = 150;

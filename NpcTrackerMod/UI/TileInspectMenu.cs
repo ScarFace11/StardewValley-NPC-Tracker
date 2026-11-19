@@ -41,7 +41,6 @@ namespace NpcTrackerMod.UI
             CardTopInset + CardStatusY + UiMetrics.SmallLineH + CardStatusGap);
         // Единый левый отступ карточки: строки расписания и подсказки не липнут к рамке.
         private int CARD_INSET => Math.Max(28, PAD + 6);
-        // На 1440p и выше окно не должно оставаться трёхкарточным: потолок выше, низ окна всё равно держит VisibleCards.
         private const int CARD_MAX  = 5;
         private int BTN_H     => UiMetrics.InspectButtonH;
         private int MORE_H    => UiMetrics.InspectButtonH;
@@ -61,7 +60,19 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Сколько карточек влезает по высоте окна: на маленьком экране показываем меньше.</summary>
         private int VisibleCards =>
-            MathHelper.Clamp((Game1.uiViewport.Height - HEADER_H - 44) / CARD_H, 1, CARD_MAX);
+            Math.Min(MathHelper.Clamp((Game1.uiViewport.Height - HEADER_H - 44) / CARD_H, 1, CARD_MAX),
+                MenuCardLimit);
+
+        /// <summary>Потолок карточек по высоте основного меню: инспектор не должен быть выше него.</summary>
+        private int MenuCardLimit
+        {
+            get
+            {
+                int reserved = HEADER_H + UiMetrics.Gap
+                    + Math.Max(26, UiMetrics.SmallLineH) + UiMetrics.Gap;
+                return Math.Max(1, (TrackingMenu.BOX_H - reserved) / CARD_H);
+            }
+        }
 
         /// <summary>Высота меню зависит от числа NPC и от высоты окна; снизу остаётся место под счётчик.</summary>
         private int BoxH =>
