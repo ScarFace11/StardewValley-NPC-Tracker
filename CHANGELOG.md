@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Step counters now record which NPC they belong to (`ModState.RouteStepNpcName`, written by `RouteStepInfo.Refresh`), and the step line shows `main.stepRouteNpc` only when that name matches `CurrentNpcName`; otherwise it falls back to the route line without a name. Both counter writers already refresh only for the current NPC, so the label can no longer name the last rendered NPC when several are tracked.
 - The Main tab's selected NPC card no longer shows one NPC's portrait and the `selected` counter when several NPCs are tracked: with two or more selected it lists every selected name, wrapped across lines, and the card grows to fit them, while a single selection keeps the portrait, name, location and counter as before.
 - The tile inspector is smaller: width is capped at 600 px instead of 720, the base card height dropped from 256 to 210 px and `ROWS_TOP` from 126 to 100, so with two NPCs the window is now shorter than the main menu. `CardSlotHeight` still grows from the real content, so an expanded schedule or a detail block keeps its rows and the existing pixel scroll and scrollbar reveal them.
 - The NPC tab no longer leaves an empty band above the search field: the `NPC: N` counter and the sort button moved into the header row next to the close button, `CLOSE_RESERVE` keeps the search field and the reset button clear of that corner, and the list now starts right after the mod filter. The freed height shows one to two more NPC rows.

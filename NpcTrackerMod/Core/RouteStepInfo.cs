@@ -30,6 +30,7 @@ namespace NpcTrackerMod.Core
             if (state == null) return empty;
             if (store == null || string.IsNullOrEmpty(npcName))
             {
+                state.RouteStepNpcName = null;
                 state.RouteStepTotal = 0;
                 state.RouteStepTime  = 0;
                 state.RouteStepScheduleKey = null;
@@ -46,6 +47,7 @@ namespace NpcTrackerMod.Core
             if (state == null) return keys ?? new List<int>();
             if (store == null || string.IsNullOrEmpty(npcName) || keys == null)
             {
+                state.RouteStepNpcName = null;
                 state.RouteStepTotal = 0;
                 state.RouteStepTime  = 0;
                 state.RouteStepScheduleKey = null;
@@ -54,6 +56,8 @@ namespace NpcTrackerMod.Core
 
             bool useVariant = UseVariant(store, state, npcName);
 
+            // Счётчики шагов всегда принадлежат одному NPC: меню сверяет это имя с CurrentNpcName.
+            state.RouteStepNpcName = npcName;
             state.RouteStepTotal = keys.Count;
 
             if (keys.Count == 0)

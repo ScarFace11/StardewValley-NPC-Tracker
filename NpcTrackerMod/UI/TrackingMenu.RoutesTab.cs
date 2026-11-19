@@ -230,10 +230,13 @@ namespace NpcTrackerMod.UI
                     string route = string.IsNullOrEmpty(routeKey)
                         ? T("main.variant.active")
                         : routeKey;
-                    // Шаги относятся к текущему NPC: при нескольких выбранных имя снимает вопросы.
-                    string routeLine = string.IsNullOrEmpty(_state.CurrentNpcName)
-                        ? T("main.stepRoute", new { route })
-                        : T("main.stepRouteNpc", new { npc = _state.CurrentNpcName, route });
+                    // Имя показывается только если счётчики шагов посчитаны именно для текущего NPC.
+                    bool nameKnown = !string.IsNullOrEmpty(_state.RouteStepNpcName)
+                        && string.Equals(_state.RouteStepNpcName, _state.CurrentNpcName,
+                            StringComparison.Ordinal);
+                    string routeLine = nameKnown
+                        ? T("main.stepRouteNpc", new { npc = _state.RouteStepNpcName, route })
+                        : T("main.stepRoute", new { route });
                     DrawCentered(b,
                         UiText.Fit(Game1.smallFont,
                             routeLine, BoxW - PAD * 2,

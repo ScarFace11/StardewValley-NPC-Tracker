@@ -88,14 +88,17 @@ namespace NpcTrackerMod.Core
         /// <summary>Индекс текущего шага (0-based) в отсортированном списке ключей TimedDayPaths.</summary>
         public int RouteStepIndex { get; set; }
 
-        /// <summary>Общее число шагов для текущего NPC. Обновляется RouteRenderer при отрисовке. Читается меню для отображения «шаг X / N».</summary>
+        /// <summary>Общее число шагов для NPC из RouteStepNpcName. Обновляется RouteStepInfo. Читается меню для отображения «шаг X / N».</summary>
         public int RouteStepTotal { get; set; }
 
-        /// <summary>Игровое время текущего отображаемого шага. Обновляется RouteRenderer при отрисовке. Читается меню для отображения метки времени в навигаторе.</summary>
+        /// <summary>Игровое время текущего шага NPC из RouteStepNpcName. Обновляется RouteStepInfo. Читается меню для метки времени в навигаторе.</summary>
         public int RouteStepTime { get; set; }
 
-        /// <summary>Ключ активного расписания текущего NPC в пошаговом режиме (например, "spring_Mon", "marriage", "rain"). Обновляется RouteRenderer при отрисовке.</summary>
+        /// <summary>Ключ активного расписания NPC из RouteStepNpcName в пошаговом режиме (например, "spring_Mon", "marriage", "rain").</summary>
         public string RouteStepScheduleKey { get; set; }
+
+        /// <summary>NPC, чьи шаги сейчас посчитаны: меню показывает имя в строке шага только при совпадении с CurrentNpcName.</summary>
+        public string RouteStepNpcName { get; set; }
 
         // ── Выбор варианта расписания ──────────────────────────────────────────────
 
