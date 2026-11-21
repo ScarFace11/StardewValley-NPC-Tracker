@@ -65,8 +65,10 @@ namespace NpcTrackerMod.UI
         // Маршруты
         private ClickableCheckbox    _mainStep;
         private ClickableCheckbox    _mainStepArrows;
-        private ClickableStateButton _mainLocations;
-        private ClickableStateButton _mainRoute;
+        private ClickableStateButton _routesLocationsCurrent;
+        private ClickableStateButton _routesLocationsAll;
+        private ClickableStateButton _routesRouteDay;
+        private ClickableStateButton _routesRouteAll;
 
         // Выбор маршрута для пошагового просмотра — собственный список с прокруткой.
         private bool _stepNpcDropdownOpen;
@@ -255,8 +257,7 @@ namespace NpcTrackerMod.UI
             // Полоса вкладок слева не должна отнимать у панели больше, чем позволяет вьюпорт.
             width = Math.Min(Game1.uiViewport.Width - 12,
                 Math.Max(240, UiMath.PanelWidth(Game1.uiViewport.Width, _tabW, BOX_W, 20)));
-            // На узком окне под чекбоксом шагов появляется отдельная строка поля маршрута.
-            int baseHeight = BOX_H + (StepRouteStacked ? STEP_STACK_EXTRA : 0);
+            int baseHeight = BOX_H;
             // При увеличенном UI Main и Routes резервируют высоту, чтобы содержимое осталось внутри.
             int requiredHeight = _activeTab == TabMain ? MainRequiredHeight
                 : _activeTab == TabRoutes ? RoutesRequiredHeight
@@ -364,8 +365,10 @@ namespace NpcTrackerMod.UI
             _mainTracker   = null;
             _mainStep      = null;
             _mainStepArrows = null;
-            _mainLocations = null;
-            _mainRoute     = null;
+            _routesLocationsCurrent = null;
+            _routesLocationsAll     = null;
+            _routesRouteDay         = null;
+            _routesRouteAll         = null;
 
             if (_activeTab == TabMain) BuildMainControls();
             if (_activeTab == TabRoutes) BuildRoutesControls();

@@ -152,20 +152,26 @@ namespace NpcTrackerMod.UI
 
         // ── Слайдер и полоса прокрутки ───────────────────────────────────────────────
 
-        /// <summary>Слайдер на спрайтах настроек игры: серый жёлоб и оранжевый ползунок.</summary>
+        /// <summary>Размер ползунка: по его высоте считается и жёлоб слайдера.</summary>
+        public const int SliderKnobW = 30;
+        public const int SliderKnobH = 18;
+
+        /// <summary>Жёлоб не выше ползунка: рамка плюс сам ползунок, без серого запаса.</summary>
+        public const int SliderTrackH = SliderKnobH + 8;
+
+        /// <summary>Слайдер на спрайтах настроек игры: тонкий жёлоб и оранжевый ползунок в его высоту.</summary>
         public static void DrawSlider(SpriteBatch b, Rectangle track, int knobX, bool hover)
         {
+            // Рамка вдвое тоньше прежней: полоса не выглядит выше ползунка.
             IClickableMenu.drawTextureBox(b, Game1.mouseCursors,
                 new Rectangle(403, 383, 6, 6),
-                track.X, track.Y, track.Width, track.Height, Color.White, 4f, false);
+                track.X, track.Y, track.Width, track.Height, Color.White, 2f, false);
 
-            const int knobW = 30;
-            const int knobH = 18;
             // Ползунок остаётся внутри жёлоба и не выступает за его края.
             int minX = track.X + 4;
-            int maxX = Math.Max(minX, track.Right - knobW - 4);
-            int kx = MathHelper.Clamp(knobX - knobW / 2, minX, maxX);
-            int ky = track.Y + (track.Height - knobH) / 2;
+            int maxX = Math.Max(minX, track.Right - SliderKnobW - 4);
+            int kx = MathHelper.Clamp(knobX - SliderKnobW / 2, minX, maxX);
+            int ky = track.Y + (track.Height - SliderKnobH) / 2;
 
             b.Draw(Game1.mouseCursors, new Vector2(kx, ky),
                 new Rectangle(420, 441, 10, 6),
