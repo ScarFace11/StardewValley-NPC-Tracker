@@ -57,13 +57,16 @@ namespace NpcTrackerMod.UI
         // Верхняя строка идёт от общего верха контента, как на остальных вкладках.
         private int NpcTop => Frame.Top;
 
+        // Один вертикальный отступ между блоками шапки: поиск, фильтр и счётчик не слипаются.
+        private int NpcBlockGap => Math.Max(12, UiMetrics.Gap + 4);
+
         /// <summary>Кнопка сброса прижата к правому краю: поиск забирает всё место до неё.</summary>
         private Rectangle NpcResetBtnRect() =>
             new Rectangle(Frame.Right - ResetBtnW, NpcTop, ResetBtnW, CTRL_H);
 
         private Rectangle NpcSearchRect() =>
             new Rectangle(Frame.Left, NpcTop,
-                Math.Max(70, NpcResetBtnRect().X - 10 - Frame.Left), CTRL_H);
+                Math.Max(70, NpcResetBtnRect().X - NpcBlockGap - Frame.Left), CTRL_H);
 
         /// <summary>Крестик очистки внутри поля поиска.</summary>
         private Rectangle NpcSearchClearRect()
@@ -72,7 +75,7 @@ namespace NpcTrackerMod.UI
             return new Rectangle(search.Right - 32, search.Y + 10, 24, 24);
         }
 
-        private int NpcFilterY => NpcTop + CTRL_H + 8;
+        private int NpcFilterY => NpcTop + CTRL_H + NpcBlockGap;
 
         private Rectangle NpcModBtnRect() =>
             new Rectangle(Frame.Left, NpcFilterY, Frame.Width, MOD_BTN_H);
@@ -106,17 +109,17 @@ namespace NpcTrackerMod.UI
         private Rectangle NpcOnlyIssuesCheckRect() => NpcSettingsCheckRect(2);
         private Rectangle NpcSelectedFirstCheckRect() => NpcSettingsCheckRect(3);
 
-        private int NpcCountY  => NpcFilterY + MOD_BTN_H + 8;
-        private int NpcListY   => NpcCountY + Math.Max(48, UiMetrics.DialogueLineH + 12);
+        private int NpcCountY  => NpcFilterY + MOD_BTN_H + NpcBlockGap;
+        private int NpcListY   => NpcCountY + Math.Max(56, UiMetrics.DialogueLineH + 20);
         // Под списком остаётся полоса подсказки: строка не должна печататься поверх неё.
-        private int NpcListBottomY => NpcSettingsBtnBaseRect().Y - 34;
+        private int NpcListBottomY => NpcSettingsBtnBaseRect().Y - 44;
 
         // Ширина списка не зависит от появления полосы: место под неё зарезервировано рамкой.
         private int NpcListWidth => Frame.Width;
 
         private Rectangle NpcRowRect(int visualIdx, int listW) =>
             new Rectangle(Frame.Left, NpcListY + visualIdx * NPC_ROW_H,
-                listW, NPC_ROW_H - 2);
+                listW, NPC_ROW_H - 6);
 
         /// <summary>Область списка: жёлоб прижимается к правому краю панели, как на остальных вкладках.</summary>
         private Rectangle NpcScrollArea => new Rectangle(Frame.Left, NpcListY,
@@ -603,7 +606,7 @@ namespace NpcTrackerMod.UI
                     ? 0
                     : Game1.smallFont.MeasureString(locShown).X + rightReserve;
 
-                int contentX = row.X + 8;
+                int contentX = row.X + 12;
 
                 var avaRect = new Rectangle(contentX, row.Y + (row.Height - AVATAR_SIZE) / 2,
                     AVATAR_SIZE, AVATAR_SIZE);
@@ -625,9 +628,9 @@ namespace NpcTrackerMod.UI
                 }
 
                 // Мягкая рамка: светлая линия и тень снизу вместо жёсткого квадрата.
-                contentX = avaRect.Right + 10;
+                contentX = avaRect.Right + 12;
 
-                float nameMaxW = row.Right - 10 - locW - contentX;
+                float nameMaxW = row.Right - 12 - locW - contentX;
                 if (hasIssue) nameMaxW -= 18;
                 if (nameMaxW < 70) nameMaxW = 70;
 
@@ -657,7 +660,7 @@ namespace NpcTrackerMod.UI
 
                 if (!string.IsNullOrEmpty(locShown))
                 {
-                    float locX = row.Right - 10 - rightReserve -
+                    float locX = row.Right - 12 - rightReserve -
                         Game1.smallFont.MeasureString(locShown).X;
                     float locY = row.Y +
                         (row.Height - Game1.smallFont.MeasureString("A").Y) / 2f;
@@ -694,7 +697,7 @@ namespace NpcTrackerMod.UI
             }
             else if (!(_state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0))
             {
-                int hintY = NpcSettingsBtnRect().Y - 32;
+                int hintY = NpcSettingsBtnRect().Y - 38;
                 if (hintY >= NpcListY)
                     DrawCentered(b, T("npc.hint.noSelection"), Game1.smallFont,
                         hintY, UiColors.Neutral, 1f);
