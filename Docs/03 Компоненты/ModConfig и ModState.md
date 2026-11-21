@@ -66,8 +66,13 @@ status: stable
 | `SelectedNpcVersion` | версия набора выбранных NPC для кешей карты |
 | `CurrentNpcName` | последний выбранный NPC этого экрана |
 | `CurrentNpcList` | NPC текущей локации игрока этого экрана |
+| `StepNpcName` / `StepNpc` | NPC, чьи шаги показывает пошаговый режим: явный выбор, пока он ещё выбран, иначе `CurrentNpcName` |
 | `PreviousLocationName` | локация последнего перестроения тайлов |
 | `LastEnableDisplay`, `LastGlobalMode`, `LastAllLocations` | предыдущие значения режимов для их отслеживания |
+
+### Фильтры списка NPC
+
+`NpcSearch`, `NpcModFilter`, `NpcAvailableOnly`, `NpcHideNoRoute`, `NpcOnlyIssues`, `NpcSelectedFirst` и `NpcSortMode` живут здесь, а не в `NpcTableModel`: закрытие и повторное открытие меню не сбрасывают поиск, фильтры и сортировку.
 
 ### Отображение
 

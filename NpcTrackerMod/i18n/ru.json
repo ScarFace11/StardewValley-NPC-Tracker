@@ -35,6 +35,7 @@
   "main.stepNoNpc": "Выберите NPC на вкладке «NPC», чтобы включить пошаговый режим",
   "main.stepNoData": "У выбранного NPC нет данных для пошагового просмотра",
   "main.stepNpc.tip": "Маршрут NPC для пошагового просмотра",
+  "main.stepNpc.pick.tip": "Которого из выбранных NPC показывать по шагам",
   "main.stepRoute": "Маршрут: {{route}}",
   "main.stepRouteNpc": "{{npc}} · Маршрут: {{route}}",
   "main.stepOf": "Шаг {{index}}/{{total}}  {{time}}",

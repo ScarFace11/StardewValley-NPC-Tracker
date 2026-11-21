@@ -100,8 +100,26 @@ namespace NpcTrackerMod.Core
         /// <summary>Ключ активного расписания NPC из RouteStepNpcName в пошаговом режиме (например, "spring_Mon", "marriage", "rain").</summary>
         public string RouteStepScheduleKey { get; set; }
 
-        /// <summary>NPC, чьи шаги сейчас посчитаны: меню показывает имя в строке шага только при совпадении с CurrentNpcName.</summary>
+        /// <summary>NPC, чьи шаги сейчас посчитаны: меню показывает имя в строке шага только при совпадении с этим полем.</summary>
         public string RouteStepNpcName { get; set; }
+
+        /// <summary>NPC, выбранный для пошагового просмотра из нескольких выбранных; null — текущий.</summary>
+        public string StepNpcName { get; set; }
+
+        /// <summary>Фактический NPC шагов: явный выбор, пока он выбран, иначе текущий, иначе первый выбранный.</summary>
+        public string StepNpc =>
+            NpcSelection.ResolveStepNpc(SelectedNpcNames, StepNpcName, CurrentNpcName);
+
+        // ── Фильтры списка NPC ────────────────────────────────────────────────────
+        // Живут дольше меню: закрытие и повторное открытие не сбрасывают фильтры и сортировку.
+
+        public string NpcSearch { get; set; } = string.Empty;
+        public string NpcModFilter { get; set; }
+        public bool NpcAvailableOnly { get; set; }
+        public bool NpcHideNoRoute { get; set; }
+        public bool NpcOnlyIssues { get; set; }
+        public bool NpcSelectedFirst { get; set; }
+        public int NpcSortMode { get; set; }
 
         // ── Выбор варианта расписания ──────────────────────────────────────────────
 

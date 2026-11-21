@@ -31,13 +31,48 @@ namespace NpcTrackerMod.UI
         private int _cacheTimeFilter = int.MinValue;
         private string _cacheDay;
 
-        public string Search = string.Empty;
-        public string ModFilter;
-        public bool AvailableOnly;
-        public bool HideNoRoute;
-        public bool OnlyIssues;
-        public bool SelectedFirst;
-        public int SortMode;
+        // Фильтры и сортировка живут в ModState: закрытие меню не должно их сбрасывать.
+        public string Search
+        {
+            get => _state.NpcSearch;
+            set => _state.NpcSearch = value ?? string.Empty;
+        }
+
+        public string ModFilter
+        {
+            get => _state.NpcModFilter;
+            set => _state.NpcModFilter = value;
+        }
+
+        public bool AvailableOnly
+        {
+            get => _state.NpcAvailableOnly;
+            set => _state.NpcAvailableOnly = value;
+        }
+
+        public bool HideNoRoute
+        {
+            get => _state.NpcHideNoRoute;
+            set => _state.NpcHideNoRoute = value;
+        }
+
+        public bool OnlyIssues
+        {
+            get => _state.NpcOnlyIssues;
+            set => _state.NpcOnlyIssues = value;
+        }
+
+        public bool SelectedFirst
+        {
+            get => _state.NpcSelectedFirst;
+            set => _state.NpcSelectedFirst = value;
+        }
+
+        public int SortMode
+        {
+            get => _state.NpcSortMode;
+            set => _state.NpcSortMode = value;
+        }
 
         public List<string> FilteredNpcs { get; } = new List<string>();
         public List<string> ModGroups { get; private set; } = new List<string>();

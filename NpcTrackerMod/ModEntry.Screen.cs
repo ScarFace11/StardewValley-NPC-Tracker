@@ -280,12 +280,14 @@ namespace NpcTrackerMod
             {
                 _state.SelectedNpcNames.Clear();
                 _state.CurrentNpcName = null;
+                _state.StepNpcName = null;
             }
             else
             {
                 _state.SelectedNpcNames.Clear();
                 _state.SelectedNpcNames.UnionWith(targets);
                 _state.CurrentNpcName = names[0];
+                _state.StepNpcName = names[0];
             }
 
             _state.NotifySelectedNpcNamesChanged();
@@ -487,6 +489,7 @@ namespace NpcTrackerMod
             {
                 _state.SelectedNpcNames.Add(npcName);
                 _state.CurrentNpcName = npcName;
+                _state.StepNpcName = npcName;
             }
 
             _state.NotifySelectedNpcNamesChanged();
@@ -524,6 +527,7 @@ namespace NpcTrackerMod
                 _state.SelectedNpcNames.Clear();
                 _state.NotifySelectedNpcNamesChanged();
                 _state.CurrentNpcName = null;
+                _state.StepNpcName = null;
                 _state.SwitchTargetNPC = false;
                 _state.SelectedVariantKey = null;
                 _state.SwitchBuildVariant = false;
@@ -540,6 +544,7 @@ namespace NpcTrackerMod
             _state.NotifySelectedNpcNamesChanged();
 
             _state.CurrentNpcName = current;
+            _state.StepNpcName = current;
             _state.SwitchTargetNPC = true;
             _state.SelectedVariantKey = null;
             _state.SwitchBuildVariant = false;

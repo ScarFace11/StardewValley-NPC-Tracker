@@ -57,12 +57,13 @@ namespace NpcTrackerMod.Tracking
 
             // Пошаговый маршрут показывает только выбранный NPC, а не всех отмеченных.
             bool stepOnlyCurrent = _state.RouteStepMode && !_state.SwitchGlobalNpcPath;
+            string stepNpc = _state.StepNpc;
 
             foreach (var npc in _cachedNpcs)
             {
                 if (!_state.SwitchTargetNPC || _state.SelectedNpcNames.Contains(npc.Name))
                 {
-                    if (!stepOnlyCurrent || npc.Name == _state.CurrentNpcName)
+                    if (!stepOnlyCurrent || npc.Name == stepNpc)
                         _routeRenderer.DrawRoute(npc);
 
                     _routeRenderer.DrawPositionTile(npc);

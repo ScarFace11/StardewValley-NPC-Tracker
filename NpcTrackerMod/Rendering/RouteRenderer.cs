@@ -251,8 +251,8 @@ namespace NpcTrackerMod.Rendering
             // Шаги считает RouteStepInfo: навигатор в меню не должен зависеть от включённой отрисовки.
             RouteTileSelection selection = RouteTileSelector.Select(_store, _state, npc.Name);
 
-            // Состояние навигатора пишет только NPC из CurrentNpcName, иначе шаг прыгал бы между NPC.
-            if (selection.IsStepMode && npc.Name == _state.CurrentNpcName)
+            // Состояние навигатора пишет только NPC, выбранный для шагов, иначе шаг прыгал бы между NPC.
+            if (selection.IsStepMode && npc.Name == _state.StepNpc)
                 RouteStepInfo.Refresh(_store, _state, npc.Name, selection.StepKeys,
                     Game1.timeOfDay);
 

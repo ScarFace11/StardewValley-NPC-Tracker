@@ -389,6 +389,7 @@ namespace NpcTrackerMod.UI
             _searchFocused = false;
             CloseModDropdown();
             CloseStepNpcDropdown();
+            CloseStepNpcPick();
             _draggingSlider = false;
             _draggingTimeline = false;
             _infoPane.Dragging = false;
@@ -746,9 +747,10 @@ namespace NpcTrackerMod.UI
                         ActivateSnapped();
                         break;
                     case Buttons.B:
-                        if (_activeTab == TabRoutes && _stepNpcDropdownOpen)
+                        if (_activeTab == TabRoutes && (_stepNpcDropdownOpen || _stepNpcPickOpen))
                         {
                             CloseStepNpcDropdown();
+                            CloseStepNpcPick();
                             RebuildInteractive();
                             break;
                         }
@@ -972,6 +974,8 @@ namespace NpcTrackerMod.UI
                 ApplySettingsScrollFromY(y);
             if (_activeTab == TabRoutes && _stepNpcDropdownScrollbarDragging)
                 ApplyStepNpcScrollFromY(y);
+            if (_activeTab == TabRoutes && _stepNpcPickDragging)
+                ApplyStepNpcPickFromY(y);
             if (_modDropdownOpen) _modDropdown?.leftClickHeld(x, y);
 
             // Слайдер времени и таймлайн шагов живут на вкладке «Маршруты».
@@ -990,6 +994,7 @@ namespace NpcTrackerMod.UI
             _infoPane.Dragging = false;
             _settingsPane.Dragging = false;
             _stepNpcDropdownScrollbarDragging = false;
+            _stepNpcPickDragging = false;
 
             // Список закрывается только выбором пункта: отпускание кнопки мыши его не прячет.
             if (_modDropdownOpen && _modDropdown != null && _modDropdownPressOnItem)
@@ -1123,7 +1128,12 @@ namespace NpcTrackerMod.UI
 
         public override void receiveScrollWheelAction(int direction)
         {
-            // Открытый список маршрутов листается колесом, не меняя шаг.
+            // Открытые списки шагов листаются колесом, не меняя шаг.
+            if (_activeTab == TabRoutes && _stepNpcPickOpen)
+            {
+                ScrollStepNpcPick(direction > 0 ? -1 : 1);
+                return;
+            }
             if (_activeTab == TabRoutes && _stepNpcDropdownOpen)
             {
                 ScrollStepNpcDropdown(direction > 0 ? -1 : 1);

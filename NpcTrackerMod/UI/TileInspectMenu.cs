@@ -741,10 +741,10 @@ namespace NpcTrackerMod.UI
             _previewRouteTiles.Clear();
             if (string.IsNullOrEmpty(_previewLocation)) return _previewRouteTiles;
 
-            // В пошаговом режиме мир показывает только текущего NPC.
+            // В пошаговом режиме мир показывает только выбранного для шагов NPC.
             if (_state.RouteStepMode && !_state.SwitchGlobalNpcPath)
             {
-                AddPreviewRouteTiles(_previewRouteTiles, _state.CurrentNpcName);
+                AddPreviewRouteTiles(_previewRouteTiles, _state.StepNpc);
                 return _previewRouteTiles;
             }
 
@@ -768,6 +768,7 @@ namespace NpcTrackerMod.UI
             _selectionSignature,
             _state.SwitchTargetNPC,
             _state.CurrentNpcName ?? string.Empty,
+            _state.StepNpcName ?? string.Empty,
             _state.SwitchGlobalNpcPath,
             _state.RouteStepMode,
             _state.RouteStepIndex,

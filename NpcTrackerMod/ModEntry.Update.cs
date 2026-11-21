@@ -68,9 +68,11 @@ namespace NpcTrackerMod
             }
 
             // Навигатор шагов живёт на данных, а не на отрисовке: при выключенном отображении рендерер не работает.
+            // Пошаговый режим считается для выбранного в меню NPC, а не всегда для последнего.
+            string stepNpc = _state.StepNpc;
             if (_state.RouteStepMode && !_state.SwitchGlobalNpcPath && _state.SwitchTargetNPC
-                && !string.IsNullOrEmpty(_state.CurrentNpcName))
-                RouteStepInfo.Refresh(_pathStore, _state, _state.CurrentNpcName, Game1.timeOfDay);
+                && !string.IsNullOrEmpty(stepNpc))
+                RouteStepInfo.Refresh(_pathStore, _state, stepNpc, Game1.timeOfDay);
 
             // Обработка запроса на построение маршрута выбранного варианта расписания.
             if (_state.SwitchBuildVariant)

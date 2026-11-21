@@ -35,6 +35,7 @@
   "main.stepNoNpc": "Select an NPC on the NPC tab to enable step mode",
   "main.stepNoData": "No step data for the selected NPC",
   "main.stepNpc.tip": "NPC route shown step by step",
+  "main.stepNpc.pick.tip": "Which selected NPC the steps follow",
   "main.stepRoute": "Route: {{route}}",
   "main.stepRouteNpc": "{{npc}} · Route: {{route}}",
   "main.stepOf": "Step {{index}}/{{total}}  {{time}}",

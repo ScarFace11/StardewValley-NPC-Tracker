@@ -100,7 +100,7 @@ namespace NpcTrackerMod.Rendering
                 _store.Revision,
                 DisplayedNamesKey(),
                 _state.SwitchTargetNPC,
-                _state.CurrentNpcName ?? string.Empty,
+                _state.StepNpc ?? string.Empty,
                 _state.SwitchGlobalNpcPath,
                 _state.RouteStepMode,
                 _state.RouteStepIndex,
@@ -114,7 +114,7 @@ namespace NpcTrackerMod.Rendering
         private string DisplayedNamesKey()
         {
             if (StepOnlyCurrent)
-                return _state.CurrentNpcName ?? string.Empty;
+                return _state.StepNpc ?? string.Empty;
 
             if (!_state.SwitchTargetNPC)
                 return "all:" + _registry.TotalNpcListVersion;
@@ -127,8 +127,9 @@ namespace NpcTrackerMod.Rendering
         {
             if (StepOnlyCurrent)
             {
-                if (!string.IsNullOrEmpty(_state.CurrentNpcName))
-                    yield return _state.CurrentNpcName;
+                string stepNpc = _state.StepNpc;
+                if (!string.IsNullOrEmpty(stepNpc))
+                    yield return stepNpc;
                 yield break;
             }
 

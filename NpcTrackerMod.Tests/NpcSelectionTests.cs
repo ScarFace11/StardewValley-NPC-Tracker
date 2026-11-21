@@ -48,5 +48,44 @@ namespace NpcTrackerMod.Tests
 
             Assert.Null(current);
         }
+
+        [Fact]
+        public void ResolveStepNpc_KeepsExplicitChoiceWhileItStaysSelected()
+        {
+            var selected = new HashSet<string> { "Abigail", "Sebastian" };
+
+            string step = NpcSelection.ResolveStepNpc(selected, "Sebastian", "Abigail");
+
+            Assert.Equal("Sebastian", step);
+        }
+
+        [Fact]
+        public void ResolveStepNpc_FallsBackToCurrentWhenChoiceWasDeselected()
+        {
+            var selected = new HashSet<string> { "Abigail" };
+
+            string step = NpcSelection.ResolveStepNpc(selected, "Sebastian", "Abigail");
+
+            Assert.Equal("Abigail", step);
+        }
+
+        [Fact]
+        public void ResolveStepNpc_ReturnsFirstSelectedWhenNothingIsCurrent()
+        {
+            var selected = new HashSet<string> { "Abigail" };
+
+            string step = NpcSelection.ResolveStepNpc(selected, null, null);
+
+            Assert.Equal("Abigail", step);
+        }
+
+        [Fact]
+        public void ResolveStepNpc_ClearsAnEmptySelection()
+        {
+            string step = NpcSelection.ResolveStepNpc(
+                new HashSet<string>(), "Abigail", "Abigail");
+
+            Assert.Null(step);
+        }
     }
 }

@@ -1033,6 +1033,7 @@ namespace NpcTrackerMod.UI
             _state.SelectedNpcNames.Clear();
             _state.NotifySelectedNpcNamesChanged();
             _state.CurrentNpcName = null;
+            _state.StepNpcName = null;
             _state.SwitchTargetNPC = false;
             _state.SelectedVariantKey = null;
             _state.SwitchBuildVariant = false;
@@ -1059,6 +1060,8 @@ namespace NpcTrackerMod.UI
                 _state.SwitchTargetNPC = true;
                 _state.SelectedNpcNames.Add(name);
                 _state.CurrentNpcName = name;
+                // Шаги идут за последним выбранным NPC; другой можно выбрать в списке на «Маршрутах».
+                _state.StepNpcName = name;
                 _state.NpcSelected = index;
             }
 
