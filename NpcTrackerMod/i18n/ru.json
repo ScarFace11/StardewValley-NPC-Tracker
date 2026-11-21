@@ -269,6 +269,7 @@
   "inspect.btn.select": "Выбрать",
   "inspect.btn.deselect": "Снять",
   "inspect.btn.menu": "Меню",
+  "inspect.btn.steps": "Шаги",
   "inspect.map.unavailable": "Карта локации недоступна",
   "inspect.map.zoomHint": "колесо: масштаб",
   "route.hereNow": "Сейчас здесь",

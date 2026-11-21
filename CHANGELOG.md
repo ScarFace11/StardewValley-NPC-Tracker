@@ -4,6 +4,9 @@ All notable changes to this mod are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- The tile inspector card has a «Шаги» button left of «Меню» (`inspect.btn.steps`): it closes the inspector and opens the main menu on the Routes tab with that NPC pinned for the step-by-step view (`StepNpcName`), step mode on, snap to the current step and its routes requested. The NPC is added to the selection first if needed, because `ModState.StepNpc` only resolves selected NPCs.
+
 ### Changed
 - Closing the menu no longer resets the NPC list: search, mod filter, the four filter checkboxes and the sort mode moved from `NpcTableModel` into `ModState` (`NpcSearch`, `NpcModFilter`, `NpcAvailableOnly`, `NpcHideNoRoute`, `NpcOnlyIssues`, `NpcSelectedFirst`, `NpcSortMode`), so they survive closing and reopening the menu while `NpcTableModel` stays a read-through view.
 - Step-by-step view follows a chosen NPC instead of always the last selected one: `ModState.StepNpc` resolves `StepNpcName` (explicit choice while it is still selected) and the Routes tab gained an «NPC» dropdown above the route dropdown (`StepNpcPickField`, sorted selected NPCs, up to five rows with the shared 14 px scrollbar); the world, the map, the tile inspector preview and `RouteStepInfo` all read the same NPC. Selecting a new NPC in the list still moves the step view to it, and switching asks `RequestRoutesForStepNpc` for that NPC's routes.

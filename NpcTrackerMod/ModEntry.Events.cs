@@ -293,6 +293,7 @@ namespace NpcTrackerMod
                         ToggleNpc,
                         locationName: Game1.currentLocation?.Name,
                         onOpenInMenu: OpenInspectorNpcInMenu,
+                        onOpenSteps: OpenInspectorNpcInSteps,
                         showMapPreview: _config.ShowMapPreview,
                         useGameFaces: _config.ShowGameFaces,
                         refreshOwners: GetTileOwners,

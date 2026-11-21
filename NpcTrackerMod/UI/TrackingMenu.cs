@@ -55,7 +55,7 @@ namespace NpcTrackerMod.UI
         private const int TabNpc      = 1;
         private const int TabSettings = 2;
         private const int TabInfo     = 3;
-        private const int TabRoutes   = 4;
+        public const int TabRoutes   = 4;
         private static readonly int[] TabOrder =
             { TabMain, TabRoutes, TabNpc, TabSettings, TabInfo };
 

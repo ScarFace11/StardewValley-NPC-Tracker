@@ -269,6 +269,7 @@
   "inspect.btn.select": "Select",
   "inspect.btn.deselect": "Deselect",
   "inspect.btn.menu": "Menu",
+  "inspect.btn.steps": "Steps",
   "inspect.map.unavailable": "Location map is not available",
   "inspect.map.zoomHint": "wheel: zoom",
   "route.hereNow": "Here now",

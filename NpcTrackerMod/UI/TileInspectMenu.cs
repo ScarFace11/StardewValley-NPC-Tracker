@@ -86,6 +86,9 @@ namespace NpcTrackerMod.UI
         /// <summary>Открывает главное меню с этим NPC (кнопка «Меню» на карточке).</summary>
         private readonly Action<string> _onOpenInMenu;
 
+        /// <summary>Открывает меню на «Маршрутах» с пошаговым просмотром этого NPC (кнопка «Шаги»).</summary>
+        private readonly Action<string> _onOpenSteps;
+
         // ── Данные ────────────────────────────────────────────────────────────────
         private readonly Point _tile;
 
@@ -186,6 +189,7 @@ namespace NpcTrackerMod.UI
             Action<string> onToggleNpc = null,
             string locationName = null,
             Action<string> onOpenInMenu = null,
+            Action<string> onOpenSteps = null,
             bool showMapPreview = true,
             bool useGameFaces = true,
             Func<Point, List<(string NpcName, string TimeInfo)>> refreshOwners = null,
@@ -200,6 +204,7 @@ namespace NpcTrackerMod.UI
             _locationName = locationName;
             _onToggleNpc = onToggleNpc;
             _onOpenInMenu = onOpenInMenu;
+            _onOpenSteps = onOpenSteps;
             _showMapPreview = showMapPreview;
             _useGameFaces = useGameFaces;
             _routeColor = ModConfig.ParseColor(routeColor, Color.Green);
@@ -388,7 +393,7 @@ namespace NpcTrackerMod.UI
             var r = _interactive[_snapIndex].Rect;
 
             // Кнопки карточек не должны подсвечиваться поверх шапки или нижней кромки.
-            if (_snapIndex < _npcData.Count * 2
+            if (_snapIndex < _npcData.Count * 3
                 && (r.Y < ContentTop || r.Bottom > ContentBottom)) return;
 
             UiTheme.DrawInkBox(b, new Rectangle(r.X - 4, r.Y - 4, r.Width + 8, r.Height + 8),
@@ -406,6 +411,8 @@ namespace NpcTrackerMod.UI
             {
                 int idx = i;
 
+                _interactive.Add((StepsBtnRect(i),
+                    (Action)(() => OpenInSteps(_npcData[idx].Name, playSound: true))));
                 _interactive.Add((MenuBtnRect(i),
                     (Action)(() => OpenInMenu(_npcData[idx].Name, playSound: true))));
                 _interactive.Add((SelectBtnRect(i),
@@ -566,6 +573,16 @@ namespace NpcTrackerMod.UI
             var select = SelectBtnRect(index);
             return new Rectangle(select.X - Math.Max(8, UiMetrics.Gap + 1) - MenuBtnW,
                 select.Y, MenuBtnW, BTN_H);
+        }
+
+        private int StepsBtnW => UiButton.Width(T("inspect.btn.steps"));
+
+        /// <summary>Кнопка «Шаги» в нижнем ряду карточки, слева от «Меню».</summary>
+        private Rectangle StepsBtnRect(int index)
+        {
+            var menu = MenuBtnRect(index);
+            return new Rectangle(menu.X - Math.Max(8, UiMetrics.Gap + 1) - StepsBtnW,
+                menu.Y, StepsBtnW, BTN_H);
         }
 
         /// <summary>Превью строится в update: пока курсор на портрете карточки, SpriteBatch не активен.</summary>
@@ -1063,11 +1080,17 @@ namespace NpcTrackerMod.UI
             }
 
             // ── Нижний ряд: кнопки ──
+            var stepsBtn  = StepsBtnRect(index);
             var menuBtn   = MenuBtnRect(index);
             var selectBtn = SelectBtnRect(index);
 
+            bool stepsHover  = stepsBtn.Contains(mouse);
             bool menuHover   = menuBtn.Contains(mouse);
             bool selectHover = selectBtn.Contains(mouse);
+
+            if (stepsBtn.Y >= ContentTop && stepsBtn.Bottom <= ContentBottom)
+                UiTheme.DrawButton(b, stepsBtn, T("inspect.btn.steps"), stepsHover,
+                    stepsHover ? UiColors.Gold : UiColors.Ink);
 
             if (menuBtn.Y >= ContentTop && menuBtn.Bottom <= ContentBottom)
                 UiTheme.DrawButton(b, menuBtn, T("inspect.btn.menu"), menuHover,
@@ -1654,6 +1677,14 @@ namespace NpcTrackerMod.UI
                         return;
                     }
 
+                    var steps = StepsBtnRect(i);
+                    if (steps.Y >= ContentTop && steps.Bottom <= ContentBottom
+                        && steps.Contains(x, y))
+                    {
+                        OpenInSteps(data.Name, playSound);
+                        return;
+                    }
+
                     var menu = MenuBtnRect(i);
                     if (menu.Y >= ContentTop && menu.Bottom <= ContentBottom
                         && menu.Contains(x, y))
@@ -1708,6 +1739,12 @@ namespace NpcTrackerMod.UI
         private void OpenInMenu(string npcName, bool playSound)
         {
             _onOpenInMenu?.Invoke(npcName);
+            if (playSound) Game1.playSound("smallSelect");
+        }
+
+        private void OpenInSteps(string npcName, bool playSound)
+        {
+            _onOpenSteps?.Invoke(npcName);
             if (playSound) Game1.playSound("smallSelect");
         }
 

@@ -573,6 +573,7 @@ namespace NpcTrackerMod
                 ToggleNpc,
                 locationName: npc.currentLocation.Name,
                 onOpenInMenu: OpenInspectorNpcInMenu,
+                onOpenSteps: OpenInspectorNpcInSteps,
                                         showMapPreview: _config.ShowMapPreview,
                         useGameFaces: _config.ShowGameFaces,
                         refreshOwners: GetTileOwners,
@@ -590,6 +591,34 @@ namespace NpcTrackerMod
             _tileRenderer.Clear();
             _state.CurrentNpcList.Clear();
 
+            Game1.activeClickableMenu?.exitThisMenu();
+            OpenMenu();
+        }
+
+        /// <summary>Инспектор → «Шаги»: меню на «Маршрутах» с пошаговым просмотром этого NPC.</summary>
+        private void OpenInspectorNpcInSteps(string npcName)
+        {
+            if (string.IsNullOrEmpty(npcName)) return;
+
+            _reopenMenuAfterInspector = false;
+
+            // Без выбора NPC не удержится в StepNpc: резолвер берёт только выбранных.
+            if (!_state.SelectedNpcNames.Contains(npcName)) ToggleNpc(npcName);
+
+            _state.StepNpcName = npcName;
+            _state.RouteStepMode = true;
+            _state.SwitchTargetNPC = true;
+            _state.SwitchGlobalNpcPath = false;
+            // Старт с шага, который идёт сейчас, а не с начала маршрута.
+            _state.RouteStepSnapToTime = true;
+
+            // Шаги для этого NPC могли не строиться, пока он не был выбран.
+            RequestRoutesForStepNpc();
+
+            _tileRenderer.Clear();
+            _state.CurrentNpcList.Clear();
+
+            _config.LastActiveTab = TrackingMenu.TabRoutes;
             Game1.activeClickableMenu?.exitThisMenu();
             OpenMenu();
         }
