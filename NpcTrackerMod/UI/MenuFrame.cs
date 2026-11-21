@@ -15,7 +15,8 @@ namespace NpcTrackerMod.UI
             Pad = pad;
             Left = panel.X + pad + 6;
             Right = panel.Right - pad - ScrollReserve;
-            Top = panel.Y + Math.Max(44, pad * 2);
+            // Верх контента держится ниже плашки названия, но не тратит лишнюю высоту панели.
+            Top = panel.Y + Math.Max(42, pad + 14);
             Bottom = panel.Bottom - pad;
         }
 

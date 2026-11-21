@@ -81,7 +81,7 @@ namespace NpcTrackerMod.UI
             new Rectangle(Frame.Left, NpcFilterY, Frame.Width, MOD_BTN_H);
 
         // Кнопка остаётся на месте; настройки открываются плашкой поверх списка.
-        private int NpcSettingsBaseY => BY + BoxH - PAD - 18 - FOOTER_H;
+        private int NpcSettingsBaseY => BY + BoxH - PAD - FOOTER_H;
         private Rectangle NpcSettingsBtnBaseRect() =>
             new Rectangle(Frame.Left, NpcSettingsBaseY, Frame.Width, FOOTER_H);
         private Rectangle NpcSettingsBtnRect() => NpcSettingsBtnBaseRect();
@@ -149,9 +149,17 @@ namespace NpcTrackerMod.UI
 
         private string NpcSortLabel => _npcTable?.SortLabel ?? string.Empty;
 
-        private int NpcSortBtnW =>
-            Math.Min((int)UiMeasure.Width(Game1.smallFont, NpcSortLabel) + 34,
-                Frame.Width);
+        // Ширина по самой длинной подписи режима: кнопка не сужается и не растёт при смене сортировки.
+        private int NpcSortBtnW
+        {
+            get
+            {
+                float widest = Math.Max(MeasureSmall(T("npc.sort.name")),
+                    Math.Max(MeasureSmall(T("npc.sort.available")),
+                        MeasureSmall(T("npc.sort.location"))));
+                return Math.Min((int)Math.Ceiling(widest) + 34, Frame.Width);
+            }
+        }
 
         private Rectangle NpcSortBtnRect()
         {
@@ -508,10 +516,6 @@ namespace NpcTrackerMod.UI
                 ? T("npc.countFiltered", new { shown, total })
                 : T("npc.count", new { count = total });
 
-            if (_state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0)
-                text += "      " + T("npc.selectedCount",
-                    new { count = _state.SelectedNpcNames.Count });
-
             // Счётчик — заголовок секции крупным шрифтом, как «Игрок:» в ванильных меню.
             int reserved = NpcSortBtnW + 12;
             int countH = (int)Math.Ceiling(Game1.dialogueFont.MeasureString("Ag").Y);
@@ -695,12 +699,16 @@ namespace NpcTrackerMod.UI
                 DrawCentered(b, msg, Game1.smallFont,
                     iconY + EMPTY_ICON_SIZE + 10, UiColors.InkSoft, 1f);
             }
-            else if (!(_state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0))
+            else
             {
+                // Полоса под списком занята только при выборе: «выбрано» живёт здесь, а не в строке счётчика.
+                string hint = HasNpcSelection
+                    ? T("npc.selectedHint", new { count = _state.SelectedNpcNames.Count })
+                    : T("npc.hint.noSelection");
                 int hintY = NpcSettingsBtnRect().Y - 38;
                 if (hintY >= NpcListY)
-                    DrawCentered(b, T("npc.hint.noSelection"), Game1.smallFont,
-                        hintY, UiColors.Neutral, 1f);
+                    DrawCentered(b, hint, Game1.smallFont, hintY,
+                        HasNpcSelection ? UiColors.Ink : UiColors.Neutral, 1f);
             }
         }
 
