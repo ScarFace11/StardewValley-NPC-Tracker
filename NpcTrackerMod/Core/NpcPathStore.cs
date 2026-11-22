@@ -86,19 +86,21 @@ namespace NpcTrackerMod.Core
                 Revision++;
         }
 
-        /// <summary>Обрывы дневного маршрута: локация, точки до и после прыжка и признак «варп не найден».</summary>
-        public Dictionary<string, List<(string Location, TilePoint From, TilePoint To, bool NoWarp)>> Breaks { get; }
-            = new Dictionary<string, List<(string Location, TilePoint From, TilePoint To, bool NoWarp)>>();
+        /// <summary>Обрывы дневного маршрута: локация, точки до и после прыжка, варп-цель и признак «варп не найден».</summary>
+        public Dictionary<string, List<(string Location, TilePoint From, TilePoint To, string Destination, bool NoWarp)>> Breaks { get; }
+            = new Dictionary<string, List<(string Location, TilePoint From, TilePoint To, string Destination, bool NoWarp)>>();
 
-        /// <summary>Запоминает обрыв маршрута NPC, чтобы отладочный режим мог его показать.</summary>
-        public void AddBreak(string npcName, string location, TilePoint from, TilePoint to, bool noWarp)
+        /// <summary>Запоминает обрыв маршрута NPC, чтобы карта и отладочный режим могли его показать.</summary>
+        public void AddBreak(string npcName, string location, TilePoint from, TilePoint to,
+            string destination, bool noWarp)
         {
             if (string.IsNullOrEmpty(npcName) || string.IsNullOrEmpty(location)) return;
 
             if (!Breaks.TryGetValue(npcName, out var list))
-                Breaks[npcName] = list = new List<(string, TilePoint, TilePoint, bool)>();
+                Breaks[npcName] = list = new List<(string, TilePoint, TilePoint, string, bool)>();
 
-            list.Add((location, from, to, noWarp));
+            list.Add((location, from, to, destination, noWarp));
+            Revision++;
         }
 
         /// <summary>Сохраняет сырую строку варианта для карточки расписания.</summary>

@@ -184,7 +184,7 @@ namespace NpcTrackerMod.Rendering
         {
             if (!_store.Breaks.TryGetValue(npc.Name, out var breaks) || breaks == null) return;
 
-            foreach (var (loc, from, to, noWarp) in breaks)
+            foreach (var (loc, from, to, _, noWarp) in breaks)
             {
                 if (!string.Equals(loc, location, StringComparison.Ordinal)) continue;
 

@@ -17,6 +17,11 @@ namespace NpcTrackerMod.Rendering
         private const int MarkerSize = 5;
         private const int MarkerRadius = MarkerSize / 2;
 
+        // Пунктир между варпами: штрих, пробел и толщина в экранных пикселях карты.
+        private const int DashLength = 6;
+        private const int DashGap    = 5;
+        private const int DashSize   = 3;
+
         private readonly NpcPathStore _store;
         private readonly NpcRegistry _registry;
         private readonly ModState _state;
@@ -29,6 +34,7 @@ namespace NpcTrackerMod.Rendering
         private readonly Dictionary<string, Color> _npcColors
             = new Dictionary<string, Color>(StringComparer.Ordinal);
         private readonly List<LegendEntry> _legend = new List<LegendEntry>();
+        private readonly List<Point> _dashPoints = new List<Point>();
 
         private string _cacheKey;
         private Texture2D _overlay;
@@ -171,6 +177,7 @@ namespace NpcTrackerMod.Rendering
             _points.Clear();
             _seen.Clear();
             _pointOwners.Clear();
+            _dashPoints.Clear();
             _npcColors.Clear();
             _legend.Clear();
             LegendBounds = Rectangle.Empty;
@@ -198,8 +205,14 @@ namespace NpcTrackerMod.Rendering
             {
                 RouteTileSelection selection = RouteTileSelector.Select(
                     _store, _state, npcName, timeFilterBuffer);
-                if (selection.HasSegments)
-                    AddSegments(page, npcName, selection.Segments, locations);
+                if (!selection.HasSegments) continue;
+
+                AddSegments(page, npcName, selection.Segments, locations);
+
+                // Пунктир между варпами нужен только там, где карта показывает весь день.
+                if (selection.Mode == RouteTileMode.Day
+                    || selection.Mode == RouteTileMode.TimeFilter)
+                    AddWarpLinks(page, npcName, selection.Segments, locations);
             }
 
             BuildLegend();
@@ -298,9 +311,84 @@ namespace NpcTrackerMod.Rendering
             var screen = new Point(screenX, screenY);
             if (_seen.Add(screen)) _points.Add(screen);
 
+            AddOwner(screen, npcName);
+        }
+
+        private void AddOwner(Point screen, string npcName)
+        {
             if (!_pointOwners.TryGetValue(screen, out var owners))
                 _pointOwners[screen] = owners = new HashSet<string>(StringComparer.Ordinal);
             owners.Add(npcName);
+        }
+
+        /// <summary>Пунктир между выходом и входом варпа: только если обе точки есть на этой карте.</summary>
+        private void AddWarpLinks(MapPage page, string npcName,
+            Dictionary<string, HashSet<TilePoint>> segments,
+            Dictionary<string, GameLocation> locations)
+        {
+            if (!_store.Breaks.TryGetValue(npcName, out var breaks) || breaks == null) return;
+
+            foreach (var (location, from, to, destination, noWarp) in breaks)
+            {
+                // Без найденного варпа прыжок не связан с дверью — пунктир был бы выдумкой.
+                if (noWarp || string.IsNullOrEmpty(destination)) continue;
+
+                // Обе точки должны быть в показанных сегментах: иначе пунктир ведёт к скрытой части дня.
+                if (!Contains(segments, location, from)) continue;
+                if (!Contains(segments, destination, to)) continue;
+
+                if (!TryGetMapPoint(page, location, from, locations, out var exit)) continue;
+                if (!TryGetMapPoint(page, destination, to, locations, out var entry)) continue;
+
+                // Дверь внутри одного здания даёт почти нулевой пунктир — он только мажет карту.
+                int dx = entry.X - exit.X, dy = entry.Y - exit.Y;
+                if (dx * dx + dy * dy < 18 * 18) continue;
+
+                AddDash(exit, entry, npcName);
+            }
+        }
+
+        private static bool Contains(Dictionary<string, HashSet<TilePoint>> segments,
+            string location, TilePoint tile) =>
+            segments.TryGetValue(location, out var tiles) && tiles != null && tiles.Contains(tile);
+
+        /// <summary>Тайл локации в экранной точке карты; false — локация или тайл вне этой карты.</summary>
+        private static bool TryGetMapPoint(MapPage page, string locationName, TilePoint tile,
+            Dictionary<string, GameLocation> locations, out Point screen)
+        {
+            screen = default;
+
+            GameLocation location = GetLocation(locationName, locations);
+            if (location == null) return false;
+
+            if (!TryGetMapPixel(page, location, new Point(tile.X, tile.Y), out var mapPixel))
+                return false;
+
+            if (!WorldMapProjection.TryProject(mapPixel.X, mapPixel.Y,
+                page.mapBounds.X, page.mapBounds.Y, page.mapBounds.Width, page.mapBounds.Height,
+                out int screenX, out int screenY))
+                return false;
+
+            screen = new Point(screenX, screenY);
+            return true;
+        }
+
+        /// <summary>Раскладывает линию на штрихи и отдаёт их буферу, а не отдельным Draw на кадр.</summary>
+        private void AddDash(Point from, Point to, string npcName)
+        {
+            int dx = to.X - from.X;
+            int dy = to.Y - from.Y;
+            int steps = Math.Max(Math.Abs(dx), Math.Abs(dy));
+            if (steps <= 0) return;
+
+            for (int i = 0; i <= steps; i++)
+            {
+                if (i % (DashLength + DashGap) >= DashLength) continue;
+
+                var point = new Point(from.X + dx * i / steps, from.Y + dy * i / steps);
+                _dashPoints.Add(point);
+                AddOwner(point, npcName);
+            }
         }
 
         /// <summary>Запекает все точки в одну текстуру карты; пересобирается только при смене маршрута.</summary>
@@ -322,6 +410,26 @@ namespace NpcTrackerMod.Rendering
             }
 
             var pixels = new Color[width * height];
+
+            // Штрихи идут первыми: точки маршрута перекрывают их там, где совпадают.
+            foreach (var point in _dashPoints)
+            {
+                Color routeColor = PointColor(point);
+                var dashColor = new Color((int)routeColor.R, (int)routeColor.G,
+                    (int)routeColor.B, 170);
+                int dashX = point.X - page.mapBounds.X - DashSize / 2;
+                int dashY = point.Y - page.mapBounds.Y - DashSize / 2;
+
+                for (int y = dashY; y < dashY + DashSize; y++)
+                {
+                    if (y < 0 || y >= height) continue;
+                    for (int x = dashX; x < dashX + DashSize; x++)
+                    {
+                        if (x < 0 || x >= width) continue;
+                        pixels[y * width + x] = dashColor;
+                    }
+                }
+            }
 
             foreach (var point in _points)
             {

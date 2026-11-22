@@ -554,7 +554,8 @@ namespace NpcTrackerMod.Scheduling
                 (location, from) => _mapper.GetDestination(location, new Point(from.X, from.Y)));
 
             foreach (var jump in split.Jumps)
-                _store.AddBreak(npcName, jump.Location, jump.From, jump.To, jump.NoWarp);
+                _store.AddBreak(npcName, jump.Location, jump.From, jump.To, jump.Destination,
+                    jump.NoWarp);
 
             if (split.EndLocation != null)
                 lastLocationName = split.EndLocation;
