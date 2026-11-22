@@ -209,9 +209,7 @@ namespace NpcTrackerMod.Rendering
 
                 AddSegments(page, npcName, selection.Segments, locations);
 
-                // Пунктир между варпами нужен только там, где карта показывает весь день.
-                if (selection.Mode == RouteTileMode.Day
-                    || selection.Mode == RouteTileMode.TimeFilter)
+                if (ShowsWholeRoute(selection.Mode))
                     AddWarpLinks(page, npcName, selection.Segments, locations);
             }
 
@@ -347,6 +345,12 @@ namespace NpcTrackerMod.Rendering
                 AddDash(exit, entry, npcName);
             }
         }
+
+        /// <summary>Пунктир варпов рисуется там, где карта показывает целые сегменты, а не один шаг.</summary>
+        private static bool ShowsWholeRoute(RouteTileMode mode) =>
+            mode == RouteTileMode.Day
+            || mode == RouteTileMode.TimeFilter
+            || mode == RouteTileMode.Global;
 
         private static bool Contains(Dictionary<string, HashSet<TilePoint>> segments,
             string location, TilePoint tile) =>
