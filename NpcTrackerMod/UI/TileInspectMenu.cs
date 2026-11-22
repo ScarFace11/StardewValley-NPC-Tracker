@@ -328,7 +328,9 @@ namespace NpcTrackerMod.UI
                 DrawSnapFocus(b);
                 _closeBtn.draw(b);
 
-                if (_lineTip != null)
+                // Подсказка относится к содержимому списка: над шапкой окна её не показываем.
+                if (_lineTip != null
+                    && Game1.getMouseY() >= ContentTop && Game1.getMouseY() < ContentBottom)
                     IClickableMenu.drawHoverText(b, _lineTip, Game1.smallFont);
 
                 // Превью карты рисуется поверх карточек и только при наведении на портрет.
@@ -895,7 +897,6 @@ namespace NpcTrackerMod.UI
         private void DrawEmptyScheduleHint(SpriteBatch b, Rectangle card, int index)
         {
             int y = card.Y + CardRowsTop(index);
-            if (y + ROW_H <= ContentTop || y >= ContentBottom) return;
 
             UiTheme.DrawText(b, T("inspect.scheduleFinished"), Game1.smallFont,
                 new Vector2(card.X + CARD_INSET, y), UiColors.Dim);
@@ -939,17 +940,9 @@ namespace NpcTrackerMod.UI
                            : Color.White;
             DrawCardBackground(b, card, cardTint);
 
-            // Карточка целиком за кромкой — её и рисовать не надо, остальное обрежут ножницы.
-            if (card.Bottom <= ContentTop || card.Y >= ContentBottom) return;
-
             int px = CardInnerLeft(card);
             int py = card.Y + CardTopInset;
             int contentRight = CardInnerRight(card);
-
-            // Шапку рисуем, пока она хоть краем в области контента: край срежут ножницы.
-            bool headerVisible = card.Y + CardHeadH > ContentTop;
-            if (headerVisible)
-            {
 
             // ── Строка 1: портрет, имя, чип источника ──
             int avatar = AvatarSize;
@@ -1003,8 +996,6 @@ namespace NpcTrackerMod.UI
                 _lineTip = string.IsNullOrEmpty(issue) ? routeLine : routeLine + " · " + issue;
             }
 
-            }
-
             // ── Расписание: свёрнуто — одна строка «сейчас → далее», раскрыто — все строки ──
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             var view = ScheduleView.Create(data.Schedule, Game1.timeOfDay,
@@ -1017,8 +1008,6 @@ namespace NpcTrackerMod.UI
 
                 foreach (var (row, rect) in ScheduleRowRects(index))
                 {
-                    if (rect.Bottom <= ContentTop || rect.Y >= ContentBottom) continue;
-
                     bool isCurrent = view.Current.HasValue && view.Current.Value.IsCurrent
                         && view.CurrentSpanIndex == row;
                     bool isHover = rect.Contains(mouse);
@@ -1041,15 +1030,11 @@ namespace NpcTrackerMod.UI
             if (HasHiddenRows(index))
             {
                 var link = MoreLinkRect(index);
+                bool linkHover = link.Contains(mouse);
 
-                if (link.Bottom > ContentTop && link.Y < ContentBottom)
-                {
-                    bool linkHover = link.Contains(mouse);
-
-                    // Та же ванильная деревянная кнопка, что «Шаги»/«Меню»/«Выбрать», с подписью по центру.
-                    UiTheme.DrawButton(b, link, MoreLabel(index), linkHover,
-                        linkHover ? UiColors.Gold : UiColors.Ink);
-                }
+                // Та же ванильная деревянная кнопка, что «Шаги»/«Меню»/«Выбрать», с подписью по центру.
+                UiTheme.DrawButton(b, link, MoreLabel(index), linkHover,
+                    linkHover ? UiColors.Gold : UiColors.Ink);
             }
 
             // ── Нижний ряд: кнопки ──
@@ -1061,18 +1046,15 @@ namespace NpcTrackerMod.UI
             bool menuHover   = menuBtn.Contains(mouse);
             bool selectHover = selectBtn.Contains(mouse);
 
-            if (stepsBtn.Bottom > ContentTop && stepsBtn.Y < ContentBottom)
-                UiTheme.DrawButton(b, stepsBtn, T("inspect.btn.steps"), stepsHover,
-                    stepsHover ? UiColors.Gold : UiColors.Ink);
+            UiTheme.DrawButton(b, stepsBtn, T("inspect.btn.steps"), stepsHover,
+                stepsHover ? UiColors.Gold : UiColors.Ink);
 
-            if (menuBtn.Bottom > ContentTop && menuBtn.Y < ContentBottom)
-                UiTheme.DrawButton(b, menuBtn, T("inspect.btn.menu"), menuHover,
-                    menuHover ? UiColors.Gold : UiColors.Ink);
+            UiTheme.DrawButton(b, menuBtn, T("inspect.btn.menu"), menuHover,
+                menuHover ? UiColors.Gold : UiColors.Ink);
 
             // Ванильная деревянная кнопка: тёмный текст читается на пергаменте.
-            if (selectBtn.Bottom > ContentTop && selectBtn.Y < ContentBottom)
-                UiTheme.DrawButton(b, selectBtn, SelectLabel(selected), selectHover,
-                    selected ? UiColors.Wood : UiColors.Ink);
+            UiTheme.DrawButton(b, selectBtn, SelectLabel(selected), selectHover,
+                selected ? UiColors.Wood : UiColors.Ink);
 
         }
 
@@ -1403,7 +1385,6 @@ namespace NpcTrackerMod.UI
 
             int x = card.X + CARD_INSET;
             int y = card.Y + CardRowsTop(index);
-            if (y + ROW_H <= ContentTop || y >= ContentBottom) return;
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             int width = card.Width - CARD_INSET - 12;
@@ -1414,14 +1395,11 @@ namespace NpcTrackerMod.UI
             if (view.Next.HasValue)
             {
                 int nextY = y + ROW_H;
-                if (nextY < ContentBottom)
-                {
-                    UiTheme.DrawText(b, ">  ", Game1.smallFont,
-                        new Vector2(x, nextY), UiColors.Dim);
-                    int indent = Math.Max(24, UiMetrics.SmallH + 4);
-                    DrawQuickStop(b, view.Next.Value, x + indent, nextY,
-                        Math.Max(1, width - indent), mouse);
-                }
+                UiTheme.DrawText(b, ">  ", Game1.smallFont,
+                    new Vector2(x, nextY), UiColors.Dim);
+                int indent = Math.Max(24, UiMetrics.SmallH + 4);
+                DrawQuickStop(b, view.Next.Value, x + indent, nextY,
+                    Math.Max(1, width - indent), mouse);
             }
         }
 
@@ -1471,8 +1449,6 @@ namespace NpcTrackerMod.UI
 
             foreach (var line in _detailLines)
             {
-                if (y >= ContentBottom) break;
-
                 UiTheme.DrawText(b, line.Time, Game1.smallFont,
                     new Vector2(x, y), line.TimeColor);
 
