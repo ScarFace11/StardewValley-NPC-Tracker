@@ -433,6 +433,14 @@ namespace NpcTrackerMod.UI
         {
             if (_mainStep == null) return;
 
+            // Поле варианта идёт первым: раскрытый список NPC лежит поверх него и иначе съедал бы клик.
+            if (_stepNpcPickOpen && StepNpcDropdownVisible()
+                && StepNpcDropdownRect().Contains(x, y))
+            {
+                CloseStepNpcPick();
+                RebuildInteractive();
+            }
+
             // Открытые списки шагов перехватывают клики, как фильтр модов на вкладке NPC.
             if (ClickStepNpcPick(x, y))
             {
@@ -1219,6 +1227,8 @@ namespace NpcTrackerMod.UI
             }
             else
             {
+                // Два списка одновременно не раскрываются: нижний перекрывал бы верхний.
+                CloseStepNpcPick();
                 _stepNpcDropdownOpen = true;
                 EnsureStepNpcSelectionVisible();
             }
