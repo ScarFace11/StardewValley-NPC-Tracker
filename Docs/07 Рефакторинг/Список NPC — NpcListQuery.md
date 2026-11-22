@@ -46,6 +46,7 @@ public readonly struct NpcRow
     public string SortLocation { get; }
 }
 
+// Все слова запроса (пробел/табуляция) должны найтись по любому из полей.
 public static bool      Matches(NpcRow row, string query);
 public static List<NpcRow> FilterAndSort(
     IEnumerable<NpcRow> rows, string query, string modFilter,

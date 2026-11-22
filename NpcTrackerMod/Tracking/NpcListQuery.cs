@@ -43,15 +43,24 @@ namespace NpcTrackerMod.Tracking
     /// <summary>Поиск, фильтры и порядок списка NPC. Чистые функции — вызывающий собирает строки сам.</summary>
     public static class NpcListQuery
     {
-        /// <summary>Совпадает ли строка с запросом: имя, мод, внутреннее или читаемое имя локации.</summary>
+        private static readonly char[] QuerySeparators = { ' ', '\t' };
+
+        /// <summary>Все слова запроса должны найтись в имени, моде или локации — каждое в любом из полей.</summary>
         public static bool Matches(NpcRow row, string query)
         {
             if (string.IsNullOrEmpty(query)) return true;
 
-            return Contains(row.Name, query)
-                || Contains(row.ModSource, query)
-                || Contains(row.RawLocation, query)
-                || Contains(row.DisplayLocation, query);
+            foreach (string token in query.Split(QuerySeparators,
+                StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!Contains(row.Name, token)
+                    && !Contains(row.ModSource, token)
+                    && !Contains(row.RawLocation, token)
+                    && !Contains(row.DisplayLocation, token))
+                    return false;
+            }
+
+            return true;
         }
 
         /// <summary>Фильтрует строки и раскладывает их в порядке выбранного режима сортировки.</summary>

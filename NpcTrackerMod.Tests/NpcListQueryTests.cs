@@ -66,6 +66,36 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void Matches_AllWordsAcrossFields()
+        {
+            var result = NpcListQuery.FilterAndSort(Sample(), "abigail пьера", null, null, 0);
+
+            Assert.Equal(new[] { "Abigail" }, Names(result));
+        }
+
+        [Fact]
+        public void Matches_SecondWordMissing_DropsRow()
+        {
+            var result = NpcListQuery.FilterAndSort(Sample(), "gunther ранчо", null, null, 0);
+
+            Assert.Empty(result);
+        }
+
+        [Fact]
+        public void Matches_ExtraSpaces_AreIgnored()
+        {
+            Assert.True(NpcListQuery.Matches(Sample()[0], "  abigail \t пьера  "));
+        }
+
+        [Fact]
+        public void Matches_WhitespaceOnly_KeepsEveryRow()
+        {
+            var result = NpcListQuery.FilterAndSort(Sample(), "   ", null, null, 0);
+
+            Assert.Equal(3, result.Count);
+        }
+
+        [Fact]
         public void FilterAndSort_ModFilter_KeepsOnlyThatSource()
         {
             var result = NpcListQuery.FilterAndSort(Sample(), null, "Жители деревни", null, 0);
