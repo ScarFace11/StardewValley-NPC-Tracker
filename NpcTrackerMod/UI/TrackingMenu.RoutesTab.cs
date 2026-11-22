@@ -19,8 +19,8 @@ namespace NpcTrackerMod.UI
 
         // Заголовок группы — строка dialogueFont: от неё считаются оба просвета.
         private int RoutesHeaderH => Math.Max(40, UiMetrics.DialogueLineH);
-        private int RoutesGroupOffsetPref => RoutesHeaderH + 10 + Math.Max(12, UiMetrics.Gap + 2);
-        private int RoutesGroupOffsetMin => RoutesHeaderH + RoutesStepGap;
+        private int RoutesGroupOffsetPref => Math.Max(24, RoutesHeaderH + UiMetrics.Gap);
+        private int RoutesGroupOffsetMin => Math.Max(16, RoutesStepGap * 2);
 
         // Жёлоб слайдера ровно по высоте ползунка: серой полосы над и под ним нет.
         private int RoutesSliderH => UiTheme.SliderTrackH;
@@ -29,9 +29,14 @@ namespace NpcTrackerMod.UI
         private int RoutesStepGap => Math.Max(8, UiMetrics.Gap + 2);
         private int RoutesModeBtnH => MainRowH - 4;
         private int RoutesLineGap => Math.Max(6, UiMetrics.Gap / 2);
-        private int RoutesTimelineOffset => StepNavH + RoutesLineGap;
-        private int RoutesStepBlockH => MainRowH + RoutesStepGap + UiMetrics.ControlH
-            + RoutesStepGap + RoutesTimelineOffset + RoutesSliderH;
+
+        private int StepCardPad => Math.Max(8, UiMetrics.Gap);
+        private int StepBarH => Math.Max(10, RoutesLineGap + 4);
+        private int StepCardH => StepCardPad * 2 + StepNavH + RoutesLineGap + StepBarH;
+        private int StepFieldH => UiMetrics.ControlH;
+
+        private int RoutesStepBlockH => MainRowH + RoutesStepGap + StepCardH
+            + RoutesStepGap + StepFieldH + RoutesStepGap + StepFieldH;
 
         // Всё, что занимает панель, кроме двух отступов групп: две пары кнопок, жёлоб и шаги.
         // Первая пара занимает MainRowH вместе с шагом до второй, вторая — высоту кнопок.
@@ -50,17 +55,38 @@ namespace NpcTrackerMod.UI
         // ── Позиции навигатора шагов ──────────────────────────────────────────────────
         private int StepNavH => Math.Max(26, UiMetrics.SmallH + 6);
         // Стрелки обжимают подпись с двух сторон: назад — слева, вперёд — справа.
-        private Rectangle StepPrevBtn(int navY) => new Rectangle(Frame.Left, navY, StepNavH, StepNavH);
+        private int StepCardX => MainLeft;
+        private int StepCardW => Math.Max(1, MainRight - MainLeft);
+        private int StepCardY => _mainStep == null
+            ? MainContentTop
+            : _mainStep.Bounds.Bottom + RoutesStepGap;
+
+        private Rectangle StepCardRect() =>
+            new Rectangle(StepCardX, StepCardY, StepCardW, StepCardH);
+
+        private Rectangle StepPrevBtn(int navY) =>
+            new Rectangle(StepCardX + StepCardPad, navY, StepNavH, StepNavH);
         private Rectangle StepNextBtn(int navY) =>
-            new Rectangle(MainRight - StepNavH, navY, StepNavH, StepNavH);
-        private Rectangle StepLabelRect(int navY) => new Rectangle(
-            StepPrevBtn(navY).Right + 12, navY,
-            Math.Max(1, StepNextBtn(navY).X - StepPrevBtn(navY).Right - 24), StepNavH);
+            new Rectangle(StepCardX + StepCardW - StepCardPad - StepNavH, navY,
+                StepNavH, StepNavH);
+        private Rectangle StepLabelRect(int navY)
+        {
+            int x = StepPrevBtn(navY).Right + 12;
+            int right = StepNextBtn(navY).X - 12;
+            return new Rectangle(x, navY, Math.Max(1, right - x), StepNavH);
+        }
 
         // Таймлайн шагов: нативный слайдер, как у фильтра времени.
         private Rectangle TimelineRect(int navY) =>
-            new Rectangle(Frame.Left, navY + RoutesTimelineOffset,
-                Frame.Width, RoutesSliderH);
+            new Rectangle(StepCardX + StepCardPad, navY + StepNavH + RoutesLineGap,
+                Math.Max(1, StepCardW - StepCardPad * 2), StepBarH);
+
+        // Полоса низкая, поэтому клики и фокус берут зону на 4 px выше и ниже: попадать проще.
+        private Rectangle TimelineHitRect(int navY)
+        {
+            var bar = TimelineRect(navY);
+            return new Rectangle(bar.X, bar.Y - 4, bar.Width, bar.Height + 8);
+        }
 
         // ── Построение элементов ─────────────────────────────────────────────────────
 
@@ -192,8 +218,8 @@ namespace NpcTrackerMod.UI
             _state.RouteStepMode
             && _mainStepArrows != null && _mainStepArrows.Bounds.Width >= 80;
 
-        /// <summary>Y навигатора шагов: под рядом полей.</summary>
-        private int MainStepNavY() => StepNpcDropdownRect().Bottom + RoutesStepGap;
+        /// <summary>Y навигатора шагов: верхняя строка карточки шага.</summary>
+        private int MainStepNavY() => StepCardY + StepCardPad;
 
         // ── Отрисовка ─────────────────────────────────────────────────────────────────
 
@@ -214,10 +240,7 @@ namespace NpcTrackerMod.UI
                 _routesRouteDay, T("main.route.day.tip"),
                 _routesRouteAll, T("main.route.all.tip"));
 
-            // Заголовок стоит в просвете между кнопками и жёлобом, а не заезжает на них.
-            DrawGroupHeader(b, T("main.group.timeFilter"), MainLeft,
-                Math.Max(_routesRouteAll.Bounds.Bottom,
-                    TimeSliderTrackRect().Y - RoutesHeaderH - 8));
+            // Фильтр времени — одна строка: подпись слева, жёлоб и значение справа.
             DrawTimeFilter(b);
 
             // Заголовка группы нет: флажок сам называет раздел, дубль текста только загромождал верх.
@@ -233,18 +256,19 @@ namespace NpcTrackerMod.UI
             if (_mainStep.ContainsPoint(mouse.X, mouse.Y))
                 _hoverText = T("main.stepMode.tip");
 
-            // Подписи ряд полей и сами поля: без отдельной колонки подписей слева.
+            // Подписи стоят одной колонкой слева, поля занимают остаток строки целиком.
             if (StepNpcPickVisible())
-            {
-                DrawStepFieldLabel(b, "NPC", MainLeft, StepNpcLabelW);
-                DrawStepFieldLabel(b, T("main.stepVariant"), StepVarLabelX, StepVarLabelW);
-            }
+                DrawStepFieldLabel(b, "NPC", MainLeft, StepLabelW, StepNpcRowY);
+            if (StepNpcDropdownVisible())
+                DrawStepFieldLabel(b, T("main.stepVariant"), MainLeft, StepLabelW, StepVarRowY);
 
             int navY = MainStepNavY();
 
-            // Пошаговый режим: навигатор или подсказка, что мешает.
+            // Пошаговый режим: карточка шага или подсказка, что мешает.
             if (_state.RouteStepMode)
             {
+                DrawStepCard(b);
+
                 if (StepNavVisible())
                 {
                     DrawArrow(b, StepPrevBtn(navY), left: true);
@@ -268,7 +292,7 @@ namespace NpcTrackerMod.UI
                         _hoverText = T("main.stepPrev.tip");
                     else if (StepNextBtn(navY).Contains(mouse.X, mouse.Y))
                         _hoverText = T("main.stepNext.tip");
-                    else if (TimelineRect(navY).Contains(mouse.X, mouse.Y))
+                    else if (TimelineHitRect(navY).Contains(mouse.X, mouse.Y))
                         _hoverText = T("main.stepHint");
                 }
                 else
@@ -305,23 +329,52 @@ namespace NpcTrackerMod.UI
         }
 
         /// <summary>Подпись перед полем шагов: «NPC» или «Вариант».</summary>
-        private void DrawStepFieldLabel(SpriteBatch b, string text, int x, int width)
+        private void DrawStepFieldLabel(SpriteBatch b, string text, int x, int width, int y)
         {
             UiText.Draw(b, Game1.smallFont, text,
-                new Rectangle(x, StepRowY, Math.Max(1, width - 8), StepFieldH),
+                new Rectangle(x, y, Math.Max(1, width - 8), StepFieldH),
                 UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f, null);
         }
 
-        /// <summary>Таймлайн пошагового режима: нативный слайдер без мелких отметок.</summary>
+        /// <summary>Карточка шага: ванильная деревянная плашка под стрелки, счётчик и полосу.</summary>
+        private void DrawStepCard(SpriteBatch b)
+        {
+            UiTheme.DrawRowBox(b, StepCardRect(), Color.White);
+        }
+
+        /// <summary>Полоса шагов: сегмент на шаг, текущий золотой, пройденные деревянные.</summary>
         private void DrawTimeline(SpriteBatch b, int navY)
         {
-            var track = TimelineRect(navY);
+            var bar = TimelineRect(navY);
             int total = _state.RouteStepTotal;
             if (total <= 0) return;
 
-            bool hov = track.Contains(Game1.getMouseX(), Game1.getMouseY());
-            UiTheme.DrawSlider(b, track,
-                TimelineStepX(_state.RouteStepIndex, track), hov);
+            bool hov = bar.Contains(Game1.getMouseX(), Game1.getMouseY());
+            int gap = Math.Max(3, RoutesLineGap / 2);
+            int segW = (bar.Width - gap * (total - 1)) / total;
+
+            // Много шагов: сегменты стали бы тоньше 6 px, поэтому полоса остаётся одной шкалой.
+            if (segW < 6)
+            {
+                UiTheme.DrawRowFill(b, bar,
+                    hov ? new Color(210, 196, 164) : new Color(196, 178, 140));
+                int thumbW = Math.Max(segW, Math.Min(14, bar.Width));
+                int thumbX = MathHelper.Clamp(
+                    TimelineStepX(_state.RouteStepIndex, bar) - thumbW / 2,
+                    bar.X, Math.Max(bar.X, bar.Right - thumbW));
+                UiTheme.DrawRowFill(b, new Rectangle(thumbX, bar.Y, thumbW, bar.Height),
+                    UiColors.Gold);
+                return;
+            }
+
+            for (int i = 0; i < total; i++)
+            {
+                var seg = new Rectangle(bar.X + i * (segW + gap), bar.Y, segW, bar.Height);
+                Color fill = i == _state.RouteStepIndex ? UiColors.Gold
+                    : i < _state.RouteStepIndex ? UiColors.Wood
+                    : new Color(196, 178, 140);
+                UiTheme.DrawRowFill(b, seg, fill);
+            }
         }
 
         // ── Обработка кликов ──────────────────────────────────────────────────────────
@@ -405,7 +458,7 @@ namespace NpcTrackerMod.UI
                     if (playSound) Game1.playSound("smallSelect");
                     return;
                 }
-                if (TimelineRect(navY).Contains(x, y))
+                if (TimelineHitRect(navY).Contains(x, y))
                 {
                     _draggingTimeline = true;
                     ChangeStepFromX(x, navY);
@@ -443,7 +496,7 @@ namespace NpcTrackerMod.UI
                     T("main.stepPrev.tip")));
                 _interactive.Add((StepNextBtn(navY), () => ChangeStep(+1),
                     T("main.stepNext.tip")));
-                _interactive.Add((TimelineRect(navY), () => ChangeStepToNext(),
+                _interactive.Add((TimelineHitRect(navY), () => ChangeStepToNext(),
                     T("main.stepTimeline.tip")));
             }
 
@@ -453,9 +506,13 @@ namespace NpcTrackerMod.UI
 
         // ── Фильтр времени ────────────────────────────────────────────────────────────
 
+        private int TimeFilterLabelW => (int)Math.Ceiling(
+            UiMeasure.Width(Game1.smallFont, T("main.group.timeFilter"))) + 12;
+
         private Rectangle TimeSliderTrackRect() =>
-            new Rectangle(MainLeft, (_routesRouteDay?.Bounds.Bottom ?? MainContentTop) + RoutesGroupOffset,
-                Math.Max(140, MainRight - MainLeft - 120), RoutesSliderH);
+            new Rectangle(MainLeft + TimeFilterLabelW,
+                (_routesRouteDay?.Bounds.Bottom ?? MainContentTop) + RoutesGroupOffset,
+                Math.Max(140, MainRight - MainLeft - TimeFilterLabelW - 120), RoutesSliderH);
 
         private Rectangle TimeSliderHitRect()
         {
@@ -476,6 +533,11 @@ namespace NpcTrackerMod.UI
             var track = TimeSliderTrackRect();
             bool hover = _draggingSlider || TimeSliderHitRect()
                 .Contains(Game1.getMouseX(), Game1.getMouseY());
+
+            // Подпись стоит в той же строке, что и жёлоб: отдельного заголовка группы нет.
+            UiText.Draw(b, Game1.smallFont, T("main.group.timeFilter"),
+                new Rectangle(MainLeft, track.Y, Math.Max(1, TimeFilterLabelW - 8), track.Height),
+                UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f, null);
 
             UiTheme.DrawSlider(b, track, TimeSliderThumbX(), hover);
 
@@ -585,32 +647,24 @@ namespace NpcTrackerMod.UI
 
         // ── Выбор маршрута для пошагового просмотра ──────────────────────────────────
 
-        // Одно поле шагов на строку: подпись и поле для NPC, затем подпись и поле варианта.
-        private int StepFieldH => UiMetrics.ControlH;
-        private int StepFieldGap => Math.Max(12, UiMetrics.Gap + 4);
-        private int StepRowY => _mainStep == null
-            ? MainContentTop
-            : _mainStep.Bounds.Bottom + RoutesStepGap;
-        private int StepNpcLabelW =>
-            (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, "NPC")) + 8;
-        private int StepVarLabelW =>
-            (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, T("main.stepVariant"))) + 8;
-        private int StepFieldsFreeW => Math.Max(240,
-            MainRight - MainLeft - StepNpcLabelW - StepVarLabelW - StepFieldGap);
-        private int StepNpcFieldW => Math.Max(90, (StepFieldsFreeW - StepFieldGap) * 3 / 5);
-        private int StepVarLabelX => MainLeft + StepNpcLabelW + StepNpcFieldW + StepFieldGap;
-        private int StepVarFieldX => StepVarLabelX + StepVarLabelW;
-        private int StepVarFieldW => Math.Max(90, MainRight - StepVarFieldX);
+        // Поля шагов идут отдельными строками на всю ширину, подписи стоят в одной колонке.
+        private int StepLabelW => (int)Math.Ceiling(Math.Max(
+            UiMeasure.Width(Game1.smallFont, "NPC"),
+            UiMeasure.Width(Game1.smallFont, T("main.stepVariant")))) + 12;
+        private int StepNpcRowY => StepCardY + StepCardH + RoutesStepGap;
+        private int StepVarRowY => StepNpcRowY + StepFieldH + RoutesStepGap;
+        private int StepFieldX => MainLeft + StepLabelW;
+        private int StepFieldW => Math.Max(90, MainRight - StepFieldX);
 
-        /// <summary>Поле выбора NPC для шагов: в одном ряду с полем варианта.</summary>
+        /// <summary>Поле выбора NPC для шагов: своя строка на всю ширину.</summary>
         private Rectangle StepNpcPickField() => _mainStep == null
             ? Rectangle.Empty
-            : new Rectangle(MainLeft + StepNpcLabelW, StepRowY, StepNpcFieldW, StepFieldH);
+            : new Rectangle(StepFieldX, StepNpcRowY, StepFieldW, StepFieldH);
 
-        /// <summary>Поле варианта расписания шагов — справа от поля NPC.</summary>
+        /// <summary>Поле варианта расписания шагов: своя строка на всю ширину.</summary>
         private Rectangle StepNpcDropdownRect() => _mainStep == null
             ? Rectangle.Empty
-            : new Rectangle(StepVarFieldX, StepRowY, StepVarFieldW, StepFieldH);
+            : new Rectangle(StepFieldX, StepVarRowY, StepFieldW, StepFieldH);
 
         // ── Выбор NPC для пошагового просмотра ───────────────────────────────────────
 
