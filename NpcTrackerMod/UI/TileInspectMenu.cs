@@ -895,7 +895,7 @@ namespace NpcTrackerMod.UI
         private void DrawEmptyScheduleHint(SpriteBatch b, Rectangle card, int index)
         {
             int y = card.Y + CardRowsTop(index);
-            if (y + ROW_H <= ContentTop || y >= ContentBottom) return;
+            if (y < ContentTop || y + ROW_H > ContentBottom) return;
 
             UiTheme.DrawText(b, T("inspect.scheduleFinished"), Game1.smallFont,
                 new Vector2(card.X + CARD_INSET, y), UiColors.Dim);
@@ -946,8 +946,9 @@ namespace NpcTrackerMod.UI
             int py = card.Y + CardTopInset;
             int contentRight = CardInnerRight(card);
 
-            // Шапку рисуем, пока она хоть краем в области контента: край срежут ножницы.
-            bool headerVisible = card.Y + CardHeadH > ContentTop;
+            // Шапка (портрет, имя, маршрут) видна целиком или не видна вовсе — половина буквы хуже, чем её отсутствие.
+            int headerBottom = py + CardRouteY + UiMetrics.SmallLineH;
+            bool headerVisible = card.Y >= ContentTop && headerBottom <= ContentBottom;
             if (headerVisible)
             {
 
@@ -990,22 +991,17 @@ namespace NpcTrackerMod.UI
             if (!string.IsNullOrEmpty(data.TimeInfo))
                 routeLine += " · " + data.TimeInfo;
 
-            string routeTip = routeLine;
-            if (!string.IsNullOrEmpty(data.Source))
-                routeTip += " · " + data.Source;
-            if (!string.IsNullOrEmpty(issue))
-                routeTip += " · " + issue;
-
             string routeShown = UiText.Fit(Game1.smallFont, routeLine, contentRight - nameX);
             int routeY = py + CardRouteY;
             UiTheme.DrawText(b, routeShown, Game1.smallFont,
                 new Vector2(nameX, routeY), UiColors.Muted);
 
-            if ((routeShown != routeLine || routeTip != routeLine)
+            // Подсказка только для обрезанной строки: полный текст читается в ней же, мод тут не нужен.
+            if (routeShown != routeLine
                 && new Rectangle(nameX, routeY, contentRight - nameX, UiMetrics.SmallLineH)
                     .Contains(Game1.getMouseX(), Game1.getMouseY()))
             {
-                _lineTip = routeTip;
+                _lineTip = string.IsNullOrEmpty(issue) ? routeLine : routeLine + " · " + issue;
             }
 
             }
@@ -1046,28 +1042,15 @@ namespace NpcTrackerMod.UI
             if (HasHiddenRows(index))
             {
                 var link = MoreLinkRect(index);
-                if (link.Bottom > ContentTop && link.Y < ContentBottom)
+
+                // Кнопка целиком в области контента: половинка кнопки выглядит сломанной рамкой.
+                if (link.Y >= ContentTop && link.Bottom <= ContentBottom)
                 {
                     bool linkHover = link.Contains(mouse);
-                    bool expanded = _expandedCard == index;
 
-                    // Ссылка выглядит кнопкой: ванильная плашка, а не строка текста.
-                    UiTheme.DrawRowBox(b, link,
-                        linkHover ? new Color(255, 236, 190) : Color.White);
-
-                    var labelRect = new Rectangle(link.X + 10, link.Y,
-                        Math.Max(1, link.Width - 30), link.Height);
-                    UiText.Draw(b, Game1.smallFont, MoreLabel(index),
-                        labelRect, expanded || linkHover ? UiColors.Ink : UiColors.Muted,
-                        UiTextAlign.Left, 1f, false, 0f);
-
-                    if (!expanded)
-                    {
-                        // Ванильная стрелка справа: ссылка читается как переход, а не как подпись.
-                        b.Draw(Game1.mouseCursors,
-                            new Rectangle(link.Right - 20, link.Y + (link.Height - 11) / 2, 12, 11),
-                            new Rectangle(365, 495, 12, 11), Color.White);
-                    }
+                    // Та же ванильная деревянная кнопка, что «Шаги»/«Меню»/«Выбрать», с подписью по центру.
+                    UiTheme.DrawButton(b, link, MoreLabel(index), linkHover,
+                        linkHover ? UiColors.Gold : UiColors.Ink);
                 }
             }
 
@@ -1080,16 +1063,16 @@ namespace NpcTrackerMod.UI
             bool menuHover   = menuBtn.Contains(mouse);
             bool selectHover = selectBtn.Contains(mouse);
 
-            if (stepsBtn.Bottom > ContentTop && stepsBtn.Y < ContentBottom)
+            if (stepsBtn.Y >= ContentTop && stepsBtn.Bottom <= ContentBottom)
                 UiTheme.DrawButton(b, stepsBtn, T("inspect.btn.steps"), stepsHover,
                     stepsHover ? UiColors.Gold : UiColors.Ink);
 
-            if (menuBtn.Bottom > ContentTop && menuBtn.Y < ContentBottom)
+            if (menuBtn.Y >= ContentTop && menuBtn.Bottom <= ContentBottom)
                 UiTheme.DrawButton(b, menuBtn, T("inspect.btn.menu"), menuHover,
                     menuHover ? UiColors.Gold : UiColors.Ink);
 
             // Ванильная деревянная кнопка: тёмный текст читается на пергаменте.
-            if (selectBtn.Bottom > ContentTop && selectBtn.Y < ContentBottom)
+            if (selectBtn.Y >= ContentTop && selectBtn.Bottom <= ContentBottom)
                 UiTheme.DrawButton(b, selectBtn, SelectLabel(selected), selectHover,
                     selected ? UiColors.Wood : UiColors.Ink);
 
@@ -1422,7 +1405,7 @@ namespace NpcTrackerMod.UI
 
             int x = card.X + CARD_INSET;
             int y = card.Y + CardRowsTop(index);
-            if (y + ROW_H <= ContentTop || y >= ContentBottom) return;
+            if (y < ContentTop || y + ROW_H > ContentBottom) return;
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             int width = card.Width - CARD_INSET - 12;
@@ -1433,7 +1416,7 @@ namespace NpcTrackerMod.UI
             if (view.Next.HasValue)
             {
                 int nextY = y + ROW_H;
-                if (nextY < ContentBottom)
+                if (nextY >= ContentTop && nextY + ROW_H <= ContentBottom)
                 {
                     UiTheme.DrawText(b, ">  ", Game1.smallFont,
                         new Vector2(x, nextY), UiColors.Dim);
@@ -1488,9 +1471,11 @@ namespace NpcTrackerMod.UI
             int width = rowRect.Width - 18;
             float timeW = ScheduleTimeColumnWidth;
 
+            // Подсписок показывается целиком: разрезанная строка прогноза читается как ошибка.
+            if (y < ContentTop || y + _detailLines.Count * DETAIL_H > ContentBottom) return;
+
             foreach (var line in _detailLines)
             {
-                if (y >= ContentBottom) break;
 
                 UiTheme.DrawText(b, line.Time, Game1.smallFont,
                     new Vector2(x, y), line.TimeColor);
