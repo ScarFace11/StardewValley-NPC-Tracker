@@ -72,7 +72,9 @@ namespace NpcTrackerMod.UI
         private Rectangle NpcSearchClearRect()
         {
             var search = NpcSearchRect();
-            return new Rectangle(search.Right - 32, search.Y + 10, 24, 24);
+            const int size = 24;
+            return new Rectangle(search.Right - 32, search.Y + (search.Height - size) / 2,
+                size, size);
         }
 
         private int NpcFilterY => NpcTop + CTRL_H + NpcBlockGap;

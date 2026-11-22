@@ -7,7 +7,7 @@ namespace NpcTrackerMod.UI
     /// <summary>Одна прокручиваемая область вкладки: общая ширина, инсет, шаг и минимальный бегунок.</summary>
     internal sealed class ScrollPane
     {
-        public const int Width = 14;
+        public const int Width = 18;
         public const int Inset = 18;
         public const int MinThumb = 24;
         private const int TrackInsetY = 4;
