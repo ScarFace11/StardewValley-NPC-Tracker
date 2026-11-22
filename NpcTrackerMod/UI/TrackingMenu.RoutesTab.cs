@@ -33,7 +33,8 @@ namespace NpcTrackerMod.UI
             + RoutesStepGap + RoutesTimelineOffset + RoutesSliderH;
 
         // Всё, что занимает панель, кроме двух отступов групп: две пары кнопок, жёлоб и шаги.
-        private int RoutesFixedH => (MainRowH - 4) * 2 + UiMetrics.Gap + RoutesSliderH
+        // Первая пара занимает MainRowH вместе с шагом до второй, вторая — MainRowH - 4.
+        private int RoutesFixedH => MainRowH + (MainRowH - 4) + UiMetrics.Gap + RoutesSliderH
             + RoutesStepBlockH;
 
         // Прежний ритм, пока остаток высоты его вмещает; иначе два отступа делят остаток.
