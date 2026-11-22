@@ -90,11 +90,21 @@ namespace NpcTrackerMod.Core
         public Dictionary<string, List<(string Location, TilePoint From, TilePoint To, string Destination, bool NoWarp)>> Breaks { get; }
             = new Dictionary<string, List<(string Location, TilePoint From, TilePoint To, string Destination, bool NoWarp)>>();
 
+        // Ключи уже записанных переходов: слоты и варианты не должны копить один и тот же варп.
+        private readonly Dictionary<string, HashSet<(string, TilePoint, string, TilePoint)>> _breakKeys
+            = new Dictionary<string, HashSet<(string, TilePoint, string, TilePoint)>>();
+
         /// <summary>Запоминает обрыв маршрута NPC, чтобы карта и отладочный режим могли его показать.</summary>
         public void AddBreak(string npcName, string location, TilePoint from, TilePoint to,
             string destination, bool noWarp)
         {
             if (string.IsNullOrEmpty(npcName) || string.IsNullOrEmpty(location)) return;
+
+            if (!_breakKeys.TryGetValue(npcName, out var seen))
+                _breakKeys[npcName] = seen = new HashSet<(string, TilePoint, string, TilePoint)>();
+
+            // Один переход = выход в локации, его цель и тайл входа; повтор из другого слота пропускаем.
+            if (!seen.Add((location, from, destination ?? string.Empty, to))) return;
 
             if (!Breaks.TryGetValue(npcName, out var list))
                 Breaks[npcName] = list = new List<(string, TilePoint, TilePoint, string, bool)>();
@@ -146,6 +156,7 @@ namespace NpcTrackerMod.Core
             VariantTimedSteps.Clear();
             VariantRawSchedules.Clear();
             Breaks.Clear();
+            _breakKeys.Clear();
             _sortedStepKeyCache.Clear();
             _variantStepKeyCache.Clear();
             Revision++;
@@ -175,6 +186,7 @@ namespace NpcTrackerMod.Core
             DayPaths.Clear();
             GlobalPaths.Clear();
             Breaks.Clear();
+            _breakKeys.Clear();
             TimedDayPaths.Clear();
             TimedDaySteps.Clear();
             ActiveScheduleKeys.Clear();

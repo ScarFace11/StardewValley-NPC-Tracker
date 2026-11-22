@@ -72,6 +72,38 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void AddBreak_IgnoresTheSameWarpFromOtherSlots()
+        {
+            var store = new NpcPathStore();
+            var from = new TilePoint(10, 20);
+            var to = new TilePoint(3, 4);
+
+            store.AddBreak("Abigail", "Town", from, to, "SeedShop", false);
+            store.AddBreak("Abigail", "Town", from, to, "SeedShop", false);
+            store.AddBreak("Abigail", "Town", from, to, "SeedShop", false);
+
+            Assert.Single(store.Breaks["Abigail"]);
+
+            // Тот же выход в другую цель — уже другой переход.
+            store.AddBreak("Abigail", "Town", from, to, "Museum", false);
+            Assert.Equal(2, store.Breaks["Abigail"].Count);
+        }
+
+        [Fact]
+        public void AddBreak_IsRecordedAgainAfterDayReset()
+        {
+            var store = new NpcPathStore();
+            var from = new TilePoint(10, 20);
+            var to = new TilePoint(3, 4);
+
+            store.AddBreak("Abigail", "Town", from, to, "SeedShop", false);
+            store.ClearDay();
+            store.AddBreak("Abigail", "Town", from, to, "SeedShop", false);
+
+            Assert.Single(store.Breaks["Abigail"]);
+        }
+
+        [Fact]
         public void GetStepKeys_CacheIsInvalidatedAfterNewTime()
         {
             var store = new NpcPathStore();
