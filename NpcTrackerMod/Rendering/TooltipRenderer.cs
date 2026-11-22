@@ -25,6 +25,7 @@ namespace NpcTrackerMod.Rendering
         private readonly TileRenderer       _tiles;
         private readonly NpcRegistry        _registry;
         private readonly ModConfig          _config;
+        private readonly ModState           _state;
         private readonly ITranslationHelper _i18n;
         private readonly IMonitor           _monitor;
 
@@ -32,6 +33,7 @@ namespace NpcTrackerMod.Rendering
         private readonly List<string> _lines = new List<string>();
         private string _hint;
         private string _selectHint;
+        private string _selectedMark;
 
         // Окно списка: сбрасывается при переходе на другой тайл.
         private Point _hovered = new Point(int.MinValue, int.MinValue);
@@ -45,12 +47,14 @@ namespace NpcTrackerMod.Rendering
             TileRenderer       tiles,
             NpcRegistry        registry,
             ModConfig          config,
+            ModState           state,
             ITranslationHelper i18n,
             IMonitor           monitor)
         {
             _tiles    = tiles    ?? throw new ArgumentNullException(nameof(tiles));
             _registry = registry ?? throw new ArgumentNullException(nameof(registry));
             _config   = config   ?? throw new ArgumentNullException(nameof(config));
+            _state    = state    ?? throw new ArgumentNullException(nameof(state));
             _i18n     = i18n;
             _monitor  = monitor  ?? throw new ArgumentNullException(nameof(monitor));
         }
@@ -91,6 +95,7 @@ namespace NpcTrackerMod.Rendering
             int last  = TooltipPaging.End(_page, _ownerCount, MaxRows);
 
             _lines.Clear();
+            _selectedMark = LocalizationHelper.Get(_i18n, "tooltip.selected");
 
             if (pages > 1)
                 _lines.Add($"({_page + 1}/{pages})");
@@ -98,9 +103,15 @@ namespace NpcTrackerMod.Rendering
             for (int i = start; i < last; i++)
             {
                 var o = owners[i];
+
+                // Выбранный NPC помечается сразу после имени: клик по тайлу виден в подсказке.
+                string mark = _state.SelectedNpcNames.Contains(o.NpcName)
+                    ? $" {_selectedMark}"
+                    : string.Empty;
+
                 _lines.Add(string.IsNullOrEmpty(o.TimeInfo)
-                    ? o.NpcName
-                    : $"{o.NpcName} ({o.TimeInfo})");
+                    ? o.NpcName + mark
+                    : $"{o.NpcName}{mark} ({o.TimeInfo})");
 
                 // Сначала где NPC сейчас, затем ближайшая смена локации — маршрут виден целиком.
                 string nowHint = GetScheduleLabel(o.NpcName, current: true);

@@ -294,6 +294,7 @@
   "source.unknown": "Unknown source",
 
   "tooltip.inspector": "[{{key}}] Open inspector",
+  "tooltip.selected": "[Selected]",
   "tooltip.selectAll": "LMB select all NPCs on this tile; click again to clear",
   "tooltip.nextAt": "{{location}} at {{time}}",
   "tooltip.nowAt": "Now: {{location}}",

@@ -66,7 +66,7 @@ namespace NpcTrackerMod
                     State   = state,
                     Tiles   = tiles,
                     Routes  = routes,
-                    Tooltip = new TooltipRenderer(tiles, _registry, _config, Helper.Translation, Monitor),
+                    Tooltip = new TooltipRenderer(tiles, _registry, _config, state, Helper.Translation, Monitor),
                     Tracker = new NpcTracker(state, _registry, routes, tiles),
                     WorldMap = new WorldMapRouteRenderer(_pathStore, _registry, state, _config)
                 };

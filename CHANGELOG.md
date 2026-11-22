@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- The world tooltip marks the NPCs you picked: `TooltipRenderer` takes the screen `ModState` and appends `tooltip.selected` («[Выбран]» / «[Selected]») right after the name of every owner in `SelectedNpcNames`, so clicking a route tile shows which NPC that click actually selected instead of leaving it to the menu.
 - The step-by-step map joins its warps too: `WorldMapRouteRenderer` now runs `AddWarpLinks` for every mode and no longer skips the step views, so a step that leaves one location and enters another no longer leaves two disconnected groups of tiles. The existing rule keeps it honest — a dash is drawn only when both the exit and the entry tile belong to the segments shown right now, and those segments are one slot's walk, so the entry tile of a foreign jump never matches.
 - The «Все варианты» map mode draws the same dashed warp links as the day view: `WorldMapRouteRenderer` now runs `AddWarpLinks` for `RouteTileMode.Global` too, since the global build records its own breaks and both ends are checked against the shown segments.
 - Warp breaks travel with the route snapshot: `RouteSnapshot` (format v5) carries `Breaks` as `RouteBreak` entries and `ApplyTo` writes them back through `AddBreak`, so a client that got routes from the host draws the same dashed teleport lines on the map.

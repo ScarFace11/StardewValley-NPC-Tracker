@@ -294,6 +294,7 @@
   "source.unknown": "Неизвестный источник",
 
   "tooltip.inspector": "[{{key}}] Открыть инспектор",
+  "tooltip.selected": "[Выбран]",
   "tooltip.selectAll": "ЛКМ — выделить всех NPC на тайле; повторно — снять",
   "tooltip.nextAt": "{{location}} в {{time}}",
   "tooltip.nowAt": "Сейчас: {{location}}",
