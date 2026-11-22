@@ -811,7 +811,10 @@ namespace NpcTrackerMod.UI
         private int STEP_ROUTE_ROW_H => Math.Max(38, UiMetrics.SmallLineH + 8);
         private const int STEP_ROUTE_MAX_ROWS = 5;
 
-        /// <summary>Раскрытый список любого поля шагов: до пяти строк, вверх или вниз, где больше места.</summary>
+        // Минимальная ширина раскрытого списка: в него должны влезать длинные названия вариантов.
+        private const int DROPDOWN_MIN_WIDTH = 280;
+
+        /// <summary>Раскрытый список любого поля шагов: на всю ширину контента, до пяти строк.</summary>
         private Rectangle DropdownListRect(Rectangle field, int count)
         {
             int above = Math.Max(0, field.Y - 2 - (BY + PAD + 4));
@@ -826,7 +829,12 @@ namespace NpcTrackerMod.UI
             int height = Math.Min(wantedHeight, rows * STEP_ROUTE_ROW_H + 8);
             int y = openUp ? field.Y - 2 - height : field.Bottom + 2;
 
-            return new Rectangle(field.X, y, field.Width, height);
+            // Список шире поля: названия сезонов и дней не должны обрезаться до «Ce...».
+            int width = Math.Max(field.Width, Math.Min(MainRight - MainLeft,
+                DROPDOWN_MIN_WIDTH));
+            int x = Math.Min(field.X, MainRight - width);
+
+            return new Rectangle(x, y, width, height);
         }
 
         private int DropdownVisibleRows(Rectangle list) =>
