@@ -1365,8 +1365,11 @@ namespace NpcTrackerMod.UI
             return result;
         }
 
+        // Ширина колонки по самым широким цифрам: иначе «13:00–16:00» почти касается локации.
+        private const int TimeColumnGap = 12;
+
         private static float ScheduleTimeColumnWidth =>
-            Game1.smallFont.MeasureString("00:00–00:00").X + 4f;
+            Game1.smallFont.MeasureString("88:88–88:88").X + TimeColumnGap;
 
         private bool IsCurrentSpan(ScheduleSpan span) =>
             Game1.timeOfDay >= span.Start && Game1.timeOfDay <= span.End;
@@ -1399,10 +1402,10 @@ namespace NpcTrackerMod.UI
             float timeW = ScheduleTimeColumnWidth;
             string display = DisplayLocation(entry.Location);
             string loc = UiText.Fit(Game1.smallFont, display,
-                rect.Width - timeW - 6);
+                Math.Max(1, rect.Width - (int)timeW));
 
             UiTheme.DrawText(b, loc, Game1.smallFont,
-                new Vector2(rect.X + timeW + 6, rect.Y), SpanLocationColor(entry));
+                new Vector2(rect.X + timeW, rect.Y), SpanLocationColor(entry));
 
             if (loc != display && rect.Contains(Game1.getMouseX(), Game1.getMouseY()))
                 _lineTip = display;
@@ -1454,10 +1457,10 @@ namespace NpcTrackerMod.UI
             int width, Point mouse)
         {
             string time = FormatStopTime(stop);
-            float timeW = Game1.smallFont.MeasureString(time).X;
+            float timeW = Game1.smallFont.MeasureString(time).X + TimeColumnGap;
             string display = DisplayLocation(stop.Location);
             string loc = UiText.Fit(Game1.smallFont, display,
-                Math.Max(1, width - timeW - 6));
+                Math.Max(1, width - (int)timeW));
 
             Color timeColor = stop.IsCurrent ? UiColors.Leaf
                 : IsFiltered(stop.Start) ? UiColors.Muted
@@ -1471,7 +1474,7 @@ namespace NpcTrackerMod.UI
             UiTheme.DrawText(b, time, Game1.smallFont,
                 new Vector2(x, y), timeColor);
             UiTheme.DrawText(b, loc, Game1.smallFont,
-                new Vector2(x + timeW + 6, y), locColor);
+                new Vector2(x + timeW, y), locColor);
 
             if (loc != display && new Rectangle(x, y, width, ROW_H).Contains(mouse))
                 _lineTip = display;
@@ -1493,10 +1496,10 @@ namespace NpcTrackerMod.UI
                     new Vector2(x, y), line.TimeColor);
 
                 string location = UiText.Fit(Game1.smallFont, line.Location,
-                    Math.Max(1, width - (int)timeW - 8));
+                    Math.Max(1, width - (int)timeW));
                 UiText.Draw(b, Game1.smallFont, location,
-                    new Rectangle(x + (int)timeW + 8, y,
-                        Math.Max(1, width - (int)timeW - 8), DETAIL_H),
+                    new Rectangle(x + (int)timeW, y,
+                        Math.Max(1, width - (int)timeW), DETAIL_H),
                     line.LocationColor, UiTextAlign.Left, 1f, false, 0f,
                     full => _lineTip = full);
                 y += DETAIL_H;
@@ -1511,7 +1514,9 @@ namespace NpcTrackerMod.UI
 
             var span = data.Schedule[row];
             bool current = IsCurrentSpan(span);
-            Color timeColor = current ? UiColors.Leaf : UiColors.Time;
+
+            // Подсписок — пояснение под строкой, поэтому его время приглушено, а не как у отрезка.
+            Color timeColor = UiColors.Muted;
             int arrival = span.Start;
             bool hasForecast = false;
 

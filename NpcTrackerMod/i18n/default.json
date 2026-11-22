@@ -253,7 +253,7 @@
   "inspect.route": "Route: {{route}}",
   "inspect.now": "now",
   "inspect.until": "until {{time}}",
-  "inspect.forecast": "≈ {{time}}",
+  "inspect.forecast": "~ {{time}}",
   "inspect.stayHereUntil": "Now here until {{time}}",
   "inspect.leaveHere": "Leaves here at {{time}}",
   "inspect.list.title": "{{name}} schedule",

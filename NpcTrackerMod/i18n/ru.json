@@ -253,7 +253,7 @@
   "inspect.route": "Маршрут: {{route}}",
   "inspect.now": "сейчас",
   "inspect.until": "до {{time}}",
-  "inspect.forecast": "≈ {{time}}",
+  "inspect.forecast": "~ {{time}}",
   "inspect.stayHereUntil": "Сейчас здесь до {{time}}",
   "inspect.leaveHere": "Отсюда в {{time}}",
   "inspect.list.title": "Расписание {{name}}",
