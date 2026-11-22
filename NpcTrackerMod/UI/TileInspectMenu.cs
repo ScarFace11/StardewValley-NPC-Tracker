@@ -126,6 +126,10 @@ namespace NpcTrackerMod.UI
         private int[] _slotHeights = Array.Empty<int>();
         private int _slotHeightsKey = int.MinValue;
 
+        // Высоты свёрнутых слотов: из них считается окно, поэтому раскрытие их не сбрасывает.
+        private int[] _baseSlotHeights = Array.Empty<int>();
+        private int _baseSlotHeightsKey = int.MinValue;
+
         // Строка подмаршрута: время и локация выровнены по колонкам.
         private readonly struct DetailLine
         {
@@ -1157,14 +1161,14 @@ namespace NpcTrackerMod.UI
 
         private int ContentBottom => ContentTop + ContentHeight;
 
-        /// <summary>Сумма слотов карточек, попавших на экран: окно не оставляет под ними пустую полосу.</summary>
+        /// <summary>Сумма свёрнутых слотов на экране: окно от раскрытия карточки не меняется.</summary>
         private int VisibleSlotHeight
         {
             get
             {
                 int count = Math.Min(_npcData.Count, VisibleCards);
                 int height = 0;
-                for (int i = 0; i < count; i++) height += CardSlotHeight(i);
+                for (int i = 0; i < count; i++) height += BaseSlotHeight(i);
                 return height;
             }
         }
@@ -1271,6 +1275,37 @@ namespace NpcTrackerMod.UI
                 _slotHeights[i] = ComputeSlotHeight(i);
         }
 
+        /// <summary>Ключ свёрнутых высот: раскрытие и подсписок в него не входят.</summary>
+        private int BaseSlotHeightsKey()
+        {
+            unchecked
+            {
+                int key = _dataRevision;
+                key = key * 397 ^ _npcData.Count;
+                key = key * 397 ^ Game1.timeOfDay;
+                return key;
+            }
+        }
+
+        /// <summary>Высота свёрнутого слота: окно и нижний отступ считаются только по ней.</summary>
+        private int BaseSlotHeight(int index)
+        {
+            if (index < 0 || index >= _npcData.Count) return CARD_H;
+
+            int key = BaseSlotHeightsKey();
+            if (key == _baseSlotHeightsKey && _baseSlotHeights.Length == _npcData.Count)
+                return _baseSlotHeights[index];
+
+            _baseSlotHeightsKey = key;
+            if (_baseSlotHeights.Length != _npcData.Count)
+                _baseSlotHeights = new int[_npcData.Count];
+
+            for (int i = 0; i < _npcData.Count; i++)
+                _baseSlotHeights[i] = ComputeSlotHeight(i, expanded: false);
+
+            return _baseSlotHeights[index];
+        }
+
         /// <summary>Рост карточки при раскрытии расписания или подсписка.</summary>
         private int CardSlotHeight(int index)
         {
@@ -1280,14 +1315,19 @@ namespace NpcTrackerMod.UI
             return _slotHeights[index];
         }
 
-        private int ComputeSlotHeight(int index)
+        private int ComputeSlotHeight(int index) =>
+            ComputeSlotHeight(index, SingleColumn(index));
+
+        /// <summary>Высота слота: свёрнутый вариант не зависит от раскрытия и подсписка.</summary>
+        private int ComputeSlotHeight(int index, bool expanded)
         {
-            int scheduleH = SingleColumn(index)
+            int scheduleH = expanded
                 ? ShownRows(index) * ROW_H
                 : QuickScheduleRows(index) * ROW_H;
             int linkH = HasHiddenRows(index) ? MORE_H : 0;
+            int detailH = expanded ? DetailBlockHeight(index) : 0;
 
-            int content = CardRowsTop(index) + scheduleH + DetailBlockHeight(index)
+            int content = CardRowsTop(index) + scheduleH + detailH
                 + linkH + CardRowGap + BTN_H + CardBottomPad;
 
             return Math.Max(CARD_H, content + CardSlotPad);
@@ -1614,6 +1654,8 @@ namespace NpcTrackerMod.UI
                 ClearDetail();
             }
 
+            // Окно больше не растёт: раскрытая карточка подтягивается к верху списка.
+            ScrollToCardTop(index);
             RebuildInteractive();
         }
 
