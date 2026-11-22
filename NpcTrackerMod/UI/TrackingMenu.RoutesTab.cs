@@ -46,14 +46,14 @@ namespace NpcTrackerMod.UI
             + RoutesGroupOffsetMin * 2 + PAD;
 
         // ── Позиции навигатора шагов ──────────────────────────────────────────────────
-        private int StepNavH => Math.Max(30, UiMetrics.SmallH + 10);
-        // Стрелки стоят слева, подпись шага занимает остаток строки и не заезжает на них.
+        private int StepNavH => Math.Max(26, UiMetrics.SmallH + 6);
+        // Стрелки обжимают подпись с двух сторон: назад — слева, вперёд — справа.
         private Rectangle StepPrevBtn(int navY) => new Rectangle(Frame.Left, navY, StepNavH, StepNavH);
         private Rectangle StepNextBtn(int navY) =>
-            new Rectangle(StepPrevBtn(navY).Right + 8, navY, StepNavH, StepNavH);
+            new Rectangle(MainRight - StepNavH, navY, StepNavH, StepNavH);
         private Rectangle StepLabelRect(int navY) => new Rectangle(
-            StepNextBtn(navY).Right + 14, navY,
-            Math.Max(1, MainRight - StepNextBtn(navY).Right - 14), StepNavH);
+            StepPrevBtn(navY).Right + 12, navY,
+            Math.Max(1, StepNextBtn(navY).X - StepPrevBtn(navY).Right - 24), StepNavH);
 
         // Таймлайн шагов: нативный слайдер, как у фильтра времени.
         private Rectangle TimelineRect(int navY) =>
@@ -127,6 +127,8 @@ namespace NpcTrackerMod.UI
                     _state.SwitchBuildVariant   = false;
                     _tiles.Clear();
                     _state.SwitchGetNpcPath = true;
+                    // Флажок стрелок появляется вместе с режимом: фокус и клики пересобираются.
+                    RebuildInteractive();
                 });
 
             _mainStepArrows = new ClickableCheckbox(StepArrowsRect(y),
@@ -183,8 +185,10 @@ namespace NpcTrackerMod.UI
                 w, MainRowH);
         }
 
+        // Флажок стрелок имеет смысл только при включённом пошаговом просмотре.
         private bool StepArrowsVisible() =>
-            _mainStepArrows != null && _mainStepArrows.Bounds.Width >= 80;
+            _state.RouteStepMode
+            && _mainStepArrows != null && _mainStepArrows.Bounds.Width >= 80;
 
         /// <summary>Y навигатора шагов: под рядом полей.</summary>
         private int MainStepNavY() => StepNpcDropdownRect().Bottom + RoutesStepGap;
@@ -250,9 +254,9 @@ namespace NpcTrackerMod.UI
                         total = _state.RouteStepTotal,
                         time  = DisplayText.Time(_state.RouteStepTime)
                     });
-                    // Подпись идёт после стрелок: текст больше не наезжает на них.
+                    // Подпись стоит по центру между стрелками.
                     UiText.Draw(b, Game1.smallFont, stepLabel, StepLabelRect(navY),
-                        UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f,
+                        UiColors.Ink, UiTextAlign.Center, 1f, true, 0.87f,
                         full => _hoverText = full);
 
                     DrawTimeline(b, navY);
@@ -591,7 +595,7 @@ namespace NpcTrackerMod.UI
             (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, T("main.stepVariant"))) + 8;
         private int StepFieldsFreeW => Math.Max(240,
             MainRight - MainLeft - StepNpcLabelW - StepVarLabelW - StepFieldGap);
-        private int StepNpcFieldW => Math.Max(90, (StepFieldsFreeW - StepFieldGap) * 2 / 5);
+        private int StepNpcFieldW => Math.Max(90, (StepFieldsFreeW - StepFieldGap) * 3 / 5);
         private int StepVarLabelX => MainLeft + StepNpcLabelW + StepNpcFieldW + StepFieldGap;
         private int StepVarFieldX => StepVarLabelX + StepVarLabelW;
         private int StepVarFieldW => Math.Max(90, MainRight - StepVarFieldX);

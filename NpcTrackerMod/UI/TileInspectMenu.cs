@@ -68,10 +68,10 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        /// <summary>Высота меню зависит от числа NPC и от высоты окна; снизу остаётся место под счётчик.</summary>
+        /// <summary>Высота меню по реальным слотам карточек: с «Ещё N» слот выше CARD_H.</summary>
         private int BoxH =>
             HEADER_H + UiMetrics.Gap
-            + Math.Min(_npcData.Count, VisibleCards) * CARD_H
+            + VisibleSlotHeight
             + (_npcData.Count > VisibleCards ? MoreFooter : CounterFooter);
 
         // ── Зависимости ───────────────────────────────────────────────────────────
@@ -1149,9 +1149,21 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Высота списка внутри окна: нижний отступ оставляет место плашке счётчика.</summary>
         private int ContentHeight => Math.Max(1,
-            Math.Min(VisibleCards * CARD_H, BoxH - HEADER_H - CounterFooter));
+            Math.Min(VisibleSlotHeight, BoxH - HEADER_H - CounterFooter));
 
         private int ContentBottom => ContentTop + ContentHeight;
+
+        /// <summary>Сумма слотов карточек, попавших на экран: окно не оставляет под ними пустую полосу.</summary>
+        private int VisibleSlotHeight
+        {
+            get
+            {
+                int count = Math.Min(_npcData.Count, VisibleCards);
+                int height = 0;
+                for (int i = 0; i < count; i++) height += CardSlotHeight(i);
+                return height;
+            }
+        }
 
         private int TotalCardHeight
         {

@@ -114,16 +114,16 @@ namespace NpcTrackerMod.UI
         {
             float scale = MathHelper.Clamp(r.Height / 58f, 0.5f, 0.85f);
 
-            // Оба положения светлые: подпись должна читаться в любом состоянии.
+            // Выбранное положение — тёплое золото, второе — приглушённый пергамент.
             Color tint = on
-                ? (hover ? new Color(248, 216, 154) : new Color(255, 250, 236))
-                : (hover ? new Color(232, 202, 158) : new Color(238, 222, 196));
+                ? (hover ? new Color(255, 236, 172) : new Color(255, 222, 132))
+                : (hover ? new Color(240, 224, 196) : new Color(226, 208, 180));
 
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
                 r.X, r.Y, r.Width, r.Height, tint, scale, false);
 
             DrawTextCentered(b, Game1.smallFont, label, r, 1f,
-                UiColors.Ink, r.Width - 20);
+                on ? UiColors.Ink : UiColors.Neutral, r.Width - 20);
         }
 
         /// <summary>Вкладка с горизонтальной подписью: активная светлая и выступает из панели.</summary>
@@ -153,30 +153,27 @@ namespace NpcTrackerMod.UI
         // ── Слайдер и полоса прокрутки ───────────────────────────────────────────────
 
         /// <summary>Размер ползунка: по его высоте считается и жёлоб слайдера.</summary>
-        public const int SliderKnobW = 30;
-        public const int SliderKnobH = 18;
+        // Слайдер настроек игры: жёлоб 6×6 и ползунок 10×6, оба в масштабе 4 — высота 24.
+        public const int SliderKnobW = 40;
+        public const int SliderKnobH = 24;
+        public const int SliderTrackH = SliderKnobH;
 
-        /// <summary>Жёлоб не выше ползунка: рамка плюс сам ползунок, без серого запаса.</summary>
-        public const int SliderTrackH = SliderKnobH + 8;
-
-        /// <summary>Слайдер на спрайтах настроек игры: тонкий жёлоб и оранжевый ползунок в его высоту.</summary>
+        /// <summary>Копия ванильного OptionsSlider: тот же спрайт, масштаб и высота, что в настройках игры.</summary>
         public static void DrawSlider(SpriteBatch b, Rectangle track, int knobX, bool hover)
         {
-            // Рамка вдвое тоньше прежней: полоса не выглядит выше ползунка.
             IClickableMenu.drawTextureBox(b, Game1.mouseCursors,
                 new Rectangle(403, 383, 6, 6),
-                track.X, track.Y, track.Width, track.Height, Color.White, 2f, false);
+                track.X, track.Y, track.Width, track.Height, Color.White, 4f, false);
 
-            // Ползунок остаётся внутри жёлоба и не выступает за его края.
-            int minX = track.X + 4;
-            int maxX = Math.Max(minX, track.Right - SliderKnobW - 4);
+            // Ползунок идёт от левого края жёлоба до правого, не выступая наружу.
+            int minX = track.X;
+            int maxX = Math.Max(minX, track.Right - SliderKnobW);
             int kx = MathHelper.Clamp(knobX - SliderKnobW / 2, minX, maxX);
-            int ky = track.Y + (track.Height - SliderKnobH) / 2;
 
-            b.Draw(Game1.mouseCursors, new Vector2(kx, ky),
+            b.Draw(Game1.mouseCursors, new Vector2(kx, track.Y),
                 new Rectangle(420, 441, 10, 6),
-                hover ? new Color(255, 236, 200) : Color.White,
-                0f, Vector2.Zero, 3f, SpriteEffects.None, 0.9f);
+                hover ? new Color(255, 240, 214) : Color.White,
+                0f, Vector2.Zero, 4f, SpriteEffects.None, 0.9f);
         }
 
         /// <summary>Полоса прокрутки инспектора: деревянный жёлоб и золотой бегунок без стрелок.</summary>
