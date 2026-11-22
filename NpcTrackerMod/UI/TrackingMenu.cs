@@ -581,8 +581,14 @@ namespace NpcTrackerMod.UI
                     break;
 
                 case TabInfo:
-                    // Info — режим чтения: фокус листает текст страницами через полосы у скроллбара.
+                    // Info — режим чтения: фокус ходит по заголовкам секций, а полосы у скроллбара листают текст.
                     if (_infoRows.Count == 0) UpdateInfoContent();
+                    foreach (var (offset, label) in InfoSections())
+                    {
+                        int sectionOffset = offset;
+                        _interactive.Add((InfoSectionRect(offset),
+                            () => ScrollInfoToSection(sectionOffset), label));
+                    }
                     if (_infoPane.Scrollable)
                     {
                         var track = _infoPane.Track(Frame);
@@ -661,6 +667,7 @@ namespace NpcTrackerMod.UI
             if (_interactive.Count == 0) return;
             _snapIndex = UiMath.WrapIndex(_snapIndex, delta, _interactive.Count);
             EnsureSettingsSnapVisible();
+            EnsureInfoSnapVisible();
             EnsureFocusVisible();
             Game1.playSound("smallSelect");
         }

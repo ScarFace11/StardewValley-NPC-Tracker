@@ -315,6 +315,50 @@ namespace NpcTrackerMod.UI
 
         private void ScrollInfo(int delta) => _infoPane.ScrollBy(delta);
 
+        /// <summary>Секции Info: смещение заголовка в контенте и его подпись.</summary>
+        private List<(int Offset, string Label)> InfoSections()
+        {
+            var sections = new List<(int Offset, string Label)>();
+            int offset = 0;
+            foreach (var row in _infoRows)
+            {
+                if (row.Header) sections.Add((offset, row.Label));
+                offset += row.Height;
+            }
+
+            return sections;
+        }
+
+        /// <summary>Полоса заголовка в экранных координатах: прокрутка сдвигает её вместе с текстом.</summary>
+        private Rectangle InfoSectionRect(int offset) =>
+            new Rectangle(Frame.Left, Frame.Top - _infoPane.Offset + offset,
+                Frame.Width, INFO_HEADER_H);
+
+        /// <summary>Ставит секцию к верху области, чтобы читать её с начала.</summary>
+        private void ScrollInfoToSection(int offset)
+        {
+            if (!_infoPane.SetOffset(offset)) return;
+
+            RebuildInteractive();
+        }
+
+        /// <summary>Подводит прокрутку Info к заголовку, на котором стоит фокус.</summary>
+        private void EnsureInfoSnapVisible()
+        {
+            if (_activeTab != TabInfo || _interactive.Count == 0
+                || _snapIndex >= _interactive.Count) return;
+
+            var rect = _interactive[_snapIndex].Rect;
+            var frame = Frame;
+            int target = _infoPane.Offset;
+            if (rect.Y < frame.Top) target += rect.Y - frame.Top;
+            else if (rect.Bottom > frame.Bottom) target += rect.Bottom - frame.Bottom;
+
+            if (!_infoPane.SetOffset(target)) return;
+
+            RebuildInteractive();
+        }
+
         private void ClickInfo(int x, int y)
         {
             if (!_infoPane.Scrollable || !InfoScrollTrackRect().Contains(x, y)) return;
