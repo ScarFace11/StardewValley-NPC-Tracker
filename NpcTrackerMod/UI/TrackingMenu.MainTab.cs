@@ -311,8 +311,7 @@ namespace NpcTrackerMod.UI
                 var row = new Rectangle(MainLeft, MainWorldTop + i * MainNowRowH,
                     MainWidth, MainNowRowH - 4);
                 bool hover = row.Contains(mouse);
-                UiTheme.DrawRowFill(b, row,
-                    hover ? UiColors.RowHover * 0.55f : UiColors.Parchment * 0.42f);
+                UiTheme.DrawRowFill(b, row, hover ? UiColors.RowHover : UiColors.RowCurrent);
                 DrawMainWorldRow(b, row, names[i]);
             }
         }
@@ -362,8 +361,7 @@ namespace NpcTrackerMod.UI
             UiText.Draw(b, Game1.smallFont,
                 next ?? T("inspect.scheduleFinished"),
                 new Rectangle(textX, lineY + MainLineH, row.Right - textX, MainLineH),
-                next == null ? UiColors.Muted : UiColors.InkSoft,
-                UiTextAlign.Left, 1f, false, 0.87f,
+                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
         }
 
@@ -391,7 +389,7 @@ namespace NpcTrackerMod.UI
 
             var plate = new Rectangle(MainLeft, MainSummaryTop - 8, MainWidth,
                 MainSummaryH + 16);
-            UiTheme.DrawRowFill(b, plate, UiColors.Parchment * 0.42f);
+            UiTheme.DrawRowFill(b, plate, UiColors.Parchment);
 
             UiText.Draw(b, Game1.smallFont, line,
                 new Rectangle(MainLeft + 12, MainSummaryTop, MainWidth - 24, MainLineH),
