@@ -322,20 +322,7 @@ namespace NpcTrackerMod.UI
                 }
                 else
                 {
-                    int contentBottom = ContentBottom;
-
-                    for (int i = 0; i < _npcData.Count; i++)
-                    {
-                        int cardTop = CardTopFor(i);
-                        if (cardTop >= contentBottom) break;
-                        if (cardTop + CardSlotHeight(i) <= ContentTop) continue;
-
-                        DrawCard(b, _npcData[i], cardTop, i);
-                    }
-
-                    if (MaxScrollPixels > 0)
-                        DrawScrollbar(b);
-
+                    DrawCardList(b);
                     DrawCounterPlate(b, h);
                 }
                 DrawSnapFocus(b);
@@ -355,6 +342,50 @@ namespace NpcTrackerMod.UI
                 _monitor.Log($"Ошибка отрисовки инспектора тайла: {ex.Message}", LogLevel.Error);
                 base.draw(b);
                 drawMouse(b);
+            }
+        }
+
+        // Ножницы для списка: карточки уезжают под кромку окна, а не гаснут целиком.
+        private readonly RasterizerState _clipRasterizer = new RasterizerState { ScissorTestEnable = true };
+
+        /// <summary>Рисует карточки с обрезкой по области контента, чтобы край не мигал при прокрутке.</summary>
+        private void DrawCardList(SpriteBatch b)
+        {
+            var device = Game1.graphics.GraphicsDevice;
+            var previousScissor = device.ScissorRectangle;
+            // Ножницы живут в пикселях текущей цели рендера: при UI-масштабе это uiScreen.
+            var clip = Rectangle.Intersect(
+                new Rectangle(BX, ContentTop, BoxW, ContentHeight),
+                device.Viewport.Bounds);
+
+            // Батан игры закрывается только на время списка: остальное меню рисуется как обычно.
+            b.End();
+            bool begun = false;
+
+            try
+            {
+                device.ScissorRectangle = clip;
+                b.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp,
+                    DepthStencilState.None, _clipRasterizer);
+                begun = true;
+
+                for (int i = 0; i < _npcData.Count; i++)
+                {
+                    int cardTop = CardTopFor(i);
+                    if (cardTop >= ContentBottom) break;
+                    if (cardTop + CardSlotHeight(i) <= ContentTop) continue;
+
+                    DrawCard(b, _npcData[i], cardTop, i);
+                }
+
+                if (MaxScrollPixels > 0) DrawScrollbar(b);
+            }
+            finally
+            {
+                if (begun) b.End();
+
+                device.ScissorRectangle = previousScissor;
+                b.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
             }
         }
 
@@ -864,7 +895,7 @@ namespace NpcTrackerMod.UI
         private void DrawEmptyScheduleHint(SpriteBatch b, Rectangle card, int index)
         {
             int y = card.Y + CardRowsTop(index);
-            if (y < ContentTop || y + ROW_H > ContentBottom) return;
+            if (y + ROW_H <= ContentTop || y >= ContentBottom) return;
 
             UiTheme.DrawText(b, T("inspect.scheduleFinished"), Game1.smallFont,
                 new Vector2(card.X + CARD_INSET, y), UiColors.Dim);
@@ -891,56 +922,9 @@ namespace NpcTrackerMod.UI
         }
 
         /// <summary>Фон карточки обрезается по верхней и нижней границе контента.</summary>
-        private void DrawCardBackground(SpriteBatch b, Rectangle card, Color tint)
-        {
-            int top = Math.Max(card.Y, ContentTop);
-            int bottom = Math.Min(card.Bottom, ContentBottom);
-            if (bottom <= top) return;
-
-            if (top == card.Y && bottom == card.Bottom)
-            {
-                IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
-                    card.X, card.Y, card.Width, card.Height, tint, 1f, false);
-                return;
-            }
-
-            const int s = 16;
-            var src = UiTheme.BoxSource;
-            int midW = card.Width - s * 2;
-            int h = bottom - top;
-
-            // Боковые кромки и середина тянутся по видимой высоте; обрезанная кромка не рисуется.
-            b.Draw(Game1.menuTexture, new Rectangle(card.X, top, s, h),
-                new Rectangle(src.X, src.Y + s, s, src.Height - s * 2), tint);
-            b.Draw(Game1.menuTexture, new Rectangle(card.Right - s, top, s, h),
-                new Rectangle(src.Right - s, src.Y + s, s, src.Height - s * 2), tint);
-            if (midW > 0)
-                b.Draw(Game1.menuTexture, new Rectangle(card.X + s, top, midW, h),
-                    new Rectangle(src.X + s, src.Y + s,
-                        src.Width - s * 2, src.Height - s * 2), tint);
-
-            if (top == card.Y && h >= s)
-            {
-                b.Draw(Game1.menuTexture, new Rectangle(card.X, card.Y, s, s),
-                    new Rectangle(src.X, src.Y, s, s), tint);
-                b.Draw(Game1.menuTexture, new Rectangle(card.Right - s, card.Y, s, s),
-                    new Rectangle(src.Right - s, src.Y, s, s), tint);
-                if (midW > 0)
-                    b.Draw(Game1.menuTexture, new Rectangle(card.X + s, card.Y, midW, s),
-                        new Rectangle(src.X + s, src.Y, src.Width - s * 2, s), tint);
-            }
-
-            if (bottom == card.Bottom && h >= s)
-            {
-                b.Draw(Game1.menuTexture, new Rectangle(card.X, card.Bottom - s, s, s),
-                    new Rectangle(src.X, src.Bottom - s, s, s), tint);
-                b.Draw(Game1.menuTexture, new Rectangle(card.Right - s, card.Bottom - s, s, s),
-                    new Rectangle(src.Right - s, src.Bottom - s, s, s), tint);
-                if (midW > 0)
-                    b.Draw(Game1.menuTexture, new Rectangle(card.X + s, card.Bottom - s, midW, s),
-                        new Rectangle(src.X + s, src.Bottom - s, src.Width - s * 2, s), tint);
-            }
-        }
+        private void DrawCardBackground(SpriteBatch b, Rectangle card, Color tint) =>
+            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
+                card.X, card.Y, card.Width, card.Height, tint, 1f, false);
 
         private void DrawCard(SpriteBatch b, NpcCardData data, int cardTop, int index)
         {
@@ -955,15 +939,15 @@ namespace NpcTrackerMod.UI
                            : Color.White;
             DrawCardBackground(b, card, cardTint);
 
-            // Если от карточки видна только полоска у кромки, текст не должен вылезать за неё.
-            if (card.Y + Math.Max(60, UiMetrics.DialogueH + UiMetrics.SmallH) > ContentBottom) return;
+            // Карточка целиком за кромкой — её и рисовать не надо, остальное обрежут ножницы.
+            if (card.Bottom <= ContentTop || card.Y >= ContentBottom) return;
 
             int px = CardInnerLeft(card);
             int py = card.Y + CardTopInset;
             int contentRight = CardInnerRight(card);
 
-            // Шапка не должна вылезать в заголовок окна при пиксельной прокрутке.
-            bool headerVisible = card.Y >= ContentTop;
+            // Шапку рисуем, пока она хоть краем в области контента: край срежут ножницы.
+            bool headerVisible = card.Y + CardHeadH > ContentTop;
             if (headerVisible)
             {
 
@@ -1038,7 +1022,7 @@ namespace NpcTrackerMod.UI
 
                 foreach (var (row, rect) in ScheduleRowRects(index))
                 {
-                    if (rect.Y < ContentTop || rect.Bottom > ContentBottom) continue;
+                    if (rect.Bottom <= ContentTop || rect.Y >= ContentBottom) continue;
 
                     bool isCurrent = view.Current.HasValue && view.Current.Value.IsCurrent
                         && view.CurrentSpanIndex == row;
@@ -1062,7 +1046,7 @@ namespace NpcTrackerMod.UI
             if (HasHiddenRows(index))
             {
                 var link = MoreLinkRect(index);
-                if (link.Y >= ContentTop && link.Bottom <= ContentBottom)
+                if (link.Bottom > ContentTop && link.Y < ContentBottom)
                 {
                     bool linkHover = link.Contains(mouse);
                     bool expanded = _expandedCard == index;
@@ -1096,16 +1080,16 @@ namespace NpcTrackerMod.UI
             bool menuHover   = menuBtn.Contains(mouse);
             bool selectHover = selectBtn.Contains(mouse);
 
-            if (stepsBtn.Y >= ContentTop && stepsBtn.Bottom <= ContentBottom)
+            if (stepsBtn.Bottom > ContentTop && stepsBtn.Y < ContentBottom)
                 UiTheme.DrawButton(b, stepsBtn, T("inspect.btn.steps"), stepsHover,
                     stepsHover ? UiColors.Gold : UiColors.Ink);
 
-            if (menuBtn.Y >= ContentTop && menuBtn.Bottom <= ContentBottom)
+            if (menuBtn.Bottom > ContentTop && menuBtn.Y < ContentBottom)
                 UiTheme.DrawButton(b, menuBtn, T("inspect.btn.menu"), menuHover,
                     menuHover ? UiColors.Gold : UiColors.Ink);
 
             // Ванильная деревянная кнопка: тёмный текст читается на пергаменте.
-            if (selectBtn.Y >= ContentTop && selectBtn.Bottom <= ContentBottom)
+            if (selectBtn.Bottom > ContentTop && selectBtn.Y < ContentBottom)
                 UiTheme.DrawButton(b, selectBtn, SelectLabel(selected), selectHover,
                     selected ? UiColors.Wood : UiColors.Ink);
 
@@ -1435,7 +1419,7 @@ namespace NpcTrackerMod.UI
 
             int x = card.X + CARD_INSET;
             int y = card.Y + CardRowsTop(index);
-            if (y < ContentTop || y + ROW_H > ContentBottom) return;
+            if (y + ROW_H <= ContentTop || y >= ContentBottom) return;
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             int width = card.Width - CARD_INSET - 12;
@@ -1446,7 +1430,7 @@ namespace NpcTrackerMod.UI
             if (view.Next.HasValue)
             {
                 int nextY = y + ROW_H;
-                if (nextY + ROW_H <= ContentBottom)
+                if (nextY < ContentBottom)
                 {
                     UiTheme.DrawText(b, ">  ", Game1.smallFont,
                         new Vector2(x, nextY), UiColors.Dim);
@@ -1503,12 +1487,7 @@ namespace NpcTrackerMod.UI
 
             foreach (var line in _detailLines)
             {
-                if (y + DETAIL_H > ContentBottom) break;
-                if (y < ContentTop)
-                {
-                    y += DETAIL_H;
-                    continue;
-                }
+                if (y >= ContentBottom) break;
 
                 UiTheme.DrawText(b, line.Time, Game1.smallFont,
                     new Vector2(x, y), line.TimeColor);
