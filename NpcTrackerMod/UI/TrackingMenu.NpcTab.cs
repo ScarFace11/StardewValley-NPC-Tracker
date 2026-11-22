@@ -149,6 +149,14 @@ namespace NpcTrackerMod.UI
         // Полные названия модов: подписи в списке усечены, а подсказка должна их расшифровывать.
         private List<string> _modDropdownFull = new List<string>();
 
+        // Фокус открывает список тем же набором пунктов, что мышь: стрелки водят, Enter выбирает.
+        private enum FocusList { None, Mod, Sort }
+
+        private FocusList _focusList;
+        private int _focusListIndex;
+        private int _focusListScroll;
+        private readonly List<string> _focusListValues = new List<string>();
+
         private string NpcSortLabel => _npcTable?.SortLabel ?? string.Empty;
 
         // Ширина по самой длинной подписи режима: кнопка не сужается и не растёт при смене сортировки.
@@ -329,14 +337,217 @@ namespace NpcTrackerMod.UI
             RebuildNpcFilter();
         }
 
-        /// <summary>Геймпад: следующий мод в списке.</summary>
-        private void CycleModFilter()
-        {
-            if (_modDropdown == null || _modDropdown.dropDownOptions.Count == 0) return;
+        // ── Список фильтра и сортировки, открытый фокусом ────────────────────────────
 
-            _modDropdown.selectedOption =
-                (_modDropdown.selectedOption + 1) % _modDropdown.dropDownOptions.Count;
-            ApplyModDropdownSelection();
+        private Rectangle FocusListFieldRect() =>
+            _focusList == FocusList.Mod ? NpcModBtnRect() : NpcSortBtnRect();
+
+        private Rectangle FocusListRect() =>
+            DropdownListRect(FocusListFieldRect(), _focusListValues.Count);
+
+        private int FocusListVisibleRows() => DropdownVisibleRows(FocusListRect());
+
+        private int FocusListMaxScroll =>
+            UiMath.ScrollMax(_focusListValues.Count, FocusListVisibleRows());
+
+        /// <summary>Открывает список под полем и тем же действием закрывает его.</summary>
+        private void ToggleFocusList(FocusList kind)
+        {
+            if (_focusList == kind)
+            {
+                CloseFocusList();
+                return;
+            }
+
+            // Ванильный список модов и этот одновременно не открываются.
+            CloseModDropdown();
+            _focusList = kind;
+            _focusListValues.Clear();
+
+            if (kind == FocusList.Mod)
+            {
+                if (_modDropdownValues.Count == 0) SyncModDropdown();
+                _focusListValues.AddRange(_modDropdownValues);
+                _focusListIndex = _modDropdown?.selectedOption ?? 0;
+            }
+            else
+            {
+                foreach (string key in NpcTableModel.SortKeys)
+                    _focusListValues.Add(T(key));
+                _focusListIndex = _npcTable.SortMode;
+            }
+
+            _focusListIndex = MathHelper.Clamp(_focusListIndex, 0,
+                Math.Max(0, _focusListValues.Count - 1));
+            EnsureFocusListVisible();
+            RebuildInteractive();
+        }
+
+        private void CloseFocusList()
+        {
+            if (_focusList == FocusList.None) return;
+
+            _focusList = FocusList.None;
+            _focusListValues.Clear();
+            _focusListScroll = 0;
+            RebuildInteractive();
+        }
+
+        private void MoveFocusList(int delta)
+        {
+            if (_focusList == FocusList.None || _focusListValues.Count == 0) return;
+
+            _focusListIndex = UiMath.WrapIndex(_focusListIndex, delta, _focusListValues.Count);
+            EnsureFocusListVisible();
+            Game1.playSound("smallSelect");
+        }
+
+        /// <summary>Держит подсвеченную строку в видимой части раскрытого списка.</summary>
+        private void EnsureFocusListVisible()
+        {
+            int visible = FocusListVisibleRows();
+            if (_focusListIndex < _focusListScroll) _focusListScroll = _focusListIndex;
+            else if (_focusListIndex >= _focusListScroll + visible)
+                _focusListScroll = _focusListIndex - visible + 1;
+
+            _focusListScroll = UiMath.ClampScroll(_focusListScroll,
+                _focusListValues.Count, visible);
+        }
+
+        /// <summary>Применяет пункт списка: фильтр модов или режим сортировки.</summary>
+        private void ApplyFocusList(int index)
+        {
+            if (_focusList == FocusList.None || index < 0 || index >= _focusListValues.Count)
+                return;
+
+            if (_focusList == FocusList.Mod)
+            {
+                // Первый пункт — «все моды»: фильтр снимается.
+                string mod = index == 0 ? null : _npcTable.ModGroups[index - 1];
+                if (_modDropdown != null) _modDropdown.selectedOption = index;
+                _npcTable.ModFilter = mod;
+                _npcTable.AvailableOnly = false;
+            }
+            else
+            {
+                _npcTable.SortMode = index;
+            }
+
+            _focusList = FocusList.None;
+            _focusListValues.Clear();
+            _focusListScroll = 0;
+            RebuildNpcFilter();
+        }
+
+        /// <summary>Клик по открытому списку: строка выбирает, клик мимо закрывает.</summary>
+        private bool ClickFocusList(int x, int y)
+        {
+            if (_focusList == FocusList.None) return false;
+
+            var list = FocusListRect();
+            if (list.Contains(x, y))
+            {
+                int row = (y - list.Y - 4) / STEP_ROUTE_ROW_H;
+                int index = _focusListScroll + row;
+                if (row >= 0 && row < FocusListVisibleRows() && index < _focusListValues.Count)
+                    ApplyFocusList(index);
+                return true;
+            }
+
+            CloseFocusList();
+            return true;
+        }
+
+        /// <summary>Стрелки, Enter и Esc внутри списка, открытого фокусом.</summary>
+        private bool HandleFocusListKey(Microsoft.Xna.Framework.Input.Keys key)
+        {
+            if (_focusList == FocusList.None) return false;
+
+            switch (key)
+            {
+                case Microsoft.Xna.Framework.Input.Keys.Up:
+                    MoveFocusList(-1);
+                    return true;
+                case Microsoft.Xna.Framework.Input.Keys.Down:
+                    MoveFocusList(+1);
+                    return true;
+                case Microsoft.Xna.Framework.Input.Keys.Enter:
+                case Microsoft.Xna.Framework.Input.Keys.Space:
+                    ApplyFocusList(_focusListIndex);
+                    return true;
+                case Microsoft.Xna.Framework.Input.Keys.Escape:
+                    CloseFocusList();
+                    return true;
+                case Microsoft.Xna.Framework.Input.Keys.Tab:
+                    // Tab уводит фокус с поля: список больше не к чему привязать.
+                    CloseFocusList();
+                    return false;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Строки открытого списка участвуют в геймпад-навигации, как списки Routes.</summary>
+        private void AddFocusListInteractive()
+        {
+            if (_focusList == FocusList.None) return;
+
+            var list = FocusListRect();
+            for (int row = 0; row < FocusListVisibleRows(); row++)
+            {
+                int index = _focusListScroll + row;
+                if (index >= _focusListValues.Count) break;
+
+                int idx = index;
+                _interactive.Add((DropdownRowRect(list, row), () => ApplyFocusList(idx),
+                    _focusListValues[index]));
+            }
+        }
+
+        /// <summary>Раскрытый фокусом список поверх строк: та же плашка, что у списков мыши.</summary>
+        private void DrawFocusList(SpriteBatch b)
+        {
+            if (_focusList == FocusList.None || _focusListValues.Count == 0) return;
+
+            var list = FocusListRect();
+            if (list.Height <= 8) return;
+
+            IClickableMenu.drawTextureBox(b, Game1.mouseCursors, OptionsDropDown.dropDownBGSource,
+                list.X, list.Y, list.Width, list.Height, Color.White, 4f, false);
+
+            int rows = FocusListVisibleRows();
+            _focusListScroll = UiMath.ClampScroll(_focusListScroll,
+                _focusListValues.Count, rows);
+
+            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            for (int row = 0; row < rows; row++)
+            {
+                int index = _focusListScroll + row;
+                if (index >= _focusListValues.Count) break;
+
+                var rect = DropdownRowRect(list, row);
+                if (rect.Bottom > list.Bottom - 4) break;
+
+                if (index == _focusListIndex)
+                    UiTheme.DrawRowFill(b, rect, UiColors.RowCurrent);
+                else if (rect.Contains(mouse))
+                    UiTheme.DrawRowFill(b, rect, UiColors.RowHover);
+
+                string shown = UiText.Fit(Game1.smallFont, _focusListValues[index],
+                    Math.Max(20, rect.Width - 16));
+                UiText.Draw(b, Game1.smallFont, shown, rect,
+                    UiColors.Ink, UiTextAlign.Left, 1f, true, 0.88f, null);
+            }
+
+            int maxScroll = FocusListMaxScroll;
+            if (maxScroll <= 0) return;
+
+            var track = StepNpcDropdownScrollTrack(list);
+            if (track.Height <= 0) return;
+
+            int thumbH = UiMath.ThumbHeight(track.Height, _focusListValues.Count, rows, 20);
+            int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH, _focusListScroll, maxScroll);
+            UiTheme.DrawScrollbar(b, track, thumbY, thumbH);
         }
 
         // ── Draw ─────────────────────────────────────────────────────────────────────
@@ -354,6 +565,7 @@ namespace NpcTrackerMod.UI
             // Пока список открыт, поле фильтра остаётся видимым; сам список рисуется поверх строк NPC.
             if (_modDropdownOpen) DrawModField(b);
             _modDropdown?.draw(b, 0, 0);
+            DrawFocusList(b);
 
             SetModDropdownHover();
         }
@@ -781,6 +993,9 @@ namespace NpcTrackerMod.UI
 
         private void ClickNpc(int x, int y, bool playSound)
         {
+            // Список, открытый фокусом, перехватывает клики первым.
+            if (ClickFocusList(x, y)) return;
+
             if (_modDropdown != null)
             {
                 if (_modDropdownOpen)

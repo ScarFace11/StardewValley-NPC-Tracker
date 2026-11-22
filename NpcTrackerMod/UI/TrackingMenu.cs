@@ -388,6 +388,7 @@ namespace NpcTrackerMod.UI
             _focusActive   = false;
             _searchFocused = false;
             CloseModDropdown();
+            CloseFocusList();
             CloseStepNpcDropdown();
             CloseStepNpcPick();
             _draggingSlider = false;
@@ -484,13 +485,14 @@ namespace NpcTrackerMod.UI
                         _interactive.Add((NpcSelectedFirstCheckRect(), () => _npcSelectedFirstCheck.Toggle(),
                             T("npc.filter.selectedFirst.tip")));
                     _interactive.Add((NpcSearchRect(), FocusNpcSearch, T("npc.search.tip")));
-                    _interactive.Add((NpcModBtnRect(), CycleModFilter, null));
-                    _interactive.Add((NpcSortBtnRect(), CycleNpcSort,
+                    _interactive.Add((NpcModBtnRect(), () => ToggleFocusList(FocusList.Mod), null));
+                    _interactive.Add((NpcSortBtnRect(), () => ToggleFocusList(FocusList.Sort),
                         T("npc.sort.tip", new { mode = NpcSortLabel })));
                     _interactive.Add((NpcResetBtnRect(), () =>
                     {
                         if (HasNpcSelection) ResetNpcSelection();
                     }, T("npc.reset.tip")));
+                    AddFocusListInteractive();
 
                     // Действие строки зависит от её состояния: выбрать или снять выбор.
                     string trackHint   = T("npc.info.track");
@@ -747,6 +749,11 @@ namespace NpcTrackerMod.UI
                         ActivateSnapped();
                         break;
                     case Buttons.B:
+                        if (_activeTab == TabNpc && _focusList != FocusList.None)
+                        {
+                            CloseFocusList();
+                            break;
+                        }
                         if (_activeTab == TabRoutes && (_stepNpcDropdownOpen || _stepNpcPickOpen))
                         {
                             CloseStepNpcDropdown();
@@ -1056,6 +1063,9 @@ namespace NpcTrackerMod.UI
                 }
             }
 
+            // Открытый фокусом список забирает стрелки, Enter и Esc до навигации фокуса.
+            if (_activeTab == TabNpc && HandleFocusListKey(key)) return;
+
             // Tab и ↑/↓ водят клавиатурный фокус; на вкладке NPC ↑/↓ остаются за списком.
             if (_pickingColor == null && HandleFocusKey(key)) return;
 
@@ -1149,6 +1159,15 @@ namespace NpcTrackerMod.UI
             {
                 ChangeStep(direction > 0 ? -1 : 1);
                 Game1.playSound("smallSelect");
+                return;
+            }
+
+            if (_activeTab == TabNpc && _focusList != FocusList.None)
+            {
+                // Открытый фокусом список листается по строкам, а не по страницам.
+                _focusListScroll = UiMath.ClampScroll(
+                    _focusListScroll + (direction > 0 ? -1 : 1),
+                    _focusListValues.Count, FocusListVisibleRows());
                 return;
             }
 
