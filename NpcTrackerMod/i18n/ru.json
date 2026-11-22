@@ -4,7 +4,6 @@
   "tab.npc": "NPC",
   "tab.settings": "Настройки",
   "tab.info": "Инфо",
-
   "main.group.display": "Отображение",
   "main.selectedNpc": "Выбранный NPC",
   "main.selectedNpc.none": "NPC не выбран",
@@ -59,9 +58,7 @@
   "main.weekday.fri": "пятница",
   "main.weekday.sat": "суббота",
   "main.weekday.sun": "воскресенье",
-
   "menu.title": "NPC Tracker",
-
   "npc.search.placeholder": "Поиск...",
   "npc.search.clear": "Очистить поиск",
   "npc.search.tip": "Искать можно по имени NPC, локации или названию мода",
@@ -131,7 +128,6 @@
   "npc.info.track": "Отслеживать",
   "npc.info.untrack": "Снять",
   "npc.info.map": "Карта",
-
   "settings.keybinds": "Управление",
   "settings.keybind.menu": "Открыть меню",
   "settings.keybind.debug": "Граф варпов",
@@ -189,7 +185,6 @@
   "settings.routeLayer.tip": "Выключено — клетки лежат на полу, как плитка, и перекрываются NPC и передним планом",
   "settings.reset": "Сбросить настройки",
   "settings.reset.tip": "Вернуть клавиши и цвета по умолчанию",
-
   "info.currentState": "Текущее состояние",
   "info.location": "Локация",
   "info.weather": "Погода",
@@ -244,7 +239,6 @@
   "info.network.sendFailed": "Не удалось отправить маршруты",
   "info.tip": "Подсказка",
   "info.tipText": "Наведите курсор на тайл маршрута,\nчтобы увидеть имя NPC и время посещения.\nКликните — откроется инспектор тайла.",
-
   "inspect.updated": "Данные маршрутов обновлены",
   "inspect.title": "Инспектор тайла",
   "inspect.coords": "{{location}}  X: {{x}}   Y: {{y}}   NPC: {{count}}",
@@ -272,7 +266,6 @@
   "route.hereNow": "Сейчас здесь",
   "route.upTo": "До {{time}}",
   "route.end": "Конец маршрута · {{time}}",
-
   "key.mouseLeft": "ЛКМ",
   "key.mouseRight": "ПКМ",
   "key.mouseMiddle": "СКМ",
@@ -280,19 +273,15 @@
   "key.shift": "Shift",
   "key.ctrl": "Ctrl",
   "key.alt": "Alt",
-
   "time.all": "Всё время",
-
   "weather.sunny": "Солнечно",
   "weather.rainy": "Дождь",
   "weather.stormy": "Гроза",
   "weather.snowy": "Снег",
   "weather.windy": "Ветрено",
   "weather.foggy": "Туман",
-
   "source.vanilla": "Жители деревни",
   "source.unknown": "Неизвестный источник",
-
   "tooltip.inspector": "[{{key}}] Открыть инспектор",
   "tooltip.selected": "[Выбран]",
   "tooltip.selectAll": "ЛКМ — выделить всех NPC на тайле; повторно — снять",
@@ -301,5 +290,31 @@
   "tooltip.nowUntil": "Сейчас: {{location}} до {{time}}",
   "map.selection.hint": "ЛКМ — выбрать всех владельцев; повторно — снять",
   "map.legend.title": "Маршруты NPC ({{count}})",
-  "map.legend.more": "ещё {{count}}"
+  "map.legend.more": "ещё {{count}}",
+  "main.chip.display": "Маршруты: {{state}}",
+  "main.chip.on": "вкл",
+  "main.chip.off": "выкл",
+  "main.chip.route": "Показ: {{mode}}",
+  "main.chip.route.current": "текущая",
+  "main.chip.route.all": "все",
+  "main.chip.steps": "Шаги: {{state}}",
+  "main.now.title": "Сейчас в мире",
+  "main.now.until": "до {{time}}",
+  "main.now.empty": "Пока никто не выбран: отметьте NPC на вкладке «NPC».",
+  "main.next.title": "Ближайшее событие",
+  "main.next.event": "{{time}} · {{npc}} → {{location}}",
+  "main.next.none": "Смена локаций на сегодня закончилась",
+  "main.summary.title": "Сводка дня",
+  "main.summary.routes": "Маршруты: готово {{ready}} из {{total}}",
+  "main.summary.routesErrors": " · ошибки: {{count}}",
+  "main.summary.routesBreaks": " · переходов: {{count}}",
+  "main.summary.sync": "Синхронизация: {{state}}",
+  "main.sync.local": "локально",
+  "main.btn.steps": "Шаги",
+  "main.btn.steps.tip": "Открыть пошаговый просмотр этого NPC",
+  "main.btn.mute": "Не оповещать",
+  "main.btn.unmute": "Оповещать",
+  "main.btn.mute.tip": "Отключить уведомления об уходе этого NPC",
+  "main.btn.deselect": "Снять",
+  "main.btn.deselect.tip": "Убрать NPC из выбранных"
 }

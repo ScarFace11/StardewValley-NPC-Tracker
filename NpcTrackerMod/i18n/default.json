@@ -4,7 +4,6 @@
   "tab.npc": "NPC",
   "tab.settings": "Settings",
   "tab.info": "Info",
-
   "main.group.display": "Display",
   "main.selectedNpc": "Selected NPC",
   "main.selectedNpc.none": "No NPC selected",
@@ -59,9 +58,7 @@
   "main.weekday.fri": "Friday",
   "main.weekday.sat": "Saturday",
   "main.weekday.sun": "Sunday",
-
   "menu.title": "NPC Tracker",
-
   "npc.search.placeholder": "Search...",
   "npc.search.clear": "Clear search",
   "npc.search.tip": "Search by NPC name, location or source mod",
@@ -131,7 +128,6 @@
   "npc.info.track": "Track",
   "npc.info.untrack": "Untrack",
   "npc.info.map": "Map",
-
   "settings.keybinds": "Controls",
   "settings.keybind.menu": "Open menu",
   "settings.keybind.debug": "Warp graph",
@@ -189,7 +185,6 @@
   "settings.routeLayer.tip": "Off — tiles lie on the floor like floor tiles and are covered by NPCs and foreground",
   "settings.reset": "Reset to defaults",
   "settings.reset.tip": "Restore default keys and colors",
-
   "info.currentState": "Current state",
   "info.location": "Location",
   "info.weather": "Weather",
@@ -244,7 +239,6 @@
   "info.network.sendFailed": "Could not send routes",
   "info.tip": "Tip",
   "info.tipText": "Hover over a route tile to see the NPC name\nand visit time. Click to open the tile inspector.",
-
   "inspect.updated": "Route data updated",
   "inspect.title": "Tile Inspector",
   "inspect.coords": "{{location}}  X: {{x}}   Y: {{y}}   NPC: {{count}}",
@@ -272,7 +266,6 @@
   "route.hereNow": "Here now",
   "route.upTo": "Up to {{time}}",
   "route.end": "Route end · {{time}}",
-
   "key.mouseLeft": "LMB",
   "key.mouseRight": "RMB",
   "key.mouseMiddle": "MMB",
@@ -280,19 +273,15 @@
   "key.shift": "Shift",
   "key.ctrl": "Ctrl",
   "key.alt": "Alt",
-
   "time.all": "All day",
-
   "weather.sunny": "Sunny",
   "weather.rainy": "Rainy",
   "weather.stormy": "Stormy",
   "weather.snowy": "Snowy",
   "weather.windy": "Windy",
   "weather.foggy": "Foggy",
-
   "source.vanilla": "Villagers",
   "source.unknown": "Unknown source",
-
   "tooltip.inspector": "[{{key}}] Open inspector",
   "tooltip.selected": "[Selected]",
   "tooltip.selectAll": "LMB select all NPCs on this tile; click again to clear",
@@ -301,5 +290,31 @@
   "tooltip.nowUntil": "Now: {{location}} until {{time}}",
   "map.selection.hint": "LMB — select all owners; click again to clear",
   "map.legend.title": "NPC routes ({{count}})",
-  "map.legend.more": "+{{count}} more"
+  "map.legend.more": "+{{count}} more",
+  "main.chip.display": "Routes: {{state}}",
+  "main.chip.on": "on",
+  "main.chip.off": "off",
+  "main.chip.route": "View: {{mode}}",
+  "main.chip.route.current": "current",
+  "main.chip.route.all": "all",
+  "main.chip.steps": "Steps: {{state}}",
+  "main.now.title": "Now in the world",
+  "main.now.until": "until {{time}}",
+  "main.now.empty": "Nobody selected yet: pick NPCs on the «NPC» tab.",
+  "main.next.title": "Next event",
+  "main.next.event": "{{time}} · {{npc}} → {{location}}",
+  "main.next.none": "No more location changes today",
+  "main.summary.title": "Today's summary",
+  "main.summary.routes": "Routes: {{ready}} of {{total}} ready",
+  "main.summary.routesErrors": " · errors: {{count}}",
+  "main.summary.routesBreaks": " · warps: {{count}}",
+  "main.summary.sync": "Sync: {{state}}",
+  "main.sync.local": "local",
+  "main.btn.steps": "Steps",
+  "main.btn.steps.tip": "Open the step-by-step view for this NPC",
+  "main.btn.mute": "Mute alerts",
+  "main.btn.unmute": "Unmute alerts",
+  "main.btn.mute.tip": "Turn off departure alerts for this NPC",
+  "main.btn.deselect": "Deselect",
+  "main.btn.deselect.tip": "Remove this NPC from the selection"
 }

@@ -68,15 +68,29 @@ status: watch
 
 ## Вкладка Main
 
-Main — обзор, а не панель маршрутов. Верхняя группа остаётся управлением трекером, ниже идёт единственная карточка выбранного NPC: оба блока есть только здесь и не дублируют другие вкладки. Группы «Быстрые действия» с кнопками `Список NPC`/`Настройки маршрута` больше нет: они делали только `SwitchTab(TabNpc)`/`SwitchTab(TabRoutes)`, а те же вкладки доступны сбоку и клавишами 1–5.
+Main — сводка дня, а не панель маршрутов. Сверху вниз: строка состояния чипами, лента выбранных NPC, ближайшее событие, сводка дня и три кнопки для выбранного NPC. Группы «Быстрые действия» с `Список NPC`/`Настройки маршрута` по-прежнему нет: она дублировала боковые вкладки.
 
-| Элемент | Тип | i18n-подсказка |
+| Элемент | Тип | i18n |
 | --- | --- | --- |
-| `EnableDisplay` | чекбокс | `main.enable.tip` |
+| `main.chip.display` | кнопка-чип: `Маршруты: вкл/выкл` | `main.enable.tip` |
+| `main.chip.route` | кнопка-чип: `Показ: текущая/все` | `main.route.day.tip` / `main.route.all.tip` |
+| `main.chip.steps` | кнопка-чип: `Шаги: вкл/выкл` | `main.stepMode.tip` |
+| `main.now.title` | заголовок ленты | — |
+| `main.next.title` | заголовок события | — |
+| `main.summary.title` | заголовок сводки | — |
+| `main.btn.steps` / `.mute` / `.deselect` | три кнопки NPC | `main.btn.*.tip` |
 
-Карточка выбранного NPC (`main.selectedNpc`) только читает состояние: аватар через `NpcAvatarDraw`, имя `CurrentNpcName` или первый из `SelectedNpcNames`, последняя известная локация `LastNpcLocations`, следующая остановка и `npc.selectedCount`. Следующая остановка — `ScheduleDisplayHelper.GetNextChangeLabel` (первая **другая** локация, формат `tooltip.nextAt`) в строке `main.selectedNpc.next`; если впереди ничего нет, вместо неё стоит приглушённая `inspect.scheduleFinished`. Именно этой пары (локация + следующая остановка) нет в списке NPC, поэтому карточка перестала быть просто повторением имени. Высота карточки считается от `MainCardTextH` — имя и три строки, — поэтому новая строка не наезжает на счётчик. При двух и более выбранных портрет, локация и счётчик убираются: `MainCardListMode` показывает все имена из `SelectedNpcNames` по алфавиту, перенесённые по ширине через `MainSelectedNameLines`, а `MainCardH` растёт под число строк. При пустом выборе показывается `main.selectedNpc.none`; клик по карточке ничего не меняет.
+Чипы — три равные кнопки `UiTheme.DrawButton` на всю ширину контента (`MainChipRect(i)`, ширина `(MainWidth - 2 × MainChipGap) / 3`, высота `max(30, MainRowH - 6)`). Они заменяют прежний флажок «Показывать маршруты» с длинной подсказкой справа: подпись чипа сама показывает состояние, а описание режима ушло в hover. Нажатие делает то же, что аналогичный контрол на «Маршрутах»: `EnableDisplay` со сбросом тайлов, `SetRouteMode(!SwitchGlobalNpcPath)`, `SetRouteStepMode(!RouteStepMode)` — последний повторяет переход флажка «Пошаговый просмотр», включая возврат из «Все варианты» в дневной маршрут.
 
-Состояние синхронизации (`DrawSyncState`, `main.sync.*`) остаётся справа над трекером, как в мультиплеере.
+Лента «Сейчас в мире» показывает всех выбранных NPC по алфавиту, по строке `MainNowRowH = MainLineH * 2 + max(6, Gap / 2)` на NPC. В строке: аватар `NpcAvatarDraw` (28 px, `preferPortrait` по `ShowGameFaces`), имя (`UiColors.Ink`, жирное, не шире половины строки), текущая локация из `npc.currentLocation`, иначе из `LastNpcLocations` (`main.selectedNpc.unknownLocation` при пустом), и справа `main.now.until` (`до HH:mm`) из `ScheduleDisplayHelper.TryGetStayUntil`. Вторая строка — `ScheduleDisplayHelper.GetNextChangeLabel` (первая **другая** локация, формат `tooltip.nextAt`), без следующей записи — приглушённая `inspect.scheduleFinished`. При пустом выборе блок занимает одну строку с `main.now.empty`.
+
+Ближайшее событие — плашка `UiTheme.DrawRowFill` в тон `UiColors.RowCurrent` на всю ширину: самое раннее `TryGetNextChange` среди выбранных, `main.next.event` = `{{time}} · {{npc}} → {{location}}`; одно время у нескольких NPC склеивает имена через запятую. Если впереди ничего нет — `main.next.none`.
+
+Сводка дня — две строки `main.summary.*`: `Маршруты: готово {{ready}} из {{total}}` (добавляются `· ошибки: N` и `· переходов: N`, только когда они есть) и `Синхронизация: {{state}}`. Готовность считается по `RouteBuildStatus.Issues` выбранных NPC (`BuildError`/`NoSchedule`/`NpcNotFound` — ошибка, иначе наличие `Store.DayPaths`/`GlobalPaths`), переходы — сумма `Store.Breaks`, состояние связи — `RouteSyncState`, в одиночной игре `main.sync.local`. Прежняя отдельная строка `DrawSyncState` над трекером убрана: она дублировала эту.
+
+Кнопки внизу относятся к `MainSelectedNpc()` — текущему выбранному, иначе первому по алфавиту, и рисуются только при непустом выборе: **Шаги** (`main.btn.steps`) ставит `StepNpcName`, `RouteStepMode`, `RouteStepSnapToTime`, просит маршруты через `_requestNpcRoutes` и переключает на вкладку «Маршруты»; **Не оповещать/Оповещать** (`main.btn.mute`/`unmute`) переключает NPC в `DepartureAlertMutedNpcs` (та же настройка, что в «Настройках») и помечает конфиг грязным; **Снять** (`main.btn.deselect`) убирает одного NPC из `SelectedNpcNames`, резолвит `CurrentNpcName` через `NpcSelection.ResolveCurrentAfterRemoval` и пересобирает вкладку.
+
+Высота вкладки считается от блоков: `MainWorldTop = MainContentTop + MainChipH + MainGroupGap`, дальше `MainNextTop`, `MainSummaryTop`, `MainActionsTop`; `MainRequiredHeight = MainActionsTop + MainActionH - BY + PAD`. Она растёт на строку за каждого выбранного NPC, поэтому `InitPosition` вызывается после «Снять»; заголовки групп печатаются на `MainGroupGap` выше своего блока, как у остальных вкладок. Чипы и кнопки попадают в `_interactive` (`AddMainInteractive`), так что `Tab`/геймпад обходят их и показывают те же подсказки.
 
 ## Вкладка Routes
 

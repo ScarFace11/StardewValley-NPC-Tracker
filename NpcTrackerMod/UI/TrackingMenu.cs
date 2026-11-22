@@ -59,9 +59,6 @@ namespace NpcTrackerMod.UI
         private static readonly int[] TabOrder =
             { TabMain, TabRoutes, TabNpc, TabSettings, TabInfo };
 
-        // Главное
-        private ClickableCheckbox     _mainTracker;
-
         // Маршруты
         private ClickableCheckbox    _mainStep;
         private ClickableCheckbox    _mainStepArrows;
@@ -362,7 +359,6 @@ namespace NpcTrackerMod.UI
         private void RebuildTab()
         {
             CloseStepNpcDropdown();
-            _mainTracker   = null;
             _mainStep      = null;
             _mainStepArrows = null;
             _routesLocationsCurrent = null;
@@ -458,10 +454,7 @@ namespace NpcTrackerMod.UI
             switch (_activeTab)
             {
                 case TabMain:
-                    if (_mainTracker == null) break;
-
-                    _interactive.Add((_mainTracker.Bounds,   () => _mainTracker.Toggle(),
-                        T("main.enable.tip")));
+                    AddMainInteractive();
                     break;
 
                 case TabRoutes:

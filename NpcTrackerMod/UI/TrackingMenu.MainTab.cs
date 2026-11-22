@@ -12,154 +12,220 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>Вкладка «Главное»: трекер, выбранный NPC и быстрые действия.</summary>
+    /// <summary>Вкладка «Главное»: сводка дня по выбранным NPC.</summary>
     public partial class TrackingMenu
     {
         // ── Общая раскладка контента ─────────────────────────────────────────────────
         // Main и Routes берут те же края и верх, что Settings и Info: отступы вкладок не расходятся.
         private int MainLeft  => Frame.Left;
         private int MainRight => Frame.Right;
-        private int MainRowW  => Math.Min(360, MainRight - MainLeft);
+        private int MainWidth => Math.Max(1, MainRight - MainLeft);
         private int MainRowH  => UiMetrics.MainRowH;
         private int MainContentTop => Frame.Top;
         private int MainContentOffset => MainContentTop - BY;
 
-        private int MainCardGap => Math.Max(54, UiMetrics.DialogueLineH + 20);
-        // Несколько выбранных показываются списком имён, поэтому карточка растёт под перенос строк.
-        private bool MainCardListMode => _state.SelectedNpcNames.Count > 1;
         private int MainCardPad => Math.Max(18, PAD);
-        private int MainCardLineH => Math.Max(24, UiMetrics.SmallLineH);
-        private int MainCardTextW => Math.Max(1, MainRight - MainLeft - MainCardPad * 2);
+        private int MainLineH => Math.Max(24, UiMetrics.SmallLineH);
+        // Между заголовком группы и его содержимым: заголовок печатается dialogueFont.
+        private int MainGroupGap => Math.Max(44, UiMetrics.DialogueLineH + 14);
 
-        private int MainCardNameH => Math.Max(28, UiMetrics.DialogueLineH);
-        // Имя и три строки: локация, следующая остановка и счётчик выбранных.
-        private int MainCardTextH => MainCardNameH + MainCardLineH * 3;
+        // ── Строка состояния чипами ───────────────────────────────────────────────────
 
-        private int MainCardH
+        private int MainChipH => Math.Max(30, MainRowH - 6);
+        private int MainChipGap => Math.Max(8, UiMetrics.Gap);
+
+        private Rectangle MainChipRect(int index)
         {
-            get
-            {
-                int baseH = Math.Max(124, MainCardTextH + MainCardPad * 2);
-                if (!MainCardListMode) return baseH;
+            int w = Math.Max(1, (MainWidth - MainChipGap * 2) / 3);
+            return new Rectangle(MainLeft + index * (w + MainChipGap), MainContentTop, w, MainChipH);
+        }
 
-                return Math.Max(baseH, MainSelectedNameLines().Count * MainCardLineH
-                    + MainCardPad * 2);
+        private string MainChipLabel(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                    return T("main.chip.display", new
+                    {
+                        state = T(_state.EnableDisplay ? "main.chip.on" : "main.chip.off")
+                    });
+                case 1:
+                    return T("main.chip.route", new
+                    {
+                        mode = T(_state.SwitchGlobalNpcPath
+                            ? "main.chip.route.all" : "main.chip.route.current")
+                    });
+                default:
+                    return T("main.chip.steps", new
+                    {
+                        state = T(_state.RouteStepMode ? "main.chip.on" : "main.chip.off")
+                    });
             }
         }
-        private int MainDisplayBottom => MainContentTop + MainRowH;
-        private int MainCardTop => MainDisplayBottom + MainCardGap;
 
-        // Запас по высоте нужен только при увеличенном UI; на стандартном масштабе остаётся 660.
-        private int MainRequiredHeight => MainCardTop + MainCardH - BY + PAD;
+        private string MainChipHint(int index)
+        {
+            switch (index)
+            {
+                // Подсказка описывает действие, которое сделает нажатие.
+                case 0: return T("main.enable.tip");
+                case 1: return T(_state.SwitchGlobalNpcPath
+                    ? "main.route.day.tip" : "main.route.all.tip");
+                default: return T("main.stepMode.tip");
+            }
+        }
+
+        // ── Блоки: лента, событие, сводка, кнопки ─────────────────────────────────────
+
+        private int MainAvatar => Math.Max(28, UiMetrics.SmallH + 4);
+        private int MainNowRowH => MainLineH * 2 + Math.Max(6, UiMetrics.Gap / 2);
+        private int MainWorldRows => Math.Max(1, _state.SelectedNpcNames.Count);
+
+        private int MainWorldTop => MainContentTop + MainChipH + MainGroupGap;
+        private int MainWorldH => MainWorldRows * MainNowRowH;
+        private int MainNextTop => MainWorldTop + MainWorldH + MainGroupGap;
+        private int MainNextH => Math.Max(44, UiMetrics.InspectButtonH + 14);
+        private int MainSummaryTop => MainNextTop + MainNextH + MainGroupGap;
+        private int MainSummaryH => MainLineH * 2;
+        private int MainActionsTop => MainSummaryTop + MainSummaryH + MainGroupGap;
+        private int MainActionH => Math.Max(34, UiMetrics.InspectButtonH);
+
+        // Запас по высоте нужен только при увеличенном UI: на стандартном масштабе остаётся 660.
+        private int MainRequiredHeight => MainActionsTop + MainActionH - BY + PAD;
+
+        private Rectangle MainActionRect(int index)
+        {
+            int gap = Math.Max(8, UiMetrics.Gap);
+            int w = Math.Max(1, (MainWidth - gap * 2) / 3);
+            return new Rectangle(MainLeft + index * (w + gap), MainActionsTop, w, MainActionH);
+        }
 
         private void BuildMainControls()
         {
-            int x = MainLeft;
-
-            // Независимые эффекты — флажки с подписью справа.
-            _mainTracker = new ClickableCheckbox(new Rectangle(x, MainContentTop, MainRowW, MainRowH),
-                T("main.enable"),
-                () => _state.EnableDisplay,
-                v =>
-                {
-                    _state.EnableDisplay = v;
-                    _tiles.Clear();
-                    _state.SwitchGetNpcPath = true;
-                });
-
+            // У вкладки нет контролов-объектов: чипы и кнопки считаются от состояния каждый кадр.
         }
 
-        /// <summary>Ширина кнопки переключателя: по самой длинной из двух подписей, без прыжков при смене состояния.</summary>
-        private static int StateButtonWidth(string first, string second) =>
-            Math.Min(360, Math.Max(120,
-                Math.Max((int)Game1.smallFont.MeasureString(first).X,
-                         (int)Game1.smallFont.MeasureString(second).X) + 46));
+        // ── Данные ────────────────────────────────────────────────────────────────────
 
-        /// <summary>Подпись переключателя и его описание справа от кнопки.</summary>
-        private void DrawRowLabel(SpriteBatch b, string label, Rectangle control, string description)
+        /// <summary>Выбранные NPC по алфавиту: лента и сводка не зависят от порядка кликов.</summary>
+        private List<string> MainWorldNames() =>
+            _state.SelectedNpcNames.OrderBy(n => n, StringComparer.Ordinal).ToList();
+
+        /// <summary>NPC, к которому относятся кнопки: текущий, иначе первый выбранный.</summary>
+        private string MainSelectedNpc()
         {
-            int   left = control.Right + 18;
-            float maxW = MainRight - left;
-            if (maxW < 60) return;
+            string current = _state.CurrentNpcName;
+            if (!string.IsNullOrEmpty(current) && _state.SelectedNpcNames.Contains(current))
+                return current;
 
-            var font = Game1.smallFont;
-            int labelW = Math.Min((int)(maxW * 0.45f),
-                (int)font.MeasureString(label).X + 4);
-            string shown = UiText.Draw(b, font, label,
-                new Rectangle(left, control.Y, labelW, control.Height),
-                UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f,
-                full => _hoverText = full);
+            return _state.SelectedNpcNames.Count > 0
+                ? _state.SelectedNpcNames.OrderBy(n => n, StringComparer.Ordinal).First()
+                : null;
+        }
 
-            if (string.IsNullOrEmpty(description)) return;
-
-            int descX = left + (int)font.MeasureString(shown).X + 12;
-            float room = MainRight - descX;
-            if (room < 60) return;
-
-            // Описание тише имени; длинную английскую строку переносим, а не режем.
-            var lines = UiText.Wrap(font, description, room);
-            int lineH = UiMetrics.SmallLineH;
-            int startY = control.Y + Math.Max(0, (control.Height - lines.Count * lineH) / 2);
-            for (int i = 0; i < lines.Count; i++)
+        private string MainLocationLabel(NPC npc, string npcName)
+        {
+            string raw = npc?.currentLocation?.Name;
+            if (string.IsNullOrEmpty(raw) && !string.IsNullOrEmpty(npcName)
+                && _state.LastNpcLocations.TryGetValue(npcName, out string known))
             {
-                UiText.Draw(b, font, lines[i],
-                    new Rectangle(descX, startY + i * lineH, (int)room, lineH),
-                    UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
-                    full => _hoverText = full);
+                raw = known;
+            }
+
+            return string.IsNullOrEmpty(raw)
+                ? T("main.selectedNpc.unknownLocation")
+                : DisplayLocationName(raw);
+        }
+
+        /// <summary>«до HH:mm» до ухода из текущей локации; null — расписание уже закончилось.</summary>
+        private string MainStayLabel(NPC npc)
+        {
+            string location = npc?.currentLocation?.Name;
+            if (string.IsNullOrEmpty(location)) return null;
+
+            return ScheduleDisplayHelper.TryGetStayUntil(npc, location, out int until)
+                ? T("main.now.until", new { time = DisplayText.Time(until) })
+                : null;
+        }
+
+        /// <summary>Ближайшая смена локации среди выбранных: время, кто и куда.</summary>
+        private string MainNextEventText()
+        {
+            int best = int.MaxValue;
+            string bestLocation = null;
+            var names = new List<string>();
+
+            foreach (string name in MainWorldNames())
+            {
+                if (!ScheduleDisplayHelper.TryGetNextChange(_registry.FindNpc(name),
+                    out int time, out string location)) continue;
+
+                if (time < best)
+                {
+                    best = time;
+                    bestLocation = location;
+                    names.Clear();
+                    names.Add(name);
+                }
+                else if (time == best)
+                {
+                    names.Add(name);
+                }
+            }
+
+            if (names.Count == 0) return null;
+
+            return T("main.next.event", new
+            {
+                time = DisplayText.Time(best),
+                npc = string.Join(", ", names),
+                location = DisplayLocationName(bestLocation)
+            });
+        }
+
+        /// <summary>Готовые маршруты, ошибки и переходы только по выбранным NPC.</summary>
+        private void MainRouteCounts(out int ready, out int broken, out int breaks)
+        {
+            ready = 0;
+            broken = 0;
+            breaks = 0;
+
+            var selected = MainWorldNames();
+            foreach (string name in selected)
+            {
+                var issue = NpcScheduleIssue.None;
+                _registry.BuildStatus.Issues.TryGetValue(name, out issue);
+
+                bool failed = (issue & (NpcScheduleIssue.BuildError
+                    | NpcScheduleIssue.NoSchedule | NpcScheduleIssue.NpcNotFound)) != 0;
+                if (failed)
+                {
+                    broken++;
+                }
+                else if (_registry.Store.DayPaths.ContainsKey(name)
+                    || _registry.Store.GlobalPaths.ContainsKey(name))
+                {
+                    ready++;
+                }
+
+                if (_registry.Store.Breaks.TryGetValue(name, out var list))
+                    breaks += list.Count;
             }
         }
 
-        /// <summary>Откуда взялись маршруты: в мультиплеере видно, ждём ли мы хост.</summary>
-        private void DrawSyncState(SpriteBatch b)
+        private string MainSyncStateLabel()
         {
             var state = _syncState?.Invoke() ?? RouteSyncState.Singleplayer;
-            if (state == RouteSyncState.Singleplayer) return;
+            if (state == RouteSyncState.Singleplayer) return T("main.sync.local");
 
-            string text;
             switch (state)
             {
-                case RouteSyncState.WaitingForHost: text = T("main.sync.waiting");  break;
-                case RouteSyncState.Fallback:       text = T("main.sync.fallback"); break;
-                case RouteSyncState.SendFailed:     text = T("main.sync.sendFailed"); break;
-                case RouteSyncState.Synced:         text = T(Context.IsMainPlayer
-                    ? "main.sync.hostSynced" : "main.sync.synced"); break;
-                default: return;
-            }
-
-            // Строка живёт справа от заголовка группы и не сдвигает элементы управления.
-            int room = MainRight - MainLeft - 140;
-            if (room < 80) return;
-
-            int y = _mainTracker.Bounds.Y - 34;
-            UiText.Draw(b, Game1.smallFont, text,
-                new Rectangle(MainRight - room, y, room, Math.Max(24, UiMetrics.SmallLineH)),
-                state == RouteSyncState.Fallback || state == RouteSyncState.SendFailed
-                    ? new Color(146, 44, 30)
-                    : UiColors.InkSoft,
-                UiTextAlign.Right, 1f, false, 0.86f,
-                full => _hoverText = full);
-        }
-
-        /// <summary>Описание режима справа от подписи флажка.</summary>
-        private void DrawControlHint(SpriteBatch b, string hint, ClickableCheckbox box)
-        {
-            if (box == null) return;
-
-            float labelW = Game1.smallFont.MeasureString(box.Label).X;
-            int   x      = box.Bounds.X + 48 + (int)labelW + 12;
-            float room   = MainRight - x;
-            if (room < 60) return;
-
-            int lineH = Math.Max(24, UiMetrics.SmallLineH);
-            var lines = UiText.Wrap(Game1.smallFont, hint, room);
-            int startY = box.Bounds.Y
-                + Math.Max(0, (box.Bounds.Height - lines.Count * lineH) / 2);
-            for (int i = 0; i < lines.Count; i++)
-            {
-                UiText.Draw(b, Game1.smallFont, lines[i],
-                    new Rectangle(x, startY + i * lineH, (int)room, lineH),
-                    UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
-                    full => _hoverText = full);
+                case RouteSyncState.WaitingForHost: return T("main.sync.waiting");
+                case RouteSyncState.Fallback:       return T("main.sync.fallback");
+                case RouteSyncState.SendFailed:     return T("main.sync.sendFailed");
+                case RouteSyncState.Synced:         return T(Context.IsMainPlayer
+                    ? "main.sync.hostSynced" : "main.sync.synced");
+                default:                            return T("main.sync.waiting");
             }
         }
 
@@ -167,145 +233,332 @@ namespace NpcTrackerMod.UI
 
         private void DrawMainTab(SpriteBatch b)
         {
-            if (_mainTracker == null) return;
-
-            int x = MainLeft;
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
-            int groupGap = Math.Max(52, UiMetrics.DialogueLineH + 18);
 
-            DrawGroupHeader(b, T("main.group.display"), x, _mainTracker.Bounds.Y - groupGap);
-            DrawSyncState(b);
-            _mainTracker.Draw(b);
-            DrawControlHint(b, T("main.enable.tip"), _mainTracker);
+            DrawMainChips(b, mouse);
 
-            if (_mainTracker.ContainsPoint(mouse.X, mouse.Y)) _hoverText = T("main.enable.tip");
+            DrawGroupHeader(b, T("main.now.title"), MainLeft, MainWorldTop - MainGroupGap);
+            DrawMainWorld(b);
 
-            DrawGroupHeader(b, T("main.selectedNpc"), x, MainCardTop - groupGap);
-            DrawSelectedNpcCard(b, new Rectangle(x, MainCardTop,
-                Math.Max(1, MainRight - MainLeft), MainCardH));
+            DrawGroupHeader(b, T("main.next.title"), MainLeft, MainNextTop - MainGroupGap);
+            DrawMainNext(b);
 
+            DrawGroupHeader(b, T("main.summary.title"), MainLeft, MainSummaryTop - MainGroupGap);
+            DrawMainSummary(b);
+
+            DrawMainActions(b, mouse);
         }
 
-        /// <summary>Карточка выбранного NPC: только чтение состояния, без изменения выбора.</summary>
-        private void DrawSelectedNpcCard(SpriteBatch b, Rectangle card)
+        private void DrawMainChips(SpriteBatch b, Point mouse)
         {
-            UiTheme.DrawPanel(b, card);
-
-            // Портрет принадлежит одному NPC: при нескольких выбранных карточка показывает только имена.
-            if (MainCardListMode)
+            for (int i = 0; i < 3; i++)
             {
-                DrawSelectedNameList(b, card);
-                return;
+                var rect = MainChipRect(i);
+                bool hover = rect.Contains(mouse);
+                UiTheme.DrawButton(b, rect, MainChipLabel(i), hover,
+                    hover ? UiColors.Gold : UiColors.Ink);
+
+                if (hover) _hoverText = MainChipHint(i);
             }
+        }
 
-            string npcName = _state.CurrentNpcName;
-            if (string.IsNullOrEmpty(npcName) && _state.SelectedNpcNames.Count > 0)
-                npcName = _state.SelectedNpcNames.OrderBy(n => n, StringComparer.Ordinal).First();
-
-            int pad = Math.Max(18, PAD);
-            if (string.IsNullOrEmpty(npcName))
+        private void DrawMainWorld(SpriteBatch b)
+        {
+            var names = MainWorldNames();
+            if (names.Count == 0)
             {
-                UiText.Draw(b, Game1.smallFont, T("main.selectedNpc.none"),
-                    new Rectangle(card.X + pad, card.Y, card.Width - pad * 2, card.Height),
-                    UiColors.InkSoft, UiTextAlign.Center, 1f, false, 0.87f,
+                UiText.Draw(b, Game1.smallFont, T("main.now.empty"),
+                    new Rectangle(MainLeft, MainWorldTop, MainWidth, MainNowRowH),
+                    UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
                     full => _hoverText = full);
                 return;
             }
 
-            int avatar = Math.Max(40, UiMetrics.AvatarSize);
-            var avatarRect = new Rectangle(card.X + pad,
-                card.Y + (card.Height - avatar) / 2, avatar, avatar);
-            var npc = _registry.FindNpc(npcName);
-            bool hasAvatar = NpcAvatarDraw.TryDraw(b, npc, npc?.Portrait,
-                avatarRect, preferPortrait: !_config.ShowGameFaces);
-
-            if (!hasAvatar)
+            for (int i = 0; i < names.Count; i++)
             {
-                string initial = npcName.Length > 0
-                    ? npcName.Substring(0, 1).ToUpperInvariant() : "?";
-                Vector2 size = Game1.dialogueFont.MeasureString(initial);
-                b.DrawString(Game1.dialogueFont, initial,
-                    new Vector2(avatarRect.X + (avatarRect.Width - size.X) / 2f,
-                                avatarRect.Y + (avatarRect.Height - size.Y) / 2f),
-                    new Color(170, 132, 82));
+                var row = new Rectangle(MainLeft, MainWorldTop + i * MainNowRowH,
+                    MainWidth, MainNowRowH);
+                DrawMainWorldRow(b, row, names[i]);
             }
+        }
 
-            int textX = avatarRect.Right + Math.Max(16, UiMetrics.Gap + 4);
-            int textW = Math.Max(1, card.Right - pad - textX);
-            int lineH = MainCardLineH;
-            int nameH = MainCardNameH;
-            int textY = card.Y + Math.Max(pad, (card.Height - MainCardTextH) / 2);
+        private void DrawMainWorldRow(SpriteBatch b, Rectangle row, string npcName)
+        {
+            var npc = _registry.FindNpc(npcName);
 
-            UiText.Draw(b, Game1.dialogueFont, npcName,
-                new Rectangle(textX, textY, textW, nameH),
+            var avatar = new Rectangle(row.X, row.Y + (row.Height - MainAvatar) / 2,
+                MainAvatar, MainAvatar);
+            NpcAvatarDraw.TryDraw(b, npc, npc?.Portrait, avatar,
+                preferPortrait: !_config.ShowGameFaces);
+
+            int textX = avatar.Right + 12;
+            int untilW = (int)Math.Ceiling(Game1.smallFont.MeasureString(
+                T("main.now.until", new { time = "88:88" })).X);
+            int untilX = row.Right - untilW;
+            int lineY = row.Y + 2;
+
+            // Имя стоит первым и не отдаёт больше половины строки локации.
+            int nameW = Math.Min((int)Game1.smallFont.MeasureString(npcName).X + 2,
+                Math.Max(40, (untilX - textX) / 2));
+            UiText.Draw(b, Game1.smallFont, npcName,
+                new Rectangle(textX, lineY, nameW, MainLineH),
                 UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f,
                 full => _hoverText = full);
 
-            string location = _state.LastNpcLocations.TryGetValue(npcName, out string known)
-                ? DisplayLocationName(known)
-                : T("main.selectedNpc.unknownLocation");
-            UiText.Draw(b, Game1.smallFont,
-                T("main.selectedNpc.location", new { location }),
-                new Rectangle(textX, textY + nameH, textW, lineH),
-                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
-                full => _hoverText = full);
-
-            // Следующая остановка — то, чего нет в списке NPC: карточка не повторяет только имя.
-            string nextStop = ScheduleDisplayHelper.GetNextChangeLabel(npc, _i18n);
-            UiText.Draw(b, Game1.smallFont,
-                nextStop == null
-                    ? T("inspect.scheduleFinished")
-                    : T("main.selectedNpc.next", new { next = nextStop }),
-                new Rectangle(textX, textY + nameH + lineH, textW, lineH),
-                nextStop == null ? UiColors.Muted : UiColors.InkSoft,
-                UiTextAlign.Left, 1f, false, 0.87f,
-                full => _hoverText = full);
-
-            if (_state.SelectedNpcNames.Count > 0)
+            int locationX = textX + nameW + 8;
+            int locationW = Math.Max(1, untilX - 10 - locationX);
+            if (locationW > 20)
             {
-                UiText.Draw(b, Game1.smallFont,
-                    T("npc.selectedCount", new { count = _state.SelectedNpcNames.Count }),
-                    new Rectangle(textX, textY + nameH + lineH * 2, textW, lineH),
+                UiText.Draw(b, Game1.smallFont, "· " + MainLocationLabel(npc, npcName),
+                    new Rectangle(locationX, lineY, locationW, MainLineH),
                     UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                     full => _hoverText = full);
             }
+
+            string until = MainStayLabel(npc);
+            if (!string.IsNullOrEmpty(until))
+            {
+                UiText.Draw(b, Game1.smallFont, until,
+                    new Rectangle(untilX, lineY, untilW, MainLineH),
+                    UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
+            }
+
+            string next = ScheduleDisplayHelper.GetNextChangeLabel(npc, _i18n);
+            UiText.Draw(b, Game1.smallFont,
+                next ?? T("inspect.scheduleFinished"),
+                new Rectangle(textX, lineY + MainLineH, row.Right - textX, MainLineH),
+                next == null ? UiColors.Muted : UiColors.InkSoft,
+                UiTextAlign.Left, 1f, false, 0.87f,
+                full => _hoverText = full);
         }
 
-        /// <summary>Все выбранные имена по алфавиту, без портрета последнего клинутого NPC.</summary>
-        private void DrawSelectedNameList(SpriteBatch b, Rectangle card)
+        private void DrawMainNext(SpriteBatch b)
         {
-            var lines = MainSelectedNameLines();
-            int y = card.Y + Math.Max(MainCardPad,
-                (card.Height - lines.Count * MainCardLineH) / 2);
+            var rect = new Rectangle(MainLeft, MainNextTop, MainWidth, MainNextH);
+            UiTheme.DrawRowFill(b, rect, UiColors.RowCurrent);
 
-            for (int i = 0; i < lines.Count; i++)
+            string text = MainNextEventText();
+            UiText.Draw(b, Game1.smallFont,
+                text ?? T("main.next.none"),
+                new Rectangle(rect.X + 12, rect.Y, rect.Width - 24, rect.Height),
+                text == null ? UiColors.Muted : UiColors.Ink,
+                UiTextAlign.Left, 1f, false, 0.87f,
+                full => _hoverText = full);
+        }
+
+        private void DrawMainSummary(SpriteBatch b)
+        {
+            MainRouteCounts(out int ready, out int broken, out int breaks);
+
+            string line = T("main.summary.routes", new { ready, total = MainWorldNames().Count });
+            if (broken > 0) line += T("main.summary.routesErrors", new { count = broken });
+            if (breaks > 0) line += T("main.summary.routesBreaks", new { count = breaks });
+
+            UiText.Draw(b, Game1.smallFont, line,
+                new Rectangle(MainLeft, MainSummaryTop, MainWidth, MainLineH),
+                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                full => _hoverText = full);
+
+            UiText.Draw(b, Game1.smallFont,
+                T("main.summary.sync", new { state = MainSyncStateLabel() }),
+                new Rectangle(MainLeft, MainSummaryTop + MainLineH, MainWidth, MainLineH),
+                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                full => _hoverText = full);
+        }
+
+        private void DrawMainActions(SpriteBatch b, Point mouse)
+        {
+            string npc = MainSelectedNpc();
+            if (npc == null) return;
+
+            string[] labels = MainActionLabels(npc);
+            for (int i = 0; i < labels.Length; i++)
             {
-                UiText.Draw(b, Game1.smallFont, lines[i],
-                    new Rectangle(card.X + MainCardPad, y + i * MainCardLineH,
-                        card.Width - MainCardPad * 2, MainCardLineH),
-                    UiColors.Ink, UiTextAlign.Left, 1f, false, 0.87f,
-                    full => _hoverText = full);
+                var rect = MainActionRect(i);
+                bool hover = rect.Contains(mouse);
+                UiTheme.DrawButton(b, rect, labels[i], hover,
+                    hover ? UiColors.Gold : UiColors.Ink);
+
+                if (hover) _hoverText = MainActionHint(i);
             }
         }
 
-        /// <summary>Имена всех выбранных по алфавиту, перенесённые по ширине карточки.</summary>
-        private List<string> MainSelectedNameLines()
+        private string[] MainActionLabels(string npc) => new[]
         {
-            string text = string.Join(", ",
-                _state.SelectedNpcNames.OrderBy(n => n, StringComparer.Ordinal));
-            return UiText.Wrap(Game1.smallFont, text, MainCardTextW);
+            T("main.btn.steps"),
+            T(IsDepartureAlertMuted(npc) ? "main.btn.unmute" : "main.btn.mute"),
+            T("main.btn.deselect")
+        };
+
+        private string MainActionHint(int index)
+        {
+            switch (index)
+            {
+                case 0:  return T("main.btn.steps.tip");
+                case 1:  return T("main.btn.mute.tip");
+                default: return T("main.btn.deselect.tip");
+            }
+        }
+
+        // ── Действия чипов ────────────────────────────────────────────────────────────
+
+        private void ToggleMainDisplay()
+        {
+            _state.EnableDisplay = !_state.EnableDisplay;
+            _tiles.Clear();
+            _state.SwitchGetNpcPath = true;
+        }
+
+        private void ToggleMainRouteMode() => SetRouteMode(!_state.SwitchGlobalNpcPath);
+
+        private void ToggleMainStepMode() => SetRouteStepMode(!_state.RouteStepMode);
+
+        /// <summary>Тот же переход в пошаговый режим, что у флажка на «Маршрутах».</summary>
+        private void SetRouteStepMode(bool on)
+        {
+            if (_state.RouteStepMode == on) return;
+
+            if (on && _state.SwitchGlobalNpcPath)
+                _state.SwitchGlobalNpcPath = false;
+            if (!on) CloseStepNpcDropdown();
+
+            _state.RouteStepMode        = on;
+            _state.RouteStepIndex       = 0;
+            _state.RouteStepSnapToTime  = on;
+            _state.RouteStepScheduleKey = null;
+            _state.SelectedVariantKey   = null;
+            _state.SwitchBuildVariant   = false;
+            _tiles.Clear();
+            _state.SwitchGetNpcPath = true;
+        }
+
+        // ── Действия для выбранного NPC ───────────────────────────────────────────────
+
+        /// <summary>«Шаги»: меню на «Маршрутах» с пошаговым просмотром этого NPC.</summary>
+        private void MainOpenSteps(string npc)
+        {
+            if (string.IsNullOrEmpty(npc)) return;
+
+            _state.StepNpcName          = npc;
+            _state.RouteStepMode        = true;
+            _state.SwitchTargetNPC      = true;
+            _state.SwitchGlobalNpcPath  = false;
+            _state.RouteStepSnapToTime  = true;
+            _state.RouteStepScheduleKey = null;
+
+            // Шаги для этого NPC могли ещё не строиться.
+            _requestNpcRoutes?.Invoke();
+
+            _tiles.Clear();
+            _state.CurrentNpcList.Clear();
+            _state.SwitchGetNpcPath = true;
+
+            SwitchTab(TabRoutes);
+        }
+
+        private bool IsDepartureAlertMuted(string npc) =>
+            !string.IsNullOrEmpty(npc)
+            && (_config.DepartureAlertMutedNpcs?.Contains(npc) ?? false);
+
+        private void ToggleDepartureAlertMuted(string npc)
+        {
+            if (string.IsNullOrEmpty(npc)) return;
+
+            _config.DepartureAlertMutedNpcs ??= new List<string>();
+            if (!_config.DepartureAlertMutedNpcs.Remove(npc))
+                _config.DepartureAlertMutedNpcs.Add(npc);
+
+            _configDirty = true;
+        }
+
+        /// <summary>Убирает одного NPC из выбранных; остальные остаются.</summary>
+        private void MainDeselect(string npc)
+        {
+            if (string.IsNullOrEmpty(npc)) return;
+
+            _state.SelectedNpcNames.Remove(npc);
+            _state.NotifySelectedNpcNamesChanged();
+            if (_state.SelectedNpcNames.Count == 0)
+                _state.SwitchTargetNPC = false;
+
+            _state.CurrentNpcName = NpcSelection.ResolveCurrentAfterRemoval(
+                _state.SelectedNpcNames, _state.CurrentNpcName);
+            if (string.Equals(_state.StepNpcName, npc, StringComparison.Ordinal))
+                _state.StepNpcName = null;
+
+            _state.SelectedVariantKey = null;
+            _state.SwitchBuildVariant = false;
+            _tiles.Clear();
+            _state.CurrentNpcList.Clear();
+            _state.SwitchGetNpcPath = true;
+
+            // Лента стала короче: высота панели и интерактивные регионы пересчитываются.
+            InitPosition();
+            RebuildTab();
+        }
+
+        // ── Геймпад и клавиатура ──────────────────────────────────────────────────────
+
+        private void AddMainInteractive()
+        {
+            _interactive.Add((MainChipRect(0), ToggleMainDisplay, MainChipHint(0)));
+            _interactive.Add((MainChipRect(1), ToggleMainRouteMode, MainChipHint(1)));
+            _interactive.Add((MainChipRect(2), ToggleMainStepMode, MainChipHint(2)));
+
+            string npc = MainSelectedNpc();
+            if (npc == null) return;
+
+            _interactive.Add((MainActionRect(0), () => MainOpenSteps(MainSelectedNpc()),
+                MainActionHint(0)));
+            _interactive.Add((MainActionRect(1), () =>
+            {
+                ToggleDepartureAlertMuted(MainSelectedNpc());
+                RebuildInteractive();
+            }, MainActionHint(1)));
+            _interactive.Add((MainActionRect(2), () => MainDeselect(MainSelectedNpc()),
+                MainActionHint(2)));
         }
 
         // ── Обработка кликов ──────────────────────────────────────────────────────────
 
         private void ClickMain(int x, int y, bool playSound)
         {
-            if (_mainTracker == null) return;
-
-            if (_mainTracker.ContainsPoint(x, y))
+            for (int i = 0; i < 3; i++)
             {
-                _mainTracker.Toggle();
-                if (playSound) Game1.playSound("drumkit6");
+                if (!MainChipRect(i).Contains(x, y)) continue;
+
+                if (i == 0) ToggleMainDisplay();
+                else if (i == 1) ToggleMainRouteMode();
+                else ToggleMainStepMode();
+
+                if (playSound) Game1.playSound("smallSelect");
+                RebuildInteractive();
+                return;
+            }
+
+            string npc = MainSelectedNpc();
+            if (npc == null) return;
+
+            for (int i = 0; i < 3; i++)
+            {
+                if (!MainActionRect(i).Contains(x, y)) continue;
+
+                if (i == 0)
+                {
+                    MainOpenSteps(npc);
+                }
+                else if (i == 1)
+                {
+                    ToggleDepartureAlertMuted(npc);
+                    RebuildInteractive();
+                    if (playSound) Game1.playSound("smallSelect");
+                }
+                else
+                {
+                    MainDeselect(npc);
+                    if (playSound) Game1.playSound("smallSelect");
+                }
+
                 return;
             }
         }
