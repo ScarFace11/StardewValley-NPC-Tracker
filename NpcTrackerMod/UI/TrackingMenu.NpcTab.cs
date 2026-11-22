@@ -154,9 +154,9 @@ namespace NpcTrackerMod.UI
         {
             get
             {
-                float widest = Math.Max(MeasureSmall(T("npc.sort.name")),
-                    Math.Max(MeasureSmall(T("npc.sort.available")),
-                        MeasureSmall(T("npc.sort.location"))));
+                float widest = 0f;
+                foreach (string key in NpcTableModel.SortKeys)
+                    widest = Math.Max(widest, MeasureSmall(T(key)));
                 return Math.Min((int)Math.Ceiling(widest) + 34, Frame.Width);
             }
         }
@@ -699,16 +699,15 @@ namespace NpcTrackerMod.UI
                 DrawCentered(b, msg, Game1.smallFont,
                     iconY + EMPTY_ICON_SIZE + 10, UiColors.InkSoft, 1f);
             }
-            else
+            else if (NpcSettingsBtnRect().Y - 38 >= NpcListY)
             {
-                // Полоса под списком занята только при выборе: «выбрано» живёт здесь, а не в строке счётчика.
-                string hint = HasNpcSelection
+                // Та же полоса на два случая: выбор печатает «выбрано N», пустой — как начать.
+                bool selected = HasNpcSelection;
+                string hint = selected
                     ? T("npc.selectedHint", new { count = _state.SelectedNpcNames.Count })
                     : T("npc.hint.noSelection");
-                int hintY = NpcSettingsBtnRect().Y - 38;
-                if (hintY >= NpcListY)
-                    DrawCentered(b, hint, Game1.smallFont, hintY,
-                        HasNpcSelection ? UiColors.Ink : UiColors.Neutral, 1f);
+                DrawCentered(b, hint, Game1.smallFont, NpcSettingsBtnRect().Y - 38,
+                    selected ? UiColors.Ink : UiColors.Neutral, 1f);
             }
         }
 

@@ -12,7 +12,7 @@ namespace NpcTrackerMod.UI
     /// <summary>Данные и кэши таблицы NPC: фильтры, сортировка, портреты и статусы.</summary>
     internal sealed class NpcTableModel
     {
-        private static readonly string[] SortKeys =
+        internal static readonly string[] SortKeys =
         {
             "npc.sort.name", "npc.sort.available", "npc.sort.location"
         };
