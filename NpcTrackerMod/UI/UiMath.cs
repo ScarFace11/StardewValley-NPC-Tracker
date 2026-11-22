@@ -55,13 +55,8 @@ namespace NpcTrackerMod.UI
         }
 
         /// <summary>Отступ группы: предпочтительный, сжатый по остатку высоты, но не ниже минимума.</summary>
-        public static int GroupOffset(int space, int preferred, int minimum)
-        {
-            if (preferred <= minimum) return preferred;
-            if (space >= preferred * 2) return preferred;
-
-            return Math.Max(minimum, Math.Max(0, space) / 2);
-        }
+        public static int GroupOffset(int space, int preferred, int minimum) =>
+            space >= preferred * 2 ? preferred : Math.Max(minimum, Math.Max(0, space) / 2);
 
         /// <summary>Индекс фокуса после пересборки списка: не выходит за его границы.</summary>
         public static int FocusIndex(int index, int count) =>

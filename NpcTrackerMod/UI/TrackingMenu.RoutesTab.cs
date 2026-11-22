@@ -20,21 +20,22 @@ namespace NpcTrackerMod.UI
         // Заголовок группы — строка dialogueFont: от неё считаются оба просвета.
         private int RoutesHeaderH => Math.Max(40, UiMetrics.DialogueLineH);
         private int RoutesGroupOffsetPref => RoutesHeaderH + 10 + Math.Max(12, UiMetrics.Gap + 2);
-        private int RoutesGroupOffsetMin => RoutesHeaderH + Math.Max(8, UiMetrics.Gap + 2);
+        private int RoutesGroupOffsetMin => RoutesHeaderH + RoutesStepGap;
 
         // Жёлоб слайдера ровно по высоте ползунка: серой полосы над и под ним нет.
         private int RoutesSliderH => UiTheme.SliderTrackH;
 
         // Просветы блока шагов: флажки, ряд полей «NPC» и «Вариант», ряд стрелок и шкала.
         private int RoutesStepGap => Math.Max(8, UiMetrics.Gap + 2);
+        private int RoutesModeBtnH => MainRowH - 4;
         private int RoutesLineGap => Math.Max(6, UiMetrics.Gap / 2);
         private int RoutesTimelineOffset => StepNavH + RoutesLineGap;
         private int RoutesStepBlockH => MainRowH + RoutesStepGap + UiMetrics.ControlH
             + RoutesStepGap + RoutesTimelineOffset + RoutesSliderH;
 
         // Всё, что занимает панель, кроме двух отступов групп: две пары кнопок, жёлоб и шаги.
-        // Первая пара занимает MainRowH вместе с шагом до второй, вторая — MainRowH - 4.
-        private int RoutesFixedH => MainRowH + (MainRowH - 4) + UiMetrics.Gap + RoutesSliderH
+        // Первая пара занимает MainRowH вместе с шагом до второй, вторая — высоту кнопок.
+        private int RoutesFixedH => MainRowH + UiMetrics.Gap + RoutesModeBtnH + RoutesSliderH
             + RoutesStepBlockH;
 
         // Прежний ритм, пока остаток высоты его вмещает; иначе два отступа делят остаток.
@@ -77,7 +78,7 @@ namespace NpcTrackerMod.UI
             int pairW = Math.Max(160, MainRight - RoutesModePairX);
             int w = Math.Max(70, (pairW - UiMetrics.Gap) / 2);
             return new Rectangle(second ? RoutesModePairX + pairW - w : RoutesModePairX,
-                y, w, MainRowH - 4);
+                y, w, RoutesModeBtnH);
         }
 
         // Флажок занимает ширину подписи: рядом с ним помещается второй.
@@ -293,7 +294,7 @@ namespace NpcTrackerMod.UI
 
             // Подписи подсказка не нужна: она не обрезается, а эффект объясняют кнопки.
             UiText.Draw(b, Game1.smallFont, label,
-                new Rectangle(MainLeft, y, RoutesModeLabelW, MainRowH - 4),
+                new Rectangle(MainLeft, y, RoutesModeLabelW, RoutesModeBtnH),
                 UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f, null);
 
             first.Draw(b, first.ContainsPoint(mouse.X, mouse.Y));
