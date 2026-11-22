@@ -24,6 +24,7 @@ namespace NpcTrackerMod.UI
 
         // Жёлоб слайдера ровно по высоте ползунка: серой полосы над и под ним нет.
         private int RoutesSliderH => UiTheme.SliderTrackH;
+        private int TimeFilterLabelH => Math.Max(20, UiMetrics.SmallLineH);
 
         // Просветы блока шагов: флажки, ряд полей «NPC» и «Вариант», ряд стрелок и шкала.
         private int RoutesStepGap => Math.Max(8, UiMetrics.Gap + 2);
@@ -40,8 +41,8 @@ namespace NpcTrackerMod.UI
 
         // Всё, что занимает панель, кроме двух отступов групп: две пары кнопок, жёлоб и шаги.
         // Первая пара занимает MainRowH вместе с шагом до второй, вторая — высоту кнопок.
-        private int RoutesFixedH => MainRowH + UiMetrics.Gap + RoutesModeBtnH + RoutesSliderH
-            + RoutesStepBlockH;
+        private int RoutesFixedH => MainRowH + UiMetrics.Gap + RoutesModeBtnH
+            + TimeFilterLabelH + RoutesLineGap + RoutesSliderH + RoutesStepBlockH;
 
         // Прежний ритм, пока остаток высоты его вмещает; иначе два отступа делят остаток.
         private int RoutesGroupOffset => UiMath.GroupOffset(
@@ -80,6 +81,34 @@ namespace NpcTrackerMod.UI
         private Rectangle TimelineRect(int navY) =>
             new Rectangle(StepCardX + StepCardPad, navY + StepNavH + RoutesLineGap,
                 Math.Max(1, StepCardW - StepCardPad * 2), StepBarH);
+
+        private int StepSegmentGap => Math.Max(3, RoutesLineGap / 2);
+
+        /// <summary>Ширина одного сегмента полосы шагов.</summary>
+        private int StepSegmentWidth(Rectangle bar, int total) =>
+            (bar.Width - StepSegmentGap * (total - 1)) / total;
+
+        /// <summary>Прямоугольник сегмента: та же геометрия, что и при отрисовке.</summary>
+        private Rectangle StepSegmentRect(Rectangle bar, int total, int index) =>
+            new Rectangle(bar.X + index * (StepSegmentWidth(bar, total) + StepSegmentGap),
+                bar.Y, StepSegmentWidth(bar, total), bar.Height);
+
+        // Клик ловится по сегменту, а на промежутке между ними — по ближайшему сегменту.
+        private int StepSegmentAt(int x, Rectangle bar, int total)
+        {
+            int best = 0;
+            int bestDist = int.MaxValue;
+            for (int i = 0; i < total; i++)
+            {
+                var seg = StepSegmentRect(bar, total, i);
+                int dist = Math.Abs(x - (seg.X + seg.Width / 2));
+                if (dist >= bestDist) continue;
+                bestDist = dist;
+                best = i;
+            }
+
+            return best;
+        }
 
         // Полоса низкая, поэтому клики и фокус берут зону на 4 px выше и ниже: попадать проще.
         private Rectangle TimelineHitRect(int navY)
@@ -304,9 +333,9 @@ namespace NpcTrackerMod.UI
                 }
             }
 
-            // Списки шагов рисуются последними: они должны быть поверх навигатора.
-            DrawStepNpcPick(b);
+            // Списки шагов рисуются последними; список NPC — самым последним, чтобы не уходить под поле варианта.
             DrawStepNpcDropdown(b);
+            DrawStepNpcPick(b);
         }
 
         /// <summary>Подпись строки и две кнопки режима: выбранная светлее, подсказка объясняет эффект.</summary>
@@ -350,8 +379,7 @@ namespace NpcTrackerMod.UI
             if (total <= 0) return;
 
             bool hov = bar.Contains(Game1.getMouseX(), Game1.getMouseY());
-            int gap = Math.Max(3, RoutesLineGap / 2);
-            int segW = (bar.Width - gap * (total - 1)) / total;
+            int segW = StepSegmentWidth(bar, total);
 
             // Много шагов: сегменты стали бы тоньше 6 px, поэтому полоса остаётся одной шкалой.
             if (segW < 6)
@@ -367,13 +395,19 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
+            // Пройденное — приглушённое, будущее — светлое, текущий шаг золотой и на 4 px выше.
+            Color future = hov ? new Color(224, 210, 180) : new Color(206, 190, 158);
             for (int i = 0; i < total; i++)
             {
-                var seg = new Rectangle(bar.X + i * (segW + gap), bar.Y, segW, bar.Height);
-                Color fill = i == _state.RouteStepIndex ? UiColors.Gold
-                    : i < _state.RouteStepIndex ? UiColors.Wood
-                    : new Color(196, 178, 140);
-                UiTheme.DrawRowFill(b, seg, fill);
+                var seg = StepSegmentRect(bar, total, i);
+                if (i == _state.RouteStepIndex)
+                {
+                    var current = new Rectangle(seg.X, seg.Y - 2, seg.Width, seg.Height + 4);
+                    UiTheme.DrawRowFill(b, current, UiColors.Gold);
+                    continue;
+                }
+
+                UiTheme.DrawRowFill(b, seg, i < _state.RouteStepIndex ? UiColors.Muted : future);
             }
         }
 
@@ -506,13 +540,14 @@ namespace NpcTrackerMod.UI
 
         // ── Фильтр времени ────────────────────────────────────────────────────────────
 
-        private int TimeFilterLabelW => (int)Math.Ceiling(
-            UiMeasure.Width(Game1.smallFont, T("main.group.timeFilter"))) + 12;
+        private int TimeFilterLineY(Rectangle track) =>
+            track.Y - RoutesLineGap - TimeFilterLabelH;
 
         private Rectangle TimeSliderTrackRect() =>
-            new Rectangle(MainLeft + TimeFilterLabelW,
-                (_routesRouteDay?.Bounds.Bottom ?? MainContentTop) + RoutesGroupOffset,
-                Math.Max(140, MainRight - MainLeft - TimeFilterLabelW - 120), RoutesSliderH);
+            new Rectangle(MainLeft,
+                (_routesRouteDay?.Bounds.Bottom ?? MainContentTop) + RoutesGroupOffset
+                    + TimeFilterLabelH + RoutesLineGap,
+                Math.Max(140, MainRight - MainLeft), RoutesSliderH);
 
         private Rectangle TimeSliderHitRect()
         {
@@ -534,9 +569,10 @@ namespace NpcTrackerMod.UI
             bool hover = _draggingSlider || TimeSliderHitRect()
                 .Contains(Game1.getMouseX(), Game1.getMouseY());
 
-            // Подпись стоит в той же строке, что и жёлоб: отдельного заголовка группы нет.
+            // Подпись и значение идут своей строкой над жёлобом, чтобы жёлоб занял всю ширину.
+            int lineY = TimeFilterLineY(track);
             UiText.Draw(b, Game1.smallFont, T("main.group.timeFilter"),
-                new Rectangle(MainLeft, track.Y, Math.Max(1, TimeFilterLabelW - 8), track.Height),
+                new Rectangle(MainLeft, lineY, Math.Max(1, track.Width / 2), TimeFilterLabelH),
                 UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f, null);
 
             UiTheme.DrawSlider(b, track, TimeSliderThumbX(), hover);
@@ -549,7 +585,8 @@ namespace NpcTrackerMod.UI
                 });
             var valueSz = Game1.smallFont.MeasureString(value);
             b.DrawString(Game1.smallFont, value,
-                new Vector2(MainRight - valueSz.X, track.Y + (track.Height - valueSz.Y) / 2f),
+                new Vector2(MainRight - valueSz.X,
+                    lineY + (TimeFilterLabelH - valueSz.Y) / 2f),
                 UiColors.Time, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
             if (hover) _hoverText = T("settings.timeFilter.tip");
@@ -620,7 +657,7 @@ namespace NpcTrackerMod.UI
             if (_state.RouteStepTotal <= 0) return;
 
             var track = TimelineRect(navY);
-            ChangeStepTo(UiMath.SliderIndex(mouseX, track.X, track.Width, _state.RouteStepTotal - 1));
+            ChangeStepTo(StepSegmentAt(mouseX, track, _state.RouteStepTotal));
         }
 
         /// <summary>Применяет выбор варианта расписания. null = вернуться к активному дневному расписанию.</summary>
