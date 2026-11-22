@@ -895,7 +895,7 @@ namespace NpcTrackerMod.UI
         private void DrawEmptyScheduleHint(SpriteBatch b, Rectangle card, int index)
         {
             int y = card.Y + CardRowsTop(index);
-            if (y < ContentTop || y + ROW_H > ContentBottom) return;
+            if (y + ROW_H <= ContentTop || y >= ContentBottom) return;
 
             UiTheme.DrawText(b, T("inspect.scheduleFinished"), Game1.smallFont,
                 new Vector2(card.X + CARD_INSET, y), UiColors.Dim);
@@ -946,9 +946,8 @@ namespace NpcTrackerMod.UI
             int py = card.Y + CardTopInset;
             int contentRight = CardInnerRight(card);
 
-            // Шапка (портрет, имя, маршрут) видна целиком или не видна вовсе — половина буквы хуже, чем её отсутствие.
-            int headerBottom = py + CardRouteY + UiMetrics.SmallLineH;
-            bool headerVisible = card.Y >= ContentTop && headerBottom <= ContentBottom;
+            // Шапку рисуем, пока она хоть краем в области контента: край срежут ножницы.
+            bool headerVisible = card.Y + CardHeadH > ContentTop;
             if (headerVisible)
             {
 
@@ -1043,8 +1042,7 @@ namespace NpcTrackerMod.UI
             {
                 var link = MoreLinkRect(index);
 
-                // Кнопка целиком в области контента: половинка кнопки выглядит сломанной рамкой.
-                if (link.Y >= ContentTop && link.Bottom <= ContentBottom)
+                if (link.Bottom > ContentTop && link.Y < ContentBottom)
                 {
                     bool linkHover = link.Contains(mouse);
 
@@ -1063,16 +1061,16 @@ namespace NpcTrackerMod.UI
             bool menuHover   = menuBtn.Contains(mouse);
             bool selectHover = selectBtn.Contains(mouse);
 
-            if (stepsBtn.Y >= ContentTop && stepsBtn.Bottom <= ContentBottom)
+            if (stepsBtn.Bottom > ContentTop && stepsBtn.Y < ContentBottom)
                 UiTheme.DrawButton(b, stepsBtn, T("inspect.btn.steps"), stepsHover,
                     stepsHover ? UiColors.Gold : UiColors.Ink);
 
-            if (menuBtn.Y >= ContentTop && menuBtn.Bottom <= ContentBottom)
+            if (menuBtn.Bottom > ContentTop && menuBtn.Y < ContentBottom)
                 UiTheme.DrawButton(b, menuBtn, T("inspect.btn.menu"), menuHover,
                     menuHover ? UiColors.Gold : UiColors.Ink);
 
             // Ванильная деревянная кнопка: тёмный текст читается на пергаменте.
-            if (selectBtn.Y >= ContentTop && selectBtn.Bottom <= ContentBottom)
+            if (selectBtn.Bottom > ContentTop && selectBtn.Y < ContentBottom)
                 UiTheme.DrawButton(b, selectBtn, SelectLabel(selected), selectHover,
                     selected ? UiColors.Wood : UiColors.Ink);
 
@@ -1405,7 +1403,7 @@ namespace NpcTrackerMod.UI
 
             int x = card.X + CARD_INSET;
             int y = card.Y + CardRowsTop(index);
-            if (y < ContentTop || y + ROW_H > ContentBottom) return;
+            if (y + ROW_H <= ContentTop || y >= ContentBottom) return;
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             int width = card.Width - CARD_INSET - 12;
@@ -1416,7 +1414,7 @@ namespace NpcTrackerMod.UI
             if (view.Next.HasValue)
             {
                 int nextY = y + ROW_H;
-                if (nextY >= ContentTop && nextY + ROW_H <= ContentBottom)
+                if (nextY < ContentBottom)
                 {
                     UiTheme.DrawText(b, ">  ", Game1.smallFont,
                         new Vector2(x, nextY), UiColors.Dim);
@@ -1471,11 +1469,9 @@ namespace NpcTrackerMod.UI
             int width = rowRect.Width - 18;
             float timeW = ScheduleTimeColumnWidth;
 
-            // Подсписок показывается целиком: разрезанная строка прогноза читается как ошибка.
-            if (y < ContentTop || y + _detailLines.Count * DETAIL_H > ContentBottom) return;
-
             foreach (var line in _detailLines)
             {
+                if (y >= ContentBottom) break;
 
                 UiTheme.DrawText(b, line.Time, Game1.smallFont,
                     new Vector2(x, y), line.TimeColor);
