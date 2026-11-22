@@ -981,6 +981,8 @@ namespace NpcTrackerMod.UI
                 ApplyStepNpcScrollFromY(y);
             if (_activeTab == TabRoutes && _stepNpcPickDragging)
                 ApplyStepNpcPickFromY(y);
+            if (_activeTab == TabMain && _mainWorldDragging)
+                ApplyMainWorldScrollFromY(y);
 
             // Слайдер времени и таймлайн шагов живут на вкладке «Маршруты».
             if (_activeTab == TabRoutes && _draggingSlider) ApplyTimeSliderX(x);
@@ -999,6 +1001,7 @@ namespace NpcTrackerMod.UI
             _settingsPane.Dragging = false;
             _stepNpcDropdownScrollbarDragging = false;
             _stepNpcPickDragging = false;
+            _mainWorldDragging = false;
 
             base.releaseLeftClick(x, y);
         }
@@ -1125,6 +1128,13 @@ namespace NpcTrackerMod.UI
 
         public override void receiveScrollWheelAction(int direction)
         {
+            // Главное: колесо листает ленту выбранных NPC, когда она не влезла в три строки.
+            if (_activeTab == TabMain && MainWorldScrollable)
+            {
+                ScrollMainWorld(direction > 0 ? -1 : 1);
+                return;
+            }
+
             // Открытые списки шагов листаются колесом, не меняя шаг.
             if (_activeTab == TabRoutes && _stepNpcPickOpen)
             {

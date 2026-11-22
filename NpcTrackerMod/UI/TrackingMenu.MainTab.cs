@@ -33,18 +33,31 @@ namespace NpcTrackerMod.UI
         private int MainChipH => 2 * MainLineH + 12;
         private int MainChipGap => Math.Max(8, UiMetrics.Gap);
 
+        private ClickableCheckbox _mainTracker;
+
+        // Включение мода — главный переключатель: отдельная широкая строка над чипами.
+        private int MainToggleH => MainRowH;
+        private int MainEnableHintH => _state.EnableDisplay ? 0 : MainLineH + 6;
+        private int MainChipsTop => MainContentTop + MainToggleH + MainEnableHintH + MainChipGap;
+
         private Rectangle MainChipRect(int index)
         {
-            int w = Math.Max(1, (MainWidth - MainChipGap * 2) / 3);
-            return new Rectangle(MainLeft + index * (w + MainChipGap), MainContentTop, w, MainChipH);
+            int w = Math.Max(1, (MainWidth - MainChipGap) / 2);
+            return new Rectangle(MainLeft + index * (w + MainChipGap), MainChipsTop, w, MainChipH);
         }
+
+        private Rectangle MainToggleRect() =>
+            new Rectangle(MainLeft, MainContentTop, MainWidth, MainToggleH);
+
+        private Rectangle MainEnableHintRect() =>
+            new Rectangle(MainLeft + 44, MainContentTop + MainToggleH,
+                Math.Max(1, MainWidth - 44), MainLineH);
 
         private string MainChipCaption(int index)
         {
             switch (index)
             {
-                case 0:  return T("main.chip.display");
-                case 1:  return T("main.route");
+                case 0:  return T("main.route");
                 default: return T("main.chip.steps");
             }
         }
@@ -52,10 +65,7 @@ namespace NpcTrackerMod.UI
         private string MainChipValue(int index)
         {
             if (index == 0)
-                return T(_state.EnableDisplay ? "main.chip.on" : "main.chip.off");
-            if (index == 1)
-                return T(_state.SwitchGlobalNpcPath
-                    ? "main.route.file" : "main.route.day");
+                return T(_state.SwitchGlobalNpcPath ? "main.route.file" : "main.route.day");
 
             return T(_state.RouteStepMode ? "main.chip.on" : "main.chip.off");
         }
@@ -63,10 +73,9 @@ namespace NpcTrackerMod.UI
         // Включённое состояние зелёное, выключенное — приглушённое: видно без чтения подписи.
         private Color MainChipValueColor(int index)
         {
-            if (index == 1) return UiColors.Ink;
+            if (index == 0) return UiColors.Ink;
 
-            bool on = index == 0 ? _state.EnableDisplay : _state.RouteStepMode;
-            return on ? UiColors.Leaf : UiColors.Muted;
+            return _state.RouteStepMode ? UiColors.Leaf : UiColors.Muted;
         }
 
         private string MainChipHint(int index)
@@ -74,8 +83,7 @@ namespace NpcTrackerMod.UI
             switch (index)
             {
                 // Подсказка описывает действие, которое сделает нажатие.
-                case 0: return T("main.enable.tip");
-                case 1: return T(_state.SwitchGlobalNpcPath
+                case 0: return T(_state.SwitchGlobalNpcPath
                     ? "main.route.day.tip" : "main.route.all.tip");
                 default: return T("main.stepMode.tip");
             }
@@ -85,30 +93,76 @@ namespace NpcTrackerMod.UI
 
         private int MainAvatar => Math.Max(28, UiMetrics.SmallH + 4);
         private int MainNowRowH => MainLineH * 2 + 14;
-        private int MainWorldRows => Math.Max(1, _state.SelectedNpcNames.Count);
+        // Список как в таблице NPC: не больше трёх строк, дальше — прокрутка.
+        private const int MAIN_WORLD_ROWS = 3;
+        private int _mainWorldScroll;
+        private bool _mainWorldDragging;
 
-        private int MainWorldTop => MainContentTop + MainChipH + MainGroupGap;
+        private int MainWorldCount => _state.SelectedNpcNames.Count;
+        private int MainWorldRows => Math.Min(MAIN_WORLD_ROWS, Math.Max(1, MainWorldCount));
+        private int MainWorldMaxScroll => Math.Max(0, MainWorldCount - MAIN_WORLD_ROWS);
+        private bool MainWorldScrollable => MainWorldMaxScroll > 0;
+        private int MainWorldListW => MainWorldScrollable ? Math.Max(1, MainWidth - 22) : MainWidth;
+
+        private int MainWorldTop => MainChipsTop + MainChipH + MainGroupGap;
         private int MainWorldH => MainWorldRows * MainNowRowH;
+
+        private Rectangle MainWorldTrackRect() =>
+            new Rectangle(MainLeft + MainWidth - 12, MainWorldTop, 12,
+                Math.Max(1, MainWorldH - 4));
+
+        private int MainWorldThumbH() =>
+            UiMath.ThumbHeight(MainWorldTrackRect().Height, Math.Max(1, MainWorldCount),
+                MainWorldRows, 20);
+
+        private void ScrollMainWorld(int delta) =>
+            _mainWorldScroll = UiMath.ClampScroll(_mainWorldScroll + delta,
+                MainWorldCount, MainWorldRows);
+
+        private void ApplyMainWorldScrollFromY(int y)
+        {
+            var track = MainWorldTrackRect();
+            if (track.Height <= 0) return;
+
+            _mainWorldScroll = UiMath.ScrollFromThumbY(y, track.Y, track.Height,
+                MainWorldThumbH(), MainWorldMaxScroll);
+        }
         private int MainNextTop => MainWorldTop + MainWorldH + MainGroupGap;
         private int MainNextH => Math.Max(44, UiMetrics.InspectButtonH + 14);
         private int MainSummaryTop => MainNextTop + MainNextH + MainGroupGap;
         private int MainSummaryH => MainLineH * 2;
         private int MainActionsTop => MainSummaryTop + MainSummaryH + MainGroupGap;
         private int MainActionH => Math.Max(34, UiMetrics.InspectButtonH);
+        private int MainActionGap => Math.Max(8, UiMetrics.Gap);
 
         // Запас по высоте нужен только при увеличенном UI: на стандартном масштабе остаётся 660.
-        private int MainRequiredHeight => MainActionsTop + MainActionH - BY + PAD;
+        private int MainRequiredHeight =>
+            MainActionsTop + MainActionH * 2 + MainActionGap - BY + PAD;
 
+        // Строка действий: две кнопки про NPC, ниже — переключатель оповещений во всю ширину.
         private Rectangle MainActionRect(int index)
         {
-            int gap = Math.Max(8, UiMetrics.Gap);
-            int w = Math.Max(1, (MainWidth - gap * 2) / 3);
-            return new Rectangle(MainLeft + index * (w + gap), MainActionsTop, w, MainActionH);
+            if (index >= 2)
+                return new Rectangle(MainLeft, MainActionsTop + MainActionH + MainActionGap,
+                    MainWidth, MainActionH);
+
+            int w = Math.Max(1, (MainWidth - MainActionGap) / 2);
+            return new Rectangle(MainLeft + index * (w + MainActionGap),
+                MainActionsTop, w, MainActionH);
         }
 
         private void BuildMainControls()
         {
-            // У вкладки нет контролов-объектов: чипы и кнопки считаются от состояния каждый кадр.
+            // Включение мода — единственный контрол-объект: ванильный флажок во всю ширину ряда.
+            _mainTracker = new ClickableCheckbox(MainToggleRect(),
+                T("main.enable"),
+                () => _state.EnableDisplay,
+                v =>
+                {
+                    _state.EnableDisplay = v;
+                    _tiles.Clear();
+                    _state.SwitchGetNpcPath = true;
+                });
         }
 
         // ── Данные ────────────────────────────────────────────────────────────────────
@@ -190,11 +244,10 @@ namespace NpcTrackerMod.UI
         }
 
         /// <summary>Готовые маршруты, ошибки и переходы только по выбранным NPC.</summary>
-        private void MainRouteCounts(out int ready, out int broken, out int breaks)
+        private void MainRouteCounts(out int ready, out int broken)
         {
             ready = 0;
             broken = 0;
-            breaks = 0;
 
             var selected = MainWorldNames();
             foreach (string name in selected)
@@ -214,8 +267,6 @@ namespace NpcTrackerMod.UI
                     ready++;
                 }
 
-                if (_registry.Store.Breaks.TryGetValue(name, out var list))
-                    breaks += list.Count;
             }
         }
 
@@ -250,6 +301,7 @@ namespace NpcTrackerMod.UI
         {
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
+            DrawMainEnable(b, mouse);
             DrawMainChips(b, mouse);
 
             DrawGroupHeader(b, T("main.now.title"), MainLeft, MainWorldTop - MainGroupGap);
@@ -264,9 +316,27 @@ namespace NpcTrackerMod.UI
             DrawMainActions(b, mouse);
         }
 
+        // Включение мода отдельной плашкой: без него остальные блоки не имеют смысла.
+        private void DrawMainEnable(SpriteBatch b, Point mouse)
+        {
+            var rect = MainToggleRect();
+            bool hover = rect.Contains(mouse);
+            UiTheme.DrawRowFill(b, rect, _state.EnableDisplay
+                ? UiColors.Parchment
+                : UiColors.RowCurrent);
+
+            _mainTracker?.Draw(b, full => _hoverText = full);
+
+            if (_state.EnableDisplay) return;
+
+            UiText.Draw(b, Game1.smallFont, T("main.enable.offHint"), MainEnableHintRect(),
+                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                full => _hoverText = full);
+        }
+
         private void DrawMainChips(SpriteBatch b, Point mouse)
         {
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 2; i++)
             {
                 var rect = MainChipRect(i);
                 bool hover = rect.Contains(mouse);
@@ -305,15 +375,24 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
+            _mainWorldScroll = UiMath.ClampScroll(_mainWorldScroll, names.Count, MainWorldRows);
+
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
-            for (int i = 0; i < names.Count; i++)
+            int shown = 0;
+            for (int i = _mainWorldScroll; i < names.Count && shown < MainWorldRows; i++, shown++)
             {
-                var row = new Rectangle(MainLeft, MainWorldTop + i * MainNowRowH,
-                    MainWidth, MainNowRowH - 4);
+                var row = new Rectangle(MainLeft, MainWorldTop + shown * MainNowRowH,
+                    MainWorldListW, MainNowRowH - 4);
                 bool hover = row.Contains(mouse);
                 UiTheme.DrawRowFill(b, row, hover ? UiColors.RowHover : UiColors.RowCurrent);
                 DrawMainWorldRow(b, row, names[i]);
             }
+
+            if (!MainWorldScrollable) return;
+
+            var track = MainWorldTrackRect();
+            UiTheme.DrawScrollbar(b, track, UiMath.ThumbY(track.Y, track.Height,
+                MainWorldThumbH(), _mainWorldScroll, MainWorldMaxScroll), MainWorldThumbH());
         }
 
         private void DrawMainWorldRow(SpriteBatch b, Rectangle row, string npcName)
@@ -381,11 +460,10 @@ namespace NpcTrackerMod.UI
 
         private void DrawMainSummary(SpriteBatch b)
         {
-            MainRouteCounts(out int ready, out int broken, out int breaks);
+            MainRouteCounts(out int ready, out int broken);
 
             string line = T("main.summary.routes", new { ready, total = MainWorldNames().Count });
             if (broken > 0) line += T("main.summary.routesErrors", new { count = broken });
-            if (breaks > 0) line += T("main.summary.routesBreaks", new { count = breaks });
 
             var plate = new Rectangle(MainLeft, MainSummaryTop - 8, MainWidth,
                 MainSummaryH + 16);
@@ -425,8 +503,8 @@ namespace NpcTrackerMod.UI
         private string[] MainActionLabels(string npc) => new[]
         {
             T("main.btn.steps"),
-            T(IsDepartureAlertMuted(npc) ? "main.btn.unmute" : "main.btn.mute"),
-            T("main.btn.deselect")
+            T("main.btn.deselect"),
+            T(IsDepartureAlertMuted(npc) ? "main.btn.unmute.all" : "main.btn.mute.all")
         };
 
         private string MainActionHint(int index)
@@ -434,19 +512,12 @@ namespace NpcTrackerMod.UI
             switch (index)
             {
                 case 0:  return T("main.btn.steps.tip");
-                case 1:  return T("main.btn.mute.tip");
-                default: return T("main.btn.deselect.tip");
+                case 1:  return T("main.btn.deselect.tip");
+                default: return T("main.btn.mute.tip");
             }
         }
 
         // ── Действия чипов ────────────────────────────────────────────────────────────
-
-        private void ToggleMainDisplay()
-        {
-            _state.EnableDisplay = !_state.EnableDisplay;
-            _tiles.Clear();
-            _state.SwitchGetNpcPath = true;
-        }
 
         private void ToggleMainRouteMode() => SetRouteMode(!_state.SwitchGlobalNpcPath);
 
@@ -550,38 +621,60 @@ namespace NpcTrackerMod.UI
 
         private void AddMainInteractive()
         {
-            _interactive.Add((MainChipRect(0), ToggleMainDisplay, MainChipHint(0)));
-            _interactive.Add((MainChipRect(1), ToggleMainRouteMode, MainChipHint(1)));
-            _interactive.Add((MainChipRect(2), ToggleMainStepMode, MainChipHint(2)));
+            if (_mainTracker != null)
+            {
+                _interactive.Add((_mainTracker.Bounds, () => _mainTracker.Toggle(),
+                    T("main.enable.tip")));
+            }
+
+            _interactive.Add((MainChipRect(0), ToggleMainRouteMode, MainChipHint(0)));
+            _interactive.Add((MainChipRect(1), ToggleMainStepMode, MainChipHint(1)));
 
             string npc = MainSelectedNpc();
             if (npc == null) return;
 
             _interactive.Add((MainActionRect(0), () => MainOpenSteps(MainSelectedNpc()),
                 MainActionHint(0)));
-            _interactive.Add((MainActionRect(1), () =>
-            {
-                ToggleDepartureAlertMuted(MainSelectedNpc());
-                RebuildInteractive();
-            }, MainActionHint(1)));
-            _interactive.Add((MainActionRect(2), () => MainDeselect(MainSelectedNpc()),
-                MainActionHint(2)));
+            _interactive.Add((MainActionRect(1), () => MainDeselect(MainSelectedNpc()),
+                MainActionHint(1)));
+            _interactive.Add((MainActionRect(2), ToggleMainAlerts, MainActionHint(2)));
+        }
+
+        private void ToggleMainAlerts()
+        {
+            ToggleDepartureAlertMuted(MainSelectedNpc());
+            RebuildInteractive();
         }
 
         // ── Обработка кликов ──────────────────────────────────────────────────────────
 
         private void ClickMain(int x, int y, bool playSound)
         {
-            for (int i = 0; i < 3; i++)
+            if (_mainTracker != null && _mainTracker.ContainsPoint(x, y))
+            {
+                _mainTracker.Toggle();
+                if (playSound) Game1.playSound("drumkit6");
+                RebuildInteractive();
+                return;
+            }
+
+            for (int i = 0; i < 2; i++)
             {
                 if (!MainChipRect(i).Contains(x, y)) continue;
 
-                if (i == 0) ToggleMainDisplay();
-                else if (i == 1) ToggleMainRouteMode();
+                if (i == 0) ToggleMainRouteMode();
                 else ToggleMainStepMode();
 
                 if (playSound) Game1.playSound("smallSelect");
                 RebuildInteractive();
+                return;
+            }
+
+            // Полоса прокрутки ленты: перетаскивание бегунка, как в списке NPC.
+            if (MainWorldScrollable && MainWorldTrackRect().Contains(x, y))
+            {
+                _mainWorldDragging = true;
+                ApplyMainWorldScrollFromY(y);
                 return;
             }
 
@@ -598,13 +691,13 @@ namespace NpcTrackerMod.UI
                 }
                 else if (i == 1)
                 {
-                    ToggleDepartureAlertMuted(npc);
-                    RebuildInteractive();
+                    MainDeselect(npc);
                     if (playSound) Game1.playSound("smallSelect");
                 }
                 else
                 {
-                    MainDeselect(npc);
+                    ToggleDepartureAlertMuted(npc);
+                    RebuildInteractive();
                     if (playSound) Game1.playSound("smallSelect");
                 }
 
