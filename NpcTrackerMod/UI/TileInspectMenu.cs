@@ -122,6 +122,10 @@ namespace NpcTrackerMod.UI
         private int _detailRow = -1;
         private readonly List<DetailLine> _detailLines = new List<DetailLine>();
 
+        // Высоты слотов кэшируются: CardSlotHeight строит ScheduleView, а BoxH/ContentHeight читаются каждый кадр.
+        private int[] _slotHeights = Array.Empty<int>();
+        private int _slotHeightsKey = int.MinValue;
+
         // Строка подмаршрута: время и локация выровнены по колонкам.
         private readonly struct DetailLine
         {
@@ -1237,11 +1241,47 @@ namespace NpcTrackerMod.UI
             ClampScrollState();
         }
 
+        /// <summary>Ключ кэша: данные, раскрытие и время суток меняют высоту слотов.</summary>
+        private int SlotHeightsKey()
+        {
+            unchecked
+            {
+                int key = _dataRevision;
+                key = key * 397 ^ _npcData.Count;
+                key = key * 397 ^ _expandedCard;
+                key = key * 397 ^ _detailCard;
+                key = key * 397 ^ _detailRow;
+                key = key * 397 ^ _detailLines.Count;
+                key = key * 397 ^ Game1.timeOfDay;
+                return key;
+            }
+        }
+
+        /// <summary>Пересчитывает высоты слотов только при смене данных, раскрытия или времени.</summary>
+        private void EnsureSlotHeights()
+        {
+            int key = SlotHeightsKey();
+            if (key == _slotHeightsKey && _slotHeights.Length == _npcData.Count) return;
+
+            _slotHeightsKey = key;
+            if (_slotHeights.Length != _npcData.Count)
+                _slotHeights = new int[_npcData.Count];
+
+            for (int i = 0; i < _npcData.Count; i++)
+                _slotHeights[i] = ComputeSlotHeight(i);
+        }
+
         /// <summary>Рост карточки при раскрытии расписания или подсписка.</summary>
         private int CardSlotHeight(int index)
         {
             if (index < 0 || index >= _npcData.Count) return CARD_H;
 
+            EnsureSlotHeights();
+            return _slotHeights[index];
+        }
+
+        private int ComputeSlotHeight(int index)
+        {
             int scheduleH = SingleColumn(index)
                 ? ShownRows(index) * ROW_H
                 : QuickScheduleRows(index) * ROW_H;
