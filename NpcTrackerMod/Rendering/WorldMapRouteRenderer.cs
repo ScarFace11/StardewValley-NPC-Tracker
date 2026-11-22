@@ -209,8 +209,8 @@ namespace NpcTrackerMod.Rendering
 
                 AddSegments(page, npcName, selection.Segments, locations);
 
-                if (ShowsWholeRoute(selection.Mode))
-                    AddWarpLinks(page, npcName, selection.Segments, locations);
+                // Правило одно для всех режимов: линия только между двумя показанными концами варпа.
+                AddWarpLinks(page, npcName, selection.Segments, locations);
             }
 
             BuildLegend();
@@ -319,7 +319,7 @@ namespace NpcTrackerMod.Rendering
             owners.Add(npcName);
         }
 
-        /// <summary>Пунктир между выходом и входом варпа: только если обе точки есть на этой карте.</summary>
+        /// <summary>Пунктир между выходом и входом варпа, когда оба конца есть среди показанных тайлов.</summary>
         private void AddWarpLinks(MapPage page, string npcName,
             Dictionary<string, HashSet<TilePoint>> segments,
             Dictionary<string, GameLocation> locations)
@@ -331,7 +331,7 @@ namespace NpcTrackerMod.Rendering
                 // Без найденного варпа прыжок не связан с дверью — пунктир был бы выдумкой.
                 if (noWarp || string.IsNullOrEmpty(destination)) continue;
 
-                // Обе точки должны быть в показанных сегментах: иначе пунктир ведёт к скрытой части дня.
+                // Обе точки должны быть в показанных сегментах: иначе пунктир ведёт к скрытой части маршрута.
                 if (!Contains(segments, location, from)) continue;
                 if (!Contains(segments, destination, to)) continue;
 
@@ -345,12 +345,6 @@ namespace NpcTrackerMod.Rendering
                 AddDash(exit, entry, npcName);
             }
         }
-
-        /// <summary>Пунктир варпов рисуется там, где карта показывает целые сегменты, а не один шаг.</summary>
-        private static bool ShowsWholeRoute(RouteTileMode mode) =>
-            mode == RouteTileMode.Day
-            || mode == RouteTileMode.TimeFilter
-            || mode == RouteTileMode.Global;
 
         private static bool Contains(Dictionary<string, HashSet<TilePoint>> segments,
             string location, TilePoint tile) =>
