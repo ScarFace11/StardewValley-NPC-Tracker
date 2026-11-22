@@ -42,6 +42,55 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void JsonRoundTrip_PreservesWarpBreaks()
+        {
+            var snapshot = new RouteSnapshot();
+            snapshot.Breaks["Abigail"] = new List<RouteBreak>
+            {
+                new RouteBreak
+                {
+                    Location = "Town",
+                    From = new TilePoint(10, 20),
+                    To = new TilePoint(3, 4),
+                    Destination = "SeedShop"
+                }
+            };
+
+            var json = JsonConvert.SerializeObject(snapshot);
+            var restored = JsonConvert.DeserializeObject<RouteSnapshot>(json);
+
+            var routeBreak = Assert.Single(restored.Breaks["Abigail"]);
+            Assert.Equal("Town", routeBreak.Location);
+            Assert.Equal(new TilePoint(10, 20), routeBreak.From);
+            Assert.Equal(new TilePoint(3, 4), routeBreak.To);
+            Assert.Equal("SeedShop", routeBreak.Destination);
+            Assert.False(routeBreak.NoWarp);
+        }
+
+        [Fact]
+        public void Envelope_RoundTripsWarpBreaks()
+        {
+            var snapshot = new RouteSnapshot();
+            snapshot.Breaks["Pierre"] = new List<RouteBreak>
+            {
+                new RouteBreak
+                {
+                    Location = "SeedShop",
+                    From = new TilePoint(5, 6),
+                    To = new TilePoint(7, 8),
+                    Destination = "Town",
+                    NoWarp = false
+                }
+            };
+
+            var envelope = RouteSyncEnvelope.Pack(snapshot);
+            Assert.True(RouteSyncEnvelope.TryUnpack(envelope, out var restored));
+
+            Assert.Equal(Serialize(snapshot), Serialize(restored));
+            Assert.Single(restored.Breaks["Pierre"]);
+        }
+
+        [Fact]
         public void JsonRoundTrip_EmptySnapshot_Survives()
         {
             var original = new RouteSnapshot();

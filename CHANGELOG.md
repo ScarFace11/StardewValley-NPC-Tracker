@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Warp breaks travel with the route snapshot: `RouteSnapshot` (format v5) carries `Breaks` as `RouteBreak` entries and `ApplyTo` writes them back through `AddBreak`, so a client that got routes from the host draws the same dashed teleport lines on the map.
 - The map joins teleports with a dashed line: when the day route leaves a location through a warp, `NpcPathStore.Breaks` now keeps the destination too, and `WorldMapRouteRenderer.AddWarpLinks` draws the exit and entry tiles of that warp as dashes (6 px stroke, 5 px gap, 3 px thick). Dashes appear only in day and time-filter views, only for jumps whose both ends are in the drawn segments and both project onto the current map page, so interiors and locations outside the map artwork stay without a line.
 - The tile inspector card has a «Шаги» button left of «Меню» (`inspect.btn.steps`): it closes the inspector and opens the main menu on the Routes tab with that NPC pinned for the step-by-step view (`StepNpcName`), step mode on, snap to the current step and its routes requested. The NPC is added to the selection first if needed, because `ModState.StepNpc` only resolves selected NPCs.
 

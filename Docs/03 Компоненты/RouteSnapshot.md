@@ -38,15 +38,16 @@ status: stable
 | `TimedDayPaths` | `NPC → Time → Loc → List<TilePoint>` | дневные по времени |
 | `VariantTimedPaths` | `NPC → Variant → Time → Loc → List<TilePoint>` | построенные варианты |
 | `TimedDaySteps` | `NPC → Time → Loc → List<TilePoint>` | упорядоченный путь дневного шага для стрелок |
+| `Breaks` | `NPC → List<RouteBreak>` | переходы по варпам: локация, тайл выхода, цель, тайл входа и `NoWarp` — из них карта рисует пунктир |
 | `VariantTimedSteps` | `NPC → Variant → Time → Loc → List<TilePoint>` | упорядоченный путь шага варианта |
 | `VariantRawSchedules` | `NPC → Variant → string` | разрешённые строки вариантов без GOTO (для целей в инспекторе) |
 | `ActiveScheduleKeys` | `NPC → string` | активные ключи |
 | `NpcVariantKeys` | `NPC → List<string>` | все доступные варианты |
 | `TotalNpcList` | `List<string>` | отслеживаемые NPC |
 
-`public const int CurrentVersion = 4;`
+`public const int CurrentVersion = 5;`
 
-Версия 3 добавила `VariantRawSchedules`: без неё инспектор на фарм-хэнде видел бы только тайминговый fallback и терял цель каждого слота варианта. Версия 4 добавила `TimedDaySteps` и `VariantTimedSteps`: по ним фарм-хэнд строит стрелки направления на каждом тайле шага.
+Версия 3 добавила `VariantRawSchedules`: без неё инспектор на фарм-хэнде видел бы только тайминговый fallback и терял цель каждого слота варианта. Версия 4 добавила `TimedDaySteps` и `VariantTimedSteps`: по ним фарм-хэнд строит стрелки направления на каждом тайле шага. Версия 5 добавила `Breaks` (`RouteBreak`): без них у фарм-хэнда не было переходов и пунктир между варпами на карте не рисовался. `Capture` копирует `NpcPathStore.Breaks` в `RouteBreak` (кортежи не сериализуются), `ApplyTo` пишет их обратно через `AddBreak`, поэтому ключи дедупликации восстанавливаются вместе с данными.
 
 ## Capture
 
@@ -65,8 +66,8 @@ snapshot.ApplyTo(NpcPathStore store, NpcRegistry registry)
 
 Двухфазное применение, чтобы исключение не оставило хранилище в полупустом состоянии:
 
-1. **Фаза построения.** Все `List` конвертируются в `HashSet`; упорядоченные шаги и `VariantRawSchedules` копируются как списки/строки. Создаются новые словари, хранилище не трогается.
-2. **Фаза замены.** `store.ClearDay()` (сохраняет `GlobalPaths`), затем подстановка новых словарей; при `IncludeGlobalPaths` глобальные пути заменяются целиком, затем `registry.SyncFromSnapshot(...)` с `ApproximatePaths`.
+1. **Фаза построения.** Все `List` конвертируются в `HashSet`; упорядоченные шаги, `VariantRawSchedules` и `Breaks` копируются как списки/строки. Создаются новые словари, хранилище не трогается.
+2. **Фаза замены.** `store.ClearDay()` (сохраняет `GlobalPaths`, очищает `Breaks` и ключи дедупликации), затем подстановка новых словарей, `AddBreak` по каждому переходу снимка; при `IncludeGlobalPaths` глобальные пути заменяются целиком, затем `registry.SyncFromSnapshot(...)` с `ApproximatePaths`.
 
 > [!note] Почему `ClearDay`, а не `ClearAll`
 > Промежуточный снимок не содержит глобальных путей: если их стереть, режим «Global route» у фарм-хэнда станет пустым. Поэтому `GlobalPaths` очищаются только снимком с `IncludeGlobalPaths`.
@@ -79,6 +80,7 @@ snapshot.ApplyTo(NpcPathStore store, NpcRegistry registry)
 | --- | --- |
 | `ToListMap`, `ToListPaths`, `ToListTimed`, `ToListTimedPaths`, `ToListVariantPaths` | `HashSet → List` для отправки |
 | `ToSetMap`, `ToSetPaths`, `ToSetTimedPaths`, `ToSetVariantPaths` | `List → HashSet` при приёме |
+| `ToListBreaks`, `ToBreakMap` (`RouteSnapshot.IO.cs`) | кортежи `NpcPathStore.Breaks ↔ RouteBreak` |
 
 `internal` — доступны тестам благодаря `InternalsVisibleTo`? Нет: тестовый проект компилирует сам файл, поэтому видит `internal` как часть той же сборки.
 

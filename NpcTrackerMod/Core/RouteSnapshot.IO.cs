@@ -22,6 +22,7 @@ namespace NpcTrackerMod.Core
                 IncludeGlobalPaths = includeGlobalPaths,
                 TimedDayPaths = ToListTimedPaths(store.TimedDayPaths),
                 TimedDaySteps = CopyTimedStepPaths(store.TimedDaySteps),
+                Breaks = ToListBreaks(store.Breaks),
                 VariantTimedPaths = ToListVariantPaths(store.VariantTimedPaths),
                 VariantTimedSteps = CopyVariantStepPaths(store.VariantTimedSteps),
                 VariantRawSchedules = CopyVariantRaw(store.VariantRawSchedules),
@@ -57,6 +58,7 @@ namespace NpcTrackerMod.Core
             var variantRaw = CopyVariantRaw(VariantRawSchedules);
             var activeKeys = new Dictionary<string, string>(
                 ActiveScheduleKeys ?? new Dictionary<string, string>());
+            var breaks = ToBreakMap(Breaks);
 
             // Фаза 2: замена (не может выбросить исключение).
             store.ClearDay();
@@ -82,8 +84,78 @@ namespace NpcTrackerMod.Core
             foreach (var kvp in activeKeys)
                 store.ActiveScheduleKeys[kvp.Key] = kvp.Value;
 
+            // Переходы пишутся через AddBreak: он же восстанавливает их ключи дедупликации.
+            foreach (var kvp in breaks)
+            {
+                foreach (var routeBreak in kvp.Value)
+                    store.AddBreak(kvp.Key, routeBreak.Location, routeBreak.From,
+                        routeBreak.To, routeBreak.Destination, routeBreak.NoWarp);
+            }
+
             // Реестр: заменяются только данные маршрутов; пользовательский выбор
             registry.SyncFromSnapshot(TotalNpcList, NpcVariantKeys, ApproximatePaths);
+        }
+
+        /// <summary>Копирует переходы хранилища в сериализуемый вид снимка.</summary>
+        private static Dictionary<string, List<RouteBreak>> ToListBreaks(
+            Dictionary<string, List<(string Location, TilePoint From, TilePoint To, string Destination, bool NoWarp)>> src)
+        {
+            var result = new Dictionary<string, List<RouteBreak>>();
+            if (src == null) return result;
+
+            foreach (var kvp in src)
+            {
+                if (string.IsNullOrEmpty(kvp.Key) || kvp.Value == null) continue;
+
+                var list = new List<RouteBreak>(kvp.Value.Count);
+                foreach (var (location, from, to, destination, noWarp) in kvp.Value)
+                {
+                    if (string.IsNullOrEmpty(location)) continue;
+
+                    list.Add(new RouteBreak
+                    {
+                        Location    = location,
+                        From        = from,
+                        To          = to,
+                        Destination = destination,
+                        NoWarp      = noWarp
+                    });
+                }
+
+                if (list.Count > 0) result[kvp.Key] = list;
+            }
+            return result;
+        }
+
+        /// <summary>Копирует переходы снимка, чтобы применение не зависело от его списков.</summary>
+        private static Dictionary<string, List<RouteBreak>> ToBreakMap(
+            Dictionary<string, List<RouteBreak>> src)
+        {
+            var result = new Dictionary<string, List<RouteBreak>>();
+            if (src == null) return result;
+
+            foreach (var kvp in src)
+            {
+                if (string.IsNullOrEmpty(kvp.Key) || kvp.Value == null) continue;
+
+                var list = new List<RouteBreak>(kvp.Value.Count);
+                foreach (var item in kvp.Value)
+                {
+                    if (item == null || string.IsNullOrEmpty(item.Location)) continue;
+
+                    list.Add(new RouteBreak
+                    {
+                        Location    = item.Location,
+                        From        = item.From,
+                        To          = item.To,
+                        Destination = item.Destination,
+                        NoWarp      = item.NoWarp
+                    });
+                }
+
+                if (list.Count > 0) result[kvp.Key] = list;
+            }
+            return result;
         }
 
         /// <summary>Копирует строки вариантов, чтобы снимок не делил словари с хранилищем.</summary>

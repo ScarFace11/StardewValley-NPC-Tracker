@@ -6,8 +6,8 @@ namespace NpcTrackerMod.Core
     public partial class RouteSnapshot
     {
         /// <summary>Текущая версия формата снимка.</summary>
-        // v4: добавлены упорядоченные шаги для стрелок направления у фарм-хэндов.
-        public const int CurrentVersion = 4;
+        // v5: снимок несёт переходы по варпам, чтобы пунктир на карте совпадал у хоста и клиентов.
+        public const int CurrentVersion = 5;
 
         /// <summary>Версия снимка; проверяется получателем перед применением.</summary>
         public int Version { get; set; } = CurrentVersion;
@@ -47,6 +47,10 @@ namespace NpcTrackerMod.Core
         /// <summary>Сырые строки вариантов: NPC → вариант → расписание без GOTO.</summary>
         public Dictionary<string, Dictionary<string, string>> VariantRawSchedules { get; set; }
             = new Dictionary<string, Dictionary<string, string>>();
+
+        /// <summary>Переходы по варпам: NPC → переходы для пунктира между локациями.</summary>
+        public Dictionary<string, List<RouteBreak>> Breaks { get; set; }
+            = new Dictionary<string, List<RouteBreak>>();
 
         /// <summary>Ключ активного расписания для каждого NPC.</summary>
         public Dictionary<string, string> ActiveScheduleKeys { get; set; }
@@ -323,5 +327,15 @@ namespace NpcTrackerMod.Core
             }
             return result;
         }
+    }
+
+    /// <summary>Переход по варпу в снимке: выход в локации, цель и тайл входа.</summary>
+    public class RouteBreak
+    {
+        public string Location { get; set; }
+        public TilePoint From { get; set; }
+        public TilePoint To { get; set; }
+        public string Destination { get; set; }
+        public bool NoWarp { get; set; }
     }
 }
