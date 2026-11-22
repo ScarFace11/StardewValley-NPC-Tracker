@@ -60,13 +60,23 @@ namespace NpcTrackerMod.UI
         // Один вертикальный отступ между блоками шапки: поиск, фильтр и счётчик не слипаются.
         private int NpcBlockGap => Math.Max(12, UiMetrics.Gap + 4);
 
-        /// <summary>Кнопка сброса прижата к правому краю: поиск забирает всё место до неё.</summary>
-        private Rectangle NpcResetBtnRect() =>
-            new Rectangle(Frame.Right - ResetBtnW, NpcTop, ResetBtnW, CTRL_H);
+        // Сброс живёт в полосе под списком: шапке он больше не мешает, а поиск занимает всю строку.
+        private int ResetBtnH => Math.Max(32, UiMetrics.SmallH + 6);
+
+        /// <summary>Полоса под списком: слева подсказка, справа кнопка сброса.</summary>
+        private Rectangle NpcSelectionStripRect() =>
+            new Rectangle(Frame.Left, NpcSettingsBtnBaseRect().Y - 44, Frame.Width,
+                Math.Max(ResetBtnH, UiMetrics.SmallLineH + 4));
+
+        private Rectangle NpcResetBtnRect()
+        {
+            var strip = NpcSelectionStripRect();
+            return new Rectangle(Frame.Right - ResetBtnW,
+                strip.Y + (strip.Height - ResetBtnH) / 2, ResetBtnW, ResetBtnH);
+        }
 
         private Rectangle NpcSearchRect() =>
-            new Rectangle(Frame.Left, NpcTop,
-                Math.Max(70, NpcResetBtnRect().X - NpcBlockGap - Frame.Left), CTRL_H);
+            new Rectangle(Frame.Left, NpcTop, Frame.Width, CTRL_H);
 
         /// <summary>Крестик очистки внутри поля поиска.</summary>
         private Rectangle NpcSearchClearRect()
@@ -913,15 +923,24 @@ namespace NpcTrackerMod.UI
                 DrawCentered(b, msg, Game1.smallFont,
                     iconY + EMPTY_ICON_SIZE + 10, UiColors.InkSoft, 1f);
             }
-            else if (NpcSettingsBtnRect().Y - 38 >= NpcListY)
+            else
             {
                 // Та же полоса на два случая: выбор печатает «выбрано N», пустой — как начать.
-                bool selected = HasNpcSelection;
-                string hint = selected
-                    ? T("npc.selectedHint", new { count = _state.SelectedNpcNames.Count })
-                    : T("npc.hint.noSelection");
-                DrawCentered(b, hint, Game1.smallFont, NpcSettingsBtnRect().Y - 38,
-                    selected ? UiColors.Ink : UiColors.Neutral, 1f);
+                var strip = NpcSelectionStripRect();
+                if (strip.Y >= NpcListY)
+                {
+                    bool selected = HasNpcSelection;
+                    int hintW = selected
+                        ? Math.Max(1, NpcResetBtnRect().X - 12 - strip.X)
+                        : strip.Width;
+                    UiText.Draw(b, Game1.smallFont,
+                        selected
+                            ? T("npc.selectedHint", new { count = _state.SelectedNpcNames.Count })
+                            : T("npc.hint.noSelection"),
+                        new Rectangle(strip.X, strip.Y, hintW, strip.Height),
+                        selected ? UiColors.Ink : UiColors.Neutral,
+                        UiTextAlign.Left, 1f, true, 0.87f, null);
+                }
             }
         }
 
@@ -929,13 +948,14 @@ namespace NpcTrackerMod.UI
 
         private void DrawResetButton(SpriteBatch b)
         {
-            bool hasSelection = HasNpcSelection;
-            bool hover = hasSelection
-                && NpcResetBtnRect().Contains(Game1.getMouseX(), Game1.getMouseY());
+            // Нет выбора — нет кнопки: полоса остаётся под подсказку.
+            if (!HasNpcSelection) return;
 
-            // Пустой выбор нечего сбрасывать: кнопка остаётся на месте, но приглушена.
-            UiTheme.DrawButton(b, NpcResetBtnRect(), T("npc.reset"), hover,
-                hasSelection ? new Color(146, 44, 30) : UiColors.Dim);
+            var rect = NpcResetBtnRect();
+            bool hover = rect.Contains(Game1.getMouseX(), Game1.getMouseY());
+
+            // Нейтральная деревянная кнопка: сброс выбора — не ошибка и не удаление.
+            UiTheme.DrawButton(b, rect, T("npc.reset"), hover);
 
             if (hover) _hoverText = T("npc.reset.tip");
         }
@@ -1115,9 +1135,8 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            if (NpcResetBtnRect().Contains(x, y))
+            if (HasNpcSelection && NpcResetBtnRect().Contains(x, y))
             {
-                if (!HasNpcSelection) return;
                 ResetNpcSelection();
                 if (playSound) Game1.playSound("bigDeSelect");
                 return;

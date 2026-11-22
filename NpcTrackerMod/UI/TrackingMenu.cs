@@ -488,10 +488,9 @@ namespace NpcTrackerMod.UI
                     _interactive.Add((NpcModBtnRect(), () => ToggleFocusList(FocusList.Mod), null));
                     _interactive.Add((NpcSortBtnRect(), () => ToggleFocusList(FocusList.Sort),
                         T("npc.sort.tip", new { mode = NpcSortLabel })));
-                    _interactive.Add((NpcResetBtnRect(), () =>
-                    {
-                        if (HasNpcSelection) ResetNpcSelection();
-                    }, T("npc.reset.tip")));
+                    if (HasNpcSelection)
+                        _interactive.Add((NpcResetBtnRect(), ResetNpcSelection,
+                            T("npc.reset.tip")));
                     AddFocusListInteractive();
 
                     // Действие строки зависит от её состояния: выбрать или снять выбор.
