@@ -110,11 +110,14 @@ namespace NpcTrackerMod.UI
             return best;
         }
 
-        // Полоса низкая, поэтому клики и фокус берут зону на 4 px выше и ниже: попадать проще.
+        // Полоса низкая, поэтому клики и фокус берут зону на 8 px выше и ниже, но не выше ряда стрелок и не ниже карточки.
         private Rectangle TimelineHitRect(int navY)
         {
             var bar = TimelineRect(navY);
-            return new Rectangle(bar.X, bar.Y - 4, bar.Width, bar.Height + 8);
+            int pad = Math.Max(8, RoutesLineGap + 2);
+            int top = Math.Max(navY + StepNavH, bar.Y - pad);
+            int bottom = Math.Min(StepCardRect().Bottom, bar.Bottom + pad);
+            return new Rectangle(bar.X, top, bar.Width, Math.Max(bar.Height, bottom - top));
         }
 
         // ── Построение элементов ─────────────────────────────────────────────────────
@@ -333,9 +336,17 @@ namespace NpcTrackerMod.UI
                 }
             }
 
-            // Списки шагов рисуются последними; список NPC — самым последним, чтобы не уходить под поле варианта.
-            DrawStepNpcDropdown(b);
-            DrawStepNpcPick(b);
+            // Открытый список рисуется последним: иначе поле соседней строки закрашивает его.
+            if (_stepNpcDropdownOpen)
+            {
+                DrawStepNpcPick(b);
+                DrawStepNpcDropdown(b);
+            }
+            else
+            {
+                DrawStepNpcDropdown(b);
+                DrawStepNpcPick(b);
+            }
         }
 
         /// <summary>Подпись строки и две кнопки режима: выбранная светлее, подсказка объясняет эффект.</summary>
@@ -378,7 +389,9 @@ namespace NpcTrackerMod.UI
             int total = _state.RouteStepTotal;
             if (total <= 0) return;
 
-            bool hov = bar.Contains(Game1.getMouseX(), Game1.getMouseY());
+            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            bool hov = TimelineHitRect(navY).Contains(mouse);
+            int hoverIndex = hov ? StepSegmentAt(mouse.X, bar, total) : -1;
             int segW = StepSegmentWidth(bar, total);
 
             // Много шагов: сегменты стали бы тоньше 6 px, поэтому полоса остаётся одной шкалой.
@@ -396,7 +409,8 @@ namespace NpcTrackerMod.UI
             }
 
             // Пройденное — приглушённое, будущее — светлое, текущий шаг золотой и на 4 px выше.
-            Color future = hov ? new Color(224, 210, 180) : new Color(206, 190, 158);
+            Color future = new Color(206, 190, 158);
+            Color hovered = new Color(236, 222, 192);
             for (int i = 0; i < total; i++)
             {
                 var seg = StepSegmentRect(bar, total, i);
@@ -407,7 +421,9 @@ namespace NpcTrackerMod.UI
                     continue;
                 }
 
-                UiTheme.DrawRowFill(b, seg, i < _state.RouteStepIndex ? UiColors.Muted : future);
+                Color fill = i < _state.RouteStepIndex ? UiColors.Muted : future;
+                if (i == hoverIndex) fill = hovered;
+                UiTheme.DrawRowFill(b, seg, fill);
             }
         }
 
