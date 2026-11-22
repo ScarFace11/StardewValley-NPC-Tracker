@@ -73,7 +73,7 @@ Main — сводка дня, а не панель маршрутов. Свер�
 | Элемент | Тип | i18n |
 | --- | --- | --- |
 | `main.chip.display` | чип: заголовок `Маршруты`, значение `вкл/выкл` | `main.enable.tip` |
-| `main.chip.route` | чип: заголовок `Показ`, значение `текущая/все` | `main.route.day.tip` / `main.route.all.tip` |
+| `main.route` | чип: заголовок `Маршрут`, значение `День`/`Все варианты` (тот же `SwitchGlobalNpcPath`, что пара кнопок на «Маршрутах») | `main.route.day.tip` / `main.route.all.tip` |
 | `main.chip.steps` | чип: заголовок `Шаги`, значение `вкл/выкл` | `main.stepMode.tip` |
 | `main.now.title` | заголовок ленты | — |
 | `main.next.title` | заголовок события | — |

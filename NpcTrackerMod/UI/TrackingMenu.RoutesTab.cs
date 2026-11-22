@@ -391,7 +391,6 @@ namespace NpcTrackerMod.UI
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             bool hov = TimelineHitRect(navY).Contains(mouse);
-            int hoverIndex = hov ? StepSegmentAt(mouse.X, bar, total) : -1;
             int segW = StepSegmentWidth(bar, total);
 
             // Много шагов: сегменты стали бы тоньше 6 px, поэтому полоса остаётся одной шкалой.
@@ -409,6 +408,7 @@ namespace NpcTrackerMod.UI
             }
 
             // Пройденное — приглушённое, будущее — светлое, текущий шаг золотой и на 4 px выше.
+            int hoverIndex = hov ? StepSegmentAt(mouse.X, bar, total) : -1;
             Color future = new Color(206, 190, 158);
             Color hovered = new Color(236, 222, 192);
             for (int i = 0; i < total; i++)
@@ -681,7 +681,12 @@ namespace NpcTrackerMod.UI
             if (_state.RouteStepTotal <= 0) return;
 
             var track = TimelineRect(navY);
-            ChangeStepTo(StepSegmentAt(mouseX, track, _state.RouteStepTotal));
+            int total = _state.RouteStepTotal;
+
+            // Полоса-шкала (сегменты тоньше 6 px) считается пропорционально: центры не помещаются.
+            ChangeStepTo(StepSegmentWidth(track, total) < 6
+                ? UiMath.SliderIndex(mouseX, track.X, track.Width, total - 1)
+                : StepSegmentAt(mouseX, track, total));
         }
 
         /// <summary>Применяет выбор варианта расписания. null = вернуться к активному дневному расписанию.</summary>

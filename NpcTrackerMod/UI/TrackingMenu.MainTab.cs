@@ -24,7 +24,6 @@ namespace NpcTrackerMod.UI
         private int MainContentTop => Frame.Top;
         private int MainContentOffset => MainContentTop - BY;
 
-        private int MainCardPad => Math.Max(18, PAD);
         private int MainLineH => Math.Max(24, UiMetrics.SmallLineH);
         // Между заголовком группы и его содержимым: заголовок печатается dialogueFont.
         private int MainGroupGap => Math.Max(44, UiMetrics.DialogueLineH + 14);
@@ -45,7 +44,7 @@ namespace NpcTrackerMod.UI
             switch (index)
             {
                 case 0:  return T("main.chip.display");
-                case 1:  return T("main.chip.route");
+                case 1:  return T("main.route");
                 default: return T("main.chip.steps");
             }
         }
@@ -56,7 +55,7 @@ namespace NpcTrackerMod.UI
                 return T(_state.EnableDisplay ? "main.chip.on" : "main.chip.off");
             if (index == 1)
                 return T(_state.SwitchGlobalNpcPath
-                    ? "main.chip.route.all" : "main.chip.route.current");
+                    ? "main.route.file" : "main.route.day");
 
             return T(_state.RouteStepMode ? "main.chip.on" : "main.chip.off");
         }
@@ -64,11 +63,10 @@ namespace NpcTrackerMod.UI
         // Включённое состояние зелёное, выключенное — приглушённое: видно без чтения подписи.
         private Color MainChipValueColor(int index)
         {
-            bool on = index == 1 ? _state.SwitchGlobalNpcPath
-                : index == 0 ? _state.EnableDisplay
-                : _state.RouteStepMode;
-            if (on) return UiColors.Leaf;
-            return index == 1 ? UiColors.Ink : UiColors.Muted;
+            if (index == 1) return UiColors.Ink;
+
+            bool on = index == 0 ? _state.EnableDisplay : _state.RouteStepMode;
+            return on ? UiColors.Leaf : UiColors.Muted;
         }
 
         private string MainChipHint(int index)
@@ -221,6 +219,15 @@ namespace NpcTrackerMod.UI
             }
         }
 
+        private bool MainSyncStateProblem
+        {
+            get
+            {
+                var state = _syncState?.Invoke() ?? RouteSyncState.Singleplayer;
+                return state == RouteSyncState.Fallback || state == RouteSyncState.SendFailed;
+            }
+        }
+
         private string MainSyncStateLabel()
         {
             var state = _syncState?.Invoke() ?? RouteSyncState.Singleplayer;
@@ -314,7 +321,7 @@ namespace NpcTrackerMod.UI
         {
             var npc = _registry.FindNpc(npcName);
 
-            var avatar = new Rectangle(row.X, row.Y + (row.Height - MainAvatar) / 2,
+            var avatar = new Rectangle(row.X + 6, row.Y + (row.Height - MainAvatar) / 2,
                 MainAvatar, MainAvatar);
             NpcAvatarDraw.TryDraw(b, npc, npc?.Portrait, avatar,
                 preferPortrait: !_config.ShowGameFaces);
@@ -395,7 +402,8 @@ namespace NpcTrackerMod.UI
                 T("main.summary.sync", new { state = MainSyncStateLabel() }),
                 new Rectangle(MainLeft + 12, MainSummaryTop + MainLineH,
                     MainWidth - 24, MainLineH),
-                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                MainSyncStateProblem ? new Color(146, 44, 30) : UiColors.InkSoft,
+                UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
         }
 
@@ -444,7 +452,13 @@ namespace NpcTrackerMod.UI
 
         private void ToggleMainRouteMode() => SetRouteMode(!_state.SwitchGlobalNpcPath);
 
-        private void ToggleMainStepMode() => SetRouteStepMode(!_state.RouteStepMode);
+        private void ToggleMainStepMode()
+        {
+            // Без выбранного NPC шагов нет: включение только запутало бы состояние.
+            if (!_state.RouteStepMode && MainSelectedNpc() == null) return;
+
+            SetRouteStepMode(!_state.RouteStepMode);
+        }
 
         /// <summary>Тот же переход в пошаговый режим, что у флажка на «Маршрутах».</summary>
         private void SetRouteStepMode(bool on)
@@ -512,7 +526,11 @@ namespace NpcTrackerMod.UI
             _state.SelectedNpcNames.Remove(npc);
             _state.NotifySelectedNpcNamesChanged();
             if (_state.SelectedNpcNames.Count == 0)
+            {
                 _state.SwitchTargetNPC = false;
+                // Шагам больше не за кем идти: режим оставался включённым при пустом выборе.
+                if (_state.RouteStepMode) SetRouteStepMode(false);
+            }
 
             _state.CurrentNpcName = NpcSelection.ResolveCurrentAfterRemoval(
                 _state.SelectedNpcNames, _state.CurrentNpcName);
