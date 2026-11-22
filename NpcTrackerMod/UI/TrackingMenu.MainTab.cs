@@ -31,7 +31,7 @@ namespace NpcTrackerMod.UI
 
         // ── Строка состояния чипами ───────────────────────────────────────────────────
 
-        private int MainChipH => Math.Max(30, MainRowH - 6);
+        private int MainChipH => 2 * MainLineH + 12;
         private int MainChipGap => Math.Max(8, UiMetrics.Gap);
 
         private Rectangle MainChipRect(int index)
@@ -40,27 +40,35 @@ namespace NpcTrackerMod.UI
             return new Rectangle(MainLeft + index * (w + MainChipGap), MainContentTop, w, MainChipH);
         }
 
-        private string MainChipLabel(int index)
+        private string MainChipCaption(int index)
         {
             switch (index)
             {
-                case 0:
-                    return T("main.chip.display", new
-                    {
-                        state = T(_state.EnableDisplay ? "main.chip.on" : "main.chip.off")
-                    });
-                case 1:
-                    return T("main.chip.route", new
-                    {
-                        mode = T(_state.SwitchGlobalNpcPath
-                            ? "main.chip.route.all" : "main.chip.route.current")
-                    });
-                default:
-                    return T("main.chip.steps", new
-                    {
-                        state = T(_state.RouteStepMode ? "main.chip.on" : "main.chip.off")
-                    });
+                case 0:  return T("main.chip.display");
+                case 1:  return T("main.chip.route");
+                default: return T("main.chip.steps");
             }
+        }
+
+        private string MainChipValue(int index)
+        {
+            if (index == 0)
+                return T(_state.EnableDisplay ? "main.chip.on" : "main.chip.off");
+            if (index == 1)
+                return T(_state.SwitchGlobalNpcPath
+                    ? "main.chip.route.all" : "main.chip.route.current");
+
+            return T(_state.RouteStepMode ? "main.chip.on" : "main.chip.off");
+        }
+
+        // Включённое состояние зелёное, выключенное — приглушённое: видно без чтения подписи.
+        private Color MainChipValueColor(int index)
+        {
+            bool on = index == 1 ? _state.SwitchGlobalNpcPath
+                : index == 0 ? _state.EnableDisplay
+                : _state.RouteStepMode;
+            if (on) return UiColors.Leaf;
+            return index == 1 ? UiColors.Ink : UiColors.Muted;
         }
 
         private string MainChipHint(int index)
@@ -78,7 +86,7 @@ namespace NpcTrackerMod.UI
         // ── Блоки: лента, событие, сводка, кнопки ─────────────────────────────────────
 
         private int MainAvatar => Math.Max(28, UiMetrics.SmallH + 4);
-        private int MainNowRowH => MainLineH * 2 + Math.Max(6, UiMetrics.Gap / 2);
+        private int MainNowRowH => MainLineH * 2 + 14;
         private int MainWorldRows => Math.Max(1, _state.SelectedNpcNames.Count);
 
         private int MainWorldTop => MainContentTop + MainChipH + MainGroupGap;
@@ -255,8 +263,18 @@ namespace NpcTrackerMod.UI
             {
                 var rect = MainChipRect(i);
                 bool hover = rect.Contains(mouse);
-                UiTheme.DrawButton(b, rect, MainChipLabel(i), hover,
-                    hover ? UiColors.Gold : UiColors.Ink);
+                UiTheme.DrawRowBox(b, rect, hover ? new Color(255, 236, 190) : Color.White);
+
+                int x = rect.X + 12;
+                int w = Math.Max(1, rect.Width - 24);
+                UiText.Draw(b, Game1.smallFont, MainChipCaption(i),
+                    new Rectangle(x, rect.Y + 6, w, MainLineH),
+                    UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
+                    full => _hoverText = full);
+                UiText.Draw(b, Game1.smallFont, MainChipValue(i),
+                    new Rectangle(x, rect.Y + 6 + MainLineH, w, MainLineH),
+                    MainChipValueColor(i), UiTextAlign.Left, 1f, true, 0.87f,
+                    full => _hoverText = full);
 
                 if (hover) _hoverText = MainChipHint(i);
             }
@@ -267,17 +285,27 @@ namespace NpcTrackerMod.UI
             var names = MainWorldNames();
             if (names.Count == 0)
             {
-                UiText.Draw(b, Game1.smallFont, T("main.now.empty"),
-                    new Rectangle(MainLeft, MainWorldTop, MainWidth, MainNowRowH),
-                    UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
-                    full => _hoverText = full);
+                var lines = UiText.Wrap(Game1.smallFont, T("main.now.empty"), MainWidth);
+                for (int i = 0; i < lines.Count && i < 2; i++)
+                {
+                    UiText.Draw(b, Game1.smallFont, lines[i],
+                        new Rectangle(MainLeft, MainWorldTop + i * MainLineH,
+                            MainWidth, MainLineH),
+                        UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
+                        full => _hoverText = full);
+                }
+
                 return;
             }
 
+            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             for (int i = 0; i < names.Count; i++)
             {
                 var row = new Rectangle(MainLeft, MainWorldTop + i * MainNowRowH,
-                    MainWidth, MainNowRowH);
+                    MainWidth, MainNowRowH - 4);
+                bool hover = row.Contains(mouse);
+                UiTheme.DrawRowFill(b, row,
+                    hover ? UiColors.RowHover * 0.55f : UiColors.Parchment * 0.42f);
                 DrawMainWorldRow(b, row, names[i]);
             }
         }
@@ -295,7 +323,7 @@ namespace NpcTrackerMod.UI
             int untilW = (int)Math.Ceiling(Game1.smallFont.MeasureString(
                 T("main.now.until", new { time = "88:88" })).X);
             int untilX = row.Right - untilW;
-            int lineY = row.Y + 2;
+            int lineY = row.Y + 4;
 
             // Имя стоит первым и не отдаёт больше половины строки локации.
             int nameW = Math.Min((int)Game1.smallFont.MeasureString(npcName).X + 2,
@@ -335,12 +363,12 @@ namespace NpcTrackerMod.UI
         private void DrawMainNext(SpriteBatch b)
         {
             var rect = new Rectangle(MainLeft, MainNextTop, MainWidth, MainNextH);
-            UiTheme.DrawRowFill(b, rect, UiColors.RowCurrent);
+            UiTheme.DrawRowBox(b, rect, Color.White);
 
             string text = MainNextEventText();
             UiText.Draw(b, Game1.smallFont,
                 text ?? T("main.next.none"),
-                new Rectangle(rect.X + 12, rect.Y, rect.Width - 24, rect.Height),
+                new Rectangle(rect.X + 16, rect.Y, rect.Width - 32, rect.Height),
                 text == null ? UiColors.Muted : UiColors.Ink,
                 UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
@@ -354,14 +382,19 @@ namespace NpcTrackerMod.UI
             if (broken > 0) line += T("main.summary.routesErrors", new { count = broken });
             if (breaks > 0) line += T("main.summary.routesBreaks", new { count = breaks });
 
+            var plate = new Rectangle(MainLeft, MainSummaryTop - 8, MainWidth,
+                MainSummaryH + 16);
+            UiTheme.DrawRowFill(b, plate, UiColors.Parchment * 0.42f);
+
             UiText.Draw(b, Game1.smallFont, line,
-                new Rectangle(MainLeft, MainSummaryTop, MainWidth, MainLineH),
-                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                new Rectangle(MainLeft + 12, MainSummaryTop, MainWidth - 24, MainLineH),
+                UiColors.Ink, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
 
             UiText.Draw(b, Game1.smallFont,
                 T("main.summary.sync", new { state = MainSyncStateLabel() }),
-                new Rectangle(MainLeft, MainSummaryTop + MainLineH, MainWidth, MainLineH),
+                new Rectangle(MainLeft + 12, MainSummaryTop + MainLineH,
+                    MainWidth - 24, MainLineH),
                 UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
         }
