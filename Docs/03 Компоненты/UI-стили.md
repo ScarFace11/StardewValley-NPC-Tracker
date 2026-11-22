@@ -54,8 +54,8 @@
 - `UiTheme.DrawScrollbar` — деревянный жёлоб и золотой бегунок из `MenuTiles` без стрелок; используется в общем скроллбаре меню, инспекторе и списке NPC.
 - `UiTheme.DrawRowFill` / `DrawRowBox` — подсветка и фокус строки текстурой меню, без плоских заливок.
 - `UiTheme.DrawWoodTrack` — узкая деревянная плашка для жёлоба скроллбара; таймлайн шагов использует нативный `UiTheme.DrawSlider`.
-- `OptionsDropDown` — ванильный фильтр модов на вкладке NPC.
-- Собственный `StepNpcDropdown` на вкладке Routes использует те же спрайты `OptionsDropDown.dropDownBGSource`/`dropDownButtonSource`, но рисует строки сам: `Color.Wheat` для выбранного пункта и `smallFont` для подписей.
+- Раскрывающиеся списки рисуются сами, но на ванильных спрайтах `OptionsDropDown.dropDownBGSource`/`dropDownButtonSource`: `StepNpcDropdown` на Routes, список шагов на NPC (`NpcDropdown` — фильтр модов и сортировка). Ванильный компонент `OptionsDropDown` больше не используется.
+- Строки списка — `UiColors.RowCurrent`/`RowHover` и `smallFont`; длинные подписи усекает `UiText.Fit`, полный текст показывает подсказка.
 - `UiTheme.DrawText` — текст без тени: запрещены полупрозрачные тени и дробный масштаб.
 - Высоты строк и заголовков секций — только из `UiMetrics`: `RowH` (Settings и Info, флажок и кнопка влезают целиком) и `SectionHeaderH`; локальные формулы в вкладках не заводятся.
 - Общие UI-примитивы разделены по ответственности: `UiTheme` (отрисовка элементов), `UiColors` (палитра), `UiText`/`UiMeasure` (обрезка, tooltip и кеш ширин), `UiButton` (ширина кнопки), `NpcPortraitDrawing` (портрет, mug shot и аватар).

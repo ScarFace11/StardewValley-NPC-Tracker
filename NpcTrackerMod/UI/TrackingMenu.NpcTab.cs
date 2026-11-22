@@ -150,22 +150,16 @@ namespace NpcTrackerMod.UI
         private int  _npcKeyboardIndex = -1;
         private bool _npcKeyboardActive;
 
-        private bool _modDropdownOpen;
-        private bool _modDropdownPressOnItem;
-        private int  _modDropdownStartingOption = -1;
-        private OptionsDropDown _modDropdown;
-        private List<string> _modDropdownValues = new List<string>();
+        // Один список на мышь, клавиатуру и геймпад: фильтр модов и режим сортировки.
+        private enum NpcDropdownKind { None, Mod, Sort }
 
-        // Полные названия модов: подписи в списке усечены, а подсказка должна их расшифровывать.
-        private List<string> _modDropdownFull = new List<string>();
+        // Полные названия модов: в поле и строках они усечены, а подсказка расшифровывает.
+        private List<string> _modFilterValues = new List<string>();
 
-        // Фокус открывает список тем же набором пунктов, что мышь: стрелки водят, Enter выбирает.
-        private enum FocusList { None, Mod, Sort }
-
-        private FocusList _focusList;
-        private int _focusListIndex;
-        private int _focusListScroll;
-        private readonly List<string> _focusListValues = new List<string>();
+        private NpcDropdownKind _npcDropdown;
+        private int _npcDropdownIndex;
+        private int _npcDropdownScroll;
+        private readonly List<string> _npcDropdownValues = new List<string>();
 
         private string NpcSortLabel => _npcTable?.SortLabel ?? string.Empty;
 
@@ -209,7 +203,7 @@ namespace NpcTrackerMod.UI
                 : Math.Min(_npcKeyboardIndex, _npcTable.FilteredNpcs.Count - 1);
 
             EnsureNpcSettingsChecks();
-            SyncModDropdown();
+            SyncModFilterValues();
             // Состав списка изменился: регионы фокуса и их подсказки строятся заново.
             RebuildInteractive();
         }
@@ -268,173 +262,113 @@ namespace NpcTrackerMod.UI
                 });
         }
 
-        /// <summary>Закрывает список модов и сбрасывает его внутреннее состояние выбора.</summary>
-        private void CloseModDropdown()
-        {
-            if (_modDropdown == null) return;
-
-            // 0,0 всегда вне списка: ванильный компонент сбрасывает выбор, не применяя его.
-            if (_modDropdownOpen)
-                _modDropdown.leftClickReleased(0, 0);
-
-            _modDropdownOpen = false;
-            _modDropdownPressOnItem = false;
-            _modDropdownStartingOption = -1;
-        }
-
-        /// <summary>Собирает ванильный список модов и синхронизирует выбранный пункт.</summary>
-        private void SyncModDropdown()
+        /// <summary>Собирает пункты фильтра модов: «Все моды» и группы из реестра.</summary>
+        private void SyncModFilterValues()
         {
             var values = new List<string> { T("npc.filter.allMods") };
             values.AddRange(_npcTable.ModGroups);
 
-            int selected = _npcTable.ModFilter == null ? 0 : values.IndexOf(_npcTable.ModFilter);
-            if (selected < 0) selected = 0;
+            if (_modFilterValues.SequenceEqual(values)) return;
 
-            if (_modDropdown == null || !_modDropdownValues.SequenceEqual(values))
-            {
-                _modDropdown = new OptionsDropDown(string.Empty, -999)
-                {
-                    dropDownOptions = new List<string>(values),
-                    dropDownDisplayOptions = new List<string>(values)
-                };
-                _modDropdownValues = values;
-                _modDropdownFull   = values;
-            }
-
-            _modDropdown.selectedOption = Math.Min(selected, _modDropdown.dropDownOptions.Count - 1);
-            _modDropdown.bounds = NpcModBtnRect();
-            _modDropdown.RecalculateBounds();
-
-            // Ванильный список растягивается по самой длинной подписи — не даём выйти за панель.
-            int maxW = NpcModBtnRect().Width;
-            if (_modDropdown.bounds.Width > maxW)
-            {
-                _modDropdown.bounds.Width = maxW;
-                _modDropdown.dropDownBounds.Width = Math.Max(60, maxW - 48);
-            }
-
-            // Список живёт под полем: первый пункт не совпадает с кнопкой и его можно выбрать.
-            _modDropdown.dropDownBounds.Y = _modDropdown.bounds.Bottom + 2;
-
-            // Длинный список модов не должен уходить за нижний край экрана.
-            int maxBottom = Game1.uiViewport.Height - 8;
-            if (_modDropdown.dropDownBounds.Bottom > maxBottom)
-                _modDropdown.dropDownBounds.Y = Math.Max(8, maxBottom - _modDropdown.dropDownBounds.Height);
-
-            // Ванильный элемент не умеет обрезать подписи: показываем усечённые, храним полные.
-            int textW = Math.Max(40, _modDropdown.bounds.Width - 56);
-            _modDropdown.dropDownDisplayOptions = new List<string>(values.Count);
-            foreach (string value in values)
-                _modDropdown.dropDownDisplayOptions.Add(UiText.Fit(Game1.smallFont, value, textW));
+            _modFilterValues = values;
         }
 
-        /// <summary>Применяет выбранный в ванильном списке мод к фильтру.</summary>
-        private void ApplyModDropdownSelection()
+        /// <summary>Подпись текущего фильтра в поле: «Все моды» или выбранный мод.</summary>
+        private string ModFilterLabel()
         {
-            if (_modDropdown == null) return;
+            int index = _npcTable.ModFilter == null
+                ? 0 : _modFilterValues.IndexOf(_npcTable.ModFilter);
+            if (index < 0) index = 0;
 
-            int index = _modDropdown.selectedOption;
-            // -1 = отпустили кнопку вне списка: фильтр не меняем.
-            if (index < 0) return;
-
-            string mod = index == 0 || index > _npcTable.ModGroups.Count
-                ? null : _npcTable.ModGroups[index - 1];
-            if (mod == _npcTable.ModFilter) return;
-
-            _npcTable.ModFilter = mod;
-            _npcTable.AvailableOnly = false;
-            RebuildNpcFilter();
+            return index < _modFilterValues.Count ? _modFilterValues[index] : string.Empty;
         }
 
-        // ── Список фильтра и сортировки, открытый фокусом ────────────────────────────
+        // ── Список фильтра и сортировки: мышь, клавиатура и геймпад ───────────────────
 
-        private Rectangle FocusListFieldRect() =>
-            _focusList == FocusList.Mod ? NpcModBtnRect() : NpcSortBtnRect();
+        private Rectangle NpcDropdownFieldRect() =>
+            _npcDropdown == NpcDropdownKind.Mod ? NpcModBtnRect() : NpcSortBtnRect();
 
-        private Rectangle FocusListRect() =>
-            DropdownListRect(FocusListFieldRect(), _focusListValues.Count);
+        private Rectangle NpcDropdownRect() =>
+            DropdownListRect(NpcDropdownFieldRect(), _npcDropdownValues.Count);
 
-        private int FocusListVisibleRows() => DropdownVisibleRows(FocusListRect());
+        private int NpcDropdownVisibleRows() => DropdownVisibleRows(NpcDropdownRect());
 
-        private int FocusListMaxScroll =>
-            UiMath.ScrollMax(_focusListValues.Count, FocusListVisibleRows());
+        private int NpcDropdownMaxScroll =>
+            UiMath.ScrollMax(_npcDropdownValues.Count, NpcDropdownVisibleRows());
 
         /// <summary>Открывает список под полем и тем же действием закрывает его.</summary>
-        private void ToggleFocusList(FocusList kind)
+        private void ToggleNpcDropdown(NpcDropdownKind kind)
         {
-            if (_focusList == kind)
+            if (_npcDropdown == kind)
             {
-                CloseFocusList();
+                CloseNpcDropdown();
                 return;
             }
 
-            // Ванильный список модов и этот одновременно не открываются.
-            CloseModDropdown();
-            _focusList = kind;
-            _focusListValues.Clear();
+            _npcDropdown = kind;
+            _npcDropdownValues.Clear();
 
-            if (kind == FocusList.Mod)
+            if (kind == NpcDropdownKind.Mod)
             {
-                if (_modDropdownValues.Count == 0) SyncModDropdown();
-                _focusListValues.AddRange(_modDropdownValues);
-                _focusListIndex = _modDropdown?.selectedOption ?? 0;
+                SyncModFilterValues();
+                _npcDropdownValues.AddRange(_modFilterValues);
+                _npcDropdownIndex = _npcTable.ModFilter == null
+                    ? 0 : Math.Max(0, _modFilterValues.IndexOf(_npcTable.ModFilter));
             }
             else
             {
                 foreach (string key in NpcTableModel.SortKeys)
-                    _focusListValues.Add(T(key));
-                _focusListIndex = _npcTable.SortMode;
+                    _npcDropdownValues.Add(T(key));
+                _npcDropdownIndex = _npcTable.SortMode;
             }
 
-            _focusListIndex = MathHelper.Clamp(_focusListIndex, 0,
-                Math.Max(0, _focusListValues.Count - 1));
-            EnsureFocusListVisible();
+            _npcDropdownIndex = MathHelper.Clamp(_npcDropdownIndex, 0,
+                Math.Max(0, _npcDropdownValues.Count - 1));
+            EnsureNpcDropdownVisible();
             RebuildInteractive();
         }
 
-        private void CloseFocusList()
+        private void CloseNpcDropdown()
         {
-            if (_focusList == FocusList.None) return;
+            if (_npcDropdown == NpcDropdownKind.None) return;
 
-            _focusList = FocusList.None;
-            _focusListValues.Clear();
-            _focusListScroll = 0;
+            _npcDropdown = NpcDropdownKind.None;
+            _npcDropdownValues.Clear();
+            _npcDropdownScroll = 0;
             RebuildInteractive();
         }
 
-        private void MoveFocusList(int delta)
+        private void MoveNpcDropdown(int delta)
         {
-            if (_focusList == FocusList.None || _focusListValues.Count == 0) return;
+            if (_npcDropdown == NpcDropdownKind.None || _npcDropdownValues.Count == 0) return;
 
-            _focusListIndex = UiMath.WrapIndex(_focusListIndex, delta, _focusListValues.Count);
-            EnsureFocusListVisible();
+            _npcDropdownIndex = UiMath.WrapIndex(_npcDropdownIndex, delta, _npcDropdownValues.Count);
+            EnsureNpcDropdownVisible();
             Game1.playSound("smallSelect");
         }
 
         /// <summary>Держит подсвеченную строку в видимой части раскрытого списка.</summary>
-        private void EnsureFocusListVisible()
+        private void EnsureNpcDropdownVisible()
         {
-            int visible = FocusListVisibleRows();
-            if (_focusListIndex < _focusListScroll) _focusListScroll = _focusListIndex;
-            else if (_focusListIndex >= _focusListScroll + visible)
-                _focusListScroll = _focusListIndex - visible + 1;
+            int visible = NpcDropdownVisibleRows();
+            if (_npcDropdownIndex < _npcDropdownScroll) _npcDropdownScroll = _npcDropdownIndex;
+            else if (_npcDropdownIndex >= _npcDropdownScroll + visible)
+                _npcDropdownScroll = _npcDropdownIndex - visible + 1;
 
-            _focusListScroll = UiMath.ClampScroll(_focusListScroll,
-                _focusListValues.Count, visible);
+            _npcDropdownScroll = UiMath.ClampScroll(_npcDropdownScroll,
+                _npcDropdownValues.Count, visible);
         }
 
         /// <summary>Применяет пункт списка: фильтр модов или режим сортировки.</summary>
-        private void ApplyFocusList(int index)
+        private void ApplyNpcDropdown(int index)
         {
-            if (_focusList == FocusList.None || index < 0 || index >= _focusListValues.Count)
+            if (_npcDropdown == NpcDropdownKind.None || index < 0 || index >= _npcDropdownValues.Count)
                 return;
 
-            if (_focusList == FocusList.Mod)
+            if (_npcDropdown == NpcDropdownKind.Mod)
             {
                 // Первый пункт — «все моды»: фильтр снимается.
                 string mod = index == 0 ? null : _npcTable.ModGroups[index - 1];
-                if (_modDropdown != null) _modDropdown.selectedOption = index;
                 _npcTable.ModFilter = mod;
                 _npcTable.AvailableOnly = false;
             }
@@ -443,54 +377,54 @@ namespace NpcTrackerMod.UI
                 _npcTable.SortMode = index;
             }
 
-            _focusList = FocusList.None;
-            _focusListValues.Clear();
-            _focusListScroll = 0;
+            _npcDropdown = NpcDropdownKind.None;
+            _npcDropdownValues.Clear();
+            _npcDropdownScroll = 0;
             RebuildNpcFilter();
         }
 
         /// <summary>Клик по открытому списку: строка выбирает, клик мимо закрывает.</summary>
-        private bool ClickFocusList(int x, int y)
+        private bool ClickNpcDropdown(int x, int y)
         {
-            if (_focusList == FocusList.None) return false;
+            if (_npcDropdown == NpcDropdownKind.None) return false;
 
-            var list = FocusListRect();
+            var list = NpcDropdownRect();
             if (list.Contains(x, y))
             {
                 int row = (y - list.Y - 4) / STEP_ROUTE_ROW_H;
-                int index = _focusListScroll + row;
-                if (row >= 0 && row < FocusListVisibleRows() && index < _focusListValues.Count)
-                    ApplyFocusList(index);
+                int index = _npcDropdownScroll + row;
+                if (row >= 0 && row < NpcDropdownVisibleRows() && index < _npcDropdownValues.Count)
+                    ApplyNpcDropdown(index);
                 return true;
             }
 
-            CloseFocusList();
+            CloseNpcDropdown();
             return true;
         }
 
         /// <summary>Стрелки, Enter и Esc внутри списка, открытого фокусом.</summary>
-        private bool HandleFocusListKey(Microsoft.Xna.Framework.Input.Keys key)
+        private bool HandleNpcDropdownKey(Microsoft.Xna.Framework.Input.Keys key)
         {
-            if (_focusList == FocusList.None) return false;
+            if (_npcDropdown == NpcDropdownKind.None) return false;
 
             switch (key)
             {
                 case Microsoft.Xna.Framework.Input.Keys.Up:
-                    MoveFocusList(-1);
+                    MoveNpcDropdown(-1);
                     return true;
                 case Microsoft.Xna.Framework.Input.Keys.Down:
-                    MoveFocusList(+1);
+                    MoveNpcDropdown(+1);
                     return true;
                 case Microsoft.Xna.Framework.Input.Keys.Enter:
                 case Microsoft.Xna.Framework.Input.Keys.Space:
-                    ApplyFocusList(_focusListIndex);
+                    ApplyNpcDropdown(_npcDropdownIndex);
                     return true;
                 case Microsoft.Xna.Framework.Input.Keys.Escape:
-                    CloseFocusList();
+                    CloseNpcDropdown();
                     return true;
                 case Microsoft.Xna.Framework.Input.Keys.Tab:
                     // Tab уводит фокус с поля: список больше не к чему привязать.
-                    CloseFocusList();
+                    CloseNpcDropdown();
                     return false;
                 default:
                     return false;
@@ -498,65 +432,68 @@ namespace NpcTrackerMod.UI
         }
 
         /// <summary>Строки открытого списка участвуют в геймпад-навигации, как списки Routes.</summary>
-        private void AddFocusListInteractive()
+        private void AddNpcDropdownInteractive()
         {
-            if (_focusList == FocusList.None) return;
+            if (_npcDropdown == NpcDropdownKind.None) return;
 
-            var list = FocusListRect();
-            for (int row = 0; row < FocusListVisibleRows(); row++)
+            var list = NpcDropdownRect();
+            for (int row = 0; row < NpcDropdownVisibleRows(); row++)
             {
-                int index = _focusListScroll + row;
-                if (index >= _focusListValues.Count) break;
+                int index = _npcDropdownScroll + row;
+                if (index >= _npcDropdownValues.Count) break;
 
                 int idx = index;
-                _interactive.Add((DropdownRowRect(list, row), () => ApplyFocusList(idx),
-                    _focusListValues[index]));
+                _interactive.Add((DropdownRowRect(list, row), () => ApplyNpcDropdown(idx),
+                    _npcDropdownValues[index]));
             }
         }
 
         /// <summary>Раскрытый фокусом список поверх строк: та же плашка, что у списков мыши.</summary>
-        private void DrawFocusList(SpriteBatch b)
+        private void DrawNpcDropdown(SpriteBatch b)
         {
-            if (_focusList == FocusList.None || _focusListValues.Count == 0) return;
+            if (_npcDropdown == NpcDropdownKind.None || _npcDropdownValues.Count == 0) return;
 
-            var list = FocusListRect();
+            var list = NpcDropdownRect();
             if (list.Height <= 8) return;
 
             IClickableMenu.drawTextureBox(b, Game1.mouseCursors, OptionsDropDown.dropDownBGSource,
                 list.X, list.Y, list.Width, list.Height, Color.White, 4f, false);
 
-            int rows = FocusListVisibleRows();
-            _focusListScroll = UiMath.ClampScroll(_focusListScroll,
-                _focusListValues.Count, rows);
+            int rows = NpcDropdownVisibleRows();
+            _npcDropdownScroll = UiMath.ClampScroll(_npcDropdownScroll,
+                _npcDropdownValues.Count, rows);
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             for (int row = 0; row < rows; row++)
             {
-                int index = _focusListScroll + row;
-                if (index >= _focusListValues.Count) break;
+                int index = _npcDropdownScroll + row;
+                if (index >= _npcDropdownValues.Count) break;
 
                 var rect = DropdownRowRect(list, row);
                 if (rect.Bottom > list.Bottom - 4) break;
 
-                if (index == _focusListIndex)
+                if (index == _npcDropdownIndex)
                     UiTheme.DrawRowFill(b, rect, UiColors.RowCurrent);
                 else if (rect.Contains(mouse))
                     UiTheme.DrawRowFill(b, rect, UiColors.RowHover);
 
-                string shown = UiText.Fit(Game1.smallFont, _focusListValues[index],
-                    Math.Max(20, rect.Width - 16));
+                string full = _npcDropdownValues[index];
+                string shown = UiText.Fit(Game1.smallFont, full, Math.Max(20, rect.Width - 16));
                 UiText.Draw(b, Game1.smallFont, shown, rect,
                     UiColors.Ink, UiTextAlign.Left, 1f, true, 0.88f, null);
+
+                // Обрезанную строку подсказка показывает целиком, как поле фильтра.
+                if (shown != full && rect.Contains(mouse)) _hoverText = full;
             }
 
-            int maxScroll = FocusListMaxScroll;
+            int maxScroll = NpcDropdownMaxScroll;
             if (maxScroll <= 0) return;
 
             var track = StepNpcDropdownScrollTrack(list);
             if (track.Height <= 0) return;
 
-            int thumbH = UiMath.ThumbHeight(track.Height, _focusListValues.Count, rows, 20);
-            int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH, _focusListScroll, maxScroll);
+            int thumbH = UiMath.ThumbHeight(track.Height, _npcDropdownValues.Count, rows, 20);
+            int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH, _npcDropdownScroll, maxScroll);
             UiTheme.DrawScrollbar(b, track, thumbY, thumbH);
         }
 
@@ -572,12 +509,9 @@ namespace NpcTrackerMod.UI
             DrawNpcSettings(b);
             DrawScrollbar(b);
 
-            // Пока список открыт, поле фильтра остаётся видимым; сам список рисуется поверх строк NPC.
-            if (_modDropdownOpen) DrawModField(b);
-            _modDropdown?.draw(b, 0, 0);
-            DrawFocusList(b);
-
-            SetModDropdownHover();
+            // Поле фильтра и раскрытый список рисуются поверх строк NPC.
+            DrawModFilterField(b);
+            DrawNpcDropdown(b);
         }
 
         private void DrawSearchBox(SpriteBatch b)
@@ -636,60 +570,19 @@ namespace NpcTrackerMod.UI
             return text.Substring(start);
         }
 
-        /// <summary>Подсказка с полным названием мода, если подпись в поле или списке обрезана.</summary>
-        private void SetModDropdownHover()
+        /// <summary>Поле фильтра модов: то же раскрывающееся поле, что у списка NPC на маршрутах.</summary>
+        private void DrawModFilterField(SpriteBatch b)
         {
-            var dd = _modDropdown;
-            if (dd == null) return;
+            var field = NpcModBtnRect();
+            string label = ModFilterLabel();
+            DrawPlainDropField(b, field, label);
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
-            int selected = dd.selectedOption;
-            if (selected >= 0 && selected < dd.dropDownDisplayOptions.Count
-                && dd.bounds.Contains(mouse))
-            {
-                string shownField = dd.dropDownDisplayOptions[selected];
-                string fullField = selected < _modDropdownFull.Count
-                    ? _modDropdownFull[selected] : shownField;
-                if (fullField != shownField) _hoverText = fullField;
-            }
+            if (!field.Contains(mouse)) return;
 
-            if (!_modDropdownOpen) return;
-
-            var list = dd.dropDownBounds;
-            int count = dd.dropDownDisplayOptions?.Count ?? 0;
-            if (count == 0 || list.Height <= 0 || !list.Contains(mouse)) return;
-
-            // Ванильный список раскладывает пункты равными долями своей высоты.
-            int rowH  = Math.Max(1, list.Height / count);
-            int index = (mouse.Y - list.Y) / rowH;
-            if (index < 0 || index >= count) return;
-
-            string shown = dd.dropDownDisplayOptions[index];
-            string full  = index < _modDropdownFull.Count ? _modDropdownFull[index] : shown;
-            if (full != shown) _hoverText = full;
-        }
-
-        /// <summary>Поле фильтра в открытом состоянии: ванильный компонент рисует только список.</summary>
-        private void DrawModField(SpriteBatch b)
-        {
-            var dd = _modDropdown;
-            if (dd == null) return;
-
-            var bounds = dd.bounds;
-            IClickableMenu.drawTextureBox(b, Game1.mouseCursors, OptionsDropDown.dropDownBGSource,
-                bounds.X, bounds.Y, bounds.Width - 48, bounds.Height, Color.White, 4f, false);
-
-            string shown = dd.selectedOption >= 0 && dd.selectedOption < dd.dropDownDisplayOptions.Count
-                ? dd.dropDownDisplayOptions[dd.selectedOption]
-                : string.Empty;
-            b.DrawString(Game1.smallFont, shown,
-                new Vector2(bounds.X + 4, bounds.Y + 8), Game1.textColor,
-                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.88f);
-
-            b.Draw(Game1.mouseCursors,
-                new Vector2(bounds.X + bounds.Width - 48, bounds.Y),
-                OptionsDropDown.dropDownButtonSource, Color.White,
-                0f, Vector2.Zero, 4f, SpriteEffects.None, 0.88f);
+            // Обрезанную подпись подсказка показывает полным названием мода.
+            if (label != UiText.Fit(Game1.smallFont, label, field.Width - 68))
+                _hoverText = label;
         }
 
         private void DrawNpcSettings(SpriteBatch b)
@@ -772,7 +665,7 @@ namespace NpcTrackerMod.UI
             int end = Math.Min(_npcScrollOffset + NpcVisibleRows, _npcTable.FilteredNpcs.Count);
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             // Плашка фильтров и открытый список модов накрывают список: строки под ними не подсвечиваются.
-            bool covered = _npcSettingsOpen || _modDropdownOpen;
+            bool covered = _npcSettingsOpen || _npcDropdown != NpcDropdownKind.None;
 
             for (int i = _npcScrollOffset; i < end; i++)
             {
@@ -900,7 +793,7 @@ namespace NpcTrackerMod.UI
                 }
 
                 // Подсказка есть у каждой строки, но без повтора того, что уже видно.
-                if (hovered && !_modDropdownOpen)
+                if (hovered && _npcDropdown == NpcDropdownKind.None)
                 {
                     string next = ScheduleDisplayHelper.GetNextDestinationLabel(_npcTable.FindNpc(npc), _i18n);
 
@@ -1014,53 +907,7 @@ namespace NpcTrackerMod.UI
         private void ClickNpc(int x, int y, bool playSound)
         {
             // Список, открытый фокусом, перехватывает клики первым.
-            if (ClickFocusList(x, y)) return;
-
-            if (_modDropdown != null)
-            {
-                if (_modDropdownOpen)
-                {
-                    // Повторный клик по полю закрывает список без изменения фильтра.
-                    if (_modDropdown.bounds.Contains(x, y))
-                    {
-                        _modDropdown.leftClickReleased(x, y);
-                        _modDropdown.selectedOption = _modDropdownStartingOption >= 0
-                            ? _modDropdownStartingOption
-                            : _modDropdown.selectedOption;
-                        _modDropdownOpen = false;
-                        _modDropdownStartingOption = -1;
-                        return;
-                    }
-
-                    // Клик по пункту выбирает его; список закроется при отпускании.
-                    if (_modDropdown.dropDownBounds.Contains(x, y))
-                    {
-                        _modDropdown.receiveLeftClick(x, y);
-                        _modDropdownPressOnItem = true;
-                        return;
-                    }
-
-                    // Клик мимо списка закрывает его без изменения фильтра.
-                    _modDropdown.leftClickReleased(x, y);
-                    _modDropdown.selectedOption = _modDropdownStartingOption >= 0
-                        ? _modDropdownStartingOption
-                        : _modDropdown.selectedOption;
-                    _modDropdownOpen = false;
-                    _modDropdownStartingOption = -1;
-                }
-                else if (_modDropdown.bounds.Contains(x, y))
-                {
-                    // Открываем по нажатию: отпускание кнопки список больше не закрывает.
-                    _modDropdownStartingOption = _modDropdown.selectedOption;
-                    _modDropdown.receiveLeftClick(x, y);
-
-                    // Нажатие на поле не должно сбрасывать текущий фильтр на первый пункт.
-                    _modDropdown.selectedOption = _modDropdownStartingOption;
-                    _modDropdownOpen = true;
-                    _modDropdownPressOnItem = false;
-                    return;
-                }
-            }
+            if (ClickNpcDropdown(x, y)) return;
 
             // Любой клик мышью снимает клавиатурный фокус.
             _npcKeyboardActive = false;
@@ -1128,9 +975,16 @@ namespace NpcTrackerMod.UI
             }
             _searchFocused = false;
 
+            if (NpcModBtnRect().Contains(x, y))
+            {
+                ToggleNpcDropdown(NpcDropdownKind.Mod);
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
             if (NpcSortBtnRect().Contains(x, y))
             {
-                CycleNpcSort();
+                ToggleNpcDropdown(NpcDropdownKind.Sort);
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }
@@ -1242,13 +1096,6 @@ namespace NpcTrackerMod.UI
         {
             _npcTable.HideNoRoute = !_npcTable.HideNoRoute;
             _npcScrollOffset = 0;
-            RebuildNpcFilter();
-            RebuildInteractive();
-        }
-
-        private void CycleNpcSort()
-        {
-            _npcTable.SortMode = UiMath.WrapIndex(_npcTable.SortMode, 1, NPC_SORT_MODES);
             RebuildNpcFilter();
             RebuildInteractive();
         }
