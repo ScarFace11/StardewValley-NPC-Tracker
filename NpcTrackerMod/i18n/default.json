@@ -283,6 +283,8 @@
   "main.now.pick": "Choose villagers",
   "main.mode.all": "Map: routes for all villagers",
   "main.mode.selected": "Map: selected ({{count}})",
+  "main.scroll.up": "Scroll the list up",
+  "main.scroll.down": "Scroll the list down",
   "main.now.makeTarget.tip": "Make target of the buttons",
   "main.now.target.tip": "Target of the buttons below",
   "main.next.title": "Next event",

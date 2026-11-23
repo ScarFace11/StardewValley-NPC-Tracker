@@ -741,6 +741,18 @@ namespace NpcTrackerMod.UI
                     T(target ? "main.now.target.tip" : "main.now.makeTarget.tip")));
             }
 
+            // Дорожка листает ленту с геймпада и клавиатуры: половины вверх и вниз.
+            if (MainWorldScrollable)
+            {
+                var track = MainWorldTrackRect();
+                int half = Math.Max(24, track.Height / 2);
+                _interactive.Add((new Rectangle(track.X - 4, track.Y, track.Width + 8, half),
+                    () => ScrollMainWorld(-1), T("main.scroll.up")));
+                _interactive.Add((new Rectangle(track.X - 4, track.Y + half,
+                    track.Width + 8, track.Height - half),
+                    () => ScrollMainWorld(1), T("main.scroll.down")));
+            }
+
             string npc = MainSelectedNpc();
             if (npc == null)
             {
