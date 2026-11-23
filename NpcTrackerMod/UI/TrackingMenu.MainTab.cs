@@ -142,8 +142,14 @@ namespace NpcTrackerMod.UI
         }
         private int MainNextTop => MainWorldTop + MainWorldH + MainGroupGap;
         private int MainNextH => Math.Max(44, UiMetrics.InspectButtonH + 14);
-        private int MainSummaryTop => MainNextTop + MainNextH + MainGroupGap;
-        private int MainSummaryH => MainLineH * 2;
+        // Строки сводки показываются по надобности: 0/0 и «локально» — технический шум.
+        private bool MainSummaryRoutes => _state.SelectedNpcNames.Count > 0;
+        private bool MainSummarySync => MainSyncState != RouteSyncState.Singleplayer;
+        private int MainSummaryLines => (MainSummaryRoutes ? 1 : 0) + (MainSummarySync ? 1 : 0);
+
+        private int MainSummaryTop =>
+            MainNextTop + MainNextH + (MainSummaryLines > 0 ? MainGroupGap : 0);
+        private int MainSummaryH => MainLineH * MainSummaryLines;
         private int MainActionsTop => MainSummaryTop + MainSummaryH + MainGroupGap;
         private int MainActionH => Math.Max(34, UiMetrics.InspectButtonH);
         private int MainActionGap => Math.Max(8, UiMetrics.Gap);
@@ -283,18 +289,16 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        private bool MainSyncStateProblem
-        {
-            get
-            {
-                var state = _syncState?.Invoke() ?? RouteSyncState.Singleplayer;
-                return state == RouteSyncState.Fallback || state == RouteSyncState.SendFailed;
-            }
-        }
+        private RouteSyncState MainSyncState =>
+            _syncState?.Invoke() ?? RouteSyncState.Singleplayer;
+
+        private bool MainSyncStateProblem =>
+            MainSyncState == RouteSyncState.Fallback
+            || MainSyncState == RouteSyncState.SendFailed;
 
         private string MainSyncStateLabel()
         {
-            var state = _syncState?.Invoke() ?? RouteSyncState.Singleplayer;
+            var state = MainSyncState;
             if (state == RouteSyncState.Singleplayer) return T("main.sync.local");
 
             switch (state)
@@ -323,8 +327,11 @@ namespace NpcTrackerMod.UI
             DrawGroupHeader(b, T("main.next.title"), MainLeft, MainNextTop - MainGroupGap);
             DrawMainNext(b);
 
-            DrawGroupHeader(b, T("main.summary.title"), MainLeft, MainSummaryTop - MainGroupGap);
-            DrawMainSummary(b);
+            if (MainSummaryLines > 0)
+            {
+                DrawGroupHeader(b, T("main.summary.title"), MainLeft, MainSummaryTop - MainGroupGap);
+                DrawMainSummary(b);
+            }
 
             DrawMainActions(b, mouse);
         }
@@ -484,24 +491,30 @@ namespace NpcTrackerMod.UI
 
         private void DrawMainSummary(SpriteBatch b)
         {
-            MainRouteCounts(out int ready, out int broken);
-
-            string line = T("main.summary.routes", new { ready, total = MainWorldNames().Count });
-            if (broken > 0) line += T("main.summary.routesErrors", new { count = broken });
-
             var plate = new Rectangle(MainLeft, MainSummaryTop - 8, MainWidth,
                 MainSummaryH + 16);
             UiTheme.DrawRowFill(b, plate, UiColors.Parchment);
 
-            UiText.Draw(b, Game1.smallFont, line,
-                new Rectangle(MainLeft + 12, MainSummaryTop, MainWidth - 24, MainLineH),
-                UiColors.Ink, UiTextAlign.Left, 1f, false, 0.87f,
-                full => _hoverText = full);
+            int y = MainSummaryTop;
+            if (MainSummaryRoutes)
+            {
+                MainRouteCounts(out int ready, out int broken);
+
+                string line = T("main.summary.routes", new { ready, total = MainWorldNames().Count });
+                if (broken > 0) line += T("main.summary.routesErrors", new { count = broken });
+
+                UiText.Draw(b, Game1.smallFont, line,
+                    new Rectangle(MainLeft + 12, y, MainWidth - 24, MainLineH),
+                    UiColors.Ink, UiTextAlign.Left, 1f, false, 0.87f,
+                    full => _hoverText = full);
+                y += MainLineH;
+            }
+
+            if (!MainSummarySync) return;
 
             UiText.Draw(b, Game1.smallFont,
                 T("main.summary.sync", new { state = MainSyncStateLabel() }),
-                new Rectangle(MainLeft + 12, MainSummaryTop + MainLineH,
-                    MainWidth - 24, MainLineH),
+                new Rectangle(MainLeft + 12, y, MainWidth - 24, MainLineH),
                 MainSyncStateProblem ? new Color(146, 44, 30) : UiColors.InkSoft,
                 UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
