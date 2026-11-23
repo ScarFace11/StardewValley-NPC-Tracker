@@ -1180,7 +1180,7 @@ namespace NpcTrackerMod.UI
                 if (hasWeekday)
                 {
                     string dayKey = parts.FirstOrDefault(IsDayOfWeekToken);
-                    bits.Add(T("main.weekday." + dayKey));
+                    bits.Add(T("main.weekday." + WeekdayKey(dayKey)));
                 }
                 if (day > 0)
                     bits.Add(T("main.variant.meaning.day", new { day }));
@@ -1644,6 +1644,10 @@ namespace NpcTrackerMod.UI
 
             return new[] { SeasonIcon(Game1.seasonIndex) };
         }
+
+        /// <summary>Длинные формы и «day»/«weekday» сводятся к ключам i18n.</summary>
+        private static string WeekdayKey(string token) =>
+            token == "day" || token == "weekday" ? "any" : token.Substring(0, 3);
 
         private static bool IsDayOfWeekToken(string part) =>
             part == "mon" || part == "tue" || part == "wed" || part == "thu"
