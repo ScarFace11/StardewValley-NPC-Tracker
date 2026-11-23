@@ -255,10 +255,8 @@ namespace NpcTrackerMod.UI
             width = Math.Min(Game1.uiViewport.Width - 12,
                 Math.Max(240, UiMath.PanelWidth(Game1.uiViewport.Width, _tabW, BOX_W, 20)));
             int baseHeight = BOX_H;
-            // При увеличенном UI Main и Routes резервируют высоту, чтобы содержимое осталось внутри.
-            int requiredHeight = _activeTab == TabMain ? MainRequiredHeight
-                : _activeTab == TabRoutes ? RoutesRequiredHeight
-                : 0;
+            // Main прокручивает тело и держит общую высоту, запас по высоте остаётся только у Routes.
+            int requiredHeight = _activeTab == TabRoutes ? RoutesRequiredHeight : 0;
             height = Math.Max(baseHeight, requiredHeight);
             // На низком экране базовая высота не больше вьюпорта: остаток отдаётся общему скроллу.
             height = Math.Max(Math.Min(height, Math.Max(320, Game1.uiViewport.Height - 16)),
@@ -410,6 +408,7 @@ namespace NpcTrackerMod.UI
             _infoPane.Reset();
             _settingsPane.Reset();
             _npcPane.Reset();
+            _mainPane.Reset();
             // Сброс вкладки снимает и зажатый бегунок: иначе список поедет без клика.
             _npcPane.Dragging = false;
         }
@@ -1130,12 +1129,29 @@ namespace NpcTrackerMod.UI
 
         public override void receiveScrollWheelAction(int direction)
         {
-            // Главное: колесо листает ленту выбранных NPC, когда она не влезла в три строки.
-            if (_activeTab == TabMain && MainWorldScrollable)
+            // Главное: колесо листает ленту под курсором, иначе — тело вкладки.
+            if (_activeTab == TabMain)
             {
-                ScrollMainWorld(direction > 0 ? -1 : 1);
-                RebuildInteractive();
-                return;
+                bool overRows = new Rectangle(MainLeft, MainWorldTop, MainWidth, MainWorldH)
+                    .Contains(Game1.getMouseX(), Game1.getMouseY());
+                if (MainWorldScrollable && overRows)
+                {
+                    ScrollMainWorld(direction > 0 ? -1 : 1);
+                    RebuildInteractive();
+                    return;
+                }
+                if (_mainPane.Scrollable)
+                {
+                    _mainPane.ScrollBy(ScrollPane.WheelDelta(direction));
+                    RebuildInteractive();
+                    return;
+                }
+                if (MainWorldScrollable)
+                {
+                    ScrollMainWorld(direction > 0 ? -1 : 1);
+                    RebuildInteractive();
+                    return;
+                }
             }
 
             // Открытые списки шагов листаются колесом, не меняя шаг.

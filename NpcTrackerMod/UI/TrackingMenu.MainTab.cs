@@ -120,7 +120,20 @@ namespace NpcTrackerMod.UI
         private bool MainWorldScrollable => MainWorldMaxScroll > 0;
         private int MainWorldListW => MainWorldScrollable ? Math.Max(1, MainWidth - 22) : MainWidth;
 
-        private int MainWorldCaptionTop => MainChipsTop + MainChipH + MainBlockGap;
+        // Тело вкладки прокручивается: при крупном UI лента, событие и сводка не влезают в общие 660.
+        private readonly ScrollPane _mainPane = new ScrollPane();
+        private readonly RasterizerState _mainClip = new RasterizerState { ScissorTestEnable = true };
+        private int MainBodyTop => MainChipsTop + MainChipH + MainBlockGap;
+        private int MainBodyViewportH => Math.Max(1, Frame.Bottom - MainBodyTop);
+        private Rectangle MainBodyClip => new Rectangle(Frame.Panel.X, MainBodyTop,
+            Frame.Panel.Width, MainBodyViewportH);
+        private Rectangle MainBodyViewport => new Rectangle(Frame.Left, MainBodyTop,
+            Frame.Width, MainBodyViewportH);
+        // Высота тела без прокрутки: offset возвращается назад, поэтому меряется та же цепочка, что и рисуется.
+        private int MainBodyContentH =>
+            MainActionsTop + _mainPane.Offset + MainActionH * 2 + MainActionGap - MainBodyTop;
+
+        private int MainWorldCaptionTop => MainBodyTop - _mainPane.Offset;
         private int MainWorldTop => MainWorldCaptionTop + MainCaptionBlockH;
         private int MainWorldH => MainWorldRows * MainNowRowH;
 
@@ -161,33 +174,16 @@ namespace NpcTrackerMod.UI
 
         // Заголовок сводки живёт внутри плашки, а не отдельной строкой над ней.
         private int MainSummaryPad => 4;
-        private int MainSummaryHFor(int lines) => lines > 0
-            ? MainSummaryPad * 2 + MainCaptionBlockH + MainLineH * lines
-            : 0;
         private int MainSummaryTop => MainNextBottom + MainBlockGap;
-        private int MainSummaryH => MainSummaryHFor(MainSummaryLines);
-        private int MainSummaryMaxH => MainSummaryHFor(2);
+        private int MainSummaryH => MainSummaryLines > 0
+            ? MainSummaryPad * 2 + MainCaptionBlockH + MainLineH * MainSummaryLines
+            : 0;
         // Без строк сводки действия начинаются с её места, без второго отступа.
         private int MainActionsTop => MainSummaryLines > 0
             ? MainSummaryTop + MainSummaryH + MainBlockGap
             : MainSummaryTop;
         private int MainActionH => UiMetrics.InspectButtonH;
         private int MainActionGap => Math.Max(6, UiMetrics.Gap - 1);
-
-        // Высота считается по максимуму (3 строки и 2 строки сводки): панель не меняет размер от выбора.
-        private int MainRequiredHeight
-        {
-            get
-            {
-                int listTop = MainChipsTop + MainChipH + MainBlockGap;
-                int bottom = listTop + MainCaptionBlockH + MAIN_WORLD_ROWS * MainNowRowH
-                    + MainBlockGap + MainCaptionBlockH + MainNextH
-                    + MainBlockGap + MainSummaryMaxH
-                    + MainBlockGap + MainActionH * 2 + MainActionGap;
-                // Запас по высоте нужен только при увеличенном UI: на стандартном масштабе остаётся 660.
-                return bottom - BY + PAD;
-            }
-        }
 
         // Строка действий: две кнопки про NPC, ниже — переключатель оповещений во всю ширину.
         private Rectangle MainActionRect(int index)
@@ -269,9 +265,16 @@ namespace NpcTrackerMod.UI
             return T("main.now.until", new
             {
                 time = DisplayText.Time(until),
-                minutes = left.Value
+                left = MainMinutesLabel(left.Value)
             });
         }
+
+        // От часа и выше минуты читаются как «1 ч 30», а не «90 мин».
+        private string MainMinutesLabel(int minutes) => minutes < 60
+            ? T("settings.notifications.minutes", new { minutes })
+            : minutes % 60 == 0
+                ? T("main.now.hours", new { hours = minutes / 60 })
+                : T("main.now.hoursMinutes", new { hours = minutes / 60, minutes = minutes % 60 });
 
         /// <summary>Минуты до ухода из текущей локации и само время; null — времени нет.</summary>
         private int? MainStayMinutes(NPC npc, out int until)
@@ -376,22 +379,53 @@ namespace NpcTrackerMod.UI
         {
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
+            _mainPane.Measure(MainBodyContentH, MainBodyViewportH);
+
             DrawMainEnable(b, mouse);
             DrawMainChips(b, mouse);
 
-            DrawMainCaption(b, T("main.now.title"), MainLeft, MainWorldCaptionTop);
-            DrawMainWorldRange(b);
-            DrawMainWorld(b);
+            DrawMainBody(b, mouse);
+        }
 
-            if (MainNextVisible)
+        // Тело с обрезкой по области под чипами: при прокрутке оно уезжает под ними, а не поверх.
+        private void DrawMainBody(SpriteBatch b, Point mouse)
+        {
+            var device = Game1.graphics.GraphicsDevice;
+            var previousScissor = device.ScissorRectangle;
+            var clip = Rectangle.Intersect(MainBodyClip, device.Viewport.Bounds);
+
+            b.End();
+            bool begun = false;
+
+            try
             {
-                DrawMainCaption(b, T("main.next.title"), MainLeft, MainNextCaptionTop);
-                DrawMainNext(b);
+                device.ScissorRectangle = clip;
+                b.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp,
+                    DepthStencilState.None, _mainClip);
+                begun = true;
+
+                DrawMainCaption(b, T("main.now.title"), MainLeft, MainWorldCaptionTop);
+                DrawMainWorldRange(b);
+                DrawMainWorld(b);
+
+                if (MainNextVisible)
+                {
+                    DrawMainCaption(b, T("main.next.title"), MainLeft, MainNextCaptionTop);
+                    DrawMainNext(b);
+                }
+
+                if (MainSummaryLines > 0) DrawMainSummary(b);
+
+                DrawMainActions(b, mouse);
+                if (_mainPane.Scrollable) _mainPane.Draw(b, Frame);
             }
+            finally
+            {
+                if (begun) b.End();
 
-            if (MainSummaryLines > 0) DrawMainSummary(b);
-
-            DrawMainActions(b, mouse);
+                device.ScissorRectangle = previousScissor;
+                b.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+            }
         }
 
         // Подпись секции: мелкий шрифт вместо dialogueFont, иначе панель не влезает в общие 660.
@@ -506,7 +540,7 @@ namespace NpcTrackerMod.UI
             for (int i = _mainWorldScroll; i < names.Count && shown < MainWorldRows; i++, shown++)
             {
                 var row = MainWorldRowRect(shown);
-                bool hover = row.Contains(mouse);
+                bool hover = MainBodyViewport.Contains(row) && row.Contains(mouse);
                 bool target = string.Equals(names[i], targetNpc, StringComparison.Ordinal);
                 UiTheme.DrawRowFill(b, row, hover ? UiColors.RowHover : UiColors.RowCurrent);
                 if (target) UiTheme.DrawRowFrame(b, row, NpcRowFrameColor);
@@ -532,7 +566,11 @@ namespace NpcTrackerMod.UI
 
             int textX = avatar.Right + 12;
             int untilW = (int)Math.Ceiling(Game1.smallFont.MeasureString(
-                T("main.now.until", new { time = "88:88", minutes = 88 })).X);
+                T("main.now.until", new
+                {
+                    time = "88:88",
+                    left = T("main.now.hoursMinutes", new { hours = 8, minutes = 55 }),
+                })).X);
             int untilX = row.Right - untilW;
             int lineY = row.Y + 4;
 
@@ -644,7 +682,7 @@ namespace NpcTrackerMod.UI
             {
                 // Пустой выбор: одна кнопка ведёт туда, где выбирают жителей.
                 var pick = MainPickRect();
-                bool pickHover = pick.Contains(mouse);
+                bool pickHover = MainBodyViewport.Contains(pick) && pick.Contains(mouse);
                 UiTheme.DrawButton(b, pick, T("main.now.pick"), pickHover,
                     pickHover ? UiColors.Gold : UiColors.Ink);
                 return;
@@ -654,7 +692,7 @@ namespace NpcTrackerMod.UI
             for (int i = 0; i < labels.Length; i++)
             {
                 var rect = MainActionRect(i);
-                bool hover = rect.Contains(mouse);
+                bool hover = MainBodyViewport.Contains(rect) && rect.Contains(mouse);
                 UiTheme.DrawButton(b, rect, labels[i], hover,
                     hover ? UiColors.Gold : UiColors.Ink);
 
@@ -822,8 +860,8 @@ namespace NpcTrackerMod.UI
                 string rowNpc = names[i];
                 int rowIndex = shown;
                 bool target = string.Equals(rowNpc, targetNpc, StringComparison.Ordinal);
-                _interactive.Add((MainWorldRowRect(rowIndex), () => SetMainTargetAt(rowIndex),
-                    T(target ? "main.now.target.tip" : "main.now.makeTarget.tip")));
+                AddMainBodyHit(MainWorldRowRect(rowIndex), () => SetMainTargetAt(rowIndex),
+                    T(target ? "main.now.target.tip" : "main.now.makeTarget.tip"));
             }
 
             // Дорожка листает ленту с геймпада и клавиатуры: половины вверх и вниз.
@@ -831,25 +869,49 @@ namespace NpcTrackerMod.UI
             {
                 var track = MainWorldTrackRect();
                 int half = Math.Max(24, track.Height / 2);
-                _interactive.Add((new Rectangle(track.X - 4, track.Y, track.Width + 8, half),
-                    () => ScrollMainWorld(-1), T("main.scroll.up")));
-                _interactive.Add((new Rectangle(track.X - 4, track.Y + half,
+                AddMainBodyHit(new Rectangle(track.X - 4, track.Y, track.Width + 8, half),
+                    () => ScrollMainWorld(-1), T("main.scroll.up"));
+                AddMainBodyHit(new Rectangle(track.X - 4, track.Y + half,
                     track.Width + 8, track.Height - half),
-                    () => ScrollMainWorld(1), T("main.scroll.down")));
+                    () => ScrollMainWorld(1), T("main.scroll.down"));
+            }
+
+            // Тело прокручивается с геймпада и клавиатуры половинами полосы у края панели.
+            if (_mainPane.Scrollable)
+            {
+                var page = _mainPane.Track(Frame);
+                int half = Math.Max(24, page.Height / 2);
+                _interactive.Add((new Rectangle(page.X, page.Y, page.Width, half),
+                    () => ScrollMainBody(-ScrollPane.Step), T("main.page.up")));
+                _interactive.Add((new Rectangle(page.X, page.Y + half, page.Width, page.Height - half),
+                    () => ScrollMainBody(ScrollPane.Step), T("main.page.down")));
             }
 
             string npc = MainSelectedNpc();
             if (npc == null)
             {
-                _interactive.Add((MainPickRect(), () => SwitchTab(TabNpc), null));
+                AddMainBodyHit(MainPickRect(), () => SwitchTab(TabNpc), null);
                 return;
             }
 
-            _interactive.Add((MainActionRect(0), () => MainOpenSteps(MainSelectedNpc()),
-                MainActionHint(0)));
-            _interactive.Add((MainActionRect(1), () => MainDeselect(MainSelectedNpc()),
-                MainActionHint(1)));
-            _interactive.Add((MainActionRect(2), ToggleMainAlerts, MainActionHint(2)));
+            AddMainBodyHit(MainActionRect(0), () => MainOpenSteps(MainSelectedNpc()),
+                MainActionHint(0));
+            AddMainBodyHit(MainActionRect(1), () => MainDeselect(MainSelectedNpc()),
+                MainActionHint(1));
+            AddMainBodyHit(MainActionRect(2), ToggleMainAlerts, MainActionHint(2));
+        }
+
+        // Клик и фокус ловят только видимую часть тела: прокрученное за край не участвует.
+        private void AddMainBodyHit(Rectangle rect, Action action, string hint)
+        {
+            if (MainBodyViewport.Contains(rect)) _interactive.Add((rect, action, hint));
+        }
+
+        private void ScrollMainBody(int delta)
+        {
+            if (!_mainPane.ScrollBy(delta)) return;
+
+            RebuildInteractive();
         }
 
         /// <summary>Цель по видимой строке: порядок ленты меняется, поэтому берём имя в момент клика.</summary>
