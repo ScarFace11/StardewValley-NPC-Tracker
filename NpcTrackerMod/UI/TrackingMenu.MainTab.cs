@@ -494,11 +494,25 @@ namespace NpcTrackerMod.UI
                     UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
             }
 
-            string next = ScheduleDisplayHelper.GetNextChangeLabel(npc, _i18n);
-            UiText.Draw(b, Game1.smallFont,
-                next ?? T("inspect.scheduleFinished"),
-                new Rectangle(textX, lineY + MainLineH, row.Right - textX, MainLineH),
+            string next = ScheduleDisplayHelper.GetNextChangeLabel(npc, _i18n)
+                ?? T("inspect.scheduleFinished");
+            bool muted = IsDepartureAlertMuted(npcName);
+            int markW = muted
+                ? (int)Math.Ceiling(Game1.smallFont.MeasureString(
+                    T("main.now.alertsOff")).X) + 8
+                : 0;
+
+            UiText.Draw(b, Game1.smallFont, next,
+                new Rectangle(textX, lineY + MainLineH,
+                    Math.Max(1, row.Right - textX - markW), MainLineH),
                 UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                full => _hoverText = full);
+
+            if (!muted) return;
+
+            UiText.Draw(b, Game1.smallFont, T("main.now.alertsOff"),
+                new Rectangle(row.Right - markW, lineY + MainLineH, markW, MainLineH),
+                UiColors.Muted, UiTextAlign.Right, 1f, false, 0.87f,
                 full => _hoverText = full);
         }
 
@@ -563,7 +577,7 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            string[] labels = MainActionLabels(npc);
+            string[] labels = MainActionLabels(MainWorldNames());
             for (int i = 0; i < labels.Length; i++)
             {
                 var rect = MainActionRect(i);
@@ -575,12 +589,21 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        private string[] MainActionLabels(string npc) => new[]
+        private static bool MainAlertsMutedAll(List<string> names, Func<string, bool> isMuted) =>
+            names.Count > 0 && names.All(isMuted);
+
+        private bool MainAlertsMutedAll(List<string> names) =>
+            MainAlertsMutedAll(names, IsDepartureAlertMuted);
+
+        private string[] MainActionLabels(List<string> names) => new[]
         {
             T("main.btn.steps"),
             T("main.btn.deselect"),
-            T(IsDepartureAlertMuted(npc) ? "main.btn.unmute.all" : "main.btn.mute.all")
+            T(MainAlertsMutedAll(names) ? "main.btn.unmute.all" : "main.btn.mute.all")
         };
+
+        private string MainAlertHint(List<string> names) =>
+            T(MainAlertsMutedAll(names) ? "main.btn.unmute.tip" : "main.btn.mute.tip");
 
         private string MainActionHint(int index)
         {
@@ -588,7 +611,7 @@ namespace NpcTrackerMod.UI
             {
                 case 0:  return T("main.btn.steps.tip");
                 case 1:  return T("main.btn.deselect.tip");
-                default: return T("main.btn.mute.tip");
+                default: return MainAlertHint(MainWorldNames());
             }
         }
 
@@ -754,9 +777,19 @@ namespace NpcTrackerMod.UI
             RebuildInteractive();
         }
 
+        /// <summary>Одно действие на всех выбранных: выключить всем, пока есть включённые, иначе включить.</summary>
         private void ToggleMainAlerts()
         {
-            ToggleDepartureAlertMuted(MainSelectedNpc());
+            var names = MainWorldNames();
+            if (names.Count == 0) return;
+
+            bool mute = !MainAlertsMutedAll(names);
+            foreach (string name in names)
+            {
+                if (IsDepartureAlertMuted(name) == mute) continue;
+                ToggleDepartureAlertMuted(name);
+            }
+
             RebuildInteractive();
         }
 
@@ -826,8 +859,7 @@ namespace NpcTrackerMod.UI
                 }
                 else
                 {
-                    ToggleDepartureAlertMuted(npc);
-                    RebuildInteractive();
+                    ToggleMainAlerts();
                     if (playSound) Game1.playSound("smallSelect");
                 }
 
