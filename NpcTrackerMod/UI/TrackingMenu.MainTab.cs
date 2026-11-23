@@ -186,9 +186,22 @@ namespace NpcTrackerMod.UI
 
         // ── Данные ────────────────────────────────────────────────────────────────────
 
-        /// <summary>Выбранные NPC по алфавиту: лента и сводка не зависят от порядка кликов.</summary>
-        private List<string> MainWorldNames() =>
-            _state.SelectedNpcNames.OrderBy(n => n, StringComparer.Ordinal).ToList();
+        /// <summary>Лента: первым тот, кому пора уходить; без времени ухода — по алфавиту в конце.</summary>
+        private List<string> MainWorldNames()
+        {
+            var entries = new List<KeyValuePair<string, int>>(_state.SelectedNpcNames.Count);
+            foreach (string name in _state.SelectedNpcNames)
+                entries.Add(new KeyValuePair<string, int>(
+                    name, MainStayMinutes(_registry.FindNpc(name), out _) ?? int.MaxValue));
+
+            entries.Sort((a, b) =>
+            {
+                int byTime = a.Value.CompareTo(b.Value);
+                return byTime != 0 ? byTime : string.CompareOrdinal(a.Key, b.Key);
+            });
+
+            return entries.Select(entry => entry.Key).ToList();
+        }
 
         /// <summary>NPC, к которому относятся кнопки: текущий, иначе первый выбранный.</summary>
         private string MainSelectedNpc()
@@ -216,15 +229,29 @@ namespace NpcTrackerMod.UI
                 : DisplayLocationName(raw);
         }
 
-        /// <summary>«до HH:mm» до ухода из текущей локации; null — расписание уже закончилось.</summary>
+        /// <summary>«до HH:mm (ещё N мин)» до ухода; null — расписание уже закончилось.</summary>
         private string MainStayLabel(NPC npc)
         {
+            int? left = MainStayMinutes(npc, out int until);
+            if (left == null) return null;
+
+            return T("main.now.until", new
+            {
+                time = DisplayText.Time(until),
+                minutes = left.Value
+            });
+        }
+
+        /// <summary>Минуты до ухода из текущей локации и само время; null — времени нет.</summary>
+        private int? MainStayMinutes(NPC npc, out int until)
+        {
+            until = 0;
             string location = npc?.currentLocation?.Name;
             if (string.IsNullOrEmpty(location)) return null;
+            if (!ScheduleDisplayHelper.TryGetStayUntil(npc, location, out until)) return null;
 
-            return ScheduleDisplayHelper.TryGetStayUntil(npc, location, out int until)
-                ? T("main.now.until", new { time = DisplayText.Time(until) })
-                : null;
+            return Math.Max(0, ScheduleTime.ToMinutes(until)
+                - ScheduleTime.ToMinutes(Game1.timeOfDay));
         }
 
         /// <summary>Ближайшая смена локации среди выбранных: время, кто и куда.</summary>
@@ -437,7 +464,7 @@ namespace NpcTrackerMod.UI
 
             int textX = avatar.Right + 12;
             int untilW = (int)Math.Ceiling(Game1.smallFont.MeasureString(
-                T("main.now.until", new { time = "88:88" })).X);
+                T("main.now.until", new { time = "88:88", minutes = 88 })).X);
             int untilX = row.Right - untilW;
             int lineY = row.Y + 4;
 
@@ -685,8 +712,9 @@ namespace NpcTrackerMod.UI
             for (int i = _mainWorldScroll; i < names.Count && shown < MainWorldRows; i++, shown++)
             {
                 string rowNpc = names[i];
+                int rowIndex = shown;
                 bool target = string.Equals(rowNpc, targetNpc, StringComparison.Ordinal);
-                _interactive.Add((MainWorldRowRect(shown), () => SetMainTarget(rowNpc),
+                _interactive.Add((MainWorldRowRect(rowIndex), () => SetMainTargetAt(rowIndex),
                     T(target ? "main.now.target.tip" : "main.now.makeTarget.tip")));
             }
 
@@ -702,6 +730,14 @@ namespace NpcTrackerMod.UI
             _interactive.Add((MainActionRect(1), () => MainDeselect(MainSelectedNpc()),
                 MainActionHint(1)));
             _interactive.Add((MainActionRect(2), ToggleMainAlerts, MainActionHint(2)));
+        }
+
+        /// <summary>Цель по видимой строке: порядок ленты меняется, поэтому берём имя в момент клика.</summary>
+        private void SetMainTargetAt(int shown)
+        {
+            var names = MainWorldNames();
+            int index = _mainWorldScroll + shown;
+            if (index >= 0 && index < names.Count) SetMainTarget(names[index]);
         }
 
         /// <summary>Клик по строке делает этого NPC целью кнопок вкладки.</summary>

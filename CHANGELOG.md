@@ -29,6 +29,7 @@ All notable changes to this mod are documented in this file.
 - Clicking a step on the segmented bar selects the segment under the cursor: `StepSegmentAt` measures the same `StepSegmentRect` the bar draws and picks the nearest segment when the click lands in a gap, instead of mapping X across the whole bar.
 
 ### Changed
+- «Сейчас в мире» answers «к кому бежать»: rows show the remaining minutes next to the departure time («до 15:30 (ещё 12 мин)») and are sorted by departure, nearest first, with NPCs that have no departure time last in alphabetical order.
 - The Main summary now shows a line only when it has something to say: route readiness appears with a non-empty selection instead of «Маршруты: 0/0 готовы», and the sync line is hidden in singleplayer, where «Синхронизация: локально» was pure noise. With no lines the block and its header disappear and the actions move up.
 - The Main tab no longer grows with the selection: «Сейчас в мире» shows at most three rows (`MAIN_WORLD_ROWS`) and the rest are reached by the mouse wheel, the scrollbar or dragging its thumb, the same way the NPC table scrolls.
 - Enabling the mod is now the first, full-width control: a vanilla `ClickableCheckbox` row replaces the enable chip, its plate switches between `Parchment` and `RowCurrent`, and a `main.enable.offHint` line appears under it while the mod is off, because nothing else on the tab shows routes or steps in that state.

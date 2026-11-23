@@ -277,7 +277,7 @@
   "main.chip.off": "выкл",
   "main.chip.steps": "Шаги",
   "main.now.title": "Сейчас в мире",
-  "main.now.until": "до {{time}}",
+  "main.now.until": "до {{time}} (ещё {{minutes}} мин)",
   "main.now.empty": "Пока никто не выбран: отметьте NPC на вкладке «NPC».",
   "main.now.pick": "Выбрать жителей",
   "main.mode.all": "На карте: маршруты всех жителей",

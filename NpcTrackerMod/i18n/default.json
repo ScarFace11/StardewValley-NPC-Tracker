@@ -277,7 +277,7 @@
   "main.chip.off": "off",
   "main.chip.steps": "Steps",
   "main.now.title": "Now in the world",
-  "main.now.until": "until {{time}}",
+  "main.now.until": "until {{time}} ({{minutes}} min left)",
   "main.now.empty": "Nobody selected yet: pick NPCs on the «NPC» tab.",
   "main.now.pick": "Choose villagers",
   "main.mode.all": "Map: routes for all villagers",
