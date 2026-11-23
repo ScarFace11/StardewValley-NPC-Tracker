@@ -279,6 +279,8 @@
   "main.now.title": "Сейчас в мире",
   "main.now.until": "до {{time}}",
   "main.now.empty": "Пока никто не выбран: отметьте NPC на вкладке «NPC».",
+  "main.now.makeTarget.tip": "Сделать целью кнопок",
+  "main.now.target.tip": "Цель кнопок ниже",
   "main.next.title": "Ближайшее событие",
   "main.next.event": "{{time}} · {{npc}} → {{location}}",
   "main.next.none": "Смена локаций на сегодня закончилась",

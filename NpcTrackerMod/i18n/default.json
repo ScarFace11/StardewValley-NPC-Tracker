@@ -279,6 +279,8 @@
   "main.now.title": "Now in the world",
   "main.now.until": "until {{time}}",
   "main.now.empty": "Nobody selected yet: pick NPCs on the «NPC» tab.",
+  "main.now.makeTarget.tip": "Make target of the buttons",
+  "main.now.target.tip": "Target of the buttons below",
   "main.next.title": "Next event",
   "main.next.event": "{{time}} · {{npc}} → {{location}}",
   "main.next.none": "No more location changes today",

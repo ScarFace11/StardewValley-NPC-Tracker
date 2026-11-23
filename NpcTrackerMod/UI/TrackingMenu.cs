@@ -1001,6 +1001,8 @@ namespace NpcTrackerMod.UI
             _settingsPane.Dragging = false;
             _stepNpcDropdownScrollbarDragging = false;
             _stepNpcPickDragging = false;
+            // Прокрутка ленты сдвигает строки: действия в _interactive привязаны к ним.
+            if (_mainWorldDragging) RebuildInteractive();
             _mainWorldDragging = false;
 
             base.releaseLeftClick(x, y);
@@ -1132,6 +1134,7 @@ namespace NpcTrackerMod.UI
             if (_activeTab == TabMain && MainWorldScrollable)
             {
                 ScrollMainWorld(direction > 0 ? -1 : 1);
+                RebuildInteractive();
                 return;
             }
 

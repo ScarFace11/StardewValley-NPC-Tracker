@@ -107,6 +107,10 @@ namespace NpcTrackerMod.UI
         private int MainWorldTop => MainChipsTop + MainChipH + MainGroupGap;
         private int MainWorldH => MainWorldRows * MainNowRowH;
 
+        private Rectangle MainWorldRowRect(int shown) =>
+            new Rectangle(MainLeft, MainWorldTop + shown * MainNowRowH,
+                MainWorldListW, MainNowRowH - 4);
+
         private Rectangle MainWorldTrackRect() =>
             new Rectangle(MainLeft + MainWidth - 12, MainWorldTop, 12,
                 Math.Max(1, MainWorldH - 4));
@@ -378,13 +382,16 @@ namespace NpcTrackerMod.UI
             _mainWorldScroll = UiMath.ClampScroll(_mainWorldScroll, names.Count, MainWorldRows);
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            string targetNpc = MainSelectedNpc();
             int shown = 0;
             for (int i = _mainWorldScroll; i < names.Count && shown < MainWorldRows; i++, shown++)
             {
-                var row = new Rectangle(MainLeft, MainWorldTop + shown * MainNowRowH,
-                    MainWorldListW, MainNowRowH - 4);
+                var row = MainWorldRowRect(shown);
                 bool hover = row.Contains(mouse);
+                bool target = string.Equals(names[i], targetNpc, StringComparison.Ordinal);
                 UiTheme.DrawRowFill(b, row, hover ? UiColors.RowHover : UiColors.RowCurrent);
+                if (target) UiTheme.DrawRowFrame(b, row, NpcRowFrameColor);
+                if (hover) _hoverText = T(target ? "main.now.target.tip" : "main.now.makeTarget.tip");
                 DrawMainWorldRow(b, row, names[i]);
             }
 
@@ -630,6 +637,18 @@ namespace NpcTrackerMod.UI
             _interactive.Add((MainChipRect(0), ToggleMainRouteMode, MainChipHint(0)));
             _interactive.Add((MainChipRect(1), ToggleMainStepMode, MainChipHint(1)));
 
+            // Строка ленты выбирает цель кнопок: иначе действия бьют по невидимому NPC.
+            var names = MainWorldNames();
+            string targetNpc = MainSelectedNpc();
+            int shown = 0;
+            for (int i = _mainWorldScroll; i < names.Count && shown < MainWorldRows; i++, shown++)
+            {
+                string rowNpc = names[i];
+                bool target = string.Equals(rowNpc, targetNpc, StringComparison.Ordinal);
+                _interactive.Add((MainWorldRowRect(shown), () => SetMainTarget(rowNpc),
+                    T(target ? "main.now.target.tip" : "main.now.makeTarget.tip")));
+            }
+
             string npc = MainSelectedNpc();
             if (npc == null) return;
 
@@ -638,6 +657,20 @@ namespace NpcTrackerMod.UI
             _interactive.Add((MainActionRect(1), () => MainDeselect(MainSelectedNpc()),
                 MainActionHint(1)));
             _interactive.Add((MainActionRect(2), ToggleMainAlerts, MainActionHint(2)));
+        }
+
+        /// <summary>Клик по строке делает этого NPC целью кнопок вкладки.</summary>
+        private void SetMainTarget(string npc)
+        {
+            if (string.IsNullOrEmpty(npc)) return;
+            if (string.Equals(npc, _state.CurrentNpcName, StringComparison.Ordinal)) return;
+
+            _state.CurrentNpcName = npc;
+            _state.SwitchTargetNPC = _state.SelectedNpcNames.Count > 0;
+            _tiles.Clear();
+            _state.CurrentNpcList.Clear();
+            _state.SwitchGetNpcPath = true;
+            RebuildInteractive();
         }
 
         private void ToggleMainAlerts()
@@ -675,6 +708,18 @@ namespace NpcTrackerMod.UI
             {
                 _mainWorldDragging = true;
                 ApplyMainWorldScrollFromY(y);
+                return;
+            }
+
+            // Клик по строке ленты: этот NPC становится целью кнопок.
+            var names = MainWorldNames();
+            int shown = 0;
+            for (int i = _mainWorldScroll; i < names.Count && shown < MainWorldRows; i++, shown++)
+            {
+                if (!MainWorldRowRect(shown).Contains(x, y)) continue;
+
+                SetMainTarget(names[i]);
+                if (playSound) Game1.playSound("smallSelect");
                 return;
             }
 
