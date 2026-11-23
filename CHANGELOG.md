@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- The «Сейчас в мире» heading shows the visible slice (`main.now.range`, «1–3 из 7») whenever the list scrolls, so three visible rows no longer read as the whole selection.
 - The reserved hint row under the tracker checkbox on the Main tab now names the alert setup while the mod is on: `MainAlertSetupLabel` prints the `DepartureAlertMinutes` threshold and whether `QuietMode` is on (`main.enable.alerts`, `main.enable.quietOn`/`quietOff`), so the mute button below no longer switches something invisible.
 - The «Сейчас в мире» scrollbar is part of `_interactive`: its upper and lower halves scroll the list from a gamepad or keyboard, so four or more selected villagers no longer require a mouse wheel.
 - The Main tab no longer dead-ends on an empty selection: a full-width «Выбрать жителей» button opens the NPC tab, and the map mode is spelled out in the toggle row — «На карте: маршруты всех жителей» versus «На карте: выбранные (N)» — so a player understands why routes are drawn while the list is empty.

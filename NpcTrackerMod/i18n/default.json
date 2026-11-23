@@ -279,6 +279,7 @@
   "main.now.title": "Now in the world",
   "main.now.until": "until {{time}} ({{minutes}} min left)",
   "main.now.alertsOff": "alerts off",
+  "main.now.range": "{{from}}–{{to}} of {{total}}",
   "main.now.empty": "Nobody selected yet: pick NPCs on the «NPC» tab.",
   "main.now.pick": "Choose NPCs",
   "main.mode.all": "Map: routes for all NPCs",

@@ -377,6 +377,7 @@ namespace NpcTrackerMod.UI
             DrawMainChips(b, mouse);
 
             DrawMainCaption(b, T("main.now.title"), MainLeft, MainWorldCaptionTop);
+            DrawMainWorldRange(b);
             DrawMainWorld(b);
 
             if (MainNextVisible)
@@ -424,6 +425,25 @@ namespace NpcTrackerMod.UI
 
             UiText.Draw(b, Game1.smallFont, T("main.enable.offHint"), MainEnableHintRect(),
                 UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                full => _hoverText = full);
+        }
+
+        // Позиция ленты: без неё три строки из семи выглядят полным списком.
+        private void DrawMainWorldRange(SpriteBatch b)
+        {
+            int count = MainWorldCount;
+            if (!MainWorldScrollable) return;
+
+            int scroll = UiMath.ClampScroll(_mainWorldScroll, count, MAIN_WORLD_ROWS);
+            string label = T("main.now.range", new
+            {
+                from = scroll + 1,
+                to = Math.Min(scroll + MAIN_WORLD_ROWS, count),
+                total = count,
+            });
+            UiText.Draw(b, Game1.smallFont, label,
+                new Rectangle(MainLeft, MainWorldCaptionTop, MainWidth, MainCaptionH),
+                UiColors.Muted, UiTextAlign.Right, 1f, false, 0.87f,
                 full => _hoverText = full);
         }
 
