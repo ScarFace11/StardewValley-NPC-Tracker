@@ -81,10 +81,14 @@ namespace NpcTrackerMod.UI
             return T(_state.RouteStepMode ? "main.chip.on" : "main.chip.off");
         }
 
+        // Пустой выбор делает чип «Шаги» неактивным: плашка тускнеет, как и пропавшая сводка.
+        private bool MainChipMuted(int index) => index == 1 && MainWorldCount == 0;
+
         // Включённое состояние зелёное, выключенное — приглушённое: видно без чтения подписи.
         private Color MainChipValueColor(int index)
         {
             if (index == 0) return UiColors.Ink;
+            if (MainChipMuted(index)) return UiColors.Muted;
 
             return _state.RouteStepMode ? UiColors.Leaf : UiColors.Muted;
         }
@@ -145,6 +149,9 @@ namespace NpcTrackerMod.UI
         }
         private int MainNextCaptionTop => MainWorldTop + MainWorldH + MainBlockGap;
         private int MainNextTop => MainNextCaptionTop + MainCaptionH + MainCaptionGap;
+        // Без выбранного NPC события нет: блок не рисуется, а кнопки поднимаются выше.
+        private bool MainNextVisible => MainWorldCount > 0;
+        private int MainNextBottom => MainNextVisible ? MainNextTop + MainNextH : MainWorldTop + MainWorldH;
         private int MainNextH => Math.Max(36, UiMetrics.InspectButtonH + 4);
         // Строки сводки показываются по надобности: 0/0 и «локально» — технический шум.
         private bool MainSummaryRoutes => _state.SelectedNpcNames.Count > 0;
@@ -154,7 +161,7 @@ namespace NpcTrackerMod.UI
         // Заголовок сводки живёт внутри плашки, а не отдельной строкой над ней.
         private int MainSummaryPad => 4;
         private int MainSummaryTitleH => MainCaptionH;
-        private int MainSummaryTop => MainNextTop + MainNextH + MainBlockGap;
+        private int MainSummaryTop => MainNextBottom + MainBlockGap;
         private int MainSummaryH => MainSummaryLines > 0
             ? MainSummaryPad * 2 + MainSummaryTitleH + MainCaptionGap + MainLineH * MainSummaryLines
             : 0;
@@ -372,8 +379,11 @@ namespace NpcTrackerMod.UI
             DrawMainCaption(b, T("main.now.title"), MainLeft, MainWorldCaptionTop);
             DrawMainWorld(b);
 
-            DrawMainCaption(b, T("main.next.title"), MainLeft, MainNextCaptionTop);
-            DrawMainNext(b);
+            if (MainNextVisible)
+            {
+                DrawMainCaption(b, T("main.next.title"), MainLeft, MainNextCaptionTop);
+                DrawMainNext(b);
+            }
 
             if (MainSummaryLines > 0) DrawMainSummary(b);
 
@@ -419,7 +429,9 @@ namespace NpcTrackerMod.UI
             {
                 var rect = MainChipRect(i);
                 bool hover = rect.Contains(mouse);
-                UiTheme.DrawRowBox(b, rect, hover ? new Color(255, 236, 190) : Color.White);
+                UiTheme.DrawRowBox(b, rect, MainChipMuted(i)
+                    ? UiColors.RowCurrent
+                    : hover ? new Color(255, 236, 190) : Color.White);
 
                 int x = rect.X + 12;
                 int w = Math.Max(1, rect.Width - 24);
