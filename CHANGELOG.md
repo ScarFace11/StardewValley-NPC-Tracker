@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- The Main tab no longer dead-ends on an empty selection: a full-width «Выбрать жителей» button opens the NPC tab, and the map mode is spelled out in the toggle row — «На карте: маршруты всех жителей» versus «На карте: выбранные (N)» — so a player understands why routes are drawn while the list is empty.
 - Rows of «Сейчас в мире» are clickable: a click makes that NPC the target of «По шагам», «Снять выбор» and the alert toggle, and the target row is outlined with the same gold frame as selected rows in the NPC table, so the actions no longer hit an invisible NPC.
 - The world tooltip marks the NPCs you picked: `TooltipRenderer` takes the screen `ModState` and appends `tooltip.selected` («[Выбран]» / «[Selected]») right after the name of every owner in `SelectedNpcNames`, so clicking a route tile shows which NPC that click actually selected instead of leaving it to the menu.
 - The step-by-step map joins its warps too: `WorldMapRouteRenderer` now runs `AddWarpLinks` for every mode and no longer skips the step views, so a step that leaves one location and enters another no longer leaves two disconnected groups of tiles. The existing rule keeps it honest — a dash is drawn only when both the exit and the entry tile belong to the segments shown right now, and those segments are one slot's walk, so the entry tile of a foreign jump never matches.

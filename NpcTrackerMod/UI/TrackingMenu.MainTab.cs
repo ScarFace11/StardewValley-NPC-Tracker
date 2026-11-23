@@ -53,6 +53,15 @@ namespace NpcTrackerMod.UI
             new Rectangle(MainLeft + 44, MainContentTop + MainToggleH,
                 Math.Max(1, MainWidth - 44), MainLineH);
 
+        /// <summary>Режим карты: все жители или только выбранные.</summary>
+        private string MainModeLabel()
+        {
+            int count = _state.SelectedNpcNames.Count;
+            return _state.SwitchTargetNPC && count > 0
+                ? T("main.mode.selected", new { count })
+                : T("main.mode.all");
+        }
+
         private string MainChipCaption(int index)
         {
             switch (index)
@@ -331,7 +340,15 @@ namespace NpcTrackerMod.UI
 
             _mainTracker?.Draw(b, full => _hoverText = full);
 
-            if (_state.EnableDisplay) return;
+            // Режим печатается справа от подписи флажка и не занимает отдельную строку.
+            if (_state.EnableDisplay)
+            {
+                UiText.Draw(b, Game1.smallFont, MainModeLabel(),
+                    new Rectangle(MainLeft + 44, rect.Y, Math.Max(1, MainWidth - 56), rect.Height),
+                    UiColors.InkSoft, UiTextAlign.Right, 1f, true, 0.89f,
+                    full => _hoverText = full);
+                return;
+            }
 
             UiText.Draw(b, Game1.smallFont, T("main.enable.offHint"), MainEnableHintRect(),
                 UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
@@ -490,10 +507,21 @@ namespace NpcTrackerMod.UI
                 full => _hoverText = full);
         }
 
+        private Rectangle MainPickRect() =>
+            new Rectangle(MainLeft, MainActionsTop, MainWidth, MainActionH);
+
         private void DrawMainActions(SpriteBatch b, Point mouse)
         {
             string npc = MainSelectedNpc();
-            if (npc == null) return;
+            if (npc == null)
+            {
+                // Пустой выбор: одна кнопка ведёт туда, где выбирают жителей.
+                var pick = MainPickRect();
+                bool pickHover = pick.Contains(mouse);
+                UiTheme.DrawButton(b, pick, T("main.now.pick"), pickHover,
+                    pickHover ? UiColors.Gold : UiColors.Ink);
+                return;
+            }
 
             string[] labels = MainActionLabels(npc);
             for (int i = 0; i < labels.Length; i++)
@@ -650,7 +678,11 @@ namespace NpcTrackerMod.UI
             }
 
             string npc = MainSelectedNpc();
-            if (npc == null) return;
+            if (npc == null)
+            {
+                _interactive.Add((MainPickRect(), () => SwitchTab(TabNpc), null));
+                return;
+            }
 
             _interactive.Add((MainActionRect(0), () => MainOpenSteps(MainSelectedNpc()),
                 MainActionHint(0)));
@@ -724,7 +756,11 @@ namespace NpcTrackerMod.UI
             }
 
             string npc = MainSelectedNpc();
-            if (npc == null) return;
+            if (npc == null)
+            {
+                if (MainPickRect().Contains(x, y)) SwitchTab(TabNpc);
+                return;
+            }
 
             for (int i = 0; i < 3; i++)
             {
