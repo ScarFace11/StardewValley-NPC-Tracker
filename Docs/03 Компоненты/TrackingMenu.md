@@ -92,7 +92,7 @@ Main — сводка дня, а не панель маршрутов. Свер�
 
 Действия — два ряда. Верхний: **По шагам** (`main.btn.steps`) ставит `StepNpcName`, `RouteStepMode`, `RouteStepSnapToTime`, просит маршруты и переключает на «Маршруты»; **Снять выбор** (`main.btn.deselect`) убирает одного NPC и, если выбор опустел, выключает шаги. Нижний — на всю ширину: **Отключить оповещения** / **Включить оповещения** (`main.btn.mute.all`/`unmute.all`) — одно действие на всех выбранных: `ToggleMainAlerts` выключает оповещения каждому, у кого они ещё включены, а если выключены у всех — включает обратно. Кто именно отключён, видно в ленте: у такой строки вторая строка заканчивается меткой `main.now.alertsOff` («оповещения выкл.»), а текст следующей смены получает меньше ширины. Подсказка кнопки (`MainAlertHint`) меняется вместе с состоянием — «у всех выбранных» в обе стороны. Подписи самодостаточны, без hover-подсказок.
 
-Высота вкладки: `MainChipsTop`, `MainWorldTop`, `MainNextTop`, `MainSummaryTop`, `MainActionsTop`, `MainRequiredHeight = MainActionsTop + MainActionH * 2 + MainActionGap - BY + PAD`. Растёт только на предупреждение о выключенном моде, а не на число NPC. Чипы, действия и флажок попадают в `_interactive` (`AddMainInteractive`).
+Высота вкладки: `MainChipsTop`, `MainWorldTop`, `MainNextTop`, `MainSummaryTop`, `MainActionsTop`, `MainRequiredHeight = MainActionsTop + MainActionH * 2 + MainActionGap - BY + PAD`. От включённости мода и числа NPC не зависит: строка подсказки под флажком резервируется всегда (`MainEnableHintH`), а `main.enable.offHint` печатается только при выключенном моде, поэтому при переключении флажка окно не меняет высоту. Чипы, действия и флажок попадают в `_interactive` (`AddMainInteractive`).
 
 ## Вкладка Routes
 

@@ -37,7 +37,7 @@ namespace NpcTrackerMod.UI
 
         // Включение мода — главный переключатель: отдельная широкая строка над чипами.
         private int MainToggleH => MainRowH;
-        private int MainEnableHintH => _state.EnableDisplay ? 0 : MainLineH + 6;
+        private int MainEnableHintH => MainLineH + 6;
         private int MainChipsTop => MainContentTop + MainToggleH + MainEnableHintH + MainChipGap;
 
         private Rectangle MainChipRect(int index)
