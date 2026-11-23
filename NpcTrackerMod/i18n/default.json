@@ -302,6 +302,9 @@
   "main.btn.deselect": "Deselect",
   "main.btn.deselect.tip": "Remove this NPC from the selection",
   "main.enable.offHint": "The mod is off: map routes and steps stay hidden.",
+  "main.enable.alerts": "Alerts {{minutes}} min ahead",
+  "main.enable.quietOn": "quiet mode on",
+  "main.enable.quietOff": "quiet mode off",
   "main.btn.mute.all": "Mute alerts",
   "main.btn.unmute.all": "Unmute alerts",
   "main.btn.alerts.mutedCount": " · off for {{muted}} of {{total}}"

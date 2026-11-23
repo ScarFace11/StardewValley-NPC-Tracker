@@ -415,6 +415,10 @@ namespace NpcTrackerMod.UI
                     new Rectangle(MainLeft + 44, rect.Y, Math.Max(1, MainWidth - 56), rect.Height),
                     UiColors.InkSoft, UiTextAlign.Right, 1f, true, 0.89f,
                     full => _hoverText = full);
+                // Зарезервированная строка называет условия оповещений, пока мод включён.
+                UiText.Draw(b, Game1.smallFont, MainAlertSetupLabel(), MainEnableHintRect(),
+                    UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                    full => _hoverText = full);
                 return;
             }
 
@@ -422,6 +426,11 @@ namespace NpcTrackerMod.UI
                 UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
         }
+
+        // Порог оповещений и тихий режим — то, от чего отключает кнопка внизу вкладки.
+        private string MainAlertSetupLabel() =>
+            T("main.enable.alerts", new { minutes = _config.DepartureAlertMinutes })
+            + " · " + T(_config.QuietMode ? "main.enable.quietOn" : "main.enable.quietOff");
 
         private void DrawMainChips(SpriteBatch b, Point mouse)
         {
