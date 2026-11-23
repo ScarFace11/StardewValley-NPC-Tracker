@@ -599,8 +599,20 @@ namespace NpcTrackerMod.UI
         {
             T("main.btn.steps"),
             T("main.btn.deselect"),
-            T(MainAlertsMutedAll(names) ? "main.btn.unmute.all" : "main.btn.mute.all")
+            MainAlertLabel(names)
         };
+
+        /// <summary>Подпись переключателя: действие и у скольких выбранных уже выключено.</summary>
+        private string MainAlertLabel(List<string> names)
+        {
+            if (names.Count == 0) return T("main.btn.mute.all");
+
+            int muted = names.Count(IsDepartureAlertMuted);
+            string action = T(muted == names.Count ? "main.btn.unmute.all" : "main.btn.mute.all");
+            return muted == 0
+                ? action
+                : action + T("main.btn.alerts.mutedCount", new { muted, total = names.Count });
+        }
 
         private string MainAlertHint(List<string> names) =>
             T(MainAlertsMutedAll(names) ? "main.btn.unmute.tip" : "main.btn.mute.tip");

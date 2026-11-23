@@ -303,5 +303,6 @@
   "main.btn.deselect.tip": "Убрать NPC из выбранных",
   "main.enable.offHint": "Мод выключен: маршруты на карте и шаги не показываются.",
   "main.btn.mute.all": "Отключить оповещения",
-  "main.btn.unmute.all": "Включить оповещения"
+  "main.btn.unmute.all": "Включить оповещения",
+  "main.btn.alerts.mutedCount": " · выкл. у {{muted}} из {{total}}"
 }

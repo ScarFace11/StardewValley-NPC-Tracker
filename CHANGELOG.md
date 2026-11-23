@@ -31,6 +31,7 @@ All notable changes to this mod are documented in this file.
 - Clicking a step on the segmented bar selects the segment under the cursor: `StepSegmentAt` measures the same `StepSegmentRect` the bar draws and picks the nearest segment when the click lands in a gap, instead of mapping X across the whole bar.
 
 ### Changed
+- The Main alert toggle now reports its own state: the label appends how many of the selected villagers already have alerts off («Отключить оповещения · выкл. у 2 из 3»), so a mass action no longer hides partial muting.
 - The alert toggle on Main now matches its plural label: one click mutes or unmutes every selected villager, and rows whose alerts are off end with «оповещения выкл.», so it is clear who is silenced. The button hint follows the state instead of promising a single-NPC action.
 - «Сейчас в мире» answers «к кому бежать»: rows show the remaining minutes next to the departure time («до 15:30 (ещё 12 мин)») and are sorted by departure, nearest first, with NPCs that have no departure time last in alphabetical order.
 - The Main summary now shows a line only when it has something to say: route readiness appears with a non-empty selection instead of «Маршруты: 0/0 готовы», and the sync line is hidden in singleplayer, where «Синхронизация: локально» was pure noise. With no lines the block and its header disappear and the actions move up.
