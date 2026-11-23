@@ -28,7 +28,7 @@ namespace NpcTrackerMod.UI
         // Подписи секций вместо dialogueFont-заголовков: с ними панель выходит за общие 660.
         private int MainCaptionH => Math.Max(16, UiMetrics.SmallH);
         private int MainCaptionGap => 2;
-        private int MainBlockGap => Math.Max(4, UiMetrics.Gap - 2);
+        private int MainBlockGap => Math.Max(4, UiMetrics.Gap - 4);
 
         // ── Строка состояния чипами ───────────────────────────────────────────────────
 
@@ -145,19 +145,24 @@ namespace NpcTrackerMod.UI
         }
         private int MainNextCaptionTop => MainWorldTop + MainWorldH + MainBlockGap;
         private int MainNextTop => MainNextCaptionTop + MainCaptionH + MainCaptionGap;
-        private int MainNextH => Math.Max(36, UiMetrics.InspectButtonH + 6);
+        private int MainNextH => Math.Max(36, UiMetrics.InspectButtonH + 4);
         // Строки сводки показываются по надобности: 0/0 и «локально» — технический шум.
         private bool MainSummaryRoutes => _state.SelectedNpcNames.Count > 0;
         private bool MainSummarySync => MainSyncState != RouteSyncState.Singleplayer;
         private int MainSummaryLines => (MainSummaryRoutes ? 1 : 0) + (MainSummarySync ? 1 : 0);
 
-        private int MainSummaryCaptionTop => MainNextTop + MainNextH + MainBlockGap;
-        private int MainSummaryTop => MainSummaryCaptionTop
-            + (MainSummaryLines > 0 ? MainCaptionH + MainCaptionGap : 0);
-        private int MainSummaryH => MainLineH * MainSummaryLines;
+        // Заголовок сводки живёт внутри плашки, а не отдельной строкой над ней.
+        private int MainSummaryPad => 4;
+        private int MainSummaryTitleH => MainCaptionH;
+        private int MainSummaryTop => MainNextTop + MainNextH + MainBlockGap;
+        private int MainSummaryH => MainSummaryLines > 0
+            ? MainSummaryPad * 2 + MainSummaryTitleH + MainCaptionGap + MainLineH * MainSummaryLines
+            : 0;
+        private int MainSummaryMaxH =>
+            MainSummaryPad * 2 + MainSummaryTitleH + MainCaptionGap + MainLineH * 2;
         private int MainActionsTop => MainSummaryTop + MainSummaryH + MainBlockGap;
         private int MainActionH => Math.Max(34, UiMetrics.InspectButtonH);
-        private int MainActionGap => Math.Max(8, UiMetrics.Gap);
+        private int MainActionGap => Math.Max(6, UiMetrics.Gap - 1);
 
         // Высота считается по максимуму (3 строки и 2 строки сводки): панель не меняет размер от выбора.
         private int MainRequiredHeight
@@ -167,7 +172,7 @@ namespace NpcTrackerMod.UI
                 int listTop = MainChipsTop + MainChipH + MainBlockGap + MainCaptionH + MainCaptionGap;
                 int bottom = listTop + MAIN_WORLD_ROWS * MainNowRowH
                     + MainBlockGap + MainCaptionH + MainCaptionGap + MainNextH
-                    + MainBlockGap + MainCaptionH + MainCaptionGap + MainLineH * 2
+                    + MainBlockGap + MainSummaryMaxH
                     + MainBlockGap + MainActionH * 2 + MainActionGap;
                 // Запас по высоте нужен только при увеличенном UI: на стандартном масштабе остаётся 660.
                 return bottom - BY + PAD;
@@ -370,11 +375,7 @@ namespace NpcTrackerMod.UI
             DrawMainCaption(b, T("main.next.title"), MainLeft, MainNextCaptionTop);
             DrawMainNext(b);
 
-            if (MainSummaryLines > 0)
-            {
-                DrawMainCaption(b, T("main.summary.title"), MainLeft, MainSummaryCaptionTop);
-                DrawMainSummary(b);
-            }
+            if (MainSummaryLines > 0) DrawMainSummary(b);
 
             DrawMainActions(b, mouse);
         }
@@ -555,11 +556,16 @@ namespace NpcTrackerMod.UI
 
         private void DrawMainSummary(SpriteBatch b)
         {
-            var plate = new Rectangle(MainLeft, MainSummaryTop - 6, MainWidth,
-                MainSummaryH + 12);
+            var plate = new Rectangle(MainLeft, MainSummaryTop, MainWidth, MainSummaryH);
             UiTheme.DrawRowFill(b, plate, UiColors.Parchment);
 
-            int y = MainSummaryTop;
+            UiText.Draw(b, Game1.smallFont, T("main.summary.title"),
+                new Rectangle(MainLeft + 12, MainSummaryTop + MainSummaryPad, MainWidth - 24,
+                    MainSummaryTitleH),
+                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                full => _hoverText = full);
+
+            int y = MainSummaryTop + MainSummaryPad + MainSummaryTitleH + MainCaptionGap;
             if (MainSummaryRoutes)
             {
                 MainRouteCounts(out int ready, out int broken);
