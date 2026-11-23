@@ -25,21 +25,22 @@ namespace NpcTrackerMod.UI
         private int MainContentOffset => MainContentTop - BY;
 
         private int MainLineH => Math.Max(24, UiMetrics.SmallLineH);
-        // Подписи секций вместо dialogueFont-заголовков: с ними панель выходит за общие 660.
-        private int MainCaptionH => Math.Max(16, UiMetrics.SmallH);
+        // Подпись секции — одна строка мелкого текста: в неё влезают выносные элементы букв.
+        private int MainCaptionH => MainLineH;
         private int MainCaptionGap => 2;
+        private int MainCaptionBlockH => MainCaptionH + MainCaptionGap;
         private int MainBlockGap => Math.Max(4, UiMetrics.Gap - 4);
 
         // ── Строка состояния чипами ───────────────────────────────────────────────────
 
-        private int MainChipH => 2 * MainLineH + 10;
+        private int MainChipH => 2 * MainLineH + 8;
         private int MainChipGap => Math.Max(8, UiMetrics.Gap);
 
         private ClickableCheckbox _mainTracker;
 
         // Включение мода — главный переключатель: отдельная широкая строка над чипами.
         private int MainToggleH => MainRowH;
-        private int MainEnableHintH => MainLineH + 6;
+        private int MainEnableHintH => MainLineH;
         private int MainChipsTop => MainContentTop + MainToggleH + MainEnableHintH + MainChipGap;
 
         private Rectangle MainChipRect(int index)
@@ -120,7 +121,7 @@ namespace NpcTrackerMod.UI
         private int MainWorldListW => MainWorldScrollable ? Math.Max(1, MainWidth - 22) : MainWidth;
 
         private int MainWorldCaptionTop => MainChipsTop + MainChipH + MainBlockGap;
-        private int MainWorldTop => MainWorldCaptionTop + MainCaptionH + MainCaptionGap;
+        private int MainWorldTop => MainWorldCaptionTop + MainCaptionBlockH;
         private int MainWorldH => MainWorldRows * MainNowRowH;
 
         private Rectangle MainWorldRowRect(int shown) =>
@@ -148,11 +149,11 @@ namespace NpcTrackerMod.UI
                 MainWorldThumbH(), MainWorldMaxScroll);
         }
         private int MainNextCaptionTop => MainWorldTop + MainWorldH + MainBlockGap;
-        private int MainNextTop => MainNextCaptionTop + MainCaptionH + MainCaptionGap;
+        private int MainNextTop => MainNextCaptionTop + MainCaptionBlockH;
         // Без выбранного NPC события нет: блок не рисуется, а кнопки поднимаются выше.
         private bool MainNextVisible => MainWorldCount > 0;
         private int MainNextBottom => MainNextVisible ? MainNextTop + MainNextH : MainWorldTop + MainWorldH;
-        private int MainNextH => Math.Max(36, UiMetrics.InspectButtonH + 4);
+        private int MainNextH => Math.Max(34, UiMetrics.InspectButtonH);
         // Строки сводки показываются по надобности: 0/0 и «локально» — технический шум.
         private bool MainSummaryRoutes => _state.SelectedNpcNames.Count > 0;
         private bool MainSummarySync => MainSyncState != RouteSyncState.Singleplayer;
@@ -160,15 +161,17 @@ namespace NpcTrackerMod.UI
 
         // Заголовок сводки живёт внутри плашки, а не отдельной строкой над ней.
         private int MainSummaryPad => 4;
-        private int MainSummaryTitleH => MainCaptionH;
-        private int MainSummaryTop => MainNextBottom + MainBlockGap;
-        private int MainSummaryH => MainSummaryLines > 0
-            ? MainSummaryPad * 2 + MainSummaryTitleH + MainCaptionGap + MainLineH * MainSummaryLines
+        private int MainSummaryHFor(int lines) => lines > 0
+            ? MainSummaryPad * 2 + MainCaptionBlockH + MainLineH * lines
             : 0;
-        private int MainSummaryMaxH =>
-            MainSummaryPad * 2 + MainSummaryTitleH + MainCaptionGap + MainLineH * 2;
-        private int MainActionsTop => MainSummaryTop + MainSummaryH + MainBlockGap;
-        private int MainActionH => Math.Max(34, UiMetrics.InspectButtonH);
+        private int MainSummaryTop => MainNextBottom + MainBlockGap;
+        private int MainSummaryH => MainSummaryHFor(MainSummaryLines);
+        private int MainSummaryMaxH => MainSummaryHFor(2);
+        // Без строк сводки действия начинаются с её места, без второго отступа.
+        private int MainActionsTop => MainSummaryLines > 0
+            ? MainSummaryTop + MainSummaryH + MainBlockGap
+            : MainSummaryTop;
+        private int MainActionH => UiMetrics.InspectButtonH;
         private int MainActionGap => Math.Max(6, UiMetrics.Gap - 1);
 
         // Высота считается по максимуму (3 строки и 2 строки сводки): панель не меняет размер от выбора.
@@ -176,9 +179,9 @@ namespace NpcTrackerMod.UI
         {
             get
             {
-                int listTop = MainChipsTop + MainChipH + MainBlockGap + MainCaptionH + MainCaptionGap;
-                int bottom = listTop + MAIN_WORLD_ROWS * MainNowRowH
-                    + MainBlockGap + MainCaptionH + MainCaptionGap + MainNextH
+                int listTop = MainChipsTop + MainChipH + MainBlockGap;
+                int bottom = listTop + MainCaptionBlockH + MAIN_WORLD_ROWS * MainNowRowH
+                    + MainBlockGap + MainCaptionBlockH + MainNextH
                     + MainBlockGap + MainSummaryMaxH
                     + MainBlockGap + MainActionH * 2 + MainActionGap;
                 // Запас по высоте нужен только при увеличенном UI: на стандартном масштабе остаётся 660.
@@ -602,11 +605,11 @@ namespace NpcTrackerMod.UI
 
             UiText.Draw(b, Game1.smallFont, T("main.summary.title"),
                 new Rectangle(MainLeft + 12, MainSummaryTop + MainSummaryPad, MainWidth - 24,
-                    MainSummaryTitleH),
+                    MainCaptionH),
                 UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
 
-            int y = MainSummaryTop + MainSummaryPad + MainSummaryTitleH + MainCaptionGap;
+            int y = MainSummaryTop + MainSummaryPad + MainCaptionBlockH;
             if (MainSummaryRoutes)
             {
                 MainRouteCounts(out int ready, out int broken);
