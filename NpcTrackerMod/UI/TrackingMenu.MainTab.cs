@@ -281,6 +281,27 @@ namespace NpcTrackerMod.UI
         private string MainSelectedNpc() =>
             MainTabLayout.ResolveTarget(MainWorldNames(), _state.CurrentNpcName);
 
+        // Снимок выбора на кадр: порядок, цель, событие и маршруты считаются один раз до отрисовки.
+        private sealed class MainFrame
+        {
+            public List<string> Names;
+            public string Target;
+            public string NextEvent;
+            public int ReadyRoutes;
+            public int BrokenRoutes;
+        }
+
+        private MainFrame BuildMainFrame()
+        {
+            var frame = new MainFrame { Names = MainWorldNames() };
+            frame.Target = MainTabLayout.ResolveTarget(frame.Names, _state.CurrentNpcName);
+            MainRouteCounts(frame.Names, out int ready, out int broken);
+            frame.ReadyRoutes = ready;
+            frame.BrokenRoutes = broken;
+            frame.NextEvent = MainNextEventText(frame.Names);
+            return frame;
+        }
+
         private string MainLocationLabel(NPC npc, string npcName)
         {
             string raw = npc?.currentLocation?.Name;
@@ -347,10 +368,10 @@ namespace NpcTrackerMod.UI
         }
 
         /// <summary>Ближайшая смена локации среди выбранных: время, кто и куда.</summary>
-        private string MainNextEventText()
+        private string MainNextEventText(List<string> selected)
         {
-            var events = new List<MainEvent>(MainWorldCount);
-            foreach (string name in MainWorldNames())
+            var events = new List<MainEvent>(selected.Count);
+            foreach (string name in selected)
             {
                 if (ScheduleDisplayHelper.TryGetNextChange(_registry.FindNpc(name),
                     out int time, out string location))
@@ -369,12 +390,11 @@ namespace NpcTrackerMod.UI
         }
 
         /// <summary>Готовые маршруты, ошибки и переходы только по выбранным NPC.</summary>
-        private void MainRouteCounts(out int ready, out int broken)
+        private void MainRouteCounts(List<string> selected, out int ready, out int broken)
         {
             ready = 0;
             broken = 0;
 
-            var selected = MainWorldNames();
             foreach (string name in selected)
             {
                 var issue = NpcScheduleIssue.None;
@@ -423,29 +443,31 @@ namespace NpcTrackerMod.UI
         private void DrawMainTab(SpriteBatch b)
         {
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            var frame = BuildMainFrame();
 
             _mainPane.Measure(MainBodyContentH, MainBodyViewportH);
 
             DrawMainEnable(b, mouse);
             DrawMainChips(b, mouse);
 
-            DrawMainBody(b, mouse);
+            DrawMainBody(b, mouse, frame);
         }
 
         // Тело под закреплёнными флажком и чипами: блок вне области не рисуется, поэтому прокрутка не наезжает на шапку.
-        private void DrawMainBody(SpriteBatch b, Point mouse)
+        private void DrawMainBody(SpriteBatch b, Point mouse, MainFrame frame)
         {
             int y = MainBlockTop(MainBodyBlock.Caption);
             foreach (var block in MainBodyBlocks())
             {
-                DrawMainBodyBlock(b, mouse, block, y);
+                DrawMainBodyBlock(b, mouse, block, y, frame);
                 y += MainBodyBlockH(block);
             }
 
             _mainPane.Draw(b, Frame);
         }
 
-        private void DrawMainBodyBlock(SpriteBatch b, Point mouse, MainBodyBlock block, int top)
+        private void DrawMainBodyBlock(SpriteBatch b, Point mouse, MainBodyBlock block, int top,
+            MainFrame frame)
         {
             switch (block)
             {
@@ -456,19 +478,19 @@ namespace NpcTrackerMod.UI
                     DrawMainWorldRange(b, rangeW);
                     break;
                 case MainBodyBlock.World:
-                    DrawMainWorld(b);
+                    DrawMainWorld(b, frame);
                     break;
                 case MainBodyBlock.NextCaption:
                     DrawMainCaption(b, T("main.next.title"), MainLeft, top, MainWidth);
                     break;
                 case MainBodyBlock.Next:
-                    DrawMainNext(b, top);
+                    DrawMainNext(b, top, frame);
                     break;
                 case MainBodyBlock.Summary:
-                    DrawMainSummary(b, top);
+                    DrawMainSummary(b, top, frame);
                     break;
                 case MainBodyBlock.Actions:
-                    DrawMainActions(b, mouse);
+                    DrawMainActions(b, mouse, frame);
                     break;
             }
         }
@@ -566,9 +588,9 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        private void DrawMainWorld(SpriteBatch b)
+        private void DrawMainWorld(SpriteBatch b, MainFrame frame)
         {
-            var names = MainWorldNames();
+            var names = frame.Names;
             if (names.Count == 0)
             {
                 var lines = UiText.Wrap(Game1.smallFont, T("main.now.empty"), MainWidth);
@@ -589,7 +611,7 @@ namespace NpcTrackerMod.UI
             _mainWorldScroll = UiMath.ClampScroll(_mainWorldScroll, MainWorldOtherCount, MainWorldOtherRows);
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
-            string targetNpc = MainSelectedNpc();
+            string targetNpc = frame.Target;
             int untilW = MainUntilWidth();
             int alertsOffW = MainAlertsOffW;
             int shown = 0;
@@ -685,14 +707,14 @@ namespace NpcTrackerMod.UI
                 full => _hoverText = full);
         }
 
-        private void DrawMainNext(SpriteBatch b, int top)
+        private void DrawMainNext(SpriteBatch b, int top, MainFrame frame)
         {
             var rect = new Rectangle(MainLeft, top, MainWidth, MainNextH);
             if (!MainBodyFits(rect)) return;
 
             UiTheme.DrawRowBox(b, rect, Color.White);
 
-            string text = MainNextEventText();
+            string text = frame.NextEvent;
             UiText.Draw(b, Game1.smallFont,
                 text ?? T("main.next.none"),
                 new Rectangle(rect.X + 16, rect.Y, rect.Width - 32, rect.Height),
@@ -701,7 +723,7 @@ namespace NpcTrackerMod.UI
                 full => _hoverText = full);
         }
 
-        private void DrawMainSummary(SpriteBatch b, int top)
+        private void DrawMainSummary(SpriteBatch b, int top, MainFrame frame)
         {
             var plate = new Rectangle(MainLeft, top, MainWidth, MainSummaryH);
             if (!MainBodyFits(plate)) return;
@@ -717,10 +739,13 @@ namespace NpcTrackerMod.UI
             int y = top + MainSummaryPad + MainCaptionBlockH;
             if (MainSummaryRoutes)
             {
-                MainRouteCounts(out int ready, out int broken);
-
-                string line = T("main.summary.routes", new { ready, total = MainWorldNames().Count });
-                if (broken > 0) line += T("main.summary.routesErrors", new { count = broken });
+                string line = T("main.summary.routes", new
+                {
+                    ready = frame.ReadyRoutes,
+                    total = frame.Names.Count,
+                });
+                if (frame.BrokenRoutes > 0)
+                    line += T("main.summary.routesErrors", new { count = frame.BrokenRoutes });
 
                 UiText.Draw(b, Game1.smallFont, line,
                     new Rectangle(MainLeft + 12, y, MainWidth - 24, MainLineH),
@@ -742,9 +767,9 @@ namespace NpcTrackerMod.UI
         private Rectangle MainPickRect() =>
             new Rectangle(MainLeft, MainActionsTop, MainWidth, MainActionH);
 
-        private void DrawMainActions(SpriteBatch b, Point mouse)
+        private void DrawMainActions(SpriteBatch b, Point mouse, MainFrame frame)
         {
-            string npc = MainSelectedNpc();
+            string npc = frame.Target;
             if (npc == null)
             {
                 // Пустой выбор: одна кнопка ведёт туда, где выбирают жителей.
@@ -757,7 +782,7 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            string[] labels = MainActionLabels(MainWorldNames());
+            string[] labels = MainActionLabels(frame.Names);
             for (int i = 0; i < labels.Length; i++)
             {
                 var rect = MainActionRect(i);
@@ -767,7 +792,7 @@ namespace NpcTrackerMod.UI
                 UiTheme.DrawButton(b, rect, labels[i], hover,
                     hover ? UiColors.Gold : UiColors.Ink);
 
-                if (hover) _hoverText = MainActionHint(i);
+                if (hover) _hoverText = MainActionHint(i, frame.Names);
             }
         }
 
@@ -799,13 +824,13 @@ namespace NpcTrackerMod.UI
         private string MainAlertHint(List<string> names) =>
             T(MainAlertsMutedAll(names) ? "main.btn.unmute.tip" : "main.btn.mute.tip");
 
-        private string MainActionHint(int index)
+        private string MainActionHint(int index, List<string> names = null)
         {
             switch (index)
             {
                 case 0:  return T("main.btn.steps.tip");
                 case 1:  return T("main.btn.deselect.tip");
-                default: return MainAlertHint(MainWorldNames());
+                default: return MainAlertHint(names ?? MainWorldNames());
             }
         }
 
