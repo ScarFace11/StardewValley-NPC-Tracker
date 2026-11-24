@@ -146,14 +146,21 @@ namespace NpcTrackerMod.UI
             return first;
         }
 
-        /// <summary>Сколько кнопок в ряду действий: 2, если обе подписи влезают в половину, иначе 1.</summary>
-        public static int ActionColumns(int width, int gap, int firstLabelW, int secondLabelW,
-            int pad)
+        /// <summary>Подпись влезает в половину ряда с отступами по краям.</summary>
+        public static bool FitsHalf(int width, int gap, int labelW, int pad)
         {
             int half = Math.Max(1, (width - gap) / 2);
-            int textW = Math.Max(1, half - pad);
-            return firstLabelW <= textW && secondLabelW <= textW ? 2 : 1;
+            return labelW <= Math.Max(1, half - pad);
         }
+
+        /// <summary>Сколько кнопок в ряду действий: 2, если обе подписи влезают в половину, иначе 1.</summary>
+        public static int ActionColumns(int width, int gap, int firstLabelW, int secondLabelW,
+            int pad) => FitsHalf(width, gap, firstLabelW, pad)
+                && FitsHalf(width, gap, secondLabelW, pad) ? 2 : 1;
+
+        /// <summary>Заголовок чипа остаётся, только если влезает в его половину; иначе видно значение.</summary>
+        public static bool ChipCaptionFits(int width, int gap, int captionW, int pad) =>
+            FitsHalf(width, gap, captionW, pad);
 
         /// <summary>Порядок ленты: явная цель закреплена первой, остальные — по времени ухода, затем по имени.</summary>
         public static List<string> OrderRows(IEnumerable<KeyValuePair<string, int>> rows, string target)

@@ -94,6 +94,10 @@ namespace NpcTrackerMod.UI
             return _state.RouteStepMode ? UiColors.Leaf : UiColors.Muted;
         }
 
+        // В половину чипа заголовок не всегда влезает: тогда остаётся только значение.
+        private bool MainChipShowsCaption(int index) => MainTabLayout.ChipCaptionFits(MainWidth,
+            MainChipGap, MainLabelW(MainChipCaption(index)), 24);
+
         private string MainChipHint(int index)
         {
             switch (index)
@@ -606,12 +610,17 @@ namespace NpcTrackerMod.UI
 
                 int x = rect.X + 12;
                 int w = Math.Max(1, rect.Width - 24);
-                UiText.Draw(b, Game1.smallFont, MainChipCaption(i),
-                    new Rectangle(x, rect.Y + 6, w, MainLineH),
-                    UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
-                    full => _hoverText = full);
+                bool caption = MainChipShowsCaption(i);
+                if (caption)
+                    UiText.Draw(b, Game1.smallFont, MainChipCaption(i),
+                        new Rectangle(x, rect.Y + 6, w, MainLineH),
+                        UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
+                        full => _hoverText = full);
+
+                // Без заголовка значение стоит по центру плашки, а не в пустой нижней строке.
                 UiText.Draw(b, Game1.smallFont, MainChipValue(i),
-                    new Rectangle(x, rect.Y + 6 + MainLineH, w, MainLineH),
+                    new Rectangle(x, caption ? rect.Y + 6 + MainLineH : rect.Y + (rect.Height - MainLineH) / 2,
+                        w, MainLineH),
                     MainChipValueColor(i), UiTextAlign.Left, 1f, true, 0.87f,
                     full => _hoverText = full);
 

@@ -266,6 +266,18 @@ namespace NpcTrackerMod.Tests
                 MainTabLayout.ActionColumns(width, gap, firstW, secondW, 18));
         }
 
+        [Theory]
+        [InlineData(512, 8, 228, true)]
+        [InlineData(512, 8, 229, false)]
+        [InlineData(240, 8, 92, true)]
+        [InlineData(240, 8, 93, false)]
+        public void ChipCaptionFits_keeps_caption_only_up_to_half_minus_padding(
+            int width, int gap, int captionW, bool expected)
+        {
+            Assert.Equal(expected, MainTabLayout.ChipCaptionFits(width, gap, captionW, 24));
+            Assert.Equal(expected, MainTabLayout.FitsHalf(width, gap, captionW, 24));
+        }
+
         [Fact]
         public void BlockHeight_actions_size_grows_with_rows()
         {
