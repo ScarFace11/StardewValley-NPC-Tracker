@@ -145,6 +145,14 @@ namespace NpcTrackerMod.UI
         private int MainWorldTop => MainWorldCaptionTop + MainCaptionBlockH;
         private int MainWorldH => MainWorldRows * MainNowRowH;
 
+        // Правая позиция ленты: подпись секции не заходит под неё даже в длинных локалях.
+        private int MainWorldRangeW => MainWorldScrollable
+            ? (int)Math.Ceiling(Game1.smallFont.MeasureString(
+                T("main.now.range", new { from = 99, to = 999, total = 999 })).X) + 8
+            : 0;
+
+        private int MainWorldCaptionW => Math.Max(1, MainWidth - MainWorldRangeW);
+
         private Rectangle MainWorldRowRect(int shown) =>
             new Rectangle(MainLeft, MainWorldTop + shown * MainNowRowH,
                 MainWorldListW, MainNowRowH - 4);
@@ -411,13 +419,13 @@ namespace NpcTrackerMod.UI
         // Тело под закреплёнными флажком и чипами: блок вне области не рисуется, поэтому прокрутка не наезжает на шапку.
         private void DrawMainBody(SpriteBatch b, Point mouse)
         {
-            DrawMainCaption(b, T("main.now.title"), MainLeft, MainWorldCaptionTop);
+            DrawMainCaption(b, T("main.now.title"), MainLeft, MainWorldCaptionTop, MainWorldCaptionW);
             DrawMainWorldRange(b);
             DrawMainWorld(b);
 
             if (MainNextVisible)
             {
-                DrawMainCaption(b, T("main.next.title"), MainLeft, MainNextCaptionTop);
+                                    DrawMainCaption(b, T("main.next.title"), MainLeft, MainNextCaptionTop, MainWidth);
                 DrawMainNext(b);
             }
 
@@ -428,9 +436,9 @@ namespace NpcTrackerMod.UI
         }
 
         // Подпись секции: мелкий шрифт вместо dialogueFont, иначе панель не влезает в общие 660.
-        private void DrawMainCaption(SpriteBatch b, string text, int x, int y)
+        private void DrawMainCaption(SpriteBatch b, string text, int x, int y, int width)
         {
-            var rect = new Rectangle(x, y, MainWidth, MainCaptionH);
+            var rect = new Rectangle(x, y, width, MainCaptionH);
             if (!MainBodyFits(rect)) return;
 
             UiText.Draw(b, Game1.smallFont, text, rect,
