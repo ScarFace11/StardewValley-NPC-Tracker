@@ -55,7 +55,6 @@ namespace NpcTrackerMod.Core
                 || timedPath == null || timedPath.Count == 0)
                 return false;
 
-            int now = ScheduleTime.ToMinutes(currentTime);
             var times = new List<int>(timedPath.Keys);
             times.Sort();
 
@@ -83,8 +82,7 @@ namespace NpcTrackerMod.Core
                 if (until == currentTime && times.Count > active + 1)
                     until = times[times.Count - 1];
 
-                // until — слот после active, то есть всегда позже currentTime, поэтому разница неотрицательна.
-                int left = ScheduleTime.ToMinutes(until) - now;
+                int left = ScheduleTime.MinutesUntil(currentTime, until);
                 notice = new MeetingNotice(npcName, hereNow: true, until, direction, left);
                 return true;
             }
@@ -103,8 +101,7 @@ namespace NpcTrackerMod.Core
                     break;
                 }
 
-                // Условие выше оставляет только times[i] > currentTime, так что разница тоже неотрицательна.
-                int minutes = ScheduleTime.ToMinutes(times[i]) - now;
+                int minutes = ScheduleTime.MinutesUntil(currentTime, times[i]);
                 notice = new MeetingNotice(npcName, hereNow: false, times[i], direction, minutes);
                 return true;
             }
