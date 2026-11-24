@@ -63,6 +63,15 @@ namespace NpcTrackerMod.Core
         /// <summary>Игровое время (16:00 → 1600) в минуты от полуночи.</summary>
         public static int ToMinutes(int gameTime) => (gameTime / 100) * 60 + gameTime % 100;
 
+        /// <summary>Минуты до следующего такого времени: 23:30 → 1:00 — 90, а не отрицательное число.</summary>
+        public static int MinutesUntil(int fromTime, int toTime)
+        {
+            int from = ToMinutes(fromTime);
+            int to = ToMinutes(toTime);
+            if (to < from) to += 1440;
+            return to - from;
+        }
+
         /// <summary>Минуты от полуночи обратно в игровое время; значения после полуночи сворачиваются в 00:xx.</summary>
         public static int FromMinutes(int minutes)
         {

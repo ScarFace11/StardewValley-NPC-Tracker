@@ -343,8 +343,7 @@ namespace NpcTrackerMod.UI
             if (string.IsNullOrEmpty(location)) return null;
             if (!ScheduleDisplayHelper.TryGetStayUntil(npc, location, out until)) return null;
 
-            return Math.Max(0, ScheduleTime.ToMinutes(until)
-                - ScheduleTime.ToMinutes(Game1.timeOfDay));
+            return ScheduleTime.MinutesUntil(Game1.timeOfDay, until);
         }
 
         /// <summary>Ближайшая смена локации среди выбранных: время, кто и куда.</summary>

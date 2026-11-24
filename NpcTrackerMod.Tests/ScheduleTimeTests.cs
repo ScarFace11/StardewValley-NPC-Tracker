@@ -26,6 +26,18 @@ namespace NpcTrackerMod.Tests
         }
 
         [Theory]
+        [InlineData(1000, 1200, 120)]
+        [InlineData(2330, 2400, 30)]
+        [InlineData(2330, 100, 90)]
+        [InlineData(2330, 2500, 90)]
+        [InlineData(1000, 2500, 900)]
+        [InlineData(2330, 2330, 0)]
+        public void MinutesUntil_counts_forward_through_midnight(int fromTime, int toTime, int expected)
+        {
+            Assert.Equal(expected, ScheduleTime.MinutesUntil(fromTime, toTime));
+        }
+
+        [Theory]
         [InlineData(950, "09:50")]
         [InlineData(2400, "00:00")]
         [InlineData(2450, "00:50")]
