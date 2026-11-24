@@ -127,11 +127,67 @@ namespace NpcTrackerMod.UI
         private Rectangle MainBodyViewport => new Rectangle(Frame.Left, MainBodyTop,
             Frame.Width, MainBodyViewportH);
 
-        // Высота тела по тем же блокам, что и рисуются; смещение прокрутки в счёт не входит.
-        private int MainBodyContentH => MainCaptionBlockH + MainWorldH + MainBlockGap
-            + (MainNextVisible ? MainCaptionBlockH + MainNextH + MainBlockGap : 0)
-            + (MainSummaryLines > 0 ? MainSummaryH + MainBlockGap : 0)
-            + MainActionH * 2 + MainActionGap;
+        private enum MainBodyBlock { Caption, World, Gap, NextCaption, Next, Summary, Actions }
+
+        // Высота тела — сумма тех же блоков, что и рисуются: порядок и высоты задаёт один список.
+        private int MainBodyContentH
+        {
+            get
+            {
+                int total = 0;
+                foreach (var block in MainBodyBlocks()) total += MainBodyBlockH(block);
+                return total;
+            }
+        }
+
+        private int MainBodyBlockH(MainBodyBlock block)
+        {
+            switch (block)
+            {
+                case MainBodyBlock.Caption:     return MainCaptionBlockH;
+                case MainBodyBlock.World:       return MainWorldH;
+                case MainBodyBlock.Gap:         return MainBlockGap;
+                case MainBodyBlock.NextCaption: return MainCaptionBlockH;
+                case MainBodyBlock.Next:        return MainNextH;
+                case MainBodyBlock.Summary:     return MainSummaryH;
+                default:                        return MainActionH * 2 + MainActionGap;
+            }
+        }
+
+        private IEnumerable<MainBodyBlock> MainBodyBlocks()
+        {
+            yield return MainBodyBlock.Caption;
+            yield return MainBodyBlock.World;
+
+            if (MainNextVisible)
+            {
+                yield return MainBodyBlock.Gap;
+                yield return MainBodyBlock.NextCaption;
+                yield return MainBodyBlock.Next;
+            }
+
+            if (MainSummaryLines > 0)
+            {
+                yield return MainBodyBlock.Gap;
+                yield return MainBodyBlock.Summary;
+            }
+
+            yield return MainBodyBlock.Gap;
+            yield return MainBodyBlock.Actions;
+        }
+
+        // Верх блока в экранных координатах: один источник истины для отрисовки и кликов.
+        private int MainBlockTop(MainBodyBlock target)
+        {
+            int y = MainBodyTop - _mainPane.Offset;
+            foreach (var block in MainBodyBlocks())
+            {
+                if (block == target) return y;
+                y += MainBodyBlockH(block);
+            }
+
+            return y;
+        }
 
         // Блок рисуется, только если целиком лежит в области тела: как строки в Settings и Info.
         private bool MainBodyFits(Rectangle rect)
@@ -177,11 +233,8 @@ namespace NpcTrackerMod.UI
             _mainWorldScroll = UiMath.ScrollFromThumbY(y, track.Y, track.Height,
                 MainWorldThumbH(), MainWorldMaxScroll);
         }
-        private int MainNextCaptionTop => MainWorldTop + MainWorldH + MainBlockGap;
-        private int MainNextTop => MainNextCaptionTop + MainCaptionBlockH;
         // Без выбранного NPC события нет: блок не рисуется, а кнопки поднимаются выше.
         private bool MainNextVisible => MainWorldCount > 0;
-        private int MainNextBottom => MainNextVisible ? MainNextTop + MainNextH : MainWorldTop + MainWorldH;
         private int MainNextH => Math.Max(34, UiMetrics.InspectButtonH);
         // Строки сводки показываются по надобности: 0/0 и «локально» — технический шум.
         private bool MainSummaryRoutes => _state.SelectedNpcNames.Count > 0;
@@ -190,14 +243,11 @@ namespace NpcTrackerMod.UI
 
         // Заголовок сводки живёт внутри плашки, а не отдельной строкой над ней.
         private int MainSummaryPad => 4;
-        private int MainSummaryTop => MainNextBottom + MainBlockGap;
         private int MainSummaryH => MainSummaryLines > 0
             ? MainSummaryPad * 2 + MainCaptionBlockH + MainLineH * MainSummaryLines
             : 0;
-        // Без строк сводки действия начинаются с её места, без второго отступа.
-        private int MainActionsTop => MainSummaryLines > 0
-            ? MainSummaryTop + MainSummaryH + MainBlockGap
-            : MainSummaryTop;
+        // Действия стоят там, где их положил список блоков тела.
+        private int MainActionsTop => MainBlockTop(MainBodyBlock.Actions);
         private int MainActionH => UiMetrics.InspectButtonH;
         private int MainActionGap => Math.Max(6, UiMetrics.Gap - 1);
 
@@ -430,20 +480,40 @@ namespace NpcTrackerMod.UI
         // Тело под закреплёнными флажком и чипами: блок вне области не рисуется, поэтому прокрутка не наезжает на шапку.
         private void DrawMainBody(SpriteBatch b, Point mouse)
         {
-            DrawMainCaption(b, T("main.now.title"), MainLeft, MainWorldCaptionTop, MainWorldCaptionW);
-            DrawMainWorldRange(b);
-            DrawMainWorld(b);
-
-            if (MainNextVisible)
+                        int y = MainBlockTop(MainBodyBlock.Caption);
+            foreach (var block in MainBodyBlocks())
             {
-                                    DrawMainCaption(b, T("main.next.title"), MainLeft, MainNextCaptionTop, MainWidth);
-                DrawMainNext(b);
+                DrawMainBodyBlock(b, mouse, block, y);
+                y += MainBodyBlockH(block);
             }
 
-            if (MainSummaryLines > 0) DrawMainSummary(b);
-
-            DrawMainActions(b, mouse);
             _mainPane.Draw(b, Frame);
+        }
+
+        private void DrawMainBodyBlock(SpriteBatch b, Point mouse, MainBodyBlock block, int top)
+        {
+            switch (block)
+            {
+                case MainBodyBlock.Caption:
+                    DrawMainCaption(b, T("main.now.title"), MainLeft, top, MainWorldCaptionW);
+                    DrawMainWorldRange(b);
+                    break;
+                case MainBodyBlock.World:
+                    DrawMainWorld(b);
+                    break;
+                case MainBodyBlock.NextCaption:
+                    DrawMainCaption(b, T("main.next.title"), MainLeft, top, MainWidth);
+                    break;
+                case MainBodyBlock.Next:
+                    DrawMainNext(b, top);
+                    break;
+                case MainBodyBlock.Summary:
+                    DrawMainSummary(b, top);
+                    break;
+                case MainBodyBlock.Actions:
+                    DrawMainActions(b, mouse);
+                    break;
+            }
         }
 
         // Подпись секции: мелкий шрифт вместо dialogueFont, иначе панель не влезает в общие 660.
@@ -647,9 +717,9 @@ namespace NpcTrackerMod.UI
                 full => _hoverText = full);
         }
 
-        private void DrawMainNext(SpriteBatch b)
+        private void DrawMainNext(SpriteBatch b, int top)
         {
-            var rect = new Rectangle(MainLeft, MainNextTop, MainWidth, MainNextH);
+            var rect = new Rectangle(MainLeft, top, MainWidth, MainNextH);
             if (!MainBodyFits(rect)) return;
 
             UiTheme.DrawRowBox(b, rect, Color.White);
@@ -663,20 +733,20 @@ namespace NpcTrackerMod.UI
                 full => _hoverText = full);
         }
 
-        private void DrawMainSummary(SpriteBatch b)
+        private void DrawMainSummary(SpriteBatch b, int top)
         {
-            var plate = new Rectangle(MainLeft, MainSummaryTop, MainWidth, MainSummaryH);
+            var plate = new Rectangle(MainLeft, top, MainWidth, MainSummaryH);
             if (!MainBodyFits(plate)) return;
 
             UiTheme.DrawRowFill(b, plate, UiColors.Parchment);
 
             UiText.Draw(b, Game1.smallFont, T("main.summary.title"),
-                new Rectangle(MainLeft + 12, MainSummaryTop + MainSummaryPad, MainWidth - 24,
+                new Rectangle(MainLeft + 12, top + MainSummaryPad, MainWidth - 24,
                     MainCaptionH),
                 UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
 
-            int y = MainSummaryTop + MainSummaryPad + MainCaptionBlockH;
+            int y = top + MainSummaryPad + MainCaptionBlockH;
             if (MainSummaryRoutes)
             {
                 MainRouteCounts(out int ready, out int broken);
