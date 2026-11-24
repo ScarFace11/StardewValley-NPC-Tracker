@@ -163,18 +163,20 @@ namespace NpcTrackerMod.Tests
                 "Abigail", null, 950, out _));
         }
 
-        [Fact]
-        public void TryGet_CountsDepartureAfterMidnight()
+        // 01:00 записан и как 2500, и как 100: оба варианта обязаны дать 90 минут, а не 0.
+        [Theory]
+        [InlineData(100)]
+        [InlineData(2500)]
+        public void TryGet_CountsDepartureAfterMidnight(int departure)
         {
             var store = Store(
                 (2330, new[] { "Farm" }),
-                (2500, new[] { "Farm", "Town" }));
+                (departure, new[] { "Farm", "Town" }));
 
             Assert.True(DepartureAlert.TryGet(store, "Abigail", "Farm", 2330, 120,
                 out var notice));
-            Assert.Equal(2500, notice.Time);
+            Assert.Equal(departure, notice.Time);
             Assert.Equal("Town", notice.Location);
-            // 23:30 → 01:00 — это 90 минут, а не отрицательное число и не сутки.
             Assert.Equal(90, notice.MinutesLeft);
         }
 
