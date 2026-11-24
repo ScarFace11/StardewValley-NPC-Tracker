@@ -285,7 +285,7 @@ namespace NpcTrackerMod.UI
             });
         }
 
-        // От часа и выше минуты читаются как «1 ч 30», а не «90 мин».
+        // От часа и выше минуты читаются как «1ч30», а не «90 мин».
         private string MainMinutesLabel(int minutes)
         {
             if (minutes < 60) return T("settings.notifications.minutes", new { minutes });
@@ -297,13 +297,24 @@ namespace NpcTrackerMod.UI
                 : T("main.now.hoursMinutes", new { hours, minutes = rest });
         }
 
-        // Самая широкая подпись «до 88:88 (ещё 88 ч 55)»: колонка времени не прыгает между строками.
-        private int MainUntilWidth() => (int)Math.Ceiling(Game1.smallFont.MeasureString(
-            T("main.now.until", new
+        // Самая широкая подпись: и «…(ещё 88ч55)», и «…(ещё 45 мин)» — колонка не прыгает между строками.
+        private int MainUntilWidth()
+        {
+            string hours = T("main.now.until", new
             {
                 time = "88:88",
                 left = T("main.now.hoursMinutes", new { hours = 88, minutes = 55 }),
-            })).X);
+            });
+            string minutes = T("main.now.until", new
+            {
+                time = "88:88",
+                left = T("settings.notifications.minutes", new { minutes = 45 }),
+            });
+
+            return (int)Math.Ceiling(Math.Max(
+                Game1.smallFont.MeasureString(hours).X,
+                Game1.smallFont.MeasureString(minutes).X));
+        }
 
         /// <summary>Минуты до ухода из текущей локации и само время; null — времени нет.</summary>
         private int? MainStayMinutes(NPC npc, out int until)
