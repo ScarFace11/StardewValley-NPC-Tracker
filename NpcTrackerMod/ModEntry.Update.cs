@@ -143,13 +143,37 @@ namespace NpcTrackerMod
             _clockSampleRealMs = now;
         }
 
+        // Верхняя строка ленты без явного выбора: тот же порядок по времени ухода, что и в MainTabLayout.
+        private string ResolveAlertTarget()
+        {
+            if (!string.IsNullOrEmpty(_state.CurrentNpcName)
+                && _state.SelectedNpcNames.Contains(_state.CurrentNpcName))
+                return _state.CurrentNpcName;
+
+            var entries = new List<KeyValuePair<string, int>>(_state.SelectedNpcNames.Count);
+            foreach (string name in _state.SelectedNpcNames)
+            {
+                NPC npc = _registry.FindNpc(name);
+                string location = npc?.currentLocation?.Name;
+                int? left = null;
+                if (!string.IsNullOrEmpty(location)
+                    && ScheduleDisplayHelper.TryGetStayUntil(npc, location, out int until))
+                    left = ScheduleTime.MinutesUntil(Game1.timeOfDay, until);
+
+                entries.Add(new KeyValuePair<string, int>(name,
+                    MainTabLayout.StaySortKey(left)));
+            }
+
+            return MainTabLayout.ResolveTarget(MainTabLayout.OrderRows(entries, null), null);
+        }
+
         /// <summary>Показывает HUD-сообщения о приходе и скором уходе выбранных NPC.</summary>
         private void CheckNpcAlerts()
         {
             if (!Context.IsWorldReady || !_state.EnableDisplay) return;
 
-            // Выбранные NPC, а без выбора — цель с «Главного»: кнопка оповещений и HUD работают с одним набором.
-            var names = AlertScope.Resolve(_state.SelectedNpcNames, _state.CurrentNpcName);
+            // Видимая цель «Главного» плюс остальные выбранные: кнопка оповещений и HUD работают с одним набором.
+            var names = AlertScope.Resolve(_state.SelectedNpcNames, ResolveAlertTarget());
             if (names.Count == 0) return;
 
             string location = Game1.currentLocation?.Name;

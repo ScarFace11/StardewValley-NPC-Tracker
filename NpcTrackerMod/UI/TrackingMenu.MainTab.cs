@@ -874,9 +874,9 @@ namespace NpcTrackerMod.UI
         private bool MainAlertsMutedAll(List<string> names) =>
             MainAlertsMutedAll(names, IsDepartureAlertMuted);
 
-        // Кнопка и HUD говорят об одном наборе: выбранные NPC, а без выбора — цель ленты.
+        // Кнопка и HUD говорят об одном наборе: видимая цель ленты плюс остальные выбранные.
         private List<string> MainAlertNames() =>
-            AlertScope.Resolve(_state.SelectedNpcNames, _state.CurrentNpcName);
+            AlertScope.Resolve(_state.SelectedNpcNames, MainSelectedNpc());
 
         // Без цели кнопка оповещений тусклая: нажимать нечего, это и написано в подписи.
         private Color MainActionColor(int index) =>

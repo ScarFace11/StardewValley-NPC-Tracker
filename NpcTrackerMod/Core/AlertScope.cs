@@ -4,18 +4,19 @@ using System.Linq;
 
 namespace NpcTrackerMod.Core
 {
-    /// <summary>Кому шлются HUD-оповещения: выбранные NPC, а без выбора — текущая цель.</summary>
+    /// <summary>Кому шлются HUD-оповещения: видимая цель всегда входит, остальные — выбранные NPC.</summary>
     public static class AlertScope
     {
         public static List<string> Resolve(IEnumerable<string> selected, string target)
         {
-            var names = (selected ?? Enumerable.Empty<string>())
-                .Where(name => !string.IsNullOrEmpty(name))
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(name => name, StringComparer.Ordinal)
-                .ToList();
+            var names = new List<string>();
+            if (!string.IsNullOrEmpty(target)) names.Add(target);
 
-            if (names.Count == 0 && !string.IsNullOrEmpty(target)) names.Add(target);
+            names.AddRange((selected ?? Enumerable.Empty<string>())
+                .Where(name => !string.IsNullOrEmpty(name)
+                    && !string.Equals(name, target, StringComparison.Ordinal))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(name => name, StringComparer.Ordinal));
 
             return names;
         }
