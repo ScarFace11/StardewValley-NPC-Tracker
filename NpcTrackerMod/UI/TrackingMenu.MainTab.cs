@@ -271,8 +271,8 @@ namespace NpcTrackerMod.UI
         {
             var entries = new List<KeyValuePair<string, int>>(_state.SelectedNpcNames.Count);
             foreach (string name in _state.SelectedNpcNames)
-                entries.Add(new KeyValuePair<string, int>(
-                    name, MainStayMinutes(_registry.FindNpc(name), out _) ?? int.MaxValue));
+                entries.Add(new KeyValuePair<string, int>(name,
+                    MainTabLayout.StaySortKey(MainStayMinutes(_registry.FindNpc(name), out _))));
 
             return entries;
         }
@@ -349,29 +349,16 @@ namespace NpcTrackerMod.UI
         /// <summary>Ближайшая смена локации среди выбранных: время, кто и куда.</summary>
         private string MainNextEventText()
         {
-            int best = int.MaxValue;
-            string bestLocation = null;
-            var names = new List<string>();
-
+            var events = new List<MainEvent>(MainWorldCount);
             foreach (string name in MainWorldNames())
             {
-                if (!ScheduleDisplayHelper.TryGetNextChange(_registry.FindNpc(name),
-                    out int time, out string location)) continue;
-
-                if (time < best)
-                {
-                    best = time;
-                    bestLocation = location;
-                    names.Clear();
-                    names.Add(name);
-                }
-                else if (time == best)
-                {
-                    names.Add(name);
-                }
+                if (ScheduleDisplayHelper.TryGetNextChange(_registry.FindNpc(name),
+                    out int time, out string location))
+                    events.Add(new MainEvent(name, time, location));
             }
 
-            if (names.Count == 0) return null;
+            if (!MainTabLayout.TryPickNextEvent(events, out int best, out string bestLocation,
+                out List<string> names)) return null;
 
             return T("main.next.event", new
             {

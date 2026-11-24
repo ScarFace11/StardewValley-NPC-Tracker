@@ -30,8 +30,58 @@ namespace NpcTrackerMod.UI
         public int ActionGap { get; }
     }
 
+    /// <summary>Кандидат в «Ближайшее событие»: кто, когда и куда меняет локацию.</summary>
+    public readonly struct MainEvent
+    {
+        public MainEvent(string npc, int time, string location)
+        {
+            Npc = npc;
+            Time = time;
+            Location = location;
+        }
+
+        public string Npc { get; }
+        public int Time { get; }
+        public string Location { get; }
+    }
+
     public static class MainTabLayout
     {
+        /// <summary>Ключ сортировки ленты: NPC без времени ухода уходит в конец.</summary>
+        public static int StaySortKey(int? minutes) => minutes ?? int.MaxValue;
+
+        /// <summary>Ближайшая смена локации: минимальное время и все NPC с ним, в переданном порядке.</summary>
+        public static bool TryPickNextEvent(IEnumerable<MainEvent> events,
+            out int time, out string location, out List<string> npcs)
+        {
+            time = 0;
+            location = null;
+            npcs = new List<string>();
+            if (events == null) return false;
+
+            bool found = false;
+            int best = int.MaxValue;
+            foreach (var candidate in events)
+            {
+                if (!found || candidate.Time < best)
+                {
+                    best = candidate.Time;
+                    location = candidate.Location;
+                    npcs.Clear();
+                    npcs.Add(candidate.Npc);
+                    found = true;
+                }
+                else if (candidate.Time == best)
+                {
+                    npcs.Add(candidate.Npc);
+                }
+            }
+
+            if (!found) return false;
+            time = best;
+            return true;
+        }
+
         /// <summary>Порядок тела: одно место и для высоты содержимого, и для отрисовки.</summary>
         public static IEnumerable<MainBodyBlock> BodyBlocks(bool nextVisible, bool hasSummary)
         {

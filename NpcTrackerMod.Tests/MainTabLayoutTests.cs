@@ -249,6 +249,75 @@ namespace NpcTrackerMod.Tests
             Assert.Equal(new[] { "Sam" }, MainTabLayout.OrderRows(Rows(("Sam", 60)), "Sam"));
         }
 
+        private static MainEvent Event(string npc, int time, string location) =>
+            new MainEvent(npc, time, location);
+
+        [Fact]
+        public void TryPickNextEvent_empty_selection_has_no_event()
+        {
+            Assert.False(MainTabLayout.TryPickNextEvent(new List<MainEvent>(),
+                out _, out _, out var npcs));
+            Assert.Empty(npcs);
+
+            Assert.False(MainTabLayout.TryPickNextEvent(null, out _, out _, out var missing));
+            Assert.Empty(missing);
+        }
+
+        [Fact]
+        public void TryPickNextEvent_single_npc_reports_time_and_place()
+        {
+            var events = new List<MainEvent> { Event("Abigail", 900, "Town") };
+
+            Assert.True(MainTabLayout.TryPickNextEvent(events, out int time, out string location,
+                out var npcs));
+            Assert.Equal(900, time);
+            Assert.Equal("Town", location);
+            Assert.Equal(new[] { "Abigail" }, npcs);
+        }
+
+        [Fact]
+        public void TryPickNextEvent_equal_times_list_both_npcs_in_given_order()
+        {
+            var events = new List<MainEvent>
+            {
+                Event("Sebastian", 1200, "Mountain"),
+                Event("Abigail", 1200, "Town"),
+            };
+
+            Assert.True(MainTabLayout.TryPickNextEvent(events, out int time, out string location,
+                out var npcs));
+            Assert.Equal(1200, time);
+            Assert.Equal("Mountain", location);
+            Assert.Equal(new[] { "Sebastian", "Abigail" }, npcs);
+        }
+
+        [Fact]
+        public void TryPickNextEvent_earliest_wins_and_drops_later_ones()
+        {
+            var events = new List<MainEvent>
+            {
+                Event("Sam", 1500, "Beach"),
+                Event("Abigail", 900, "Town"),
+                Event("Sebastian", 1200, "Mountain"),
+            };
+
+            Assert.True(MainTabLayout.TryPickNextEvent(events, out int time, out string location,
+                out var npcs));
+            Assert.Equal(900, time);
+            Assert.Equal("Town", location);
+            Assert.Equal(new[] { "Abigail" }, npcs);
+        }
+
+        [Fact]
+        public void StaySortKey_puts_npc_without_schedule_last()
+        {
+            Assert.Equal(int.MaxValue, MainTabLayout.StaySortKey(null));
+            Assert.Equal(0, MainTabLayout.StaySortKey(0));
+
+            var rows = Rows(("Pam", MainTabLayout.StaySortKey(null)), ("Sam", 60));
+            Assert.Equal(new[] { "Sam", "Pam" }, MainTabLayout.OrderRows(rows, null));
+        }
+
         [Fact]
         public void ResolveTarget_keeps_current_when_it_is_selected()
         {
