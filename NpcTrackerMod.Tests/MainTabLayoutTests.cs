@@ -147,5 +147,65 @@ namespace NpcTrackerMod.Tests
             Assert.Equal(0, MainTabLayout.SummaryHeight(4, 26, 24, 0));
             Assert.Equal(58, MainTabLayout.SummaryHeight(4, 26, 24, 1));
         }
+
+        [Fact]
+        public void SummaryHeight_grows_one_line_at_a_time()
+        {
+            Assert.Equal(106, MainTabLayout.SummaryHeight(4, 26, 24, 3));
+            Assert.Equal(130, MainTabLayout.SummaryHeight(4, 26, 24, 4));
+        }
+
+        [Theory]
+        [InlineData(61, 1, 1)]
+        [InlineData(119, 1, 59)]
+        [InlineData(1439, 23, 59)]
+        public void MinutesLabel_counts_hours_past_sixty(int minutes, int hours, int rest)
+        {
+            var translation = new Translation();
+
+            Assert.Equal("main.now.hoursMinutes",
+                MainTabLayout.MinutesLabel(minutes, translation.Get));
+            Assert.Equal(hours, Token(translation, "hours"));
+            Assert.Equal(rest, Token(translation, "minutes"));
+        }
+
+        [Fact]
+        public void MinutesLabel_does_not_wrap_past_a_day()
+        {
+            var translation = new Translation();
+
+            Assert.Equal("main.now.hours", MainTabLayout.MinutesLabel(1500, translation.Get));
+            Assert.Equal(25, Token(translation, "hours"));
+        }
+
+        [Theory]
+        [InlineData(MainBodyBlock.Caption, 26)]
+        [InlineData(MainBodyBlock.World, 216)]
+        [InlineData(MainBodyBlock.Gap, 6)]
+        [InlineData(MainBodyBlock.NextCaption, 26)]
+        [InlineData(MainBodyBlock.Next, 34)]
+        [InlineData(MainBodyBlock.Summary, 82)]
+        [InlineData(MainBodyBlock.Actions, 88)]
+        public void BlockHeight_takes_its_own_metric(MainBodyBlock block, int expected)
+        {
+            Assert.Equal(expected, MainTabLayout.BlockHeight(block, Metrics));
+        }
+
+        [Fact]
+        public void ContentHeight_without_blocks_is_zero()
+        {
+            Assert.Equal(0, MainTabLayout.ContentHeight(null, Metrics));
+            Assert.Equal(0, MainTabLayout.ContentHeight(Array.Empty<MainBodyBlock>(), Metrics));
+        }
+
+        [Fact]
+        public void ContentHeight_summary_without_event_counts_gap_once()
+        {
+            var metrics = new MainBodyMetrics(26, 216, 6, 34,
+                MainTabLayout.SummaryHeight(4, 26, 24, 1), 40, 8);
+
+            // 26 подпись + 216 лента + 6 зазор + 58 сводка + 6 зазор + 88 кнопки.
+            Assert.Equal(400, MainTabLayout.ContentHeight(Blocks(false, true), metrics));
+        }
     }
 }
