@@ -170,11 +170,10 @@ namespace NpcTrackerMod.UI
         private int MainWorldTop => MainWorldCaptionTop + MainCaptionBlockH;
         private int MainWorldH => MainWorldRows * MainNowRowH;
 
-        // Производные ширины ленты живут до смены языка или шрифта; сам MeasureString по-прежнему в UiMeasure.
+        // Ширины зависят только от языка и шрифта: пересчёт — на смену любого из них, MeasureString — в UiMeasure.
         private SpriteFont _mainMeasureFont;
         private string _mainMeasureLocale;
-        private int _mainUntilW = -1;
-        private int _mainAlertsOffW = -1;
+        private int _mainUntilW;
 
         private void EnsureMainWidths()
         {
@@ -183,8 +182,22 @@ namespace NpcTrackerMod.UI
 
             _mainMeasureFont = Game1.smallFont;
             _mainMeasureLocale = locale;
-            _mainUntilW = -1;
-            _mainAlertsOffW = -1;
+
+            // Самая широкая подпись: и «…(ещё 88ч55)», и «…(ещё 45 мин)» — колонка не прыгает между строками.
+            string hours = T("main.now.until", new
+            {
+                time = "88:88",
+                left = T("main.now.hoursMinutes", new { hours = 88, minutes = 55 }),
+            });
+            string minutes = T("main.now.until", new
+            {
+                time = "88:88",
+                left = T("settings.notifications.minutes", new { minutes = 45 }),
+            });
+
+            _mainUntilW = (int)Math.Ceiling(Math.Max(
+                UiMeasure.Width(Game1.smallFont, hours),
+                UiMeasure.Width(Game1.smallFont, minutes)));
         }
 
         // Позиция ленты уступает подписи всю строку, если оставляет ей меньше её собственной ширины.
@@ -348,43 +361,18 @@ namespace NpcTrackerMod.UI
         // От часа и выше минуты читаются как «1ч30», а не «90 мин».
         private string MainMinutesLabel(int minutes) => MainTabLayout.MinutesLabel(minutes, T);
 
-        // Самая широкая подпись: и «…(ещё 88ч55)», и «…(ещё 45 мин)» — колонка не прыгает между строками.
-        // Ширина не зависит от строки, так что считается раз за кадр, а не в каждой строке.
-        private int MainUntilWidth()
-        {
-            EnsureMainWidths();
-            if (_mainUntilW >= 0) return _mainUntilW;
-
-            string hours = T("main.now.until", new
-            {
-                time = "88:88",
-                left = T("main.now.hoursMinutes", new { hours = 88, minutes = 55 }),
-            });
-            string minutes = T("main.now.until", new
-            {
-                time = "88:88",
-                left = T("settings.notifications.minutes", new { minutes = 45 }),
-            });
-
-            _mainUntilW = (int)Math.Ceiling(Math.Max(
-                UiMeasure.Width(Game1.smallFont, hours),
-                UiMeasure.Width(Game1.smallFont, minutes)));
-            return _mainUntilW;
-        }
-
-        // Метка «оповещения выкл.» одна на все строки: меряется при первом приглушённом NPC и живёт до смены языка.
-        private int MainAlertsOffW
+        private int MainUntilWidth
         {
             get
             {
                 EnsureMainWidths();
-                if (_mainAlertsOffW < 0)
-                    _mainAlertsOffW = (int)Math.Ceiling(
-                        UiMeasure.Width(Game1.smallFont, T("main.now.alertsOff"))) + 8;
-
-                return _mainAlertsOffW;
+                return _mainUntilW;
             }
         }
+
+        // Метка «оповещения выкл.»: ширина текста уже в UiMeasure, поэтому отдельного кэша нет, а вызов — только если кто-то приглушён.
+        private int MainAlertsOffW =>
+            (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, T("main.now.alertsOff"))) + 8;
 
         /// <summary>Минуты до ухода из текущей локации и само время; null — времени нет.</summary>
         private int? MainStayMinutes(NPC npc, out int until)
@@ -642,7 +630,7 @@ namespace NpcTrackerMod.UI
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             string targetNpc = frame.Target;
-            int untilW = MainUntilWidth();
+            int untilW = MainUntilWidth;
             int alertsOffW = names.Any(IsDepartureAlertMuted) ? MainAlertsOffW : 0;
             int shown = 0;
             if (MainWorldPinned)
