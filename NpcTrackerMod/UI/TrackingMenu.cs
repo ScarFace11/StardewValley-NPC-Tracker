@@ -555,6 +555,13 @@ namespace NpcTrackerMod.UI
                         T("settings.notifications.threshold.tip")));
                     _interactive.Add((NotifyNextRect(), () => CycleAlertMinutes(+1),
                         T("settings.notifications.threshold.tip")));
+                    _interactive.Add((CooldownPrevRect(), () => CycleCooldown(-1),
+                        T("settings.notifications.cooldown.tip")));
+                    _interactive.Add((CooldownNextRect(), () => CycleCooldown(+1),
+                        T("settings.notifications.cooldown.tip")));
+                    if (_quietTodayCheck != null)
+                        _interactive.Add((_quietTodayCheck.Bounds, () => _quietTodayCheck.Toggle(),
+                            T("settings.notifications.quietToday.tip")));
                     if (_quietCheck != null)
                         _interactive.Add((_quietCheck.Bounds, () => _quietCheck.Toggle(),
                             T("settings.notifications.quiet.tip")));

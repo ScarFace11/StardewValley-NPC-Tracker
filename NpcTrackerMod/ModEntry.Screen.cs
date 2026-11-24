@@ -374,6 +374,7 @@ namespace NpcTrackerMod
             state.LastEnableDisplay = state.EnableDisplay;
             state.LastGlobalMode = state.SwitchGlobalNpcPath;
             state.LastAllLocations = state.SwitchTargetLocations;
+            state.QuietToday = false;
         }
 
         /// <summary>Сбрасывает экран при загрузке сохранения, включая выбор из прошлого мира.</summary>

@@ -146,9 +146,11 @@ namespace NpcTrackerMod
         /// <summary>Показывает HUD-сообщения о приходе и скором уходе выбранных NPC.</summary>
         private void CheckNpcAlerts()
         {
-            if (!Context.IsWorldReady || !_state.EnableDisplay || !_state.SwitchTargetNPC)
-                return;
-            if (_state.SelectedNpcNames.Count == 0) return;
+            if (!Context.IsWorldReady || !_state.EnableDisplay) return;
+
+            // Выбранные NPC, а без выбора — цель с «Главного»: кнопка оповещений и HUD работают с одним набором.
+            var names = AlertScope.Resolve(_state.SelectedNpcNames, _state.CurrentNpcName);
+            if (names.Count == 0) return;
 
             string location = Game1.currentLocation?.Name;
             if (string.IsNullOrEmpty(location)) return;
@@ -156,8 +158,9 @@ namespace NpcTrackerMod
             int threshold = Math.Max(1, _config.DepartureAlertMinutes);
             int cooldown = Math.Max(0, _config.DepartureAlertCooldownMinutes);
             int now = ScheduleTime.ToMinutes(Game1.timeOfDay);
+            bool quiet = _config.QuietMode || _state.QuietToday;
 
-            foreach (string name in _state.SelectedNpcNames)
+            foreach (string name in names)
             {
                 bool muted = _config.DepartureAlertMutedNpcs != null
                     && _config.DepartureAlertMutedNpcs.Contains(name);
@@ -178,7 +181,7 @@ namespace NpcTrackerMod
                 bool arrived = hadLocation
                     && !string.Equals(previousLocation, npcLocation, StringComparison.OrdinalIgnoreCase)
                     && string.Equals(npcLocation, location, StringComparison.OrdinalIgnoreCase);
-                if (arrived && !_config.QuietMode && !muted && CanSendAlert(
+                if (arrived && !quiet && !muted && AlertCooldown.CanSend(
                     _arrivalAlertLastAt, $"{Context.ScreenId}|arrival|{name}", now, cooldown))
                 {
                     string displayName = DisplayName(npc, name);
@@ -190,7 +193,7 @@ namespace NpcTrackerMod
                         }), 2));
                 }
 
-                if (_config.QuietMode || muted || npc == null
+                if (quiet || muted || npc == null
                     || !string.Equals(npcLocation, location, StringComparison.OrdinalIgnoreCase))
                     continue;
 
@@ -201,7 +204,9 @@ namespace NpcTrackerMod
                 // В сплитскрине у каждого игрока свой набор уведомлений.
                 string key = $"{Context.ScreenId}|{name}|{notice.Time}|{notice.Location}";
                 if (_departureAlertsShown.Contains(key)) continue;
-                if (!CanSendAlert(_departureAlertLastAt, $"{Context.ScreenId}|{name}", now, cooldown))
+                // Кулдаун — на конкретное событие: иначе второй уход в том же окне минут не покажется.
+                string cooldownKey = $"{Context.ScreenId}|{name}|{notice.Time}|{notice.Location}";
+                if (!AlertCooldown.CanSend(_departureAlertLastAt, cooldownKey, now, cooldown))
                     continue;
 
                 _departureAlertsShown.Add(key);
@@ -215,21 +220,6 @@ namespace NpcTrackerMod
                         minutes = notice.MinutesLeft
                     }), 2));
             }
-        }
-
-        /// <summary>Проверяет общий кулдаун alert-типа и запоминает время отправки.</summary>
-        private static bool CanSendAlert(Dictionary<string, int> sentAt, string key,
-            int now, int cooldownMinutes)
-        {
-            if (cooldownMinutes > 0 && sentAt.TryGetValue(key, out int lastAt))
-            {
-                int elapsed = now - lastAt;
-                if (elapsed < 0) elapsed += 1440;
-                if (elapsed < cooldownMinutes) return false;
-            }
-
-            sentAt[key] = now;
-            return true;
         }
 
         private static string DisplayName(NPC npc, string fallback) =>

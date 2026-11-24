@@ -54,6 +54,7 @@ namespace NpcTrackerMod
             _departureAlertsShown.Clear();
             _departureAlertLastAt.Clear();
             _arrivalAlertLastAt.Clear();
+            _state.QuietToday = false;
 
             // Мир и маршруты общие: строим их один раз, на первом экране.
             if (Context.ScreenId != 0)

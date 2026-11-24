@@ -278,6 +278,39 @@ namespace NpcTrackerMod.Tests
             Assert.Equal(expected, MainTabLayout.FitsHalf(width, gap, captionW, 24));
         }
 
+        [Theory]
+        [InlineData(200, 180, 18, true)]
+        [InlineData(200, 183, 18, false)]
+        [InlineData(30, 10, 18, true)]
+        public void FitsWidth_uses_width_minus_padding(int width, int textW, int pad, bool expected)
+        {
+            Assert.Equal(expected, MainTabLayout.FitsWidth(width, textW, pad));
+        }
+
+        [Theory]
+        [InlineData(100, 40, 100)]
+        [InlineData(100, 140, 140)]
+        public void PinnedRowTop_never_goes_above_the_body(int natural, int viewTop, int expected)
+        {
+            Assert.Equal(expected, MainTabLayout.PinnedRowTop(natural, viewTop));
+        }
+
+        [Fact]
+        public void PinnedTrackTop_and_height_stay_inside_the_body()
+        {
+            Assert.Equal(96, MainTabLayout.PinnedTrackTop(60, 40, 56));
+            Assert.Equal(120, MainTabLayout.PinnedTrackTop(120, 40, 56));
+            Assert.Equal(50, MainTabLayout.PinnedTrackHeight(120, 300, 350));
+            Assert.Equal(1, MainTabLayout.PinnedTrackHeight(120, 360, 350));
+        }
+
+        [Fact]
+        public void PinnedWheelBottom_covers_the_pinned_row()
+        {
+            Assert.Equal(96, MainTabLayout.PinnedWheelBottom(70, 40, 56));
+            Assert.Equal(200, MainTabLayout.PinnedWheelBottom(200, 40, 56));
+        }
+
         [Fact]
         public void BlockHeight_actions_size_grows_with_rows()
         {

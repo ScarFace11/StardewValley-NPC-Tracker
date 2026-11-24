@@ -130,18 +130,23 @@ namespace NpcTrackerMod.Core
             int bestTime = 0;
             string bestLocation = null;
 
-            foreach (var kvp in timedPath)
-            {
-                if (kvp.Value == null || kvp.Value.Count == 0) continue;
+            // Сортировка даёт один и тот же ответ при равном остатке: иначе выбор зависел от порядка словаря.
+            var times = new List<int>(timedPath.Keys);
+            times.Sort();
 
-                string location = FindDifferentLocation(kvp.Value, currentLocation);
+            foreach (int time in times)
+            {
+                var segments = timedPath[time];
+                if (segments == null || segments.Count == 0) continue;
+
+                string location = FindDifferentLocation(segments, currentLocation);
                 if (string.IsNullOrEmpty(location)) continue;
 
-                int left = ScheduleTime.MinutesUntil(currentTime, kvp.Key);
+                int left = ScheduleTime.MinutesUntil(currentTime, time);
                 if (left <= 0 || left > maxMinutes || left >= bestLeft) continue;
 
                 bestLeft = left;
-                bestTime = kvp.Key;
+                bestTime = time;
                 bestLocation = location;
             }
 

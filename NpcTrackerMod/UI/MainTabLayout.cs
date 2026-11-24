@@ -162,6 +162,26 @@ namespace NpcTrackerMod.UI
         public static bool ChipCaptionFits(int width, int gap, int captionW, int pad) =>
             FitsHalf(width, gap, captionW, pad);
 
+        /// <summary>Строка влезает в ширину с отступами: длинные подписи шапки сокращаются.</summary>
+        public static bool FitsWidth(int width, int textW, int pad) =>
+            textW <= Math.Max(1, width - pad);
+
+        /// <summary>Верх закреплённой строки: не выше кромки прокручиваемого тела.</summary>
+        public static int PinnedRowTop(int naturalTop, int viewTop) =>
+            Math.Max(naturalTop, viewTop);
+
+        /// <summary>Верх жёлоба ленты при закреплении: под строкой и внутри тела.</summary>
+        public static int PinnedTrackTop(int naturalTop, int viewTop, int rowH) =>
+            Math.Max(naturalTop, viewTop + rowH);
+
+        /// <summary>Высота жёлоба не выходит за нижнюю кромку тела.</summary>
+        public static int PinnedTrackHeight(int height, int trackTop, int viewBottom) =>
+            Math.Max(1, Math.Min(height, viewBottom - trackTop));
+
+        /// <summary>Низ области колеса: закреплённая строка входит в неё целиком.</summary>
+        public static int PinnedWheelBottom(int naturalBottom, int top, int rowH) =>
+            Math.Max(naturalBottom, top + rowH);
+
         /// <summary>Порядок ленты: явная цель закреплена первой, остальные — по времени ухода, затем по имени.</summary>
         public static List<string> OrderRows(IEnumerable<KeyValuePair<string, int>> rows, string target)
         {

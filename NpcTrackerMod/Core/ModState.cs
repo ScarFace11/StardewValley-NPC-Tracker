@@ -21,6 +21,9 @@ namespace NpcTrackerMod.Core
         /// <summary>Имя последнего выбранного NPC на этом экране.</summary>
         public string CurrentNpcName { get; set; }
 
+        /// <summary>Тишина до конца текущего дня: сбрасывается на новом дне, не трогая настройку QuietMode.</summary>
+        public bool QuietToday { get; set; }
+
         /// <summary>NPC текущей локации игрока этого экрана, по алфавиту.</summary>
         public List<string> CurrentNpcList { get; } = new List<string>();
 

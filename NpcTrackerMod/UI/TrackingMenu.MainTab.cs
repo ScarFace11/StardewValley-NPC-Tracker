@@ -196,7 +196,7 @@ namespace NpcTrackerMod.UI
         {
             int y = MainWorldTop + shown * MainNowRowH;
             if (MainWorldPinned && shown == 0)
-                y = Math.Max(y, MainBodyViewport.Top);
+                y = MainTabLayout.PinnedRowTop(y, MainBodyViewport.Top);
 
             return new Rectangle(MainLeft, y, MainWorldListW, MainNowRowH - 4);
         }
@@ -209,8 +209,8 @@ namespace NpcTrackerMod.UI
             int height = Math.Max(1, MainWorldH - (MainWorldPinned ? MainNowRowH : 0) - 4);
             if (MainWorldPinned)
             {
-                top = Math.Max(top, view.Top + MainNowRowH);
-                height = Math.Min(height, view.Bottom - top);
+                top = MainTabLayout.PinnedTrackTop(top, view.Top, MainNowRowH);
+                height = MainTabLayout.PinnedTrackHeight(height, top, view.Bottom);
             }
 
             return new Rectangle(MainLeft + MainWidth - 12, top, 12, Math.Max(1, height));
@@ -219,8 +219,11 @@ namespace NpcTrackerMod.UI
         // Колесо над видимой лентой листает её, даже когда тело прокручено и верх блока уехал.
         private Rectangle MainWorldWheelRect()
         {
-            int top = MainWorldPinned ? Math.Max(MainWorldTop, MainBodyViewport.Top) : MainWorldTop;
-            int bottom = Math.Max(MainWorldTop + MainWorldH, top + MainNowRowH);
+            int top = MainWorldPinned
+                ? MainTabLayout.PinnedRowTop(MainWorldTop, MainBodyViewport.Top)
+                : MainWorldTop;
+            int bottom = MainTabLayout.PinnedWheelBottom(MainWorldTop + MainWorldH, top,
+                MainNowRowH);
             return new Rectangle(MainLeft, top, MainWidth, Math.Max(1, bottom - top));
         }
 
@@ -566,8 +569,10 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            UiText.Draw(b, Game1.smallFont, T("main.enable.offHint"), MainEnableHintRect(),
-                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+            string offHint = T("main.enable.offHint");
+            UiText.Draw(b, Game1.smallFont,
+                MainTextFits(offHint) ? offHint : T("main.enable.offHintShort"),
+                MainEnableHintRect(), UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
         }
 
@@ -593,10 +598,19 @@ namespace NpcTrackerMod.UI
                 full => _hoverText = full);
         }
 
-        // Порог оповещений и тихий режим — то, от чего отключает кнопка внизу вкладки.
-        private string MainAlertSetupLabel() =>
-            T("main.enable.alerts", new { minutes = _config.DepartureAlertMinutes })
-            + " · " + T(_config.QuietMode ? "main.enable.quietOn" : "main.enable.quietOff");
+        // Тихий режим из Settings или тишина до конца дня гасят все HUD-оповещения.
+        private bool AlertsQuiet => _config.QuietMode || _state.QuietToday;
+
+        private bool MainTextFits(string text) =>
+            MainTabLayout.FitsWidth(MainWidth, MainLabelW(text), 0);
+
+        // Порог и тишина — то, от чего отключает кнопка внизу вкладки; на узкой панели тишина не печатается.
+        private string MainAlertSetupLabel()
+        {
+            string threshold = T("main.enable.alerts", new { minutes = _config.DepartureAlertMinutes });
+            string full = threshold + " · " + T(AlertsQuiet ? "main.enable.quietOn" : "main.enable.quietOff");
+            return MainTextFits(full) ? full : threshold;
+        }
 
         private void DrawMainChips(SpriteBatch b, Point mouse)
         {
@@ -709,7 +723,7 @@ namespace NpcTrackerMod.UI
             int lineY = row.Y + 4;
 
             // Имя стоит первым и не отдаёт больше половины строки локации.
-            int nameW = Math.Min((int)Game1.smallFont.MeasureString(npcName).X + 2,
+            int nameW = Math.Min(MainLabelW(npcName) + 2,
                 Math.Max(40, (untilX - textX) / 2));
             UiText.Draw(b, Game1.smallFont, npcName,
                 new Rectangle(textX, lineY, nameW, MainLineH),
@@ -828,7 +842,7 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            string[] labels = MainActionLabels(frame.Names);
+            string[] labels = MainActionLabels();
             for (int i = 0; i < labels.Length; i++)
             {
                 var rect = MainActionRect(i);
@@ -838,7 +852,7 @@ namespace NpcTrackerMod.UI
                 UiTheme.DrawButton(b, rect, labels[i], hover,
                     hover ? UiColors.Gold : UiColors.Ink);
 
-                if (hover) _hoverText = MainActionHint(i, frame.Names);
+                if (hover) _hoverText = MainActionHint(i);
             }
         }
 
@@ -848,16 +862,21 @@ namespace NpcTrackerMod.UI
         private bool MainAlertsMutedAll(List<string> names) =>
             MainAlertsMutedAll(names, IsDepartureAlertMuted);
 
-        private string[] MainActionLabels(List<string> names) => new[]
+        // Кнопка и HUD говорят об одном наборе: выбранные NPC, а без выбора — цель ленты.
+        private List<string> MainAlertNames() =>
+            AlertScope.Resolve(_state.SelectedNpcNames, _state.CurrentNpcName);
+
+        private string[] MainActionLabels() => new[]
         {
             T("main.btn.steps"),
             T("main.btn.deselect"),
-            MainAlertLabel(names)
+            MainAlertLabel()
         };
 
         /// <summary>Подпись переключателя: действие и, если влезает, у скольких уже выключено.</summary>
-        private string MainAlertLabel(List<string> names)
+        private string MainAlertLabel()
         {
+            var names = MainAlertNames();
             if (names.Count == 0) return T("main.btn.mute.all");
 
             int muted = names.Count(IsDepartureAlertMuted);
@@ -871,16 +890,18 @@ namespace NpcTrackerMod.UI
                 : action;
         }
 
-        private string MainAlertHint(List<string> names) =>
-            T(MainAlertsMutedAll(names) ? "main.btn.unmute.tip" : "main.btn.mute.tip");
+        private string MainAlertHint() =>
+            T(MainAlertsMutedAll(MainAlertNames())
+                ? "main.btn.unmute.tip"
+                : "main.btn.mute.tip");
 
-        private string MainActionHint(int index, List<string> names = null)
+        private string MainActionHint(int index)
         {
             switch (index)
             {
                 case 0:  return T("main.btn.steps.tip");
                 case 1:  return T("main.btn.deselect.tip");
-                default: return MainAlertHint(names ?? MainWorldNames());
+                default: return MainAlertHint();
             }
         }
 
@@ -1114,10 +1135,10 @@ namespace NpcTrackerMod.UI
             RebuildInteractive();
         }
 
-        /// <summary>Одно действие на всех выбранных: выключить всем, пока есть включённые, иначе включить.</summary>
+        /// <summary>Одно действие на весь набор оповещений: выключить всем, пока есть включённые, иначе включить.</summary>
         private void ToggleMainAlerts()
         {
-            var names = MainWorldNames();
+            var names = MainAlertNames();
             if (names.Count == 0) return;
 
             bool mute = !MainAlertsMutedAll(names);

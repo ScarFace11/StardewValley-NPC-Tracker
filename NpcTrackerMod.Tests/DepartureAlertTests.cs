@@ -209,6 +209,20 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void TryGet_breaks_equal_remaining_minutes_by_earliest_time()
+        {
+            var store = Store(
+                (2500, new[] { "Farm", "Beach" }),
+                (100, new[] { "Farm", "Town" }));
+
+            Assert.True(DepartureAlert.TryGet(store, "Abigail", "Farm", 2400, 60,
+                out var notice));
+            Assert.Equal(100, notice.Time);
+            Assert.Equal("Town", notice.Location);
+            Assert.Equal(60, notice.MinutesLeft);
+        }
+
+        [Fact]
         public void TryGet_CrossesMidnight()
         {
             var store = Store((20, new[] { "Farm", "Town" }));

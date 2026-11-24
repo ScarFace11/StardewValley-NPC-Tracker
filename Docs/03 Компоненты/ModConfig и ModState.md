@@ -41,7 +41,7 @@ status: stable
 | `DepartureAlertMinutes` | `int` | `10` | порог уведомления об уходе: 5, 10 или 15 игровых минут |
 | `QuietMode` | `bool` | `false` | не показывать уведомления об уходе |
 | `DepartureAlertMutedNpcs` | `List<string>` | пусто | NPC, для которых уведомления отключены |
-| `DepartureAlertCooldownMinutes` | `int` | `30` | минимальный интервал между уведомлениями об одном NPC |
+| `DepartureAlertCooldownMinutes` | `int` | `30` | минимальный интервал между уведомлениями об одном событии (время + локация); в Settings — 0/5/15/30/60/90, 0 = без паузы |
 
 Методы:
 
@@ -65,6 +65,7 @@ status: stable
 | `SelectedNpcNames` | выбранные на этом экране NPC |
 | `SelectedNpcVersion` | версия набора выбранных NPC для кешей карты |
 | `CurrentNpcName` | последний выбранный NPC этого экрана |
+| `QuietToday` | тишина до конца дня: сбрасывается на `DayStarted` и при загрузке сохранения, `QuietMode` не меняет |
 | `CurrentNpcList` | NPC текущей локации игрока этого экрана |
 | `StepNpcName` / `StepNpc` | NPC, чьи шаги показывает пошаговый режим: явный выбор, пока он ещё выбран, иначе `CurrentNpcName` |
 | `PreviousLocationName` | локация последнего перестроения тайлов |

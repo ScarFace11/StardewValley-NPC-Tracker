@@ -104,11 +104,15 @@ namespace NpcTrackerMod.UI
             public Rectangle Map;
             public Rectangle NotifyPrev;
             public Rectangle NotifyNext;
+            public Rectangle NotifyCooldownPrev;
+            public Rectangle NotifyCooldownNext;
+            public Rectangle NotifyQuietToday;
             public Rectangle NotifyQuiet;
             public Rectangle NotifyMute;
             public Rectangle NotifyClear;
             public int NotifyHeaderY;
             public int NotifyThresholdY;
+            public int NotifyCooldownY;
             public int NotifyMutedHeaderY;
             public int NotifyListTop;
             public Rectangle Reset;
@@ -207,10 +211,12 @@ namespace NpcTrackerMod.UI
 
         // ── Карта, слой и дополнительные настройки ───────────────────────────────────
         private ClickableCheckbox _quietCheck;
+        private ClickableCheckbox _quietTodayCheck;
         private ClickableStateButton _muteSelectedButton;
         private ClickableStateButton _clearMutedButton;
 
         private static readonly int[] DepartureAlertSteps = { 5, 10, 15 };
+        private static readonly int[] CooldownSteps = { 0, 5, 15, 30, 60, 90 };
 
         private ClickableCheckbox _gameFaceCheck;
         private ClickableCheckbox _mapCheck;
@@ -228,6 +234,15 @@ namespace NpcTrackerMod.UI
         private Rectangle QuietCheckRect() =>
             _settingsLayout?.NotifyQuiet ?? Rectangle.Empty;
 
+        private Rectangle QuietTodayRect() =>
+            _settingsLayout?.NotifyQuietToday ?? Rectangle.Empty;
+
+        private Rectangle CooldownPrevRect() =>
+            _settingsLayout?.NotifyCooldownPrev ?? Rectangle.Empty;
+
+        private Rectangle CooldownNextRect() =>
+            _settingsLayout?.NotifyCooldownNext ?? Rectangle.Empty;
+
         private Rectangle NotifyMuteRect() =>
             _settingsLayout?.NotifyMute ?? Rectangle.Empty;
 
@@ -238,6 +253,12 @@ namespace NpcTrackerMod.UI
         {
             int index = Array.IndexOf(DepartureAlertSteps, _config.DepartureAlertMinutes);
             return index >= 0 ? index : 1;
+        }
+
+        private int CooldownIndex()
+        {
+            int index = Array.IndexOf(CooldownSteps, _config.DepartureAlertCooldownMinutes);
+            return index >= 0 ? index : 3;
         }
 
         private bool HasSelectedNpcs() =>
@@ -399,6 +420,18 @@ namespace NpcTrackerMod.UI
                 layout.NotifyNext.X - 8 - 24, arrowY, 24, 24);
             y += lineH + 12;
 
+            layout.NotifyCooldownY = y;
+            int cooldownArrowY = y + Math.Max(0, (lineH - 24) / 2);
+            layout.NotifyCooldownNext = new Rectangle(
+                SettingsContentRight - 24, cooldownArrowY, 24, 24);
+            layout.NotifyCooldownPrev = new Rectangle(
+                layout.NotifyCooldownNext.X - 8 - 24, cooldownArrowY, 24, 24);
+            y += lineH + 12;
+
+            layout.NotifyQuietToday = new Rectangle(
+                SettingsContentLeft, y, contentWidth, checkRowH);
+            y += checkRowH;
+
             layout.NotifyQuiet = new Rectangle(
                 SettingsContentLeft, y, contentWidth, checkRowH);
             y += checkRowH;
@@ -500,6 +533,11 @@ namespace NpcTrackerMod.UI
                     _config.QuietMode = v;
                     _saveConfig();
                 });
+
+            _quietTodayCheck = new ClickableCheckbox(
+                QuietTodayRect(), T("settings.notifications.quietToday"),
+                () => _state.QuietToday,
+                v => _state.QuietToday = v);
 
             _muteSelectedButton = new ClickableStateButton(
                 NotifyMuteRect(), MuteSelectedLabel,
@@ -605,6 +643,18 @@ namespace NpcTrackerMod.UI
             _config.DepartureAlertMinutes = DepartureAlertSteps[index];
             _saveConfig();
         }
+
+        private void CycleCooldown(int direction)
+        {
+            int index = UiMath.WrapIndex(CooldownIndex(), direction, CooldownSteps.Length);
+            _config.DepartureAlertCooldownMinutes = CooldownSteps[index];
+            _saveConfig();
+        }
+
+        private string CooldownLabel() => _config.DepartureAlertCooldownMinutes <= 0
+            ? T("settings.notifications.cooldownOff")
+            : T("settings.notifications.minutes",
+                new { minutes = _config.DepartureAlertCooldownMinutes });
 
         private void DrawSettingsTab(SpriteBatch b)
         {
@@ -750,6 +800,33 @@ namespace NpcTrackerMod.UI
                 DrawArrow(b, NotifyNextRect(), left: false);
                 TipIfHover(b, NotifyPrevRect(), "settings.notifications.threshold.tip");
                 TipIfHover(b, NotifyNextRect(), "settings.notifications.threshold.tip");
+            }
+
+            int cooldownW = Math.Max(80, CooldownPrevRect().X - 10 - SettingsContentLeft);
+            UiText.Draw(b, Game1.smallFont, T("settings.notifications.cooldown"),
+                new Rectangle(SettingsContentLeft, layout.NotifyCooldownY,
+                    cooldownW, SettingsLineH),
+                UiColors.Ink, UiTextAlign.Left, 1f, false, 0.87f,
+                full => _hoverText = full);
+
+            if (SettingsRowVisible(CooldownPrevRect()) && SettingsRowVisible(CooldownNextRect()))
+            {
+                UiText.Draw(b, Game1.smallFont, CooldownLabel(),
+                    new Rectangle(CooldownPrevRect().X - 100, layout.NotifyCooldownY,
+                        94, SettingsLineH),
+                    UiColors.Ink, UiTextAlign.Right, 1f, false, 0.87f,
+                    full => _hoverText = full);
+
+                DrawArrow(b, CooldownPrevRect(), left: true);
+                DrawArrow(b, CooldownNextRect(), left: false);
+                TipIfHover(b, CooldownPrevRect(), "settings.notifications.cooldown.tip");
+                TipIfHover(b, CooldownNextRect(), "settings.notifications.cooldown.tip");
+            }
+
+            if (_quietTodayCheck != null && SettingsRowVisible(_quietTodayCheck.Bounds))
+            {
+                _quietTodayCheck.Draw(b, full => _hoverText = full);
+                TipIfHover(b, _quietTodayCheck.Bounds, "settings.notifications.quietToday.tip");
             }
 
             if (_quietCheck != null && SettingsRowVisible(_quietCheck.Bounds))
@@ -1101,6 +1178,27 @@ namespace NpcTrackerMod.UI
             if (NotifyNextRect().Contains(x, y))
             {
                 CycleAlertMinutes(+1);
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
+            if (CooldownPrevRect().Contains(x, y))
+            {
+                CycleCooldown(-1);
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
+            if (CooldownNextRect().Contains(x, y))
+            {
+                CycleCooldown(+1);
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
+            if (_quietTodayCheck != null && _quietTodayCheck.ContainsPoint(x, y))
+            {
+                _quietTodayCheck.Toggle();
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }
