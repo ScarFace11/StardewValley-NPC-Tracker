@@ -19,7 +19,7 @@ All notable changes to this mod are documented in this file.
 
 ### Fixed
 - The «Сейчас в мире» heading no longer collapses to a sliver: when the slice label (`main.now.range`, «1–3 из 7») would leave less than the heading's own width, the label is skipped and the heading takes the whole row — the list still scrolls, so the slice stays discoverable by wheel, gamepad and the scrollbar.
-- The «Сейчас в мире» caption is capped at `MainWorldCaptionW` (row width minus the widest «99–999 из 999» range label) and `DrawMainCaption` takes a width, so a long locale can no longer run the caption under the «1–3 из 5» counter.
+- The «Сейчас в мире» caption is capped at the row width minus the widest «99–999 из 999» range label (`MainWorldRangeW`, measured once per frame) and `DrawMainCaption` takes a width, so a long locale can no longer run the caption under the «1–3 из 5» counter.
 - The «Ближайшее событие» line separates the NPC from the location with an em dash instead of an arrow (`main.next.event`): the arrow glyph renders as an unrelated character in the game's small font.
 - The Main tab is the same 660 px as the other tabs again: its body scrolls inside the panel (`_mainPane`) under the pinned tracker row, hint and chips, and every block is drawn only while it fits the body area entirely (`MainBodyFits`), the same rule Settings and Info use for their rows, and `MainRequiredHeight` is gone, so a large UI no longer stretches the window.
 - Time left before an NPC leaves now reads in hours past 59 minutes: «до 07:00 (ещё 1ч)» instead of «ещё 60 мин» and «1ч30» for 90 minutes (`MainMinutesLabel`, `main.now.hours`/`main.now.hoursMinutes`).

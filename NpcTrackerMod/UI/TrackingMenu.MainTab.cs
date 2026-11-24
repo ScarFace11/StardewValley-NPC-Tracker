@@ -181,7 +181,6 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        private int MainWorldCaptionW => Math.Max(1, MainWidth - MainWorldRangeW);
 
         private Rectangle MainWorldRowRect(int shown) =>
             new Rectangle(MainLeft, MainWorldTop + shown * MainNowRowH,
@@ -312,6 +311,7 @@ namespace NpcTrackerMod.UI
         private string MainMinutesLabel(int minutes) => MainTabLayout.MinutesLabel(minutes, T);
 
         // Самая широкая подпись: и «…(ещё 88ч55)», и «…(ещё 45 мин)» — колонка не прыгает между строками.
+        // Ширина не зависит от строки, так что считается раз за кадр, а не в каждой строке.
         private int MainUntilWidth()
         {
             string hours = T("main.now.until", new
@@ -459,8 +459,10 @@ namespace NpcTrackerMod.UI
             switch (block)
             {
                 case MainBodyBlock.Caption:
-                    DrawMainCaption(b, T("main.now.title"), MainLeft, top, MainWorldCaptionW);
-                    DrawMainWorldRange(b);
+                    int rangeW = MainWorldRangeW;
+                    DrawMainCaption(b, T("main.now.title"), MainLeft, top,
+                        Math.Max(1, MainWidth - rangeW));
+                    DrawMainWorldRange(b, rangeW);
                     break;
                 case MainBodyBlock.World:
                     DrawMainWorld(b);
@@ -522,10 +524,10 @@ namespace NpcTrackerMod.UI
         }
 
         // Позиция ленты: без неё три строки из семи выглядят полным списком.
-        private void DrawMainWorldRange(SpriteBatch b)
+        private void DrawMainWorldRange(SpriteBatch b, int rangeW)
         {
             int count = MainWorldCount;
-            if (MainWorldRangeW == 0) return;
+            if (rangeW == 0) return;
 
             var rect = new Rectangle(MainLeft, MainWorldCaptionTop, MainWidth, MainCaptionH);
             if (!MainBodyFits(rect)) return;
@@ -596,6 +598,7 @@ namespace NpcTrackerMod.UI
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             string targetNpc = MainSelectedNpc();
+            int untilW = MainUntilWidth();
             int shown = 0;
             for (int i = _mainWorldScroll; i < names.Count && shown < MainWorldRows; i++, shown++)
             {
@@ -607,7 +610,7 @@ namespace NpcTrackerMod.UI
                 UiTheme.DrawRowFill(b, row, hover ? UiColors.RowHover : UiColors.RowCurrent);
                 if (target) UiTheme.DrawRowFrame(b, row, NpcRowFrameColor);
                 if (hover) _hoverText = T(target ? "main.now.target.tip" : "main.now.makeTarget.tip");
-                DrawMainWorldRow(b, row, names[i]);
+                DrawMainWorldRow(b, row, names[i], untilW);
             }
 
             if (!MainWorldScrollable) return;
@@ -619,7 +622,7 @@ namespace NpcTrackerMod.UI
                 MainWorldThumbH(), _mainWorldScroll, MainWorldMaxScroll), MainWorldThumbH());
         }
 
-        private void DrawMainWorldRow(SpriteBatch b, Rectangle row, string npcName)
+        private void DrawMainWorldRow(SpriteBatch b, Rectangle row, string npcName, int untilW)
         {
             var npc = _registry.FindNpc(npcName);
 
@@ -629,7 +632,6 @@ namespace NpcTrackerMod.UI
                 preferPortrait: !_config.ShowGameFaces);
 
             int textX = avatar.Right + 12;
-            int untilW = MainUntilWidth();
             int untilX = row.Right - untilW;
             int lineY = row.Y + 4;
 
