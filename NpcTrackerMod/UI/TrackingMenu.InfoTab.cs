@@ -167,6 +167,11 @@ namespace NpcTrackerMod.UI
                 _registry.CountIssue(NpcScheduleIssue.BuildError).ToString(), INFO_ROW_H));
 
             rows.Add(new InfoRow(null, null, INFO_GAP_H));
+
+            // Короткая легенда: пунктир и рамку новичок иначе не свяжет с маршрутом.
+            rows.Add(new InfoRow(T("info.legend"), null, INFO_HEADER_H, header: true));
+            rows.Add(new InfoRow(null, T("info.legend.text"), INFO_ROW_H, text: true));
+
             AddDiagnosticRows(rows);
 #endif
 
@@ -230,6 +235,7 @@ namespace NpcTrackerMod.UI
         private void AddDiagnosticRows(List<InfoRow> rows)
         {
             rows.Add(new InfoRow(T("info.diagnostic"), null, INFO_HEADER_H, header: true));
+            rows.Add(new InfoRow(null, T("info.diagnostic.hint"), INFO_ROW_H, text: true));
 
             string npcName = _state.CurrentNpcName ?? _state.SelectedNpcNames.FirstOrDefault();
             if (string.IsNullOrEmpty(npcName))

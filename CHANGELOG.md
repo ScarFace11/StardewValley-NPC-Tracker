@@ -5,6 +5,9 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- The Main tab now explains itself when nothing is picked: the hint row under the tracker shows `main.enable.pickHint`, the alert button turns muted and reads «Оповещения: нет цели» with a tooltip that says who the alerts cover, and the «Шаги» chip gets a no-NPC tooltip.
+- The alert hint also names its scope («цель ленты» or «выбранные (N)»), so the difference between the pinned target and the selected NPCs is visible without hovering.
+- Info got a short map legend (`info.legend`: line = route, dash = warp, gold frame = target) and, in Debug builds, a plain-language explanation above the diagnostics (`info.diagnostic.hint`), with the technical labels renamed to «Активное расписание», «Условие When», «Незаполненные параметры (токены)». The map/tiles section in Settings is now titled «(отладка)» and starts with `settings.map.hint` saying those overlays can stay off in normal play.
 - Settings now exposes the alert cooldown (`DepartureAlertCooldownMinutes`, steps 0/5/15/30/60/90, 0 = off) next to the threshold, so the pause no longer has to be edited in `config.json`.
 - Settings has a «Тихо до конца дня» checkbox backed by `ModState.QuietToday`: it silences HUD alerts until the next day and resets on day start and save load without touching `QuietMode`.
 - The target of «По шагам», «Убрать NPC» and the alert toggle can be picked with `↑`/`↓` and the gamepad's DPad or left stick: `MoveMainTarget` walks the «Сейчас в мире» rows and scrolls the list to the chosen row (`MainTabLayout.ScrollToShow`), bringing the body back if it had been scrolled away, while the body's own scrollbar, wheel and page halves keep working.
@@ -21,6 +24,7 @@ All notable changes to this mod are documented in this file.
 - The tile inspector card has a «Шаги» button left of «Меню» (`inspect.btn.steps`): it closes the inspector and opens the main menu on the Routes tab with that NPC pinned for the step-by-step view (`StepNpcName`), step mode on, snap to the current step and its routes requested. The NPC is added to the selection first if needed, because `ModState.StepNpc` only resolves selected NPCs.
 
 ### Fixed
+- The adaptive Main header measured the full panel width while the text is drawn in `MainWidth − 44`, so long hints could still be clipped; `MainHintW` is now shared by the measurement and `MainEnableHintRect`.
 - HUD alerts now follow the same NPC set as the Main tab's alert button: `AlertScope.Resolve` uses the selected NPCs, or the current Main target when the selection is empty, so picking a target on «Главное» without selecting anyone finally produces arrival and departure messages, and the button's «выкл. у N из M» counts the NPCs the alerts actually cover.
 - The alert cooldown is keyed by the departure event (`notice.Time` + `notice.Location`) instead of the NPC alone, so a second, different departure within the cooldown window is no longer suppressed; `AlertCooldown` is a pure helper under tests.
 - Main chips drop their caption when it does not fit half of the row: `MainTabLayout.ChipCaptionFits` measures with the same half-width budget as the action buttons, so «Маршрут»/«Шаги» no longer end in an ellipsis on a narrow panel and the value («Все», «вкл») is drawn centered in the chip instead.
