@@ -52,7 +52,6 @@ namespace NpcTrackerMod
             if (!Context.IsWorldReady) return;
 
             _departureAlertsShown.Clear();
-            _departureAlertLastAt.Clear();
             _arrivalAlertLastAt.Clear();
             _state.QuietToday = false;
 
@@ -154,7 +153,6 @@ namespace NpcTrackerMod
         private void OnSaveLoaded(object sender, SaveLoadedEventArgs e)
         {
             _departureAlertsShown.Clear();
-            _departureAlertLastAt.Clear();
             _arrivalAlertLastAt.Clear();
 
             // Кеши тайлов и выбор NPC у каждого экрана свои: сбрасываем их до общей проверки экрана.

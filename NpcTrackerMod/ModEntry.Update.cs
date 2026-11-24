@@ -204,11 +204,6 @@ namespace NpcTrackerMod
                 // В сплитскрине у каждого игрока свой набор уведомлений.
                 string key = $"{Context.ScreenId}|{name}|{notice.Time}|{notice.Location}";
                 if (_departureAlertsShown.Contains(key)) continue;
-                // Кулдаун — на конкретное событие: иначе второй уход в том же окне минут не покажется.
-                string cooldownKey = $"{Context.ScreenId}|{name}|{notice.Time}|{notice.Location}";
-                if (!AlertCooldown.CanSend(_departureAlertLastAt, cooldownKey, now, cooldown))
-                    continue;
-
                 _departureAlertsShown.Add(key);
 
                 string display = DisplayName(npc, name);

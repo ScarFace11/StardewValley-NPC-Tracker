@@ -40,7 +40,7 @@ Mods/NpcTrackerMod/config.json
 | `DepartureAlertMinutes` | `int` | `10` | порог уведомления об уходе; в Settings переключается 5/10/15 |
 | `QuietMode` | `bool` | `false` | общий тихий режим уведомлений |
 | `DepartureAlertMutedNpcs` | `List<string>` | `[]` | NPC без уведомлений об уходе |
-| `DepartureAlertCooldownMinutes` | `int` | `30` | пауза между повторными уведомлениями об одном NPC |
+| `DepartureAlertCooldownMinutes` | `int` | `30` | пауза между уведомлениями о приходе одного NPC; уходы не ограничиваются |
 
 ## Пример
 
@@ -104,7 +104,7 @@ HEX:
 - `PerfDiagnostics` есть только в DEBUG-сборке: в Release-сборке поле и замеры отсутствуют.
 - `DebugRouteBreaks` — диагностическая настройка: она рисует отладочные пометки поверх маршрута и не нужна в обычной игре.
 - `EnableRouteCache` по умолчанию выключен: кэш (`route-cache.json` в папке мода) стоит включать только после профилирования в DEBUG-сборке, если построение действительно заметно.
-- Уведомления: один HUD-алерт на конкретный переход; `DepartureAlertCooldownMinutes` дополнительно не даёт повторять алерт для одного NPC чаще указанного интервала. `QuietMode` и список `DepartureAlertMutedNpcs` проверяются до показа.
+- Уведомления: один HUD-алерт на конкретный переход; у уходов отдельного кулдауна нет, а `DepartureAlertCooldownMinutes` ограничивает только повторные приходы одного NPC. `QuietMode` и список `DepartureAlertMutedNpcs` проверяются до показа.
 - `config.json` — **не** хранилище runtime-состояния. Флаги вроде `EnableDisplay` живут в [[ModConfig и ModState|ModState]] и не сохраняются между запусками.
 - `LastActiveTab` меняется при переключении вкладок и записывается в файл при закрытии меню.
 

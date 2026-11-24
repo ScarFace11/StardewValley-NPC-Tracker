@@ -115,8 +115,6 @@ namespace NpcTrackerMod
 
         // Один HUD-алерт на NPC и конкретный переход; сбрасывается в начале дня.
         private readonly HashSet<string> _departureAlertsShown = new HashSet<string>(StringComparer.Ordinal);
-        private readonly Dictionary<string, int> _departureAlertLastAt =
-            new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _arrivalAlertLastAt =
             new Dictionary<string, int>(StringComparer.Ordinal);
         private ScheduleTransferResult _lastTransfer;

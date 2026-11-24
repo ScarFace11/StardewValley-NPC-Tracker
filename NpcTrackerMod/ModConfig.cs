@@ -68,7 +68,7 @@ namespace NpcTrackerMod
         /// <summary>NPC, для которых уведомления об уходе отключены.</summary>
         public List<string> DepartureAlertMutedNpcs { get; set; } = new List<string>();
 
-        /// <summary>Минимальный интервал между уведомлениями об уходе одного NPC.</summary>
+        /// <summary>Минимальный интервал между уведомлениями о приходе одного NPC; уходы не ограничиваются.</summary>
         public int DepartureAlertCooldownMinutes { get; set; } = 30;
 
         // ── Утилиты ───────────────────────────────────────────────────────────────
