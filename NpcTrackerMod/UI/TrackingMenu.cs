@@ -715,6 +715,15 @@ namespace NpcTrackerMod.UI
             _focusActive = true;
             try
             {
+                // На «Главном» вертикаль водит цель по ленте; фокус ходит боковыми кнопками.
+                if (_activeTab == TabMain && MainWorldCount > 0
+                    && (b == Buttons.DPadUp || b == Buttons.LeftThumbstickUp
+                        || b == Buttons.DPadDown || b == Buttons.LeftThumbstickDown))
+                {
+                    MoveMainTarget(b == Buttons.DPadUp || b == Buttons.LeftThumbstickUp ? -1 : 1);
+                    return;
+                }
+
                 switch (b)
                 {
                     case Buttons.LeftShoulder:
@@ -1056,6 +1065,15 @@ namespace NpcTrackerMod.UI
 
             // Открытый фокусом список забирает стрелки, Enter и Esc до навигации фокуса.
             if (_activeTab == TabNpc && HandleNpcDropdownKey(key)) return;
+
+            // «Главное»: ↑/↓ водят цель по ленте «Сейчас в мире», фокус остаётся на Tab.
+            if (_activeTab == TabMain && _pickingColor == null && MainWorldCount > 0
+                && (key == Microsoft.Xna.Framework.Input.Keys.Up
+                    || key == Microsoft.Xna.Framework.Input.Keys.Down))
+            {
+                MoveMainTarget(key == Microsoft.Xna.Framework.Input.Keys.Up ? -1 : 1);
+                return;
+            }
 
             // Tab и ↑/↓ водят клавиатурный фокус; на вкладке NPC ↑/↓ остаются за списком.
             if (_pickingColor == null && HandleFocusKey(key)) return;

@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- The target of «По шагам», «Убрать из выбора» and the alert toggle can be picked with `↑`/`↓` and the gamepad's DPad or left stick: `MoveMainTarget` walks the «Сейчас в мире» rows and scrolls the list to the chosen row (`MainTabLayout.ScrollToShow`), bringing the body back if it had been scrolled away, while the body's own scrollbar, wheel and page halves keep working.
 - The «Сейчас в мире» heading shows the visible slice (`main.now.range`, «1–3 из 7») whenever the list scrolls, so three visible rows no longer read as the whole selection.
 - The reserved hint row under the tracker checkbox on the Main tab now names the alert setup while the mod is on: `MainAlertSetupLabel` prints the `DepartureAlertMinutes` threshold and whether `QuietMode` is on (`main.enable.alerts`, `main.enable.quietOn`/`quietOff`), so the mute button below no longer switches something invisible.
 - The «Сейчас в мире» scrollbar is part of `_interactive`: its upper and lower halves scroll the list from a gamepad or keyboard, so four or more selected villagers no longer require a mouse wheel.

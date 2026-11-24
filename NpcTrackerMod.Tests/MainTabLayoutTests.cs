@@ -191,6 +191,27 @@ namespace NpcTrackerMod.Tests
             Assert.Equal(expected, MainTabLayout.BlockHeight(block, Metrics));
         }
 
+        [Theory]
+        [InlineData(2, 1, 1)]
+        [InlineData(0, 4, 2)]
+        [InlineData(1, 2, 1)]
+        [InlineData(0, 6, 4)]
+        [InlineData(2, 0, 0)]
+        public void ScrollToShow_reveals_row_without_moving_a_visible_one(
+            int scroll, int index, int expected)
+        {
+            Assert.Equal(expected, MainTabLayout.ScrollToShow(scroll, index, 3, 7));
+        }
+
+        [Fact]
+        public void ScrollToShow_keeps_short_list_and_bad_index_in_place()
+        {
+            Assert.Equal(0, MainTabLayout.ScrollToShow(0, 1, 3, 2));
+            Assert.Equal(1, MainTabLayout.ScrollToShow(1, 7, 3, 7));
+            Assert.Equal(1, MainTabLayout.ScrollToShow(1, -1, 3, 7));
+            Assert.Equal(1, MainTabLayout.ScrollToShow(1, 2, 0, 7));
+        }
+
         [Fact]
         public void ResolveTarget_keeps_current_when_it_is_selected()
         {

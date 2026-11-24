@@ -93,6 +93,17 @@ namespace NpcTrackerMod.UI
             return first;
         }
 
+        /// <summary>Смещение ленты, при котором видна строка index; короткий список не листается.</summary>
+        public static int ScrollToShow(int scroll, int index, int rows, int count)
+        {
+            if (rows <= 0 || count <= rows || index < 0 || index >= count) return scroll;
+
+            int next = index < scroll ? index
+                : index >= scroll + rows ? index - rows + 1
+                : scroll;
+            return Math.Max(0, Math.Min(next, count - rows));
+        }
+
         /// <summary>Позиция ленты делит строку с подписью: не влезает — уходит целиком.</summary>
         public static bool RangeFitsBeside(int width, int rangeW, int titleW) =>
             rangeW <= 0 || width - rangeW >= titleW;

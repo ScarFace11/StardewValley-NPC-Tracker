@@ -995,6 +995,38 @@ namespace NpcTrackerMod.UI
             if (index >= 0 && index < names.Count) SetMainTarget(names[index]);
         }
 
+        /// <summary>Стрелки и геймпад водят цель по ленте: выбранная строка всегда видна.</summary>
+        private void MoveMainTarget(int delta)
+        {
+            var names = MainWorldNames();
+            if (names.Count == 0 || delta == 0) return;
+
+            int index = names.IndexOf(MainSelectedNpc());
+            if (index < 0) index = 0;
+            int next = Math.Max(0, Math.Min(names.Count - 1, index + delta));
+            if (next == index) return;
+
+            _mainWorldScroll = MainTabLayout.ScrollToShow(_mainWorldScroll, next,
+                MainWorldRows, names.Count);
+            EnsureMainRowVisible(next - _mainWorldScroll);
+            SetMainTarget(names[next]);
+            Game1.playSound("smallSelect");
+        }
+
+        // Лента могла уехать за верх тела: цель подводит её обратно, не трогая прокрутку без нужды.
+        private void EnsureMainRowVisible(int shown)
+        {
+            if (shown < 0) return;
+
+            var row = MainWorldRowRect(shown);
+            var view = MainBodyViewport;
+            int target = _mainPane.Offset;
+            if (row.Top < view.Top) target += row.Top - view.Top;
+            else if (row.Bottom > view.Bottom) target += row.Bottom - view.Bottom;
+
+            if (_mainPane.SetOffset(target)) RebuildInteractive();
+        }
+
         /// <summary>Клик по строке делает этого NPC целью кнопок вкладки.</summary>
         private void SetMainTarget(string npc)
         {
