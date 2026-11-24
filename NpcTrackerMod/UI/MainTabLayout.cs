@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+
+namespace NpcTrackerMod.UI
+{
+    /// <summary>Блоки тела вкладки «Главное»: порядок, высоты и подписи без зависимости от игры.</summary>
+    public enum MainBodyBlock { Caption, World, Gap, NextCaption, Next, Summary, Actions }
+
+    /// <summary>Высоты, из которых складывается тело; считает вкладка по своим метрикам.</summary>
+    public readonly struct MainBodyMetrics
+    {
+        public MainBodyMetrics(int captionBlockH, int worldH, int gap, int nextH, int summaryH,
+            int actionH, int actionGap)
+        {
+            CaptionBlockH = captionBlockH;
+            WorldH = worldH;
+            Gap = gap;
+            NextH = nextH;
+            SummaryH = summaryH;
+            ActionH = actionH;
+            ActionGap = actionGap;
+        }
+
+        public int CaptionBlockH { get; }
+        public int WorldH { get; }
+        public int Gap { get; }
+        public int NextH { get; }
+        public int SummaryH { get; }
+        public int ActionH { get; }
+        public int ActionGap { get; }
+    }
+
+    public static class MainTabLayout
+    {
+        /// <summary>Порядок тела: одно место и для высоты содержимого, и для отрисовки.</summary>
+        public static IEnumerable<MainBodyBlock> BodyBlocks(bool nextVisible, bool hasSummary)
+        {
+            yield return MainBodyBlock.Caption;
+            yield return MainBodyBlock.World;
+
+            if (nextVisible)
+            {
+                yield return MainBodyBlock.Gap;
+                yield return MainBodyBlock.NextCaption;
+                yield return MainBodyBlock.Next;
+            }
+
+            if (hasSummary)
+            {
+                yield return MainBodyBlock.Gap;
+                yield return MainBodyBlock.Summary;
+            }
+
+            yield return MainBodyBlock.Gap;
+            yield return MainBodyBlock.Actions;
+        }
+
+        public static int BlockHeight(MainBodyBlock block, MainBodyMetrics metrics)
+        {
+            switch (block)
+            {
+                case MainBodyBlock.Caption:     return metrics.CaptionBlockH;
+                case MainBodyBlock.World:       return metrics.WorldH;
+                case MainBodyBlock.Gap:         return metrics.Gap;
+                case MainBodyBlock.NextCaption: return metrics.CaptionBlockH;
+                case MainBodyBlock.Next:        return metrics.NextH;
+                case MainBodyBlock.Summary:     return metrics.SummaryH;
+                default:                        return metrics.ActionH * 2 + metrics.ActionGap;
+            }
+        }
+
+        public static int ContentHeight(IEnumerable<MainBodyBlock> blocks, MainBodyMetrics metrics)
+        {
+            int total = 0;
+            if (blocks == null) return total;
+
+            foreach (var block in blocks) total += BlockHeight(block, metrics);
+            return total;
+        }
+
+        /// <summary>Плашка сводки: заголовок и по строке на маршруты и синхронизацию.</summary>
+        public static int SummaryHeight(int pad, int captionBlockH, int lineH, int lines) =>
+            lines > 0 ? pad * 2 + captionBlockH + lineH * lines : 0;
+
+        /// <summary>Длительность: до часа — минуты, дальше «1ч30» без нулевого остатка.</summary>
+        public static string MinutesLabel(int minutes, Func<string, object, string> translate)
+        {
+            if (translate == null) throw new ArgumentNullException(nameof(translate));
+            if (minutes < 60) return translate("settings.notifications.minutes", new { minutes });
+
+            int hours = minutes / 60;
+            int rest = minutes % 60;
+            return rest == 0
+                ? translate("main.now.hours", new { hours })
+                : translate("main.now.hoursMinutes", new { hours, minutes = rest });
+        }
+    }
+}

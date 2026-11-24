@@ -127,54 +127,18 @@ namespace NpcTrackerMod.UI
         private Rectangle MainBodyViewport => new Rectangle(Frame.Left, MainBodyTop,
             Frame.Width, MainBodyViewportH);
 
-        private enum MainBodyBlock { Caption, World, Gap, NextCaption, Next, Summary, Actions }
+        // Высота тела и порядок блоков — в чистых функциях MainTabLayout, здесь только метрики вкладки.
+        private MainBodyMetrics BodyMetrics => new MainBodyMetrics(MainCaptionBlockH, MainWorldH,
+            MainBlockGap, MainNextH, MainSummaryH, MainActionH, MainActionGap);
 
         // Высота тела — сумма тех же блоков, что и рисуются: порядок и высоты задаёт один список.
-        private int MainBodyContentH
-        {
-            get
-            {
-                int total = 0;
-                foreach (var block in MainBodyBlocks()) total += MainBodyBlockH(block);
-                return total;
-            }
-        }
+        private int MainBodyContentH => MainTabLayout.ContentHeight(MainBodyBlocks(), BodyMetrics);
 
-        private int MainBodyBlockH(MainBodyBlock block)
-        {
-            switch (block)
-            {
-                case MainBodyBlock.Caption:     return MainCaptionBlockH;
-                case MainBodyBlock.World:       return MainWorldH;
-                case MainBodyBlock.Gap:         return MainBlockGap;
-                case MainBodyBlock.NextCaption: return MainCaptionBlockH;
-                case MainBodyBlock.Next:        return MainNextH;
-                case MainBodyBlock.Summary:     return MainSummaryH;
-                default:                        return MainActionH * 2 + MainActionGap;
-            }
-        }
+        private int MainBodyBlockH(MainBodyBlock block) =>
+            MainTabLayout.BlockHeight(block, BodyMetrics);
 
-        private IEnumerable<MainBodyBlock> MainBodyBlocks()
-        {
-            yield return MainBodyBlock.Caption;
-            yield return MainBodyBlock.World;
-
-            if (MainNextVisible)
-            {
-                yield return MainBodyBlock.Gap;
-                yield return MainBodyBlock.NextCaption;
-                yield return MainBodyBlock.Next;
-            }
-
-            if (MainSummaryLines > 0)
-            {
-                yield return MainBodyBlock.Gap;
-                yield return MainBodyBlock.Summary;
-            }
-
-            yield return MainBodyBlock.Gap;
-            yield return MainBodyBlock.Actions;
-        }
+        private IEnumerable<MainBodyBlock> MainBodyBlocks() =>
+            MainTabLayout.BodyBlocks(MainNextVisible, MainSummaryLines > 0);
 
         // Верх блока в экранных координатах: один источник истины для отрисовки и кликов.
         private int MainBlockTop(MainBodyBlock target)
@@ -243,9 +207,8 @@ namespace NpcTrackerMod.UI
 
         // Заголовок сводки живёт внутри плашки, а не отдельной строкой над ней.
         private int MainSummaryPad => 4;
-        private int MainSummaryH => MainSummaryLines > 0
-            ? MainSummaryPad * 2 + MainCaptionBlockH + MainLineH * MainSummaryLines
-            : 0;
+        private int MainSummaryH =>
+            MainTabLayout.SummaryHeight(MainSummaryPad, MainCaptionBlockH, MainLineH, MainSummaryLines);
         // Действия стоят там, где их положил список блоков тела.
         private int MainActionsTop => MainBlockTop(MainBodyBlock.Actions);
         private int MainActionH => UiMetrics.InspectButtonH;
@@ -336,16 +299,7 @@ namespace NpcTrackerMod.UI
         }
 
         // От часа и выше минуты читаются как «1ч30», а не «90 мин».
-        private string MainMinutesLabel(int minutes)
-        {
-            if (minutes < 60) return T("settings.notifications.minutes", new { minutes });
-
-            int hours = minutes / 60;
-            int rest = minutes % 60;
-            return rest == 0
-                ? T("main.now.hours", new { hours })
-                : T("main.now.hoursMinutes", new { hours, minutes = rest });
-        }
+        private string MainMinutesLabel(int minutes) => MainTabLayout.MinutesLabel(minutes, T);
 
         // Самая широкая подпись: и «…(ещё 88ч55)», и «…(ещё 45 мин)» — колонка не прыгает между строками.
         private int MainUntilWidth()
@@ -480,7 +434,7 @@ namespace NpcTrackerMod.UI
         // Тело под закреплёнными флажком и чипами: блок вне области не рисуется, поэтому прокрутка не наезжает на шапку.
         private void DrawMainBody(SpriteBatch b, Point mouse)
         {
-                        int y = MainBlockTop(MainBodyBlock.Caption);
+            int y = MainBlockTop(MainBodyBlock.Caption);
             foreach (var block in MainBodyBlocks())
             {
                 DrawMainBodyBlock(b, mouse, block, y);
