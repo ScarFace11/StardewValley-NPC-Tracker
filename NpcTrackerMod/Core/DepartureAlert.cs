@@ -66,21 +66,15 @@ namespace NpcTrackerMod.Core
 
             if (active >= 0)
             {
-                int until = currentTime;
-                string direction = null;
-
-                for (int i = active + 1; i < times.Count; i++)
+                int until;
+                string direction;
+                if (!TryFindNextChange(timedPath, times, active + 1, currentLocation,
+                        out until, out direction))
                 {
-                    if (ContainsLocation(timedPath[times[i]], currentLocation)) continue;
-
-                    until = times[i];
-                    direction = FindDifferentLocation(timedPath[times[i]], currentLocation);
-                    break;
+                    // NPC остаётся здесь до конца дня: последняя известная точка, а если она прошла — сейчас.
+                    until = times.Count > active + 1 ? times[times.Count - 1] : currentTime;
+                    direction = null;
                 }
-
-                // NPC остаётся здесь до конца дня: показываем последнюю известную точку.
-                if (until == currentTime && times.Count > active + 1)
-                    until = times[times.Count - 1];
 
                 int left = ScheduleTime.MinutesUntil(currentTime, until);
                 notice = new MeetingNotice(npcName, hereNow: true, until, direction, left);
@@ -93,19 +87,32 @@ namespace NpcTrackerMod.Core
                 if (times[i] <= currentTime || !ContainsLocation(timedPath[times[i]], currentLocation))
                     continue;
 
-                string direction = null;
-                for (int next = i + 1; next < times.Count; next++)
-                {
-                    if (ContainsLocation(timedPath[times[next]], currentLocation)) continue;
-                    direction = FindDifferentLocation(timedPath[times[next]], currentLocation);
-                    break;
-                }
-
+                TryFindNextChange(timedPath, times, i + 1, currentLocation,
+                    out _, out string direction);
                 int minutes = ScheduleTime.MinutesUntil(currentTime, times[i]);
                 notice = new MeetingNotice(npcName, hereNow: false, times[i], direction, minutes);
                 return true;
             }
 
+            return false;
+        }
+
+        // Первый слот после start, где NPC уже не в currentLocation: время и следующая локация.
+        private static bool TryFindNextChange(
+            Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timedPath, List<int> times,
+            int start, string currentLocation, out int time, out string direction)
+        {
+            for (int i = start; i < times.Count; i++)
+            {
+                if (ContainsLocation(timedPath[times[i]], currentLocation)) continue;
+
+                time = times[i];
+                direction = FindDifferentLocation(timedPath[times[i]], currentLocation);
+                return true;
+            }
+
+            time = -1;
+            direction = null;
             return false;
         }
 
@@ -163,7 +170,7 @@ namespace NpcTrackerMod.Core
         }
 
         private static bool ContainsLocation(
-            Dictionary<string, HashSet<TilePoint>> segments, string location) =>
+            IReadOnlyDictionary<string, HashSet<TilePoint>> segments, string location) =>
             segments != null && segments.Keys.Any(key => string.Equals(
                 key?.Trim(), location?.Trim(), StringComparison.OrdinalIgnoreCase));
     }

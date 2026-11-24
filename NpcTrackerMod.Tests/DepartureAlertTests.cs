@@ -129,6 +129,19 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void TryGetMeeting_CurrentStayPastLastSlotCountsZeroMinutes()
+        {
+            var store = Store((900, new[] { "Farm" }));
+
+            Assert.True(DepartureAlert.TryGetMeeting(store, "Abigail", "Farm", 1000,
+                out var notice));
+            Assert.True(notice.HereNow);
+            Assert.Equal(1000, notice.Time);
+            Assert.Null(notice.Direction);
+            Assert.Equal(0, notice.MinutesLeft);
+        }
+
+        [Fact]
         public void TryGetMeeting_FutureArrivalAtLastSlotHasNoDirection()
         {
             var store = Store((1000, new[] { "Town" }));
