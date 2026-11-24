@@ -10,7 +10,7 @@ namespace NpcTrackerMod.UI
     public readonly struct MainBodyMetrics
     {
         public MainBodyMetrics(int captionBlockH, int worldH, int gap, int nextH, int summaryH,
-            int actionH, int actionGap)
+            int actionH, int actionGap, int actionRows = 2)
         {
             CaptionBlockH = captionBlockH;
             WorldH = worldH;
@@ -19,6 +19,7 @@ namespace NpcTrackerMod.UI
             SummaryH = summaryH;
             ActionH = actionH;
             ActionGap = actionGap;
+            ActionRows = Math.Max(2, actionRows);
         }
 
         public int CaptionBlockH { get; }
@@ -28,6 +29,7 @@ namespace NpcTrackerMod.UI
         public int SummaryH { get; }
         public int ActionH { get; }
         public int ActionGap { get; }
+        public int ActionRows { get; }
     }
 
     /// <summary>Кандидат в «Ближайшее событие»: кто, когда и куда меняет локацию.</summary>
@@ -115,7 +117,8 @@ namespace NpcTrackerMod.UI
                 case MainBodyBlock.NextCaption: return metrics.CaptionBlockH;
                 case MainBodyBlock.Next:        return metrics.NextH;
                 case MainBodyBlock.Summary:     return metrics.SummaryH;
-                default:                        return metrics.ActionH * 2 + metrics.ActionGap;
+                default:                        return metrics.ActionH * metrics.ActionRows
+                    + metrics.ActionGap * (metrics.ActionRows - 1);
             }
         }
 
@@ -141,6 +144,15 @@ namespace NpcTrackerMod.UI
             }
 
             return first;
+        }
+
+        /// <summary>Сколько кнопок в ряду действий: 2, если обе подписи влезают в половину, иначе 1.</summary>
+        public static int ActionColumns(int width, int gap, int firstLabelW, int secondLabelW,
+            int pad)
+        {
+            int half = Math.Max(1, (width - gap) / 2);
+            int textW = Math.Max(1, half - pad);
+            return firstLabelW <= textW && secondLabelW <= textW ? 2 : 1;
         }
 
         /// <summary>Порядок ленты: явная цель закреплена первой, остальные — по времени ухода, затем по имени.</summary>

@@ -252,6 +252,29 @@ namespace NpcTrackerMod.Tests
         private static MainEvent Event(string npc, int time, string location) =>
             new MainEvent(npc, time, location);
 
+        [Theory]
+        [InlineData(512, 6, 190, 120, 2)]
+        [InlineData(512, 6, 235, 120, 2)]
+        [InlineData(512, 6, 236, 120, 1)]
+        [InlineData(480, 10, 220, 120, 1)]
+        [InlineData(140, 10, 40, 45, 2)]
+        [InlineData(140, 10, 48, 40, 1)]
+        public void ActionColumns_stacks_buttons_when_a_label_does_not_fit_half(
+            int width, int gap, int firstW, int secondW, int expected)
+        {
+            Assert.Equal(expected,
+                MainTabLayout.ActionColumns(width, gap, firstW, secondW, 18));
+        }
+
+        [Fact]
+        public void BlockHeight_actions_size_grows_with_rows()
+        {
+            var stacked = new MainBodyMetrics(26, 216, 6, 34, 82, 40, 8, 3);
+
+            Assert.Equal(136, MainTabLayout.BlockHeight(MainBodyBlock.Actions, stacked));
+            Assert.Equal(88, MainTabLayout.BlockHeight(MainBodyBlock.Actions, Metrics));
+        }
+
         [Fact]
         public void TryPickNextEvent_empty_selection_has_no_event()
         {

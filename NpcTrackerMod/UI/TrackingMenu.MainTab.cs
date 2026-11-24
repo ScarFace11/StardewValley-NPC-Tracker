@@ -134,7 +134,7 @@ namespace NpcTrackerMod.UI
 
         // Высота тела и порядок блоков — в чистых функциях MainTabLayout, здесь только метрики вкладки.
         private MainBodyMetrics BodyMetrics => new MainBodyMetrics(MainCaptionBlockH, MainWorldH,
-            MainBlockGap, MainNextH, MainSummaryH, MainActionH, MainActionGap);
+            MainBlockGap, MainNextH, MainSummaryH, MainActionH, MainActionGap, MainActionRows);
 
         // Высота тела — сумма тех же блоков, что и рисуются: порядок и высоты задаёт один список.
         private int MainBodyContentH => MainTabLayout.ContentHeight(MainBodyBlocks(), BodyMetrics);
@@ -232,12 +232,24 @@ namespace NpcTrackerMod.UI
         private int MainActionH => UiMetrics.InspectButtonH;
         private int MainActionGap => Math.Max(6, UiMetrics.Gap - 1);
 
-        // Строка действий: две кнопки про NPC, ниже — переключатель оповещений во всю ширину.
+        // В половину ряда влезает не всякая подпись: тогда две кнопки встают по одной на всю ширину.
+        private bool MainActionStacked => MainTabLayout.ActionColumns(MainWidth, MainActionGap,
+            MainLabelW(T("main.btn.steps")), MainLabelW(T("main.btn.deselect")), 18) == 1;
+        // Пустой выбор рисует одну кнопку, поэтому его высота не зависит от столбика.
+        private int MainActionRows => MainWorldCount > 0 && MainActionStacked ? 3 : 2;
+
+        private int MainLabelW(string text) =>
+            (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, text));
+
+        // Ряды действий: две кнопки про NPC (в ряд или столбиком), ниже — оповещения во всю ширину.
         private Rectangle MainActionRect(int index)
         {
-            if (index >= 2)
-                return new Rectangle(MainLeft, MainActionsTop + MainActionH + MainActionGap,
-                    MainWidth, MainActionH);
+            bool half = index < 2 && !MainActionStacked;
+            int row = index >= 2 ? MainActionRows - 1 : index;
+
+            if (!half)
+                return new Rectangle(MainLeft,
+                    MainActionsTop + row * (MainActionH + MainActionGap), MainWidth, MainActionH);
 
             int w = Math.Max(1, (MainWidth - MainActionGap) / 2);
             return new Rectangle(MainLeft + index * (w + MainActionGap),
