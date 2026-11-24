@@ -304,7 +304,7 @@
   "main.btn.steps.tip": "Open the step-by-step view for this NPC",
   "main.btn.mute.tip": "Mute alerts for every selected NPC",
   "main.btn.unmute.tip": "Unmute alerts for every selected NPC",
-  "main.btn.deselect": "Remove from selection",
+  "main.btn.deselect": "Remove NPC",
   "main.btn.deselect.tip": "Remove this NPC from the selection",
   "main.enable.offHint": "The mod is off: map routes and steps stay hidden.",
   "main.enable.alerts": "Alerts: {{minutes}} min",
