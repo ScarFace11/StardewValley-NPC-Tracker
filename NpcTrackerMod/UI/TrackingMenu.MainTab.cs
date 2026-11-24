@@ -170,8 +170,24 @@ namespace NpcTrackerMod.UI
         private int MainWorldTop => MainWorldCaptionTop + MainCaptionBlockH;
         private int MainWorldH => MainWorldRows * MainNowRowH;
 
+        // Производные ширины ленты живут до смены языка или шрифта; сам MeasureString по-прежнему в UiMeasure.
+        private SpriteFont _mainMeasureFont;
+        private string _mainMeasureLocale;
+        private int _mainUntilW = -1;
+        private int _mainAlertsOffW = -1;
+
+        private void EnsureMainWidths()
+        {
+            string locale = _i18n?.Locale;
+            if (_mainMeasureFont == Game1.smallFont && _mainMeasureLocale == locale) return;
+
+            _mainMeasureFont = Game1.smallFont;
+            _mainMeasureLocale = locale;
+            _mainUntilW = -1;
+            _mainAlertsOffW = -1;
+        }
+
         // Позиция ленты уступает подписи всю строку, если оставляет ей меньше её собственной ширины.
-        // Ширины берёт общий кэш UiMeasure: смена языка — новая строка, отдельного кэша у вкладки нет.
         private int MainWorldRangeW
         {
             get
@@ -336,6 +352,9 @@ namespace NpcTrackerMod.UI
         // Ширина не зависит от строки, так что считается раз за кадр, а не в каждой строке.
         private int MainUntilWidth()
         {
+            EnsureMainWidths();
+            if (_mainUntilW >= 0) return _mainUntilW;
+
             string hours = T("main.now.until", new
             {
                 time = "88:88",
@@ -347,14 +366,25 @@ namespace NpcTrackerMod.UI
                 left = T("settings.notifications.minutes", new { minutes = 45 }),
             });
 
-            return (int)Math.Ceiling(Math.Max(
+            _mainUntilW = (int)Math.Ceiling(Math.Max(
                 UiMeasure.Width(Game1.smallFont, hours),
                 UiMeasure.Width(Game1.smallFont, minutes)));
+            return _mainUntilW;
         }
 
-        // Метка «оповещения выкл.» одна на все строки, так что и замер у неё один за кадр.
-        private int MainAlertsOffW =>
-            (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, T("main.now.alertsOff"))) + 8;
+        // Метка «оповещения выкл.» одна на все строки: меряется при первом приглушённом NPC и живёт до смены языка.
+        private int MainAlertsOffW
+        {
+            get
+            {
+                EnsureMainWidths();
+                if (_mainAlertsOffW < 0)
+                    _mainAlertsOffW = (int)Math.Ceiling(
+                        UiMeasure.Width(Game1.smallFont, T("main.now.alertsOff"))) + 8;
+
+                return _mainAlertsOffW;
+            }
+        }
 
         /// <summary>Минуты до ухода из текущей локации и само время; null — времени нет.</summary>
         private int? MainStayMinutes(NPC npc, out int until)
@@ -613,7 +643,7 @@ namespace NpcTrackerMod.UI
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             string targetNpc = frame.Target;
             int untilW = MainUntilWidth();
-            int alertsOffW = MainAlertsOffW;
+            int alertsOffW = names.Any(IsDepartureAlertMuted) ? MainAlertsOffW : 0;
             int shown = 0;
             if (MainWorldPinned)
             {
