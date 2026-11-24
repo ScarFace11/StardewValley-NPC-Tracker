@@ -827,16 +827,20 @@ namespace NpcTrackerMod.UI
             MainAlertLabel(names)
         };
 
-        /// <summary>Подпись переключателя: действие и у скольких выбранных уже выключено.</summary>
+        /// <summary>Подпись переключателя: действие и, если влезает, у скольких уже выключено.</summary>
         private string MainAlertLabel(List<string> names)
         {
             if (names.Count == 0) return T("main.btn.mute.all");
 
             int muted = names.Count(IsDepartureAlertMuted);
             string action = T(muted == names.Count ? "main.btn.unmute.all" : "main.btn.mute.all");
-            return muted == 0
-                ? action
-                : action + T("main.btn.alerts.mutedCount", new { muted, total = names.Count });
+            if (muted == 0) return action;
+
+            string full = action + T("main.btn.alerts.mutedCount",
+                new { muted, total = names.Count });
+            return UiMeasure.Width(Game1.smallFont, full) <= MainActionRect(2).Width - 18
+                ? full
+                : action;
         }
 
         private string MainAlertHint(List<string> names) =>

@@ -65,7 +65,7 @@ status: stable
 | `OnPeerConnected` | хосту: отправить полный снимок новому игроку |
 | `StartRouteBuild` | ставит в очередь маршруты нужных NPC; после завершения `CompleteRouteBuild` вызывает `QueueAllDayRoutes` и догружает остальных в фоне |
 | `QueueAllDayRoutes` | дневные маршруты всех NPC в фоне после основной очереди; при выключенном трекере пропускается |
-| `QueueAllGlobalRoutes` | глобальные маршруты всех NPC последней фазой — режим «Все варианты» открывается без ожидания |
+| `QueueAllGlobalRoutes` | глобальные маршруты всех NPC последней фазой — режим «Все» открывается без ожидания |
 | `BuildSelectedVariantRoute` | постройка варианта расписания для `SelectedVariantKey` |
 | `ToggleNpc`, `OpenInspectorNpcInMenu` | callbacks для `TileInspectMenu` |
 | `PopulateModSources` | заполняет `NpcModSource` (мод или «Villagers») |

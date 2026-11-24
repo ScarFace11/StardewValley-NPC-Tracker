@@ -300,7 +300,7 @@
   "main.summary.routesErrors": " · errors: {{count}}",
   "main.summary.sync": "Sync: {{state}}",
   "main.sync.local": "local",
-  "main.btn.steps": "Step view",
+  "main.btn.steps": "Steps",
   "main.btn.steps.tip": "Open the step-by-step view for this NPC",
   "main.btn.mute.tip": "Mute alerts for every selected NPC",
   "main.btn.unmute.tip": "Unmute alerts for every selected NPC",
