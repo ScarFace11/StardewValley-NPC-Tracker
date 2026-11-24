@@ -48,8 +48,8 @@ All notable changes to this mod are documented in this file.
 - Clicking a step on the segmented bar selects the segment under the cursor: `StepSegmentAt` measures the same `StepSegmentRect` the bar draws and picks the nearest segment when the click lands in a gap, instead of mapping X across the whole bar.
 
 ### Changed
-- The route chip on the Main tab now reads «Все» instead of «Все варианты» (the same `main.route.file` key is used by the Routes Day/All pair, which follows), so the value fits its half-row chip in a narrow panel; the tooltip `main.route.all.tip` keeps the full wording.
-- The English step button reads «Steps» instead of «Step view» (`main.btn.steps`), matching the chip caption and fitting its half of the action row on a large UI.
+- The route chip on the Main tab now reads «Все» / «All» instead of «Все варианты» / «All variants» (the same `main.route.file` key is used by the Routes Day/All pair, which follows), so the value fits its half-row chip in a narrow panel; the tooltip `main.route.all.tip` keeps the full wording.
+- The English step button reads «Steps» instead of «Step view» (`main.btn.steps`), matching the chip caption and fitting its half of the action row on a large UI. The tooltips of both labels (`main.route.all.tip`, `main.btn.steps.tip`) are unchanged.
 - The deselect button is shorter by half: «Убрать NPC» / «Remove NPC» (`main.btn.deselect`) instead of «Убрать из выбора» / «Remove from selection», so it fits its half of the button row even in a squeezed window; the tooltip `main.btn.deselect.tip` keeps the full wording.
 - Main now speaks one vocabulary: «Выбрать NPC» and «На карте: маршруты всех NPC» replace the «жители» wording, so the tab matches its own name, the empty-state sentence and the rest of the menu.
 - The Main alert toggle now reports its own state: the label appends how many of the selected villagers already have alerts off («Отключить оповещения · выкл. у 2 из 3»), so a mass action no longer hides partial muting.
