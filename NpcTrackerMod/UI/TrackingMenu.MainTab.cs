@@ -122,16 +122,24 @@ namespace NpcTrackerMod.UI
 
         // Тело вкладки прокручивается: при крупном UI лента, событие и сводка не влезают в общие 660.
         private readonly ScrollPane _mainPane = new ScrollPane();
-        private readonly RasterizerState _mainClip = new RasterizerState { ScissorTestEnable = true };
         private int MainBodyTop => MainChipsTop + MainChipH + MainBlockGap;
         private int MainBodyViewportH => Math.Max(1, Frame.Bottom - MainBodyTop);
-        private Rectangle MainBodyClip => new Rectangle(Frame.Panel.X, MainBodyTop,
-            Frame.Panel.Width, MainBodyViewportH);
         private Rectangle MainBodyViewport => new Rectangle(Frame.Left, MainBodyTop,
             Frame.Width, MainBodyViewportH);
-        // Высота тела без прокрутки: offset возвращается назад, поэтому меряется та же цепочка, что и рисуется.
-        private int MainBodyContentH =>
-            MainActionsTop + _mainPane.Offset + MainActionH * 2 + MainActionGap - MainBodyTop;
+
+        // Высота тела по тем же блокам, что и рисуются; смещение прокрутки в счёт не входит.
+        private int MainBodyContentH => MainCaptionBlockH + MainWorldH + MainBlockGap
+            + (MainNextVisible ? MainCaptionBlockH + MainNextH + MainBlockGap : 0)
+            + (MainSummaryLines > 0 ? MainSummaryH + MainBlockGap : 0)
+            + MainActionH * 2 + MainActionGap;
+
+        // Блок рисуется, только если целиком лежит в области тела: как строки в Settings и Info.
+        private bool MainBodyFits(Rectangle rect)
+        {
+            var view = MainBodyViewport;
+            return rect.Top >= view.Top && rect.Bottom <= view.Bottom
+                && rect.Left >= view.Left && rect.Right <= view.Right;
+        }
 
         private int MainWorldCaptionTop => MainBodyTop - _mainPane.Offset;
         private int MainWorldTop => MainWorldCaptionTop + MainCaptionBlockH;
@@ -270,11 +278,24 @@ namespace NpcTrackerMod.UI
         }
 
         // От часа и выше минуты читаются как «1 ч 30», а не «90 мин».
-        private string MainMinutesLabel(int minutes) => minutes < 60
-            ? T("settings.notifications.minutes", new { minutes })
-            : minutes % 60 == 0
-                ? T("main.now.hours", new { hours = minutes / 60 })
-                : T("main.now.hoursMinutes", new { hours = minutes / 60, minutes = minutes % 60 });
+        private string MainMinutesLabel(int minutes)
+        {
+            if (minutes < 60) return T("settings.notifications.minutes", new { minutes });
+
+            int hours = minutes / 60;
+            int rest = minutes % 60;
+            return rest == 0
+                ? T("main.now.hours", new { hours })
+                : T("main.now.hoursMinutes", new { hours, minutes = rest });
+        }
+
+        // Самая широкая подпись «до 88:88 (ещё 88 ч 55)»: колонка времени не прыгает между строками.
+        private int MainUntilWidth() => (int)Math.Ceiling(Game1.smallFont.MeasureString(
+            T("main.now.until", new
+            {
+                time = "88:88",
+                left = T("main.now.hoursMinutes", new { hours = 88, minutes = 55 }),
+            })).X);
 
         /// <summary>Минуты до ухода из текущей локации и само время; null — времени нет.</summary>
         private int? MainStayMinutes(NPC npc, out int until)
@@ -387,53 +408,35 @@ namespace NpcTrackerMod.UI
             DrawMainBody(b, mouse);
         }
 
-        // Тело с обрезкой по области под чипами: при прокрутке оно уезжает под ними, а не поверх.
+        // Тело под закреплёнными флажком и чипами: блок вне области не рисуется, поэтому прокрутка не наезжает на шапку.
         private void DrawMainBody(SpriteBatch b, Point mouse)
         {
-            var device = Game1.graphics.GraphicsDevice;
-            var previousScissor = device.ScissorRectangle;
-            var clip = Rectangle.Intersect(MainBodyClip, device.Viewport.Bounds);
+            DrawMainCaption(b, T("main.now.title"), MainLeft, MainWorldCaptionTop);
+            DrawMainWorldRange(b);
+            DrawMainWorld(b);
 
-            b.End();
-            bool begun = false;
-
-            try
+            if (MainNextVisible)
             {
-                device.ScissorRectangle = clip;
-                b.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp,
-                    DepthStencilState.None, _mainClip);
-                begun = true;
-
-                DrawMainCaption(b, T("main.now.title"), MainLeft, MainWorldCaptionTop);
-                DrawMainWorldRange(b);
-                DrawMainWorld(b);
-
-                if (MainNextVisible)
-                {
-                    DrawMainCaption(b, T("main.next.title"), MainLeft, MainNextCaptionTop);
-                    DrawMainNext(b);
-                }
-
-                if (MainSummaryLines > 0) DrawMainSummary(b);
-
-                DrawMainActions(b, mouse);
-                if (_mainPane.Scrollable) _mainPane.Draw(b, Frame);
+                DrawMainCaption(b, T("main.next.title"), MainLeft, MainNextCaptionTop);
+                DrawMainNext(b);
             }
-            finally
-            {
-                if (begun) b.End();
 
-                device.ScissorRectangle = previousScissor;
-                b.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-            }
+            if (MainSummaryLines > 0) DrawMainSummary(b);
+
+            DrawMainActions(b, mouse);
+            _mainPane.Draw(b, Frame);
         }
 
         // Подпись секции: мелкий шрифт вместо dialogueFont, иначе панель не влезает в общие 660.
-        private void DrawMainCaption(SpriteBatch b, string text, int x, int y) =>
-            UiText.Draw(b, Game1.smallFont, text,
-                new Rectangle(x, y, MainWidth, MainCaptionH),
+        private void DrawMainCaption(SpriteBatch b, string text, int x, int y)
+        {
+            var rect = new Rectangle(x, y, MainWidth, MainCaptionH);
+            if (!MainBodyFits(rect)) return;
+
+            UiText.Draw(b, Game1.smallFont, text, rect,
                 UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
+        }
 
         // Включение мода отдельной плашкой: без него остальные блоки не имеют смысла.
         private void DrawMainEnable(SpriteBatch b, Point mouse)
@@ -471,6 +474,9 @@ namespace NpcTrackerMod.UI
             int count = MainWorldCount;
             if (!MainWorldScrollable) return;
 
+            var rect = new Rectangle(MainLeft, MainWorldCaptionTop, MainWidth, MainCaptionH);
+            if (!MainBodyFits(rect)) return;
+
             int scroll = UiMath.ClampScroll(_mainWorldScroll, count, MAIN_WORLD_ROWS);
             string label = T("main.now.range", new
             {
@@ -478,8 +484,7 @@ namespace NpcTrackerMod.UI
                 to = Math.Min(scroll + MAIN_WORLD_ROWS, count),
                 total = count,
             });
-            UiText.Draw(b, Game1.smallFont, label,
-                new Rectangle(MainLeft, MainWorldCaptionTop, MainWidth, MainCaptionH),
+            UiText.Draw(b, Game1.smallFont, label, rect,
                 UiColors.Muted, UiTextAlign.Right, 1f, false, 0.87f,
                 full => _hoverText = full);
         }
@@ -522,9 +527,11 @@ namespace NpcTrackerMod.UI
                 var lines = UiText.Wrap(Game1.smallFont, T("main.now.empty"), MainWidth);
                 for (int i = 0; i < lines.Count && i < 2; i++)
                 {
-                    UiText.Draw(b, Game1.smallFont, lines[i],
-                        new Rectangle(MainLeft, MainWorldTop + i * MainLineH,
-                            MainWidth, MainLineH),
+                    var rect = new Rectangle(MainLeft, MainWorldTop + i * MainLineH,
+                        MainWidth, MainLineH);
+                    if (!MainBodyFits(rect)) continue;
+
+                    UiText.Draw(b, Game1.smallFont, lines[i], rect,
                         UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
                         full => _hoverText = full);
                 }
@@ -540,7 +547,9 @@ namespace NpcTrackerMod.UI
             for (int i = _mainWorldScroll; i < names.Count && shown < MainWorldRows; i++, shown++)
             {
                 var row = MainWorldRowRect(shown);
-                bool hover = MainBodyViewport.Contains(row) && row.Contains(mouse);
+                if (!MainBodyFits(row)) continue;
+
+                bool hover = row.Contains(mouse);
                 bool target = string.Equals(names[i], targetNpc, StringComparison.Ordinal);
                 UiTheme.DrawRowFill(b, row, hover ? UiColors.RowHover : UiColors.RowCurrent);
                 if (target) UiTheme.DrawRowFrame(b, row, NpcRowFrameColor);
@@ -551,6 +560,8 @@ namespace NpcTrackerMod.UI
             if (!MainWorldScrollable) return;
 
             var track = MainWorldTrackRect();
+            if (!MainBodyFits(track)) return;
+
             UiTheme.DrawScrollbar(b, track, UiMath.ThumbY(track.Y, track.Height,
                 MainWorldThumbH(), _mainWorldScroll, MainWorldMaxScroll), MainWorldThumbH());
         }
@@ -565,12 +576,7 @@ namespace NpcTrackerMod.UI
                 preferPortrait: !_config.ShowGameFaces);
 
             int textX = avatar.Right + 12;
-            int untilW = (int)Math.Ceiling(Game1.smallFont.MeasureString(
-                T("main.now.until", new
-                {
-                    time = "88:88",
-                    left = T("main.now.hoursMinutes", new { hours = 8, minutes = 55 }),
-                })).X);
+            int untilW = MainUntilWidth();
             int untilX = row.Right - untilW;
             int lineY = row.Y + 4;
 
@@ -625,6 +631,8 @@ namespace NpcTrackerMod.UI
         private void DrawMainNext(SpriteBatch b)
         {
             var rect = new Rectangle(MainLeft, MainNextTop, MainWidth, MainNextH);
+            if (!MainBodyFits(rect)) return;
+
             UiTheme.DrawRowBox(b, rect, Color.White);
 
             string text = MainNextEventText();
@@ -639,6 +647,8 @@ namespace NpcTrackerMod.UI
         private void DrawMainSummary(SpriteBatch b)
         {
             var plate = new Rectangle(MainLeft, MainSummaryTop, MainWidth, MainSummaryH);
+            if (!MainBodyFits(plate)) return;
+
             UiTheme.DrawRowFill(b, plate, UiColors.Parchment);
 
             UiText.Draw(b, Game1.smallFont, T("main.summary.title"),
@@ -682,7 +692,9 @@ namespace NpcTrackerMod.UI
             {
                 // Пустой выбор: одна кнопка ведёт туда, где выбирают жителей.
                 var pick = MainPickRect();
-                bool pickHover = MainBodyViewport.Contains(pick) && pick.Contains(mouse);
+                if (!MainBodyFits(pick)) return;
+
+                bool pickHover = pick.Contains(mouse);
                 UiTheme.DrawButton(b, pick, T("main.now.pick"), pickHover,
                     pickHover ? UiColors.Gold : UiColors.Ink);
                 return;
@@ -692,7 +704,9 @@ namespace NpcTrackerMod.UI
             for (int i = 0; i < labels.Length; i++)
             {
                 var rect = MainActionRect(i);
-                bool hover = MainBodyViewport.Contains(rect) && rect.Contains(mouse);
+                if (!MainBodyFits(rect)) continue;
+
+                bool hover = rect.Contains(mouse);
                 UiTheme.DrawButton(b, rect, labels[i], hover,
                     hover ? UiColors.Gold : UiColors.Ink);
 
@@ -904,7 +918,7 @@ namespace NpcTrackerMod.UI
         // Клик и фокус ловят только видимую часть тела: прокрученное за край не участвует.
         private void AddMainBodyHit(Rectangle rect, Action action, string hint)
         {
-            if (MainBodyViewport.Contains(rect)) _interactive.Add((rect, action, hint));
+            if (MainBodyFits(rect)) _interactive.Add((rect, action, hint));
         }
 
         private void ScrollMainBody(int delta)

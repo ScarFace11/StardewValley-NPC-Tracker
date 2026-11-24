@@ -1134,21 +1134,21 @@ namespace NpcTrackerMod.UI
             {
                 bool overRows = new Rectangle(MainLeft, MainWorldTop, MainWidth, MainWorldH)
                     .Contains(Game1.getMouseX(), Game1.getMouseY());
+                int rowStep = direction > 0 ? -1 : 1;
                 if (MainWorldScrollable && overRows)
                 {
-                    ScrollMainWorld(direction > 0 ? -1 : 1);
+                    ScrollMainWorld(rowStep);
                     RebuildInteractive();
                     return;
                 }
                 if (_mainPane.Scrollable)
                 {
-                    _mainPane.ScrollBy(ScrollPane.WheelDelta(direction));
-                    RebuildInteractive();
+                    ScrollMainBody(ScrollPane.WheelDelta(direction));
                     return;
                 }
                 if (MainWorldScrollable)
                 {
-                    ScrollMainWorld(direction > 0 ? -1 : 1);
+                    ScrollMainWorld(rowStep);
                     RebuildInteractive();
                     return;
                 }
