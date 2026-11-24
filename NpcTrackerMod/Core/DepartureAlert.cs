@@ -55,7 +55,6 @@ namespace NpcTrackerMod.Core
                 || timedPath == null || timedPath.Count == 0)
                 return false;
 
-            int now = ScheduleTime.ToMinutes(currentTime);
             var times = new List<int>(timedPath.Keys);
             times.Sort();
 
@@ -83,7 +82,7 @@ namespace NpcTrackerMod.Core
                 if (until == currentTime && times.Count > active + 1)
                     until = times[times.Count - 1];
 
-                int left = Math.Max(0, ScheduleTime.ToMinutes(until) - now);
+                int left = ScheduleTime.MinutesUntil(currentTime, until);
                 notice = new MeetingNotice(npcName, hereNow: true, until, direction, left);
                 return true;
             }
@@ -102,8 +101,7 @@ namespace NpcTrackerMod.Core
                     break;
                 }
 
-                int minutes = ScheduleTime.ToMinutes(times[i]) - now;
-                if (minutes < 0) minutes += 1440;
+                int minutes = ScheduleTime.MinutesUntil(currentTime, times[i]);
                 notice = new MeetingNotice(npcName, hereNow: false, times[i], direction, minutes);
                 return true;
             }
@@ -121,7 +119,6 @@ namespace NpcTrackerMod.Core
                 || timedPath == null)
                 return false;
 
-            int now = ScheduleTime.ToMinutes(currentTime);
             int bestLeft = int.MaxValue;
             int bestTime = 0;
             string bestLocation = null;
@@ -133,8 +130,7 @@ namespace NpcTrackerMod.Core
                 string location = FindDifferentLocation(kvp.Value, currentLocation);
                 if (string.IsNullOrEmpty(location)) continue;
 
-                int left = ScheduleTime.ToMinutes(kvp.Key) - now;
-                if (left <= 0) left += 1440;
+                int left = ScheduleTime.MinutesUntil(currentTime, kvp.Key);
                 if (left <= 0 || left > maxMinutes || left >= bestLeft) continue;
 
                 bestLeft = left;

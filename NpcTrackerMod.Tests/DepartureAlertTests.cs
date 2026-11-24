@@ -164,6 +164,36 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void TryGet_CountsDepartureAfterMidnight()
+        {
+            var store = Store(
+                (2330, new[] { "Farm" }),
+                (2500, new[] { "Farm", "Town" }));
+
+            Assert.True(DepartureAlert.TryGet(store, "Abigail", "Farm", 2330, 120,
+                out var notice));
+            Assert.Equal(2500, notice.Time);
+            Assert.Equal("Town", notice.Location);
+            // 23:30 → 01:00 — это 90 минут, а не отрицательное число и не сутки.
+            Assert.Equal(90, notice.MinutesLeft);
+        }
+
+        [Fact]
+        public void TryGetMeeting_CurrentStayAfterMidnightCountsNinetyMinutes()
+        {
+            var store = Store(
+                (2330, new[] { "Farm" }),
+                (2500, new[] { "Town" }));
+
+            Assert.True(DepartureAlert.TryGetMeeting(store, "Abigail", "Farm", 2330,
+                out var notice));
+            Assert.True(notice.HereNow);
+            Assert.Equal(2500, notice.Time);
+            Assert.Equal("Town", notice.Direction);
+            Assert.Equal(90, notice.MinutesLeft);
+        }
+
+        [Fact]
         public void TryGet_CrossesMidnight()
         {
             var store = Store((20, new[] { "Farm", "Town" }));
