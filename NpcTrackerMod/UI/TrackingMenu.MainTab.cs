@@ -165,30 +165,22 @@ namespace NpcTrackerMod.UI
         private int MainWorldTop => MainWorldCaptionTop + MainCaptionBlockH;
         private int MainWorldH => MainWorldRows * MainNowRowH;
 
-        // Правая позиция ленты: подпись секции не заходит под неё даже в длинных локалях.
-        // Ширины подписи и позиции зависят только от языка и шрифта, поэтому меряются при смене любого из них.
-        private SpriteFont _mainMeasureFont;
-        private string _mainMeasureLocale;
-        private int _mainTitleW;
-        private int _mainRangeW;
-
-        private void EnsureMainWidths()
-        {
-            string locale = _i18n?.Locale;
-            if (_mainMeasureFont == Game1.smallFont && _mainMeasureLocale == locale) return;
-
-            _mainMeasureFont = Game1.smallFont;
-            _mainMeasureLocale = locale;
-            _mainTitleW = (int)Math.Ceiling(Game1.smallFont.MeasureString(T("main.now.title")).X);
-            _mainRangeW = (int)Math.Ceiling(Game1.smallFont.MeasureString(
-                T("main.now.range", new { from = 99, to = 999, total = 999 })).X) + 8;
-        }
-
         // Позиция ленты уступает подписи всю строку, если оставляет ей меньше её собственной ширины.
-        private int MainWorldRangeW => MainWorldScrollable
-            && MainTabLayout.RangeFitsBeside(MainWidth, _mainRangeW, _mainTitleW)
-                ? _mainRangeW
-                : 0;
+        // Ширины берёт общий кэш UiMeasure: смена языка — новая строка, отдельного кэша у вкладки нет.
+        private int MainWorldRangeW
+        {
+            get
+            {
+                if (!MainWorldScrollable) return 0;
+
+                int rangeW = (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont,
+                    T("main.now.range", new { from = 99, to = 999, total = 999 }))) + 8;
+                int titleW = (int)Math.Ceiling(
+                    UiMeasure.Width(Game1.smallFont, T("main.now.title")));
+
+                return MainTabLayout.RangeFitsBeside(MainWidth, rangeW, titleW) ? rangeW : 0;
+            }
+        }
 
 
         private Rectangle MainWorldRowRect(int shown) =>
@@ -327,13 +319,13 @@ namespace NpcTrackerMod.UI
             });
 
             return (int)Math.Ceiling(Math.Max(
-                Game1.smallFont.MeasureString(hours).X,
-                Game1.smallFont.MeasureString(minutes).X));
+                UiMeasure.Width(Game1.smallFont, hours),
+                UiMeasure.Width(Game1.smallFont, minutes)));
         }
 
         // Метка «оповещения выкл.» одна на все строки, так что и замер у неё один за кадр.
         private int MainAlertsOffW =>
-            (int)Math.Ceiling(Game1.smallFont.MeasureString(T("main.now.alertsOff")).X) + 8;
+            (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, T("main.now.alertsOff"))) + 8;
 
         /// <summary>Минуты до ухода из текущей локации и само время; null — времени нет.</summary>
         private int? MainStayMinutes(NPC npc, out int until)
@@ -463,7 +455,6 @@ namespace NpcTrackerMod.UI
             switch (block)
             {
                 case MainBodyBlock.Caption:
-                    EnsureMainWidths();
                     int rangeW = MainWorldRangeW;
                     DrawMainCaption(b, T("main.now.title"), MainLeft, top,
                         Math.Max(1, MainWidth - rangeW));
