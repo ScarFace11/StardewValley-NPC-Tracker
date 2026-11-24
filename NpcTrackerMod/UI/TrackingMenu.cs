@@ -1150,7 +1150,7 @@ namespace NpcTrackerMod.UI
             // Главное: колесо листает ленту под курсором, иначе — тело вкладки.
             if (_activeTab == TabMain)
             {
-                bool overRows = new Rectangle(MainLeft, MainWorldTop, MainWidth, MainWorldH)
+                bool overRows = MainWorldWheelRect()
                     .Contains(Game1.getMouseX(), Game1.getMouseY());
                 int rowStep = direction > 0 ? -1 : 1;
                 if (MainWorldScrollable && overRows)

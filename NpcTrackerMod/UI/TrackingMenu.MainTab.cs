@@ -187,16 +187,37 @@ namespace NpcTrackerMod.UI
         }
 
 
-        private Rectangle MainWorldRowRect(int shown) =>
-            new Rectangle(MainLeft, MainWorldTop + shown * MainNowRowH,
-                MainWorldListW, MainNowRowH - 4);
+        // Закреплённая строка стоит у верха тела, даже если тело прокручено вниз.
+        private Rectangle MainWorldRowRect(int shown)
+        {
+            int y = MainWorldTop + shown * MainNowRowH;
+            if (MainWorldPinned && shown == 0)
+                y = Math.Max(y, MainBodyViewport.Top);
 
-        // Закреплённая строка не листается: жёлоб начинается под ней.
+            return new Rectangle(MainLeft, y, MainWorldListW, MainNowRowH - 4);
+        }
+
+        // Закреплённая строка не листается: жёлоб начинается под ней и не уходит за тело.
         private Rectangle MainWorldTrackRect()
         {
+            var view = MainBodyViewport;
             int top = MainWorldTop + (MainWorldPinned ? MainNowRowH : 0);
-            return new Rectangle(MainLeft + MainWidth - 12, top, 12,
-                Math.Max(1, MainWorldH - (MainWorldPinned ? MainNowRowH : 0) - 4));
+            int height = Math.Max(1, MainWorldH - (MainWorldPinned ? MainNowRowH : 0) - 4);
+            if (MainWorldPinned)
+            {
+                top = Math.Max(top, view.Top + MainNowRowH);
+                height = Math.Min(height, view.Bottom - top);
+            }
+
+            return new Rectangle(MainLeft + MainWidth - 12, top, 12, Math.Max(1, height));
+        }
+
+        // Колесо над видимой лентой листает её, даже когда тело прокручено и верх блока уехал.
+        private Rectangle MainWorldWheelRect()
+        {
+            int top = MainWorldPinned ? Math.Max(MainWorldTop, MainBodyViewport.Top) : MainWorldTop;
+            int bottom = Math.Max(MainWorldTop + MainWorldH, top + MainNowRowH);
+            return new Rectangle(MainLeft, top, MainWidth, Math.Max(1, bottom - top));
         }
 
         private int MainWorldThumbH() =>
@@ -472,6 +493,8 @@ namespace NpcTrackerMod.UI
             }
 
             _mainPane.Draw(b, Frame);
+
+            DrawMainPinnedRow(b, mouse, frame);
         }
 
         private void DrawMainBodyBlock(SpriteBatch b, Point mouse, MainBodyBlock block, int top,
@@ -622,12 +645,7 @@ namespace NpcTrackerMod.UI
             string targetNpc = frame.Target;
             int untilW = MainUntilWidth();
             int alertsOffW = names.Any(IsDepartureAlertMuted) ? MainAlertsOffW : 0;
-            int shown = 0;
-            if (MainWorldPinned)
-            {
-                DrawMainWorldSlot(b, 0, 0, names, targetNpc, mouse, untilW, alertsOffW);
-                shown = 1;
-            }
+            int shown = MainWorldPinned ? 1 : 0;
 
             int from = (MainWorldPinned ? 1 : 0) + _mainWorldScroll;
             for (int i = from; i < names.Count && shown < MainWorldRows; i++, shown++)
@@ -640,6 +658,17 @@ namespace NpcTrackerMod.UI
 
             UiTheme.DrawScrollbar(b, track, UiMath.ThumbY(track.Y, track.Height,
                 MainWorldThumbH(), _mainWorldScroll, MainWorldMaxScroll), MainWorldThumbH());
+        }
+
+        // Прокрутка тела не уносит цель: закреплённая строка дорисовывается поверх блоков у верха тела.
+        private void DrawMainPinnedRow(SpriteBatch b, Point mouse, MainFrame frame)
+        {
+            var names = frame.Names;
+            if (!MainWorldPinned || names.Count == 0) return;
+
+            int untilW = MainUntilWidth();
+            int alertsOffW = names.Any(IsDepartureAlertMuted) ? MainAlertsOffW : 0;
+            DrawMainWorldSlot(b, 0, 0, names, frame.Target, mouse, untilW, alertsOffW);
         }
 
         private void DrawMainWorldSlot(SpriteBatch b, int index, int shown, List<string> names,
