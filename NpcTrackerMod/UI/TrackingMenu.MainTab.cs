@@ -116,7 +116,12 @@ namespace NpcTrackerMod.UI
 
         private int MainWorldCount => _state.SelectedNpcNames.Count;
         private int MainWorldRows => Math.Min(MAIN_WORLD_ROWS, Math.Max(1, MainWorldCount));
-        private int MainWorldMaxScroll => Math.Max(0, MainWorldCount - MAIN_WORLD_ROWS);
+
+        // Цель закреплена первой строкой и не уезжает: под ней листаются остальные.
+        private bool MainWorldPinned => MainWorldCount > 1;
+        private int MainWorldOtherCount => MainWorldPinned ? MainWorldCount - 1 : MainWorldCount;
+        private int MainWorldOtherRows => MainWorldPinned ? Math.Max(1, MainWorldRows - 1) : MainWorldRows;
+        private int MainWorldMaxScroll => Math.Max(0, MainWorldOtherCount - MainWorldOtherRows);
         private bool MainWorldScrollable => MainWorldMaxScroll > 0;
         private int MainWorldListW => MainWorldScrollable ? Math.Max(1, MainWidth - 22) : MainWidth;
 
@@ -187,17 +192,21 @@ namespace NpcTrackerMod.UI
             new Rectangle(MainLeft, MainWorldTop + shown * MainNowRowH,
                 MainWorldListW, MainNowRowH - 4);
 
-        private Rectangle MainWorldTrackRect() =>
-            new Rectangle(MainLeft + MainWidth - 12, MainWorldTop, 12,
-                Math.Max(1, MainWorldH - 4));
+        // Закреплённая строка не листается: жёлоб начинается под ней.
+        private Rectangle MainWorldTrackRect()
+        {
+            int top = MainWorldTop + (MainWorldPinned ? MainNowRowH : 0);
+            return new Rectangle(MainLeft + MainWidth - 12, top, 12,
+                Math.Max(1, MainWorldH - (MainWorldPinned ? MainNowRowH : 0) - 4));
+        }
 
         private int MainWorldThumbH() =>
-            UiMath.ThumbHeight(MainWorldTrackRect().Height, Math.Max(1, MainWorldCount),
-                MainWorldRows, 20);
+            UiMath.ThumbHeight(MainWorldTrackRect().Height, Math.Max(1, MainWorldOtherCount),
+                MainWorldOtherRows, 20);
 
         private void ScrollMainWorld(int delta) =>
             _mainWorldScroll = UiMath.ClampScroll(_mainWorldScroll + delta,
-                MainWorldCount, MainWorldRows);
+                MainWorldOtherCount, MainWorldOtherRows);
 
         private void ApplyMainWorldScrollFromY(int y)
         {
@@ -252,21 +261,20 @@ namespace NpcTrackerMod.UI
 
         // ── Данные ────────────────────────────────────────────────────────────────────
 
-        /// <summary>Лента: первым тот, кому пора уходить; без времени ухода — по алфавиту в конце.</summary>
+        /// <summary>Лента: цель закреплена первой, дальше — кому пора уходить; без времени — по алфавиту.</summary>
         private List<string> MainWorldNames()
+        {
+            return MainTabLayout.OrderRows(MainWorldEntries(), _state.CurrentNpcName);
+        }
+
+        private List<KeyValuePair<string, int>> MainWorldEntries()
         {
             var entries = new List<KeyValuePair<string, int>>(_state.SelectedNpcNames.Count);
             foreach (string name in _state.SelectedNpcNames)
                 entries.Add(new KeyValuePair<string, int>(
                     name, MainStayMinutes(_registry.FindNpc(name), out _) ?? int.MaxValue));
 
-            entries.Sort((a, b) =>
-            {
-                int byTime = a.Value.CompareTo(b.Value);
-                return byTime != 0 ? byTime : string.CompareOrdinal(a.Key, b.Key);
-            });
-
-            return entries.Select(entry => entry.Key).ToList();
+            return entries;
         }
 
         /// <summary>NPC, к которому относятся кнопки: текущий, иначе верхняя строка ленты.</summary>
@@ -528,11 +536,12 @@ namespace NpcTrackerMod.UI
             var rect = new Rectangle(MainLeft, MainWorldCaptionTop, MainWidth, MainCaptionH);
             if (!MainBodyFits(rect)) return;
 
-            int scroll = UiMath.ClampScroll(_mainWorldScroll, count, MAIN_WORLD_ROWS);
+            int scroll = UiMath.ClampScroll(_mainWorldScroll, MainWorldOtherCount, MainWorldOtherRows);
+            int from = scroll + 1 + (MainWorldPinned ? 1 : 0);
             string label = T("main.now.range", new
             {
-                from = scroll + 1,
-                to = Math.Min(scroll + MAIN_WORLD_ROWS, count),
+                from,
+                to = Math.Min(from + MainWorldOtherRows - 1, count),
                 total = count,
             });
             UiText.Draw(b, Game1.smallFont, label, rect,
@@ -590,25 +599,22 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            _mainWorldScroll = UiMath.ClampScroll(_mainWorldScroll, names.Count, MainWorldRows);
+            _mainWorldScroll = UiMath.ClampScroll(_mainWorldScroll, MainWorldOtherCount, MainWorldOtherRows);
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             string targetNpc = MainSelectedNpc();
             int untilW = MainUntilWidth();
             int alertsOffW = MainAlertsOffW;
             int shown = 0;
-            for (int i = _mainWorldScroll; i < names.Count && shown < MainWorldRows; i++, shown++)
+            if (MainWorldPinned)
             {
-                var row = MainWorldRowRect(shown);
-                if (!MainBodyFits(row)) continue;
-
-                bool hover = row.Contains(mouse);
-                bool target = string.Equals(names[i], targetNpc, StringComparison.Ordinal);
-                UiTheme.DrawRowFill(b, row, hover ? UiColors.RowHover : UiColors.RowCurrent);
-                if (target) UiTheme.DrawRowFrame(b, row, NpcRowFrameColor);
-                if (hover) _hoverText = T(target ? "main.now.target.tip" : "main.now.makeTarget.tip");
-                DrawMainWorldRow(b, row, names[i], untilW, alertsOffW);
+                DrawMainWorldSlot(b, 0, 0, names, targetNpc, mouse, untilW, alertsOffW);
+                shown = 1;
             }
+
+            int from = (MainWorldPinned ? 1 : 0) + _mainWorldScroll;
+            for (int i = from; i < names.Count && shown < MainWorldRows; i++, shown++)
+                DrawMainWorldSlot(b, i, shown, names, targetNpc, mouse, untilW, alertsOffW);
 
             if (!MainWorldScrollable) return;
 
@@ -617,6 +623,20 @@ namespace NpcTrackerMod.UI
 
             UiTheme.DrawScrollbar(b, track, UiMath.ThumbY(track.Y, track.Height,
                 MainWorldThumbH(), _mainWorldScroll, MainWorldMaxScroll), MainWorldThumbH());
+        }
+
+        private void DrawMainWorldSlot(SpriteBatch b, int index, int shown, List<string> names,
+            string targetNpc, Point mouse, int untilW, int alertsOffW)
+        {
+            var row = MainWorldRowRect(shown);
+            if (!MainBodyFits(row)) return;
+
+            bool hover = row.Contains(mouse);
+            bool target = string.Equals(names[index], targetNpc, StringComparison.Ordinal);
+            UiTheme.DrawRowFill(b, row, hover ? UiColors.RowHover : UiColors.RowCurrent);
+            if (target) UiTheme.DrawRowFrame(b, row, NpcRowFrameColor);
+            if (hover) _hoverText = T(target ? "main.now.target.tip" : "main.now.makeTarget.tip");
+            DrawMainWorldRow(b, row, names[index], untilW, alertsOffW);
         }
 
         private void DrawMainWorldRow(SpriteBatch b, Rectangle row, string npcName, int untilW,
@@ -919,14 +939,15 @@ namespace NpcTrackerMod.UI
             var names = MainWorldNames();
             string targetNpc = MainSelectedNpc();
             int shown = 0;
-            for (int i = _mainWorldScroll; i < names.Count && shown < MainWorldRows; i++, shown++)
+            if (MainWorldPinned)
             {
-                string rowNpc = names[i];
-                int rowIndex = shown;
-                bool target = string.Equals(rowNpc, targetNpc, StringComparison.Ordinal);
-                AddMainBodyHit(MainWorldRowRect(rowIndex), () => SetMainTargetAt(rowIndex),
-                    T(target ? "main.now.target.tip" : "main.now.makeTarget.tip"));
+                AddMainWorldHit(names, 0, 0, targetNpc);
+                shown = 1;
             }
+
+            int from = (MainWorldPinned ? 1 : 0) + _mainWorldScroll;
+            for (int i = from; i < names.Count && shown < MainWorldRows; i++, shown++)
+                AddMainWorldHit(names, i, shown, targetNpc);
 
             // Дорожка листает ленту с геймпада и клавиатуры: половины вверх и вниз.
             if (MainWorldScrollable)
@@ -965,6 +986,14 @@ namespace NpcTrackerMod.UI
             AddMainBodyHit(MainActionRect(2), ToggleMainAlerts, MainActionHint(2));
         }
 
+        // Строка ленты выбирает цель кнопок: иначе действия бьют по невидимому NPC.
+        private void AddMainWorldHit(List<string> names, int index, int shown, string targetNpc)
+        {
+            bool target = string.Equals(names[index], targetNpc, StringComparison.Ordinal);
+            AddMainBodyHit(MainWorldRowRect(shown), () => SetMainTarget(names[index]),
+                T(target ? "main.now.target.tip" : "main.now.makeTarget.tip"));
+        }
+
         // Клик и фокус ловят только видимую часть тела: прокрученное за край не участвует.
         private void AddMainBodyHit(Rectangle rect, Action action, string hint)
         {
@@ -978,18 +1007,11 @@ namespace NpcTrackerMod.UI
             RebuildInteractive();
         }
 
-        /// <summary>Цель по видимой строке: порядок ленты меняется, поэтому берём имя в момент клика.</summary>
-        private void SetMainTargetAt(int shown)
-        {
-            var names = MainWorldNames();
-            int index = _mainWorldScroll + shown;
-            if (index >= 0 && index < names.Count) SetMainTarget(names[index]);
-        }
-
         /// <summary>Стрелки и геймпад водят цель по ленте: выбранная строка всегда видна.</summary>
         private void MoveMainTarget(int delta)
         {
-            var names = MainWorldNames();
+            // Шаг идёт по порядку ухода, а не по закреплённому: иначе первый шаг возвращал бы предыдущую цель.
+            var names = MainTabLayout.OrderRows(MainWorldEntries(), null);
             if (names.Count == 0 || delta == 0) return;
 
             int index = names.IndexOf(MainSelectedNpc());
@@ -997,10 +1019,8 @@ namespace NpcTrackerMod.UI
             int next = Math.Max(0, Math.Min(names.Count - 1, index + delta));
             if (next == index) return;
 
-            _mainWorldScroll = MainTabLayout.ScrollToShow(_mainWorldScroll, next,
-                MainWorldRows, names.Count);
-            EnsureMainRowVisible(next - _mainWorldScroll);
             SetMainTarget(names[next]);
+            EnsureMainRowVisible(0);
             Game1.playSound("smallSelect");
         }
 
@@ -1083,7 +1103,17 @@ namespace NpcTrackerMod.UI
             // Клик по строке ленты: этот NPC становится целью кнопок.
             var names = MainWorldNames();
             int shown = 0;
-            for (int i = _mainWorldScroll; i < names.Count && shown < MainWorldRows; i++, shown++)
+            if (MainWorldPinned && MainWorldRowRect(0).Contains(x, y))
+            {
+                SetMainTarget(names[0]);
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
+            if (MainWorldPinned) shown = 1;
+
+            int from = (MainWorldPinned ? 1 : 0) + _mainWorldScroll;
+            for (int i = from; i < names.Count && shown < MainWorldRows; i++, shown++)
             {
                 if (!MainWorldRowRect(shown).Contains(x, y)) continue;
 

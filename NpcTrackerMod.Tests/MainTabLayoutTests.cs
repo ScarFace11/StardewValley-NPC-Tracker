@@ -191,25 +191,62 @@ namespace NpcTrackerMod.Tests
             Assert.Equal(expected, MainTabLayout.BlockHeight(block, Metrics));
         }
 
-        [Theory]
-        [InlineData(2, 1, 1)]
-        [InlineData(0, 4, 2)]
-        [InlineData(1, 2, 1)]
-        [InlineData(0, 6, 4)]
-        [InlineData(2, 0, 0)]
-        public void ScrollToShow_reveals_row_without_moving_a_visible_one(
-            int scroll, int index, int expected)
+        private static List<KeyValuePair<string, int>> Rows(params (string Name, int Minutes)[] rows)
         {
-            Assert.Equal(expected, MainTabLayout.ScrollToShow(scroll, index, 3, 7));
+            var entries = new List<KeyValuePair<string, int>>(rows.Length);
+            foreach (var row in rows)
+                entries.Add(new KeyValuePair<string, int>(row.Name, row.Minutes));
+
+            return entries;
         }
 
         [Fact]
-        public void ScrollToShow_keeps_short_list_and_bad_index_in_place()
+        public void OrderRows_pins_target_first_even_when_it_leaves_last()
         {
-            Assert.Equal(0, MainTabLayout.ScrollToShow(0, 1, 3, 2));
-            Assert.Equal(1, MainTabLayout.ScrollToShow(1, 7, 3, 7));
-            Assert.Equal(1, MainTabLayout.ScrollToShow(1, -1, 3, 7));
-            Assert.Equal(1, MainTabLayout.ScrollToShow(1, 2, 0, 7));
+            var rows = Rows(("Abigail", 5), ("Sebastian", 300), ("Sam", 60));
+
+            Assert.Equal(new[] { "Sebastian", "Abigail", "Sam" },
+                MainTabLayout.OrderRows(rows, "Sebastian"));
+        }
+
+        [Fact]
+        public void OrderRows_sorts_by_stay_time_then_name()
+        {
+            var rows = Rows(("Sam", 60), ("Abigail", 5), ("Sebastian", 60), ("Pam", int.MaxValue));
+
+            Assert.Equal(new[] { "Abigail", "Sam", "Sebastian", "Pam" },
+                MainTabLayout.OrderRows(rows, null));
+        }
+
+        [Fact]
+        public void OrderRows_ignores_target_outside_the_rows()
+        {
+            var rows = Rows(("Sam", 60), ("Abigail", 5));
+
+            Assert.Equal(new[] { "Abigail", "Sam" }, MainTabLayout.OrderRows(rows, "Pam"));
+        }
+
+        [Fact]
+        public void OrderRows_keeps_every_name_once()
+        {
+            var rows = Rows(("Abigail", 5), ("Sebastian", 300), ("Sam", 60));
+            var ordered = MainTabLayout.OrderRows(rows, "Sebastian");
+
+            Assert.Equal(3, ordered.Count);
+            Assert.Equal(new[] { "Abigail", "Sam", "Sebastian" }, ordered.OrderBy(n => n).ToArray());
+        }
+
+        [Fact]
+        public void OrderRows_empty_or_missing_rows_is_empty()
+        {
+            Assert.Empty(MainTabLayout.OrderRows(null, "Sam"));
+            Assert.Empty(MainTabLayout.OrderRows(Rows(), "Sam"));
+        }
+
+        [Fact]
+        public void OrderRows_single_row_is_its_own_target()
+        {
+            Assert.Equal(new[] { "Sam" }, MainTabLayout.OrderRows(Rows(("Sam", 60)), "Sam"));
         }
 
         [Fact]

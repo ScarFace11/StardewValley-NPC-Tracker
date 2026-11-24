@@ -93,15 +93,26 @@ namespace NpcTrackerMod.UI
             return first;
         }
 
-        /// <summary>Смещение ленты, при котором видна строка index; короткий список не листается.</summary>
-        public static int ScrollToShow(int scroll, int index, int rows, int count)
+        /// <summary>Порядок ленты: явная цель закреплена первой, остальные — по времени ухода, затем по имени.</summary>
+        public static List<string> OrderRows(IEnumerable<KeyValuePair<string, int>> rows, string target)
         {
-            if (rows <= 0 || count <= rows || index < 0 || index >= count) return scroll;
+            var ordered = rows == null
+                ? new List<KeyValuePair<string, int>>()
+                : new List<KeyValuePair<string, int>>(rows);
 
-            int next = index < scroll ? index
-                : index >= scroll + rows ? index - rows + 1
-                : scroll;
-            return Math.Max(0, Math.Min(next, count - rows));
+            ordered.Sort((a, b) =>
+            {
+                bool aTarget = string.Equals(a.Key, target, StringComparison.Ordinal);
+                bool bTarget = string.Equals(b.Key, target, StringComparison.Ordinal);
+                if (aTarget != bTarget) return aTarget ? -1 : 1;
+
+                int byTime = a.Value.CompareTo(b.Value);
+                return byTime != 0 ? byTime : string.CompareOrdinal(a.Key, b.Key);
+            });
+
+            var names = new List<string>(ordered.Count);
+            foreach (var row in ordered) names.Add(row.Key);
+            return names;
         }
 
         /// <summary>Позиция ленты делит строку с подписью: не влезает — уходит целиком.</summary>
