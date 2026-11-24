@@ -78,6 +78,10 @@ namespace NpcTrackerMod.UI
             return total;
         }
 
+        /// <summary>Позиция ленты делит строку с подписью: не влезает — уходит целиком.</summary>
+        public static bool RangeFitsBeside(int width, int rangeW, int titleW) =>
+            rangeW <= 0 || width - rangeW >= titleW;
+
         /// <summary>Плашка сводки: заголовок и по строке на маршруты и синхронизацию.</summary>
         public static int SummaryHeight(int pad, int captionBlockH, int lineH, int lines) =>
             lines > 0 ? pad * 2 + captionBlockH + lineH * lines : 0;

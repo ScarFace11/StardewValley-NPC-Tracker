@@ -166,10 +166,20 @@ namespace NpcTrackerMod.UI
         private int MainWorldH => MainWorldRows * MainNowRowH;
 
         // Правая позиция ленты: подпись секции не заходит под неё даже в длинных локалях.
-        private int MainWorldRangeW => MainWorldScrollable
-            ? (int)Math.Ceiling(Game1.smallFont.MeasureString(
-                T("main.now.range", new { from = 99, to = 999, total = 999 })).X) + 8
-            : 0;
+        // Позиция ленты уступает подписи всю строку, если оставляет ей меньше её собственной ширины.
+        private int MainWorldRangeW
+        {
+            get
+            {
+                if (!MainWorldScrollable) return 0;
+
+                int rangeW = (int)Math.Ceiling(Game1.smallFont.MeasureString(
+                    T("main.now.range", new { from = 99, to = 999, total = 999 })).X) + 8;
+                int titleW = (int)Math.Ceiling(Game1.smallFont.MeasureString(
+                    T("main.now.title")).X);
+                return MainTabLayout.RangeFitsBeside(MainWidth, rangeW, titleW) ? rangeW : 0;
+            }
+        }
 
         private int MainWorldCaptionW => Math.Max(1, MainWidth - MainWorldRangeW);
 
@@ -515,7 +525,7 @@ namespace NpcTrackerMod.UI
         private void DrawMainWorldRange(SpriteBatch b)
         {
             int count = MainWorldCount;
-            if (!MainWorldScrollable) return;
+            if (MainWorldRangeW == 0) return;
 
             var rect = new Rectangle(MainLeft, MainWorldCaptionTop, MainWidth, MainCaptionH);
             if (!MainBodyFits(rect)) return;

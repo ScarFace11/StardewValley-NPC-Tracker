@@ -192,6 +192,31 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void RangeFitsBeside_keeps_position_when_title_still_fits()
+        {
+            Assert.True(MainTabLayout.RangeFitsBeside(504, 140, 130));
+        }
+
+        [Fact]
+        public void RangeFitsBeside_allows_exact_title_width()
+        {
+            Assert.True(MainTabLayout.RangeFitsBeside(504, 374, 130));
+        }
+
+        [Fact]
+        public void RangeFitsBeside_drops_position_when_it_squeezes_title()
+        {
+            Assert.False(MainTabLayout.RangeFitsBeside(504, 400, 130));
+            Assert.False(MainTabLayout.RangeFitsBeside(504, 504, 130));
+        }
+
+        [Fact]
+        public void RangeFitsBeside_without_position_keeps_row()
+        {
+            Assert.True(MainTabLayout.RangeFitsBeside(504, 0, 130));
+        }
+
+        [Fact]
         public void ContentHeight_without_blocks_is_zero()
         {
             Assert.Equal(0, MainTabLayout.ContentHeight(null, Metrics));
