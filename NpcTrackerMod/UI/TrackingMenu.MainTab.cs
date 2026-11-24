@@ -330,6 +330,10 @@ namespace NpcTrackerMod.UI
                 Game1.smallFont.MeasureString(minutes).X));
         }
 
+        // Метка «оповещения выкл.» одна на все строки, так что и замер у неё один за кадр.
+        private int MainAlertsOffW =>
+            (int)Math.Ceiling(Game1.smallFont.MeasureString(T("main.now.alertsOff")).X) + 8;
+
         /// <summary>Минуты до ухода из текущей локации и само время; null — времени нет.</summary>
         private int? MainStayMinutes(NPC npc, out int until)
         {
@@ -599,6 +603,7 @@ namespace NpcTrackerMod.UI
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             string targetNpc = MainSelectedNpc();
             int untilW = MainUntilWidth();
+            int alertsOffW = MainAlertsOffW;
             int shown = 0;
             for (int i = _mainWorldScroll; i < names.Count && shown < MainWorldRows; i++, shown++)
             {
@@ -610,7 +615,7 @@ namespace NpcTrackerMod.UI
                 UiTheme.DrawRowFill(b, row, hover ? UiColors.RowHover : UiColors.RowCurrent);
                 if (target) UiTheme.DrawRowFrame(b, row, NpcRowFrameColor);
                 if (hover) _hoverText = T(target ? "main.now.target.tip" : "main.now.makeTarget.tip");
-                DrawMainWorldRow(b, row, names[i], untilW);
+                DrawMainWorldRow(b, row, names[i], untilW, alertsOffW);
             }
 
             if (!MainWorldScrollable) return;
@@ -622,7 +627,8 @@ namespace NpcTrackerMod.UI
                 MainWorldThumbH(), _mainWorldScroll, MainWorldMaxScroll), MainWorldThumbH());
         }
 
-        private void DrawMainWorldRow(SpriteBatch b, Rectangle row, string npcName, int untilW)
+        private void DrawMainWorldRow(SpriteBatch b, Rectangle row, string npcName, int untilW,
+            int alertsOffW)
         {
             var npc = _registry.FindNpc(npcName);
 
@@ -664,10 +670,7 @@ namespace NpcTrackerMod.UI
             string next = ScheduleDisplayHelper.GetNextChangeLabel(npc, _i18n)
                 ?? T("inspect.scheduleFinished");
             bool muted = IsDepartureAlertMuted(npcName);
-            int markW = muted
-                ? (int)Math.Ceiling(Game1.smallFont.MeasureString(
-                    T("main.now.alertsOff")).X) + 8
-                : 0;
+            int markW = muted ? alertsOffW : 0;
 
             UiText.Draw(b, Game1.smallFont, next,
                 new Rectangle(textX, lineY + MainLineH,
