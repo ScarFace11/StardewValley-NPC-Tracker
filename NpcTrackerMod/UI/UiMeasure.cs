@@ -12,6 +12,10 @@ namespace NpcTrackerMod.UI
 
         private static SpriteFont _cachedFont;
 
+        /// <summary>Максимум из двух строк: оба замера идут через тот же кеш по самой строке.</summary>
+        public static float MaxWidth(SpriteFont font, string first, string second) =>
+            Math.Max(Width(font, first), Width(font, second));
+
         /// <summary>Ширина строки в пикселях; повторные запросы берутся из кеша.</summary>
         public static float Width(SpriteFont font, string text)
         {
