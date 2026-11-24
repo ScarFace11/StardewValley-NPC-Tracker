@@ -304,7 +304,7 @@
   "main.btn.steps.tip": "Открыть пошаговый просмотр этого NPC",
   "main.btn.mute.tip": "Отключить оповещения у всех выбранных NPC",
   "main.btn.unmute.tip": "Включить оповещения у всех выбранных NPC",
-  "main.btn.deselect": "Снять выбор",
+  "main.btn.deselect": "Убрать из выбора",
   "main.btn.deselect.tip": "Убрать NPC из выбранных",
   "main.enable.offHint": "Мод выключен: маршруты на карте и шаги не показываются.",
   "main.enable.alerts": "Оповещения: {{minutes}} мин",
