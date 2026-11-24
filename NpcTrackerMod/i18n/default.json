@@ -293,7 +293,7 @@
   "main.now.makeTarget.tip": "Make target of the buttons",
   "main.now.target.tip": "Target of the buttons below",
   "main.next.title": "Next event",
-  "main.next.event": "{{time}} · {{npc}} → {{location}}",
+  "main.next.event": "{{time}} · {{npc}} — {{location}}",
   "main.next.none": "No more location changes today",
   "main.summary.title": "Today's summary",
   "main.summary.routes": "Routes: {{ready}}/{{total}} ready",
