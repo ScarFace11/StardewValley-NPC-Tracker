@@ -277,17 +277,9 @@ namespace NpcTrackerMod.UI
             return entries.Select(entry => entry.Key).ToList();
         }
 
-        /// <summary>NPC, к которому относятся кнопки: текущий, иначе первый выбранный.</summary>
-        private string MainSelectedNpc()
-        {
-            string current = _state.CurrentNpcName;
-            if (!string.IsNullOrEmpty(current) && _state.SelectedNpcNames.Contains(current))
-                return current;
-
-            return _state.SelectedNpcNames.Count > 0
-                ? _state.SelectedNpcNames.OrderBy(n => n, StringComparer.Ordinal).First()
-                : null;
-        }
+        /// <summary>NPC, к которому относятся кнопки: текущий, иначе верхняя строка ленты.</summary>
+        private string MainSelectedNpc() =>
+            MainTabLayout.ResolveTarget(MainWorldNames(), _state.CurrentNpcName);
 
         private string MainLocationLabel(NPC npc, string npcName)
         {

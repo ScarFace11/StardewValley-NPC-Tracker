@@ -192,6 +192,34 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void ResolveTarget_keeps_current_when_it_is_selected()
+        {
+            Assert.Equal("Abigail", MainTabLayout.ResolveTarget(
+                new[] { "Sebastian", "Abigail", "Sam" }, "Abigail"));
+        }
+
+        [Fact]
+        public void ResolveTarget_without_choice_takes_top_row_not_alphabetical_first()
+        {
+            Assert.Equal("Sebastian", MainTabLayout.ResolveTarget(
+                new[] { "Sebastian", "Abigail", "Sam" }, null));
+        }
+
+        [Fact]
+        public void ResolveTarget_ignores_current_outside_the_rows()
+        {
+            Assert.Equal("Sebastian", MainTabLayout.ResolveTarget(
+                new[] { "Sebastian", "Abigail" }, "Pam"));
+        }
+
+        [Fact]
+        public void ResolveTarget_without_rows_is_null()
+        {
+            Assert.Null(MainTabLayout.ResolveTarget(Array.Empty<string>(), "Abigail"));
+            Assert.Null(MainTabLayout.ResolveTarget(null, null));
+        }
+
+        [Fact]
         public void RangeFitsBeside_keeps_position_when_title_still_fits()
         {
             Assert.True(MainTabLayout.RangeFitsBeside(504, 140, 130));

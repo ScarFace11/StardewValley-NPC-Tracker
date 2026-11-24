@@ -78,6 +78,21 @@ namespace NpcTrackerMod.UI
             return total;
         }
 
+        /// <summary>Цель без явного выбора — верхняя строка ленты; порядок задаёт вызывающий.</summary>
+        public static string ResolveTarget(IEnumerable<string> orderedNames, string current)
+        {
+            if (orderedNames == null) return null;
+
+            string first = null;
+            foreach (string name in orderedNames)
+            {
+                if (first == null) first = name;
+                if (string.Equals(name, current, StringComparison.Ordinal)) return name;
+            }
+
+            return first;
+        }
+
         /// <summary>Позиция ленты делит строку с подписью: не влезает — уходит целиком.</summary>
         public static bool RangeFitsBeside(int width, int rangeW, int titleW) =>
             rangeW <= 0 || width - rangeW >= titleW;
