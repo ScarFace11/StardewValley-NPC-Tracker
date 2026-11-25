@@ -180,8 +180,6 @@ namespace NpcTrackerMod
             if (string.IsNullOrEmpty(location)) return;
 
             int threshold = Math.Max(1, _config.DepartureAlertMinutes);
-            int cooldown = Math.Max(0, _config.DepartureAlertCooldownMinutes);
-            int now = ScheduleTime.ToMinutes(Game1.timeOfDay);
             bool quiet = _config.QuietMode || _state.QuietToday;
 
             foreach (string name in names)
@@ -205,8 +203,7 @@ namespace NpcTrackerMod
                 bool arrived = hadLocation
                     && !string.Equals(previousLocation, npcLocation, StringComparison.OrdinalIgnoreCase)
                     && string.Equals(npcLocation, location, StringComparison.OrdinalIgnoreCase);
-                if (arrived && !quiet && !muted && AlertCooldown.CanSend(
-                    _arrivalAlertLastAt, $"{Context.ScreenId}|arrival|{name}", now, cooldown))
+                if (arrived && !quiet && !muted)
                 {
                     string displayName = DisplayName(npc, name);
                     Game1.addHUDMessage(new HUDMessage(

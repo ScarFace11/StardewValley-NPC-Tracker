@@ -77,8 +77,6 @@
              Link="Core/NpcSelection.cs" />
     <Compile Include="../NpcTrackerMod/Core/AlertScope.cs"
              Link="Core/AlertScope.cs" />
-    <Compile Include="../NpcTrackerMod/Core/AlertCooldown.cs"
-             Link="Core/AlertCooldown.cs" />
     <Compile Include="../NpcTrackerMod/Rendering/WorldMapProjection.cs"
              Link="Rendering/WorldMapProjection.cs" />
     <Compile Include="../NpcTrackerMod/Rendering/MapRoutePalette.cs"

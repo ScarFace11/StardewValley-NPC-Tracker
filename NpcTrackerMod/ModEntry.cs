@@ -115,8 +115,6 @@ namespace NpcTrackerMod
 
         // Один HUD-алерт на NPC и конкретный переход; сбрасывается в начале дня.
         private readonly HashSet<string> _departureAlertsShown = new HashSet<string>(StringComparer.Ordinal);
-        private readonly Dictionary<string, int> _arrivalAlertLastAt =
-            new Dictionary<string, int>(StringComparer.Ordinal);
         private ScheduleTransferResult _lastTransfer;
 
         // Dev-меню компилируется только при DeveloperBuild=true.
@@ -147,8 +145,6 @@ namespace NpcTrackerMod
             // В config.json допустимы только три порога; ручное значение сводим к ближайшему.
             _config.DepartureAlertMinutes = _config.DepartureAlertMinutes <= 5 ? 5
                 : _config.DepartureAlertMinutes >= 15 ? 15 : 10;
-            if (_config.DepartureAlertCooldownMinutes < 0)
-                _config.DepartureAlertCooldownMinutes = 30;
 
             // Порядок карты: маршруты вставляются после текстуры и до подсказок локаций.
             _harmony = new Harmony(ModManifest.UniqueID);

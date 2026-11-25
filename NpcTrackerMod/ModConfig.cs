@@ -68,9 +68,6 @@ namespace NpcTrackerMod
         /// <summary>NPC, для которых уведомления об уходе отключены.</summary>
         public List<string> DepartureAlertMutedNpcs { get; set; } = new List<string>();
 
-        /// <summary>Минимальный интервал между уведомлениями о приходе одного NPC; уходы не ограничиваются.</summary>
-        public int DepartureAlertCooldownMinutes { get; set; } = 30;
-
         // ── Утилиты ───────────────────────────────────────────────────────────────
 
         /// <summary>Восстанавливает значения по умолчанию (кнопка сброса в настройках).</summary>
@@ -95,7 +92,6 @@ namespace NpcTrackerMod
             DepartureAlertMinutes = 10;
             QuietMode = false;
             DepartureAlertMutedNpcs?.Clear();
-            DepartureAlertCooldownMinutes = 30;
         }
 
         /// <summary>Преобразует строку цвета в XNA Color. Поддерживаются именованные цвета и HEX-строка "#RRGGBB". При неверном значении возвращает .</summary>

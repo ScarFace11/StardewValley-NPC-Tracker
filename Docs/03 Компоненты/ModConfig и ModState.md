@@ -41,7 +41,6 @@ status: stable
 | `DepartureAlertMinutes` | `int` | `10` | порог уведомления об уходе: 5, 10 или 15 игровых минут |
 | `QuietMode` | `bool` | `false` | не показывать уведомления об уходе |
 | `DepartureAlertMutedNpcs` | `List<string>` | пусто | NPC, для которых уведомления отключены |
-| `DepartureAlertCooldownMinutes` | `int` | `30` | минимальный интервал между уведомлениями о приходе одного NPC (уходы не ограничиваются); в Settings — 0/5/15/30/60/90, 0 = без паузы |
 
 Методы:
 
