@@ -31,7 +31,6 @@ namespace NpcTrackerMod.Core
         public string PreviousLocationName { get; set; }
 
         /// <summary>Предыдущее значение трекера — чтобы заметить его включение.</summary>
-        public bool LastEnableDisplay { get; set; }
 
         /// <summary>Предыдущее значение режима глобальных маршрутов.</summary>
         public bool LastGlobalMode { get; set; }

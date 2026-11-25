@@ -36,13 +36,6 @@ namespace NpcTrackerMod
             // Фолбэк для фарм-хэндов: локальное построение, если снапшот хоста не пришёл.
             if (worldScreen) _routeSync.Tick();
 
-            // Режимы включаются позже старта дня: достраиваем маршруты под новый набор NPC.
-            if (_state.EnableDisplay != _state.LastEnableDisplay)
-            {
-                _state.LastEnableDisplay = _state.EnableDisplay;
-                if (_state.EnableDisplay) QueueRoutesForNeededNpcs();
-            }
-
             if (_state.SwitchGlobalNpcPath != _state.LastGlobalMode)
             {
                 _state.LastGlobalMode = _state.SwitchGlobalNpcPath;
@@ -170,7 +163,7 @@ namespace NpcTrackerMod
         /// <summary>Показывает HUD-сообщения о приходе и скором уходе выбранных NPC.</summary>
         private void CheckNpcAlerts()
         {
-            if (!Context.IsWorldReady || !_state.EnableDisplay) return;
+            if (!Context.IsWorldReady) return;
 
             // Видимая цель «Главного» плюс остальные выбранные: кнопка оповещений и HUD работают с одним набором.
             var names = AlertScope.Resolve(_state.SelectedNpcNames, ResolveAlertTarget());

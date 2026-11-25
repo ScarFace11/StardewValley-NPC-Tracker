@@ -325,7 +325,7 @@ namespace NpcTrackerMod
                 () => Helper.WriteConfig(_config),
                 Helper.Translation,
                 () => _routeSync?.State ?? RouteSyncState.Singleplayer,
-                OpenInspectorForNpc,
+                npcName => OpenInspectorForNpc(npcName),
                 RequestRoutesForStepNpc);
         }
 
@@ -371,7 +371,6 @@ namespace NpcTrackerMod
             state.SwitchGetNpcPath = true;
             state.NpcPreviousPositions.Clear();
             state.LastNpcLocations.Clear();
-            state.LastEnableDisplay = state.EnableDisplay;
             state.LastGlobalMode = state.SwitchGlobalNpcPath;
             state.LastAllLocations = state.SwitchTargetLocations;
             state.QuietToday = false;
@@ -555,7 +554,7 @@ namespace NpcTrackerMod
         }
 
         /// <summary>Инспектор тайла по правому клику в списке NPC: его текущая клетка и все владельцы этой клетки.</summary>
-        private void OpenInspectorForNpc(string npcName)
+        private void OpenInspectorForNpc(string npcName, bool reopenMenu = true)
         {
             if (string.IsNullOrEmpty(npcName)) return;
 
@@ -563,7 +562,7 @@ namespace NpcTrackerMod
             if (npc?.currentLocation == null) return;
 
             var tile = new Point(npc.TilePoint.X, npc.TilePoint.Y);
-            _reopenMenuAfterInspector = true;
+            _reopenMenuAfterInspector = reopenMenu;
 
             // На клетке может не быть маршрута (NPC ещё не сдвинулся) — тогда карточка одна.
             if (!_tileRenderer.TileOwners.TryGetValue(tile, out var owners) || owners.Count == 0)
@@ -686,8 +685,7 @@ namespace NpcTrackerMod
                 state.SelectedVariantKey = null;
                 state.SwitchBuildVariant = false;
 
-                // Текущие режимы запоминаем, чтобы отловить их включение позже.
-                state.LastEnableDisplay = state.EnableDisplay;
+                // Текущие режимы запоминаем, чтобы отловить их смену позже.
                 state.LastGlobalMode = state.SwitchGlobalNpcPath;
                 state.LastAllLocations = state.SwitchTargetLocations;
             }

@@ -68,7 +68,7 @@ status: stable
 | `CurrentNpcList` | NPC текущей локации игрока этого экрана |
 | `StepNpcName` / `StepNpc` | NPC, чьи шаги показывает пошаговый режим: явный выбор, пока он ещё выбран, иначе `CurrentNpcName` |
 | `PreviousLocationName` | локация последнего перестроения тайлов |
-| `LastEnableDisplay`, `LastGlobalMode`, `LastAllLocations` | предыдущие значения режимов для их отслеживания |
+| `LastGlobalMode`, `LastAllLocations` | предыдущие значения режимов для их отслеживания |
 
 ### Фильтры списка NPC
 
@@ -78,7 +78,7 @@ status: stable
 
 | Свойство | Смысл |
 | --- | --- |
-| `EnableDisplay` | глобальный выключатель трекера |
+| `EnableDisplay` | показывать ли маршруты и позиции в мире; построение и оповещения от него не зависят |
 | `DisplayGrid` | рисовать сетку тайлов |
 | `SwitchTargetLocations` | учитывать NPC из всех локаций |
 | `SwitchGlobalNpcPath` | показывать глобальный маршрут вместо дневного |

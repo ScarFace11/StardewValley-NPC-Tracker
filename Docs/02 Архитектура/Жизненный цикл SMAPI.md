@@ -143,7 +143,7 @@ flowchart TD
     D -- нет --> F
     E --> F{"IsMultipleOf(60)?"}
     F -- нет --> Z
-    F -- да --> G{"EnableDisplay && !SwitchGlobalNpcPath && !SwitchTargetLocations?"}
+    F -- да --> G{"!SwitchGlobalNpcPath && !SwitchTargetLocations?"}
     G -- нет --> Z
     G -- да --> H{"изменилось число NPC в локации?"}
     H -- нет --> Z
@@ -224,7 +224,7 @@ PeerConnected      → если хост и день активен: RouteSync.S
 2. Если открыто любое меню или игрок не свободен — выход.
 3. `MenuKey` → открыть [[TrackingMenu]].
 4. `DebugKey` (только `DEV_BUILD`) → переключить граф варпов и `LogCurrentLocationWarps()`.
-5. `SelectNpcKey` + `EnableDisplay` → если на тайле под курсором есть владельцы, открыть [[TileInspectMenu]].
+5. `SelectNpcKey` + `EnableDisplay` → если под курсором NPC, открыть его карточку в [[TileInspectMenu]] без повторного открытия меню после закрытия; иначе, если на тайле есть владельцы, открыть инспектор тайла.
 
 ## Связанные заметки
 

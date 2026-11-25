@@ -275,6 +275,13 @@ namespace NpcTrackerMod
                         _debugWarpGraphRouteOnly ? "debug.routeOnly.on" : "debug.routeOnly.off"), 2));
             }
             #endif
+            // NPC под курсором важнее тайла: инспектор открывает его карточку, а не всех владельцев клетки.
+            else if (e.Button == _config.SelectNpcKey && _state.EnableDisplay
+                && NpcUnderCursor() is NPC hoveredNpc)
+            {
+                OpenInspectorForNpc(hoveredNpc.Name, reopenMenu: false);
+                Helper.Input.Suppress(e.Button);
+            }
             // Клик по тайлу маршрута — открыть инспектор тайла
             else if (e.Button == _config.SelectNpcKey && _state.EnableDisplay)
             {
@@ -314,6 +321,22 @@ namespace NpcTrackerMod
                     Game1.playSound("smallSelect");
                 }
             }
+        }
+
+        // Курсор в мировых координатах против рамки NPC; нужен модулю раньше тайла.
+        private static NPC NpcUnderCursor()
+        {
+            var characters = Game1.currentLocation?.characters;
+            if (characters == null) return null;
+
+            int x = Game1.viewport.X + Game1.getMouseX();
+            int y = Game1.viewport.Y + Game1.getMouseY();
+            foreach (NPC npc in characters)
+            {
+                if (npc != null && npc.GetBoundingBox().Contains(x, y)) return npc;
+            }
+
+            return null;
         }
 
         // Фон мира уже нарисован, сортированные NPC — ещё нет: клетки лягут как плитка пола.

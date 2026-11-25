@@ -64,7 +64,7 @@ status: stable
 | `OnModMessageReceived` | делегирует в `RouteSync` |
 | `OnPeerConnected` | хосту: отправить полный снимок новому игроку |
 | `StartRouteBuild` | ставит в очередь маршруты нужных NPC; после завершения `CompleteRouteBuild` вызывает `QueueAllDayRoutes` и догружает остальных в фоне |
-| `QueueAllDayRoutes` | дневные маршруты всех NPC в фоне после основной очереди; при выключенном трекере пропускается |
+| `QueueAllDayRoutes` | дневные маршруты всех NPC в фоне после основной очереди; от показа маршрутов не зависит |
 | `QueueAllGlobalRoutes` | глобальные маршруты всех NPC последней фазой — режим «Все» открывается без ожидания |
 | `BuildSelectedVariantRoute` | постройка варианта расписания для `SelectedVariantKey` |
 | `ToggleNpc`, `OpenInspectorNpcInMenu` | callbacks для `TileInspectMenu` |

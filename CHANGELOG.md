@@ -5,6 +5,8 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- The Main checkbox is now «Маршруты в мире» / «World routes» and controls only the world overlay: route building starts on world load regardless of it, and HUD alerts keep working while routes are hidden. `LastEnableDisplay` and the build-on-enable hook are gone.
+- With world routes visible, the inspector key now prefers the NPC under the cursor: it opens that NPC's card (without reopening the menu on close); pointing at a route tile still opens the tile inspector as before.
 - Buttons now carry a semantic style: `UiTheme.ButtonStyle.Primary` for the main action (step mode, pick a villager), `Danger` for resetting settings, and `Muted` for secondary actions on the Main tab, all as tint variants of the vanilla wooden button.
 - The Main tab now explains itself when nothing is picked: the hint row under the tracker shows `main.enable.pickHint`, and the «Шаги» chip gets a no-NPC tooltip. The alert button's no-target label was dropped as unreachable: with no target the action block is replaced by the pick button.
 - The alert hint also names its scope («выбранные (N)»), so it is clear how many villagers the button and the HUD actually cover.

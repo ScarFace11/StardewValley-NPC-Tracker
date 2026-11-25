@@ -288,7 +288,7 @@ namespace NpcTrackerMod.UI
 
         private void BuildMainControls()
         {
-            // Включение мода — единственный контрол-объект: ванильный флажок во всю ширину ряда.
+            // Показ маршрутов в мире — единственный контрол-объект: ванильный флажок во всю ширину ряда.
             _mainTracker = new ClickableCheckbox(MainToggleRect(),
                 T("main.enable"),
                 () => _state.EnableDisplay,

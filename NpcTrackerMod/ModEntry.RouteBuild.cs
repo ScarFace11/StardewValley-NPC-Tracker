@@ -92,8 +92,7 @@ namespace NpcTrackerMod
             // В мультиплеере фарм-хэнд не перезаписывает авторитетные маршруты хоста вне fallback.
             if (_routeSync != null && _routeSync.ShouldSkipLocalBuild && !_localFallbackBuild) return;
 
-            // При выключенном трекере маршруты не нужны: их достроит включение режима.
-            if (!_state.EnableDisplay || _registry.GameNpcs == null) return;
+            if (_registry.GameNpcs == null) return;
 
             // Мосты и двери могли измениться после постройки таблицы варпов.
             _locationMapper.RefreshIfChanged();
@@ -146,8 +145,7 @@ namespace NpcTrackerMod
         {
             if (_routeSync != null && _routeSync.ShouldSkipLocalBuild && !_localFallbackBuild) return;
 
-            // При выключенном трекере маршруты не рисуются: их достроит включение режима.
-            if (!_dayActive || !_state.EnableDisplay || _registry.GameNpcs == null) return;
+            if (!_dayActive || _registry.GameNpcs == null) return;
 
             foreach (var npc in _registry.GameNpcs)
             {
@@ -165,7 +163,7 @@ namespace NpcTrackerMod
         {
             if (_routeSync != null && _routeSync.ShouldSkipLocalBuild && !_localFallbackBuild) return;
 
-            if (!_dayActive || !_state.EnableDisplay || _registry.GameNpcs == null) return;
+            if (!_dayActive || _registry.GameNpcs == null) return;
 
             var names = new List<string>();
 
