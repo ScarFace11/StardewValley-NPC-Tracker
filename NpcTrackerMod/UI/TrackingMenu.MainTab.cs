@@ -613,9 +613,7 @@ namespace NpcTrackerMod.UI
             if (names.Count == 0) return T("main.enable.pickHint");
 
             string threshold = T("main.enable.alerts", new { minutes = _config.DepartureAlertMinutes });
-            string scope = _state.SelectedNpcNames.Count > 0
-                ? T("main.enable.scopeSelected", new { count = names.Count })
-                : T("main.enable.scopeTarget");
+            string scope = T("main.enable.scopeSelected", new { count = names.Count });
             string full = threshold + " · " + scope
                 + (AlertsQuiet ? " · " + T("main.enable.quietOn") : string.Empty);
             if (MainTextFits(full)) return full;
@@ -862,7 +860,7 @@ namespace NpcTrackerMod.UI
 
                 bool hover = rect.Contains(mouse);
                 UiTheme.DrawButton(b, rect, labels[i], hover,
-                    hover ? UiColors.Gold : MainActionColor(i));
+                    hover ? UiColors.Gold : UiColors.Ink);
 
                 if (hover) _hoverText = MainActionHint(i);
             }
@@ -878,10 +876,6 @@ namespace NpcTrackerMod.UI
         private List<string> MainAlertNames() =>
             AlertScope.Resolve(_state.SelectedNpcNames, MainSelectedNpc());
 
-        // Без цели кнопка оповещений тусклая: нажимать нечего, это и написано в подписи.
-        private Color MainActionColor(int index) =>
-            index == 2 && MainAlertNames().Count == 0 ? UiColors.Muted : UiColors.Ink;
-
         private string[] MainActionLabels() => new[]
         {
             T("main.btn.steps"),
@@ -893,8 +887,6 @@ namespace NpcTrackerMod.UI
         private string MainAlertLabel()
         {
             var names = MainAlertNames();
-            if (names.Count == 0) return T("main.btn.alerts.noTarget");
-
             int muted = names.Count(IsDepartureAlertMuted);
             string action = T(muted == names.Count ? "main.btn.unmute.all" : "main.btn.mute.all");
             if (muted == 0) return action;
@@ -908,10 +900,8 @@ namespace NpcTrackerMod.UI
 
         private string MainAlertHint()
         {
-            var names = MainAlertNames();
-            if (names.Count == 0) return T("main.btn.alerts.noTarget.tip");
-
-            return T(MainAlertsMutedAll(names) ? "main.btn.unmute.tip" : "main.btn.mute.tip");
+            return T(MainAlertsMutedAll(MainAlertNames())
+                ? "main.btn.unmute.tip" : "main.btn.mute.tip");
         }
 
         private string MainActionHint(int index)

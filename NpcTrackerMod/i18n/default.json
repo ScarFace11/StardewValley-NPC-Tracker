@@ -162,7 +162,6 @@
   "settings.notifications.clearMuted": "Unmute everyone",
   "settings.notifications.clearMuted.tip": "Show departure alerts for every NPC again",
   "settings.visual.title": "Map and tiles (debug)",
-  "settings.map.hint": "Overlays for checking the map and tiles: you can leave them off in normal play.",
   "settings.grid": "Grid",
   "settings.grid.tip": "Draw the grid over route tiles",
   "settings.mapPreview": "Map preview in the tile inspector",
@@ -317,13 +316,9 @@
   "main.enable.offHintShort": "The mod is off.",
   "main.enable.alerts": "Alerts: {{minutes}} min",
   "main.enable.pickHint": "Pick a villager: routes, steps and alerts appear after you do.",
-  "main.enable.scopeTarget": "list target",
   "main.enable.scopeSelected": "selected ({{count}})",
   "main.enable.quietOn": "quiet on",
-  "main.enable.quietOff": "quiet off",
   "main.btn.mute.all": "Mute alerts",
   "main.btn.unmute.all": "Unmute alerts",
-  "main.btn.alerts.mutedCount": " · off for {{muted}} of {{total}}",
-  "main.btn.alerts.noTarget": "Alerts: no target",
-  "main.btn.alerts.noTarget.tip": "Pick a villager in the NPC table or click a row here first: alerts go to the selected NPCs, or to the list target when nothing is selected"
+  "main.btn.alerts.mutedCount": " · off for {{muted}} of {{total}}"
 }

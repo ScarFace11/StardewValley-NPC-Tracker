@@ -162,7 +162,6 @@
   "settings.notifications.clearMuted": "Включить для всех",
   "settings.notifications.clearMuted.tip": "Снова показывать уведомления для всех NPC",
   "settings.visual.title": "Карта и клетки (отладка)",
-  "settings.map.hint": "Оверлеи для проверки карты и клеток: в обычной игре их можно не включать.",
   "settings.grid": "Сетка",
   "settings.grid.tip": "Рисовать сетку поверх тайлов маршрута",
   "settings.mapPreview": "Карта в инспекторе тайла",
@@ -317,13 +316,9 @@
   "main.enable.offHintShort": "Мод выключен.",
   "main.enable.alerts": "Оповещения: {{minutes}} мин",
   "main.enable.pickHint": "Выберите жителя: маршруты, шаги и оповещения появятся после выбора.",
-  "main.enable.scopeTarget": "цель ленты",
   "main.enable.scopeSelected": "выбранные ({{count}})",
   "main.enable.quietOn": "тихий вкл",
-  "main.enable.quietOff": "тихий выкл",
   "main.btn.mute.all": "Отключить оповещения",
   "main.btn.unmute.all": "Включить оповещения",
-  "main.btn.alerts.mutedCount": " · выкл. у {{muted}} из {{total}}",
-  "main.btn.alerts.noTarget": "Оповещения: нет цели",
-  "main.btn.alerts.noTarget.tip": "Сначала выберите жителя в таблице NPC или нажмите строку здесь: оповещения идут выбранным, а без выбора — цели"
+  "main.btn.alerts.mutedCount": " · выкл. у {{muted}} из {{total}}"
 }

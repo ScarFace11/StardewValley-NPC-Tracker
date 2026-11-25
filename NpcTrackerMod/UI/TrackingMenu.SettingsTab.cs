@@ -97,7 +97,6 @@ namespace NpcTrackerMod.UI
             public int RouteColorY;
             public int PosColorY;
             public int VisualsHeaderY;
-            public int VisualsHintY;
             public Rectangle Layer;
             public Rectangle Grid;
             public Rectangle MapRoutes;
@@ -372,8 +371,6 @@ namespace NpcTrackerMod.UI
             y += gap;
             layout.VisualsHeaderY = y;
             y += headerH;
-            layout.VisualsHintY = y;
-            y += lineH + 6;
 
             layout.Layer = new Rectangle(
                 SettingsContentLeft, y, contentWidth, checkRowH);
@@ -680,13 +677,6 @@ namespace NpcTrackerMod.UI
             // «Карта и клетки» — обычная секция с заголовком, строки видны всегда.
             if (SettingsHeaderVisible(layout.VisualsHeaderY))
                 DrawSettingsHeader(b, T("settings.visual.title"), layout.VisualsHeaderY);
-            if (SettingsRowVisible(new Rectangle(SettingsContentLeft, layout.VisualsHintY,
-                    BoxW - PAD * 2, SettingsLineH)))
-                UiText.Draw(b, Game1.smallFont, T("settings.map.hint"),
-                    new Rectangle(SettingsContentLeft, layout.VisualsHintY,
-                        Math.Max(1, BoxW - PAD * 2), SettingsLineH),
-                    UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
-                    full => _hoverText = full);
             DrawSettingsVisuals(b);
 
             // Уведомления — такая же секция с заголовком.
