@@ -848,7 +848,8 @@ namespace NpcTrackerMod.UI
 
                 bool pickHover = pick.Contains(mouse);
                 UiTheme.DrawButton(b, pick, T("main.now.pick"), pickHover,
-                    pickHover ? UiColors.Gold : UiColors.Ink);
+                    pickHover ? UiColors.Gold : UiColors.Ink,
+                    style: UiTheme.ButtonStyle.Primary);
                 return;
             }
 
@@ -860,7 +861,8 @@ namespace NpcTrackerMod.UI
 
                 bool hover = rect.Contains(mouse);
                 UiTheme.DrawButton(b, rect, labels[i], hover,
-                    hover ? UiColors.Gold : UiColors.Ink);
+                    hover ? UiColors.Gold : UiColors.Ink,
+                    style: i == 0 ? UiTheme.ButtonStyle.Primary : UiTheme.ButtonStyle.Muted);
 
                 if (hover) _hoverText = MainActionHint(i);
             }

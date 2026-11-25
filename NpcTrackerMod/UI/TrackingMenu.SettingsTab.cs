@@ -956,7 +956,8 @@ namespace NpcTrackerMod.UI
             bool hov  = rect.Contains(Game1.getMouseX(), Game1.getMouseY());
 
             // Сброс — деревянная кнопка с тёмно-красной подписью, как на вкладке NPC.
-            UiTheme.DrawButton(b, rect, T("settings.reset"), hov, new Color(146, 44, 30));
+            UiTheme.DrawButton(b, rect, T("settings.reset"), hov, new Color(146, 44, 30),
+                style: UiTheme.ButtonStyle.Danger);
 
             if (hov) _hoverText = T("settings.reset.tip");
         }

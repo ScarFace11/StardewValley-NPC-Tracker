@@ -1047,7 +1047,8 @@ namespace NpcTrackerMod.UI
             bool selectHover = selectBtn.Contains(mouse);
 
             UiTheme.DrawButton(b, stepsBtn, T("inspect.btn.steps"), stepsHover,
-                stepsHover ? UiColors.Gold : UiColors.Ink);
+                stepsHover ? UiColors.Gold : UiColors.Ink,
+                style: UiTheme.ButtonStyle.Primary);
 
             UiTheme.DrawButton(b, menuBtn, T("inspect.btn.menu"), menuHover,
                 menuHover ? UiColors.Gold : UiColors.Ink);

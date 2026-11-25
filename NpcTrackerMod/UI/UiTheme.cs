@@ -70,18 +70,43 @@ namespace NpcTrackerMod.UI
 
         // ── Кнопки и вкладки ──────────────────────────────────────────────────────────
 
+        /// <summary>Смысловой стиль кнопки: основное действие, опасное, второстепенное или обычное.</summary>
+        public enum ButtonStyle
+        {
+            Default,
+            Primary,
+            Danger,
+            Muted
+        }
+
         /// <summary>Деревянная кнопка с подписью по центру.</summary>
         public static void DrawButton(SpriteBatch b, Rectangle r, string label, bool hover,
-            Color? textColor = null, float? labelScale = null)
+            Color? textColor = null, float? labelScale = null,
+            ButtonStyle style = ButtonStyle.Default)
         {
             float scale = MathHelper.Clamp(r.Height / 58f, 0.5f, 0.85f);
 
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, BoxSource,
-                r.X, r.Y, r.Width, r.Height,
-                hover ? new Color(255, 226, 174) : Color.White, scale, false);
+                r.X, r.Y, r.Width, r.Height, ButtonTint(style, hover), scale, false);
 
             DrawTextCentered(b, Game1.smallFont, label, r, 1f,
                 textColor ?? UiColors.Ink, r.Width - 18);
+        }
+
+        // Оттенки только из палитры дерева и пергамента: стиль читается без новых цветов.
+        private static Color ButtonTint(ButtonStyle style, bool hover)
+        {
+            switch (style)
+            {
+                case ButtonStyle.Primary:
+                    return hover ? new Color(255, 236, 172) : new Color(255, 222, 132);
+                case ButtonStyle.Danger:
+                    return hover ? new Color(242, 202, 178) : new Color(228, 190, 170);
+                case ButtonStyle.Muted:
+                    return hover ? new Color(240, 224, 196) : new Color(226, 208, 180);
+                default:
+                    return hover ? new Color(255, 226, 174) : Color.White;
+            }
         }
 
         /// <summary>Деревянная кнопка с игровой иконкой слева от подписи.</summary>
