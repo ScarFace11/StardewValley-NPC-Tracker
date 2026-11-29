@@ -72,7 +72,7 @@ status: stable
 
 ### Фильтры списка NPC
 
-`NpcSearch`, `NpcModFilter`, `NpcAvailableOnly`, `NpcHideNoRoute`, `NpcOnlyIssues`, `NpcSelectedFirst` и `NpcSortMode` живут здесь, а не в `NpcTableModel`: закрытие и повторное открытие меню не сбрасывают поиск, фильтры и сортировку.
+`MainSearch`, `MainLocationSearch`, `NpcSearch`, `NpcModFilter`, `NpcAvailableOnly`, `NpcHideNoRoute`, `NpcOnlyIssues`, `NpcSelectedFirst` и `NpcSortMode` живут здесь, а не в `NpcTableModel`: закрытие и повторное открытие меню не сбрасывают поиск, фильтры и сортировку.
 
 ### Отображение
 

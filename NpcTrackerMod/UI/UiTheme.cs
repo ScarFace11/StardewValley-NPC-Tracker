@@ -223,6 +223,18 @@ namespace NpcTrackerMod.UI
                 r.X, r.Y, r.Width, r.Height, tint, scale, false);
         }
 
+        /// <summary>Внутренняя рамка строки: четыре плотных края без заливки и без тонких линий.</summary>
+        public static void DrawRowBorder(SpriteBatch b, Rectangle r, Color tint, int thickness)
+        {
+            if (thickness <= 0 || r.Width <= thickness * 2 || r.Height <= thickness * 2) return;
+
+            var pixel = new Rectangle(BoxSource.X + 16, BoxSource.Y + 16, 1, 1);
+            b.Draw(Game1.menuTexture, new Rectangle(r.X, r.Y, r.Width, thickness), pixel, tint);
+            b.Draw(Game1.menuTexture, new Rectangle(r.X, r.Bottom - thickness, r.Width, thickness), pixel, tint);
+            b.Draw(Game1.menuTexture, new Rectangle(r.X, r.Y + thickness, thickness, r.Height - thickness * 2), pixel, tint);
+            b.Draw(Game1.menuTexture, new Rectangle(r.Right - thickness, r.Y + thickness, thickness, r.Height - thickness * 2), pixel, tint);
+        }
+
         /// <summary>Рамка строки без заливки: у объединённых строк остаются только внешние края.</summary>
         public static void DrawRowFrame(SpriteBatch b, Rectangle r, Color tint)
         {

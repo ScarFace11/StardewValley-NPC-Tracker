@@ -1,134 +1,126 @@
 using System;
 using System.Collections.Generic;
+using NpcTrackerMod.Core;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>Блоки тела вкладки «Главное»: порядок, высоты и подписи без зависимости от игры.</summary>
-    public enum MainBodyBlock { Caption, World, Gap, NextCaption, Next, Summary, Actions }
-
-    /// <summary>Высоты, из которых складывается тело; считает вкладка по своим метрикам.</summary>
-    public readonly struct MainBodyMetrics
-    {
-        public MainBodyMetrics(int captionBlockH, int worldH, int gap, int nextH, int summaryH,
-            int actionH, int actionGap, int actionRows = 2)
-        {
-            CaptionBlockH = captionBlockH;
-            WorldH = worldH;
-            Gap = gap;
-            NextH = nextH;
-            SummaryH = summaryH;
-            ActionH = actionH;
-            ActionGap = actionGap;
-            ActionRows = Math.Max(2, actionRows);
-        }
-
-        public int CaptionBlockH { get; }
-        public int WorldH { get; }
-        public int Gap { get; }
-        public int NextH { get; }
-        public int SummaryH { get; }
-        public int ActionH { get; }
-        public int ActionGap { get; }
-        public int ActionRows { get; }
-    }
-
-    /// <summary>Кандидат в «Ближайшее событие»: кто, когда и куда меняет локацию.</summary>
-    public readonly struct MainEvent
-    {
-        public MainEvent(string npc, int time, string location)
-        {
-            Npc = npc;
-            Time = time;
-            Location = location;
-        }
-
-        public string Npc { get; }
-        public int Time { get; }
-        public string Location { get; }
-    }
-
+    /// <summary>Чистые функции раскладки и подписей вкладки «Главное», без зависимости от игры.</summary>
     public static class MainTabLayout
     {
+        /// <summary>Окно сводки «ближайший час» и строка о перемещениях используют одно значение.</summary>
+        public const int SummaryWindowMinutes = 60;
+
         /// <summary>Ключ сортировки ленты: NPC без времени ухода уходит в конец.</summary>
         public static int StaySortKey(int? minutes) => minutes ?? int.MaxValue;
 
-        /// <summary>Ближайшая смена локации: минимальное время и все NPC с ним, в переданном порядке.</summary>
-        public static bool TryPickNextEvent(IEnumerable<MainEvent> events,
-            out int time, out string location, out List<string> npcs)
-        {
-            time = 0;
-            location = null;
-            npcs = new List<string>();
-            if (events == null) return false;
+        /// <summary>Сколько минут осталось до смены точки; без времени — в конец.</summary>
+        public static int TimeChangeSortKey(MainPresenceRow row, int time) =>
+            row.LeaveTime > 0 ? ScheduleTime.MinutesUntil(time, row.LeaveTime) : int.MaxValue;
 
-            bool found = false;
+        /// <summary>Порядок «На время»: избранные закреплены сверху, остальные — по ближайшей смене.</summary>
+        public static List<MainPresenceRow> OrderTimeRows(IEnumerable<MainPresenceRow> rows, int time,
+            IEnumerable<string> pinned)
+        {
+            var byName = new Dictionary<string, MainPresenceRow>(StringComparer.Ordinal);
+            if (rows != null)
+            {
+                foreach (var row in rows)
+                    if (!byName.ContainsKey(row.NpcName)) byName.Add(row.NpcName, row);
+            }
+
+            var ordered = new List<MainPresenceRow>(byName.Count);
+            var pinnedNames = pinned == null ? new List<string>() : new List<string>(pinned);
+            pinnedNames.Sort(StringComparer.Ordinal);
+            foreach (string name in pinnedNames)
+            {
+                if (!byName.TryGetValue(name, out var row)) continue;
+
+                ordered.Add(row);
+                byName.Remove(name);
+            }
+
+            var rest = new List<MainPresenceRow>(byName.Values);
+            rest.Sort((a, b) =>
+            {
+                int byTime = TimeChangeSortKey(a, time).CompareTo(TimeChangeSortKey(b, time));
+                return byTime != 0 ? byTime : string.CompareOrdinal(a.NpcName, b.NpcName);
+            });
+            ordered.AddRange(rest);
+            return ordered;
+        }
+
+        /// <summary>Сколько целых строк влезает между заголовком и действиями; 0 — места нет.</summary>
+        public static int ListRows(int listTop, int listBottom, int rowHeight, int maxRows)
+        {
+            if (rowHeight <= 0) return 0;
+
+            int rows = Math.Max(0, listBottom - listTop) / rowHeight;
+            return Math.Min(Math.Max(0, maxRows), rows);
+        }
+
+        /// <summary>Сколько жителей сменят точку внутри своей локации в ближайшие withinMinutes.</summary>
+        public static int MovesWithin(IEnumerable<MainPresenceRow> rows, int withinMinutes)
+        {
+            if (rows == null) return 0;
+
+            int count = 0;
+            foreach (var row in rows)
+                if (row.Kind == MainRowKind.Moves
+                    && row.MinutesLeft is int minutes && minutes >= 0 && minutes <= withinMinutes)
+                    count++;
+
+            return count;
+        }
+
+        /// <summary>Сводка под именем локации: все жители снимка и сколько из них уйдут в ближайший час.</summary>
+        public static (int Count, int Leaving) PlaceSummary(IEnumerable<MainPresenceRow> rows)
+        {
+            if (rows == null) return (0, 0);
+
+            int count = 0;
+            int leaving = 0;
+            foreach (var row in rows)
+            {
+                count++;
+                if (CountsAsDeparture(row, SummaryWindowMinutes)) leaving++;
+            }
+
+            return (count, leaving);
+        }
+
+        private static bool CountsAsDeparture(MainPresenceRow row, int withinMinutes) =>
+            row.LeavesLocation
+            && row.MinutesLeft is int minutes
+            && minutes >= 0
+            && minutes <= withinMinutes;
+
+        /// <summary>Ближайшее событие набора; если времени ни у кого нет — житель с завершённым расписанием.</summary>
+        public static MainPresenceRow NearestHereRow(IEnumerable<MainPresenceRow> rows)
+        {
+            var nearest = default(MainPresenceRow);
+            var finished = default(MainPresenceRow);
+            bool hasFinished = false;
             int best = int.MaxValue;
-            foreach (var candidate in events)
+
+            if (rows != null)
             {
-                if (!found || candidate.Time < best)
+                foreach (var row in rows)
                 {
-                    best = candidate.Time;
-                    location = candidate.Location;
-                    npcs.Clear();
-                    npcs.Add(candidate.Npc);
-                    found = true;
+                    if (!hasFinished && row.ScheduleFinished)
+                    {
+                        finished = row;
+                        hasFinished = true;
+                    }
+
+                    if (!(row.MinutesLeft is int minutes) || minutes >= best) continue;
+
+                    nearest = row;
+                    best = minutes;
                 }
-                else if (candidate.Time == best)
-                {
-                    npcs.Add(candidate.Npc);
-                }
             }
 
-            if (!found) return false;
-            time = best;
-            return true;
-        }
-
-        /// <summary>Порядок тела: одно место и для высоты содержимого, и для отрисовки.</summary>
-        public static IEnumerable<MainBodyBlock> BodyBlocks(bool nextVisible, bool hasSummary)
-        {
-            yield return MainBodyBlock.Caption;
-            yield return MainBodyBlock.World;
-
-            if (nextVisible)
-            {
-                yield return MainBodyBlock.Gap;
-                yield return MainBodyBlock.NextCaption;
-                yield return MainBodyBlock.Next;
-            }
-
-            if (hasSummary)
-            {
-                yield return MainBodyBlock.Gap;
-                yield return MainBodyBlock.Summary;
-            }
-
-            yield return MainBodyBlock.Gap;
-            yield return MainBodyBlock.Actions;
-        }
-
-        public static int BlockHeight(MainBodyBlock block, MainBodyMetrics metrics)
-        {
-            switch (block)
-            {
-                case MainBodyBlock.Caption:     return metrics.CaptionBlockH;
-                case MainBodyBlock.World:       return metrics.WorldH;
-                case MainBodyBlock.Gap:         return metrics.Gap;
-                case MainBodyBlock.NextCaption: return metrics.CaptionBlockH;
-                case MainBodyBlock.Next:        return metrics.NextH;
-                case MainBodyBlock.Summary:     return metrics.SummaryH;
-                default:                        return metrics.ActionH * metrics.ActionRows
-                    + metrics.ActionGap * (metrics.ActionRows - 1);
-            }
-        }
-
-        public static int ContentHeight(IEnumerable<MainBodyBlock> blocks, MainBodyMetrics metrics)
-        {
-            int total = 0;
-            if (blocks == null) return total;
-
-            foreach (var block in blocks) total += BlockHeight(block, metrics);
-            return total;
+            if (!string.IsNullOrEmpty(nearest.NpcName)) return nearest;
+            return hasFinished ? finished : default;
         }
 
         /// <summary>Цель без явного выбора — верхняя строка ленты; порядок задаёт вызывающий.</summary>
@@ -146,41 +138,9 @@ namespace NpcTrackerMod.UI
             return first;
         }
 
-        /// <summary>Подпись влезает в половину ряда с отступами по краям.</summary>
-        public static bool FitsHalf(int width, int gap, int labelW, int pad)
-        {
-            int half = Math.Max(1, (width - gap) / 2);
-            return labelW <= Math.Max(1, half - pad);
-        }
-
-        /// <summary>Сколько кнопок в ряду действий: 2, если обе подписи влезают в половину, иначе 1.</summary>
-        public static int ActionColumns(int width, int gap, int firstLabelW, int secondLabelW,
-            int pad) => FitsHalf(width, gap, firstLabelW, pad)
-                && FitsHalf(width, gap, secondLabelW, pad) ? 2 : 1;
-
-        /// <summary>Заголовок чипа остаётся, только если влезает в его половину; иначе видно значение.</summary>
-        public static bool ChipCaptionFits(int width, int gap, int captionW, int pad) =>
-            FitsHalf(width, gap, captionW, pad);
-
         /// <summary>Строка влезает в ширину с отступами: длинные подписи шапки сокращаются.</summary>
         public static bool FitsWidth(int width, int textW, int pad) =>
             textW <= Math.Max(1, width - pad);
-
-        /// <summary>Верх закреплённой строки: не выше кромки прокручиваемого тела.</summary>
-        public static int PinnedRowTop(int naturalTop, int viewTop) =>
-            Math.Max(naturalTop, viewTop);
-
-        /// <summary>Верх жёлоба ленты при закреплении: под строкой и внутри тела.</summary>
-        public static int PinnedTrackTop(int naturalTop, int viewTop, int rowH) =>
-            Math.Max(naturalTop, viewTop + rowH);
-
-        /// <summary>Высота жёлоба не выходит за нижнюю кромку тела.</summary>
-        public static int PinnedTrackHeight(int height, int trackTop, int viewBottom) =>
-            Math.Max(1, Math.Min(height, viewBottom - trackTop));
-
-        /// <summary>Низ области колеса: закреплённая строка входит в неё целиком.</summary>
-        public static int PinnedWheelBottom(int naturalBottom, int top, int rowH) =>
-            Math.Max(naturalBottom, top + rowH);
 
         /// <summary>Порядок ленты: явная цель закреплена первой, остальные — по времени ухода, затем по имени.</summary>
         public static List<string> OrderRows(IEnumerable<KeyValuePair<string, int>> rows, string target)
@@ -203,14 +163,6 @@ namespace NpcTrackerMod.UI
             foreach (var row in ordered) names.Add(row.Key);
             return names;
         }
-
-        /// <summary>Позиция ленты делит строку с подписью: не влезает — уходит целиком.</summary>
-        public static bool RangeFitsBeside(int width, int rangeW, int titleW) =>
-            rangeW <= 0 || width - rangeW >= titleW;
-
-        /// <summary>Плашка сводки: заголовок и по строке на маршруты и синхронизацию.</summary>
-        public static int SummaryHeight(int pad, int captionBlockH, int lineH, int lines) =>
-            lines > 0 ? pad * 2 + captionBlockH + lineH * lines : 0;
 
         /// <summary>Длительность: до часа — минуты, дальше «1ч30» без нулевого остатка.</summary>
         public static string MinutesLabel(int minutes, Func<string, object, string> translate)

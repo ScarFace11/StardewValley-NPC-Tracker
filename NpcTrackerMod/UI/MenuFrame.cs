@@ -32,6 +32,9 @@ namespace NpcTrackerMod.UI
         public int Width => Math.Max(1, Right - Left);
         public int Height => Math.Max(1, Bottom - Top);
 
+        /// <summary>Смещение контента внутри панели: от верхней кромки панели до контента.</summary>
+        public int OffsetY => Top - Panel.Y;
+
         /// <summary>Заголовок секции помещается в области контента целиком.</summary>
         public bool HeaderVisible(int y, int height) =>
             y >= Top && y + height <= Bottom;

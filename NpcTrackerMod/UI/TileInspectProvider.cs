@@ -98,14 +98,18 @@ namespace NpcTrackerMod.UI
                 : null;
 
         /// <summary>Сырые цели варианта, иначе игровое расписание, иначе тайминговый fallback.</summary>
-        private static List<ScheduleSpan> BuildSchedule(
+        internal static List<ScheduleSpan> BuildSchedule(
             NpcRegistry registry,
             ModState state,
             NPC npc,
-            string npcName)
+            string npcName,
+            bool preferSelectedVariant = true)
         {
             var store = registry.Store;
-            string variant = state?.SelectedVariantKey;
+            string variant = preferSelectedVariant ? state?.SelectedVariantKey : null;
+            if (string.IsNullOrEmpty(variant) && !preferSelectedVariant
+                && store.ActiveScheduleKeys.TryGetValue(npcName, out string active))
+                variant = active;
 
             // Для выбранного варианта точную цель знает только его сырая строка.
             if (!string.IsNullOrEmpty(variant)

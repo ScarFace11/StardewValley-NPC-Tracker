@@ -80,6 +80,13 @@ namespace NpcTrackerMod.Core
             return (wrapped / 60) * 100 + wrapped % 60;
         }
 
+        /// <summary>Минуты от полуночи в игровое время без сворачивания: 1500 → 2500, 1560 → 2600.</summary>
+        public static int FromMinutesOfDay(int minutes)
+        {
+            if (minutes < 0) minutes = 0;
+            return (minutes / 60) * 100 + minutes % 60;
+        }
+
         private static int RoundToStep(int minutes, int step) =>
             (int)Math.Round(minutes / (double)step) * step;
     }

@@ -26,6 +26,15 @@ namespace NpcTrackerMod.Tests
         }
 
         [Theory]
+        [InlineData(1440, 2400)]
+        [InlineData(1500, 2500)]
+        [InlineData(1560, 2600)]
+        public void FromMinutesOfDay_KeepsTheNextDay(int minutes, int expected)
+        {
+            Assert.Equal(expected, ScheduleTime.FromMinutesOfDay(minutes));
+        }
+
+        [Theory]
         [InlineData(1000, 1200, 120)]
         [InlineData(2330, 2400, 30)]
         [InlineData(2330, 100, 90)]

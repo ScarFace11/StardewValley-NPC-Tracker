@@ -27,7 +27,6 @@ namespace NpcTrackerMod.UI
         private int NPC_SETTINGS_CHECK_STEP => Math.Max(40, NPC_SETTINGS_CHECK_H + 8);
 
         // Один цвет для наведения, клавиатурного фокуса и выбранных строк.
-        private static readonly Color NpcRowFrameColor = new Color(214, 164, 50);
 
         // Список прокручивается через общую полосу вкладок.
         private readonly ScrollPane _npcPane = new ScrollPane();
@@ -289,9 +288,9 @@ namespace NpcTrackerMod.UI
             _npcDropdown == NpcDropdownKind.Mod ? NpcModBtnRect() : NpcSortBtnRect();
 
         private Rectangle NpcDropdownRect() =>
-            DropdownListRect(NpcDropdownFieldRect(), _npcDropdownValues.Count);
+            DropdownLayout.ListRect(NpcDropdownFieldRect(), _npcDropdownValues.Count, Frame);
 
-        private int NpcDropdownVisibleRows() => DropdownVisibleRows(NpcDropdownRect());
+        private int NpcDropdownVisibleRows() => DropdownLayout.VisibleRows(NpcDropdownRect());
 
         private int NpcDropdownMaxScroll =>
             UiMath.ScrollMax(_npcDropdownValues.Count, NpcDropdownVisibleRows());
@@ -391,7 +390,7 @@ namespace NpcTrackerMod.UI
             var list = NpcDropdownRect();
             if (list.Contains(x, y))
             {
-                int row = (y - list.Y - 4) / STEP_ROUTE_ROW_H;
+                int row = (y - list.Y - 4) / DropdownLayout.RowH;
                 int index = _npcDropdownScroll + row;
                 if (row >= 0 && row < NpcDropdownVisibleRows() && index < _npcDropdownValues.Count)
                     ApplyNpcDropdown(index);
@@ -443,7 +442,7 @@ namespace NpcTrackerMod.UI
                 if (index >= _npcDropdownValues.Count) break;
 
                 int idx = index;
-                _interactive.Add((DropdownRowRect(list, row), () => ApplyNpcDropdown(idx),
+                _interactive.Add((DropdownLayout.RowRect(list, row), () => ApplyNpcDropdown(idx),
                     _npcDropdownValues[index]));
             }
         }
@@ -469,7 +468,7 @@ namespace NpcTrackerMod.UI
                 int index = _npcDropdownScroll + row;
                 if (index >= _npcDropdownValues.Count) break;
 
-                var rect = DropdownRowRect(list, row);
+                var rect = DropdownLayout.RowRect(list, row);
                 if (rect.Bottom > list.Bottom - 4) break;
 
                 if (index == _npcDropdownIndex)
@@ -489,7 +488,7 @@ namespace NpcTrackerMod.UI
             int maxScroll = NpcDropdownMaxScroll;
             if (maxScroll <= 0) return;
 
-            var track = StepNpcDropdownScrollTrack(list);
+            var track = DropdownLayout.ScrollTrack(list);
             if (track.Height <= 0) return;
 
             int thumbH = UiMath.ThumbHeight(track.Height, _npcDropdownValues.Count, rows, 20);
@@ -575,7 +574,7 @@ namespace NpcTrackerMod.UI
         {
             var field = NpcModBtnRect();
             string label = ModFilterLabel();
-            DrawPlainDropField(b, field, label);
+            DropdownLayout.DrawField(b, field, label);
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             if (!field.Contains(mouse)) return;
@@ -693,7 +692,7 @@ namespace NpcTrackerMod.UI
                         lastRow.Bottom - firstRow.Y);
 
                     UiTheme.DrawRowFill(b, group, Color.Wheat * 0.7f);
-                    UiTheme.DrawRowFrame(b, group, NpcRowFrameColor);
+                    UiTheme.DrawRowFrame(b, group, UiColors.RowFrame);
                 }
                 else if (!selected && (hovered
                     || (_npcKeyboardActive && i == _npcKeyboardIndex)))
@@ -701,7 +700,7 @@ namespace NpcTrackerMod.UI
                     // Наведение и клавиатура используют ту же рамку, что и выбранные строки.
                     if (hovered)
                         UiTheme.DrawRowFill(b, row, Color.Wheat * 0.35f);
-                    UiTheme.DrawRowFrame(b, row, NpcRowFrameColor);
+                    UiTheme.DrawRowFrame(b, row, UiColors.RowFrame);
                 }
 
                 bool hasInfo = _npcTable.TryGetInfo(npc, out var info);

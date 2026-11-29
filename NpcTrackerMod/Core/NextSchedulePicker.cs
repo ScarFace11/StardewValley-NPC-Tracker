@@ -35,35 +35,64 @@ namespace NpcTrackerMod.Core
             return true;
         }
 
-        /// <summary>Ближайшая будущая запись с локацией, отличной от текущей.</summary>
-        public static bool TryPickDifferent(IEnumerable<(int Time, string Location)> entries,
-            int currentTime, string currentLocation, out int time, out string location)
+        private static bool Same(string a, string b) =>
+            string.Equals(a?.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Ближайшая будущая запись, которая действительно меняет точку: повторы той же локации и тайла схлопываются.</summary>
+        public static bool TryPickNextPoint(
+            IEnumerable<(int Time, string Location, int X, int Y)> entries,
+            int currentTime, string currentLocation, (int X, int Y)? currentPoint,
+            out int time, out string location)
         {
             time     = 0;
             location = null;
-
             if (entries == null) return false;
 
-            int best = int.MaxValue;
+            var all = new List<(int Time, string Location, int X, int Y)>();
+            int anchorTime = int.MinValue;
+            (int X, int Y)? anchor = null;
+
             foreach (var entry in entries)
             {
-                if (entry.Time <= currentTime || entry.Time >= best) continue;
-                if (string.IsNullOrEmpty(entry.Location)) continue;
-                if (!string.IsNullOrWhiteSpace(currentLocation)
-                    && Same(entry.Location, currentLocation)) continue;
+                if (string.IsNullOrWhiteSpace(entry.Location)) continue;
 
-                best     = entry.Time;
-                location = entry.Location;
+                all.Add(entry);
+                if (entry.Time > currentTime) continue;
+                if (!string.IsNullOrWhiteSpace(currentLocation)
+                    && !Same(entry.Location, currentLocation)) continue;
+                if (entry.Time < anchorTime) continue;
+
+                // Последняя прошедшая запись в этой локации — точка, с которой сравниваем.
+                anchorTime = entry.Time;
+                anchor = (entry.X, entry.Y);
             }
 
-            if (location == null) return false;
+            if (anchor == null) anchor = currentPoint;
+            all.Sort((a, b) => a.Time.CompareTo(b.Time));
 
-            time = best;
-            return true;
+            foreach (var entry in all)
+            {
+                if (entry.Time <= currentTime) continue;
+
+                if (!string.IsNullOrWhiteSpace(currentLocation)
+                    && !Same(entry.Location, currentLocation))
+                {
+                    time     = entry.Time;
+                    location = entry.Location;
+                    return true;
+                }
+
+                // Без известной точки смена в той же локации недоказуема — ждём реального перехода.
+                if (!anchor.HasValue) continue;
+                if (entry.X == anchor.Value.X && entry.Y == anchor.Value.Y) continue;
+
+                time     = entry.Time;
+                location = entry.Location;
+                return true;
+            }
+
+            return false;
         }
-
-        private static bool Same(string a, string b) =>
-            string.Equals(a?.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Возвращает ближайшее время после currentTime, у которого есть локация.</summary>
         public static bool TryPick(IEnumerable<(int Time, string Location)> entries,

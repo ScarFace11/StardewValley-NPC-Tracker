@@ -370,7 +370,6 @@ namespace NpcTrackerMod
             state.SwitchBuildVariant = false;
             state.SwitchGetNpcPath = true;
             state.NpcPreviousPositions.Clear();
-            state.LastNpcLocations.Clear();
             state.LastGlobalMode = state.SwitchGlobalNpcPath;
             state.LastAllLocations = state.SwitchTargetLocations;
             state.QuietToday = false;
@@ -669,8 +668,7 @@ namespace NpcTrackerMod
 
                 var state = runtime.State;
                 state.NpcPreviousPositions.Clear();
-                state.LastNpcLocations.Clear();
-                state.SwitchGetNpcPath = false;
+                    state.SwitchGetNpcPath = false;
                 state.NpcCount = 0;
                 state.RouteStepIndex = 0;
                 state.RouteStepTime = 0;

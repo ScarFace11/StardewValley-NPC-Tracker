@@ -53,8 +53,14 @@
              Link="UI/UiMath.cs" />
     <Compile Include="../NpcTrackerMod/UI/MainTabLayout.cs"
              Link="UI/MainTabLayout.cs" />
+    <Compile Include="../NpcTrackerMod/Core/MainPresence.cs"
+             Link="Core/MainPresence.cs" />
     <Compile Include="../NpcTrackerMod/Core/ScheduleSpanGrouper.cs"
              Link="Core/ScheduleSpanGrouper.cs" />
+    <Compile Include="../NpcTrackerMod/Core/ScheduleSpanPicker.cs"
+             Link="Core/ScheduleSpanPicker.cs" />
+    <Compile Include="../NpcTrackerMod/Core/LocationEvents.cs"
+             Link="Core/LocationEvents.cs" />
     <Compile Include="../NpcTrackerMod/Core/ScheduleView.cs"
              Link="Core/ScheduleView.cs" />
     <Compile Include="../NpcTrackerMod/Core/ScheduleTime.cs"

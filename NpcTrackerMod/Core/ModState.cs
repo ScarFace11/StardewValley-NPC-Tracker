@@ -41,6 +41,9 @@ namespace NpcTrackerMod.Core
         /// <summary>Отображать пути NPC на экране. По умолчанию трекер включён.</summary>
         public bool EnableDisplay { get; set; } = true;
 
+        /// <summary>Какой список показывает Главная: эту локацию, всех жителей или выделенных.</summary>
+        public MainScope MainListScope { get; set; }
+
         /// <summary>Отображать тайловую сетку.</summary>
         public bool DisplayGrid { get; set; }
 
@@ -74,10 +77,6 @@ namespace NpcTrackerMod.Core
 
         /// <summary>Предыдущие позиции NPC по имени (для восстановления цвета тайла при движении).</summary>
         public Dictionary<string, Point> NpcPreviousPositions { get; } = new Dictionary<string, Point>();
-
-        /// <summary>Последняя известная локация выбранных NPC для уведомлений о приходе.</summary>
-        public Dictionary<string, string> LastNpcLocations { get; }
-            = new Dictionary<string, string>(StringComparer.Ordinal);
 
         // ── Пошаговый режим ───────────────────────────────────────────────────────
 
@@ -116,6 +115,12 @@ namespace NpcTrackerMod.Core
         // Живут дольше меню: закрытие и повторное открытие не сбрасывают фильтры и сортировку.
 
         public string NpcSearch { get; set; } = string.Empty;
+
+        /// <summary>Поиск по имени в списке «Главного»; переживает закрытие меню.</summary>
+        public string MainSearch { get; set; } = string.Empty;
+
+        /// <summary>Поиск по названию локации в режиме «По локации».</summary>
+        public string MainLocationSearch { get; set; } = string.Empty;
         public string NpcModFilter { get; set; }
         public bool NpcAvailableOnly { get; set; }
         public bool NpcHideNoRoute { get; set; }

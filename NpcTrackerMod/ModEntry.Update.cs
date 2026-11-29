@@ -136,13 +136,9 @@ namespace NpcTrackerMod
             _clockSampleRealMs = now;
         }
 
-        // Верхняя строка ленты без явного выбора: тот же порядок по времени ухода, что и в MainTabLayout.
+        // Та же цель, что первой строкой списка Главной: текущий NPC, иначе ближайший уход.
         private string ResolveAlertTarget()
         {
-            if (!string.IsNullOrEmpty(_state.CurrentNpcName)
-                && _state.SelectedNpcNames.Contains(_state.CurrentNpcName))
-                return _state.CurrentNpcName;
-
             var entries = new List<KeyValuePair<string, int>>(_state.SelectedNpcNames.Count);
             foreach (string name in _state.SelectedNpcNames)
             {
@@ -157,10 +153,11 @@ namespace NpcTrackerMod
                     MainTabLayout.StaySortKey(left)));
             }
 
-            return MainTabLayout.ResolveTarget(MainTabLayout.OrderRows(entries, null), null);
+            return MainTabLayout.ResolveTarget(
+                MainTabLayout.OrderRows(entries, _state.CurrentNpcName), _state.CurrentNpcName);
         }
 
-        /// <summary>Показывает HUD-сообщения о приходе и скором уходе выбранных NPC.</summary>
+        /// <summary>Показывает HUD-сообщения о скором уходе выбранных NPC.</summary>
         private void CheckNpcAlerts()
         {
             if (!Context.IsWorldReady) return;
@@ -182,31 +179,6 @@ namespace NpcTrackerMod
 
                 NPC npc = _registry.FindNpc(name);
                 string npcLocation = npc?.currentLocation?.Name;
-                bool hadLocation = _state.LastNpcLocations.TryGetValue(name, out string previousLocation);
-
-                // Локация обновляется даже в тихом режиме: при его выключении не будет ложного прихода.
-                if (string.IsNullOrEmpty(npcLocation))
-                {
-                    _state.LastNpcLocations.Remove(name);
-                    continue;
-                }
-
-                _state.LastNpcLocations[name] = npcLocation;
-
-                bool arrived = hadLocation
-                    && !string.Equals(previousLocation, npcLocation, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(npcLocation, location, StringComparison.OrdinalIgnoreCase);
-                if (arrived && !quiet && !muted)
-                {
-                    string displayName = DisplayName(npc, name);
-                    Game1.addHUDMessage(new HUDMessage(
-                        LocalizationHelper.Get(Helper.Translation, "hud.arrival", new
-                        {
-                            npc = displayName,
-                            location = DisplayLocationName(location)
-                        }), 2));
-                }
-
                 if (quiet || muted || npc == null
                     || !string.Equals(npcLocation, location, StringComparison.OrdinalIgnoreCase))
                     continue;
@@ -215,7 +187,7 @@ namespace NpcTrackerMod
                     out var notice))
                     continue;
 
-                // В сплитскрине у каждого игрока свой набор уведомлений.
+                // В сплитскрине у каждого игрока свой набор уведомлений; уход больше не называет следующую локацию.
                 string key = $"{Context.ScreenId}|{name}|{notice.Time}|{notice.Location}";
                 if (_departureAlertsShown.Contains(key)) continue;
                 _departureAlertsShown.Add(key);
@@ -225,7 +197,6 @@ namespace NpcTrackerMod
                     LocalizationHelper.Get(Helper.Translation, "hud.departure", new
                     {
                         npc = display,
-                        location = DisplayLocationName(notice.Location),
                         minutes = notice.MinutesLeft
                     }), 2));
             }
@@ -233,12 +204,6 @@ namespace NpcTrackerMod
 
         private static string DisplayName(NPC npc, string fallback) =>
             string.IsNullOrWhiteSpace(npc?.displayName) ? fallback : npc.displayName;
-
-        private string DisplayLocationName(string location)
-        {
-            string display = DisplayText.Location(location, Helper.Translation);
-            return string.IsNullOrEmpty(display) ? location : display;
-        }
 
         /// <summary>Строит тайминговые пути для текущего SelectedVariantKey и выбранного NPC. Вызывается из OnUpdateTicked при SwitchBuildVariant == true.</summary>
         private void BuildSelectedVariantRoute()

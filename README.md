@@ -125,7 +125,7 @@ Colours accept names (`Green`, `Blue`, `Red`, `Yellow`, `Orange`, `Purple`, `Whi
 
 **No routes at all**
 
-Routes are built at the start of a day. After installing the mod, load a save or sleep once. If the overlay is still empty, check that `EnableDisplay` (Main tab) is on.
+Routes are built at the start of a day. After installing the mod, load a save or sleep once. If the overlay is still empty, check that «Маршруты в мире» / «World routes» is on in Settings → «Визуал маршрута».
 
 **Routes look wrong for a modded NPC**
 

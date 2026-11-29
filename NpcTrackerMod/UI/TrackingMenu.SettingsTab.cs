@@ -33,14 +33,6 @@ namespace NpcTrackerMod.UI
             "#F06292", "#AD1457", "#8D6E63", "#795548", "#607D8B", "#9E9E9E"
         };
 
-        private static readonly int[] TimeSteps =
-        {
-            -1,
-            600, 700, 800, 900, 1000, 1100, 1200,
-            1300, 1400, 1500, 1600, 1700, 1800,
-            1900, 2000, 2100, 2200, 2300, 2400, 2500, 2600
-        };
-
         // Актуальные цвета «Свой цвет» (заполняются из конфига при открытии меню).
         private Color _customRouteColor = Color.Green;
         private Color _customPosColor   = Color.Blue;
@@ -98,6 +90,7 @@ namespace NpcTrackerMod.UI
             public int PosColorY;
             public int VisualsHeaderY;
             public Rectangle Layer;
+            public Rectangle WorldRoutes;
             public Rectangle Grid;
             public Rectangle MapRoutes;
             public Rectangle MapRouteColors;
@@ -195,6 +188,9 @@ namespace NpcTrackerMod.UI
         private Rectangle LayerCheckRect() =>
             _settingsLayout?.Layer ?? Rectangle.Empty;
 
+        private Rectangle WorldRoutesCheckRect() =>
+            _settingsLayout?.WorldRoutes ?? Rectangle.Empty;
+
         private Rectangle GridCheckRect() =>
             _settingsLayout?.Grid ?? Rectangle.Empty;
 
@@ -218,6 +214,7 @@ namespace NpcTrackerMod.UI
         private ClickableCheckbox _gameFaceCheck;
         private ClickableCheckbox _mapCheck;
         private ClickableCheckbox _layerCheck;
+        private ClickableCheckbox _worldRoutesCheck;
         private ClickableCheckbox _gridCheck;
         private ClickableCheckbox _mapRoutesCheck;
         private ClickableCheckbox _mapRouteColorsCheck;
@@ -361,6 +358,11 @@ namespace NpcTrackerMod.UI
 
             layout.RouteHeaderY = y;
             y += headerH;
+
+            // Показ маршрутов в мире — главный выключатель оверлея, поэтому он первый в своём разделе.
+            layout.WorldRoutes = new Rectangle(
+                SettingsContentLeft, y, contentWidth, checkRowH);
+            y += checkRowH;
 
             layout.RouteColorY = y;
             y += colorRowH;
@@ -556,6 +558,17 @@ namespace NpcTrackerMod.UI
                     _state.SwitchGetNpcPath = true;
                 });
 
+            _worldRoutesCheck = new ClickableCheckbox(
+                WorldRoutesCheckRect(),
+                T("settings.worldRoutes"),
+                () => _state.EnableDisplay,
+                v =>
+                {
+                    _state.EnableDisplay = v;
+                    _tiles.Clear();
+                    _state.SwitchGetNpcPath = true;
+                });
+
             _gridCheck = new ClickableCheckbox(
                 GridCheckRect(),
                 T("settings.grid"),
@@ -668,6 +681,12 @@ namespace NpcTrackerMod.UI
             // Визуал маршрута
             if (SettingsHeaderVisible(layout.RouteHeaderY))
                 DrawSettingsHeader(b, T("settings.routeVisual"), layout.RouteHeaderY);
+
+            if (_worldRoutesCheck != null && SettingsRowVisible(_worldRoutesCheck.Bounds))
+            {
+                _worldRoutesCheck.Draw(b, text => _hoverText = text);
+                TipIfHover(b, _worldRoutesCheck.Bounds, "settings.worldRoutes.tip");
+            }
 
             DrawSettingsColorRow(b, layout.RouteColorY, T("settings.routeColor"),
                 isRoute: true, "settings.routeColor.tip");
@@ -1088,6 +1107,13 @@ namespace NpcTrackerMod.UI
             if (_layerCheck != null && _layerCheck.ContainsPoint(x, y))
             {
                 _layerCheck.Toggle();
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
+            if (_worldRoutesCheck != null && _worldRoutesCheck.ContainsPoint(x, y))
+            {
+                _worldRoutesCheck.Toggle();
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }

@@ -27,7 +27,8 @@ namespace NpcTrackerMod.UI
 
         public static int TabGap => Math.Max(6, Gap);
 
-        public static int MainRowH => Math.Max(54, SmallH + 30);
+        /// <summary>Одна высота ряда крупных контролов: кнопки режимов и флажки на Main и Routes.</summary>
+        public static int ButtonRowH => Math.Max(54, SmallH + 30);
 
         public static int NpcRowH => Math.Max(52, SmallH + 28);
 

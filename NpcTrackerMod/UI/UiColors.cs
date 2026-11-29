@@ -22,6 +22,8 @@ namespace NpcTrackerMod.UI
 
         // Сильное, но ванильное выделение строки: пшеничный тон поверх пергамента.
         public static readonly Color RowCurrent = new Color(255, 231, 155);
+        public static readonly Color RowSelected = new Color(255, 216, 120);
         public static readonly Color RowHover   = new Color(255, 241, 199);
+        public static readonly Color RowFrame   = new Color(214, 164, 50);
     }
 }

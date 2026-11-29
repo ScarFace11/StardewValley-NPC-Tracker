@@ -84,6 +84,7 @@ namespace NpcTrackerMod.UI
 
         // NPC
         private bool         _searchFocused;
+        private bool         _mainSearchFocused;
 
         // Удержание Backspace стирает поиск подряд, а не по одной букве на нажатие.
         private bool _searchBackspaceHeld;
@@ -170,7 +171,7 @@ namespace NpcTrackerMod.UI
             MeasureTabs();
 
             // Восстанавливаем UI-индексы из текущего конфига
-            int idx = Array.IndexOf(TimeSteps, _state.TimeFilter);
+            int idx = Array.IndexOf(TimeSteps.Values, _state.TimeFilter);
             _timeFilterIndex = idx >= 0 ? idx : 0;
 
             _routeColorIndex    = ColorIndexOf(_config.RouteColor);
@@ -196,8 +197,8 @@ namespace NpcTrackerMod.UI
         /// <summary>Возвращает перевод по ключу с токенами (например, {{count}}).</summary>
         private string T(string key, object tokens) => LocalizationHelper.Get(_i18n, key, tokens);
 
-        /// <summary>True пока поле поиска NPC в фокусе.</summary>
-        public bool IsSearchFocused => _searchFocused;
+        /// <summary>True пока поле поиска NPC или «Главного» в фокусе.</summary>
+        public bool IsSearchFocused => _searchFocused || _mainSearchFocused;
 
         /// <summary>True пока в настройках ждём новую клавишу.</summary>
         public bool IsRebinding => _rebindTarget != null;
@@ -206,10 +207,28 @@ namespace NpcTrackerMod.UI
 
         private void OnWindowTextInput(object sender, TextInputEventArgs e)
         {
-            if (!_searchFocused) return;
-            if (_npcTable.Search.Length >= 30) return;
+            if (!_searchFocused && !_mainSearchFocused) return;
             if (char.IsControl(e.Character)) return;
 
+            if (_mainSearchFocused)
+            {
+                if (_mainViewMode == MainViewMode.Location)
+                {
+                    if (_state.MainLocationSearch.Length >= 30) return;
+
+                    _state.MainLocationSearch += e.Character;
+                    RefreshMainLocationDropdown();
+                    return;
+                }
+
+                if (_state.MainSearch.Length >= 30) return;
+
+                _state.MainSearch += e.Character;
+                _mainWorldScroll = 0;
+                return;
+            }
+
+            if (_npcTable.Search.Length >= 30) return;
             _npcTable.Search += e.Character;
             _npcScrollOffset = 0;
             RebuildNpcFilter();
@@ -297,8 +316,7 @@ namespace NpcTrackerMod.UI
         {
             _closeBtn.bounds = CloseButtonRect();
 
-            if (_activeTab == TabMain) BuildMainControls();
-            else if (_activeTab == TabRoutes) BuildRoutesControls();
+            if (_activeTab == TabRoutes) BuildRoutesControls();
             else if (_activeTab == TabNpc)
             {
                 BuildNpcSettingsChecks();
@@ -357,6 +375,7 @@ namespace NpcTrackerMod.UI
         private void RebuildTab()
         {
             CloseStepNpcDropdown();
+            CloseMainScopeDropdown(false);
             _mainStep      = null;
             _mainStepArrows = null;
             _routesLocationsCurrent = null;
@@ -364,7 +383,6 @@ namespace NpcTrackerMod.UI
             _routesRouteDay         = null;
             _routesRouteAll         = null;
 
-            if (_activeTab == TabMain) BuildMainControls();
             if (_activeTab == TabRoutes) BuildRoutesControls();
             if (_activeTab == TabNpc) RebuildNpcFilter();
             UpdateActiveTabContent();
@@ -381,7 +399,9 @@ namespace NpcTrackerMod.UI
             _activeTab     = tab;
             _focusActive   = false;
             _searchFocused = false;
+            _mainSearchFocused = false;
             CloseNpcDropdown();
+            CloseMainScopeDropdown(false);
             CloseStepNpcDropdown();
             CloseStepNpcPick();
             _draggingSlider = false;
@@ -408,7 +428,6 @@ namespace NpcTrackerMod.UI
             _infoPane.Reset();
             _settingsPane.Reset();
             _npcPane.Reset();
-            _mainPane.Reset();
             // Сброс вкладки снимает и зажатый бегунок: иначе список поедет без клика.
             _npcPane.Dragging = false;
         }
@@ -537,6 +556,9 @@ namespace NpcTrackerMod.UI
                     if (_layerCheck != null)
                         _interactive.Add((_layerCheck.Bounds, () => _layerCheck.Toggle(),
                             T("settings.routeLayer.tip")));
+                    if (_worldRoutesCheck != null)
+                        _interactive.Add((_worldRoutesCheck.Bounds, () => _worldRoutesCheck.Toggle(),
+                            T("settings.worldRoutes.tip")));
                     if (_gridCheck != null)
                         _interactive.Add((_gridCheck.Bounds, () => _gridCheck.Toggle(),
                             T("settings.grid.tip")));
@@ -994,6 +1016,8 @@ namespace NpcTrackerMod.UI
                 ApplyStepNpcPickFromY(y);
             if (_activeTab == TabMain && _mainWorldDragging)
                 ApplyMainWorldScrollFromY(y);
+            if (_activeTab == TabMain && _mainTimeDragging)
+                ApplyMainTimeX(x);
 
             // Слайдер времени и таймлайн шагов живут на вкладке «Маршруты».
             if (_activeTab == TabRoutes && _draggingSlider) ApplyTimeSliderX(x);
@@ -1013,8 +1037,9 @@ namespace NpcTrackerMod.UI
             _stepNpcDropdownScrollbarDragging = false;
             _stepNpcPickDragging = false;
             // Прокрутка ленты сдвигает строки: действия в _interactive привязаны к ним.
-            if (_mainWorldDragging) RebuildInteractive();
+            if (_mainWorldDragging || _mainTimeDragging) RebuildInteractive();
             _mainWorldDragging = false;
+            _mainTimeDragging = false;
 
             base.releaseLeftClick(x, y);
         }
@@ -1041,16 +1066,39 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            if (_searchFocused)
+            if (_searchFocused || _mainSearchFocused)
             {
+                // Поиск внутри списка локаций: стрелки и Enter работают по списку.
+                if (_mainSearchFocused && _activeTab == TabMain && _mainLocationDropdownOpen)
+                {
+                    if (key == Microsoft.Xna.Framework.Input.Keys.Up ||
+                        key == Microsoft.Xna.Framework.Input.Keys.Down)
+                    {
+                        HandleMainLocationDropdownKey(BuildMainFrame(), key);
+                        return;
+                    }
+                    if (key == Microsoft.Xna.Framework.Input.Keys.Enter)
+                    {
+                        ApplyMainLocation(_mainLocationDropdownIndex);
+                        return;
+                    }
+                    if (key == Microsoft.Xna.Framework.Input.Keys.Escape)
+                    {
+                        CloseMainLocationDropdown();
+                        return;
+                    }
+                }
+
                 if (key == Microsoft.Xna.Framework.Input.Keys.Escape ||
                     key == Microsoft.Xna.Framework.Input.Keys.Enter)
                 {
                     _searchFocused = false;
+                    _mainSearchFocused = false;
                 }
-                else if (key == Microsoft.Xna.Framework.Input.Keys.Back && _npcTable.Search.Length > 0)
+                else if (key == Microsoft.Xna.Framework.Input.Keys.Back)
                 {
-                    DeleteSearchLastChar();
+                    if (_mainSearchFocused) DeleteMainSearchLastChar();
+                    else if (_npcTable.Search.Length > 0) DeleteSearchLastChar();
                 }
                 return;
             }
@@ -1068,6 +1116,10 @@ namespace NpcTrackerMod.UI
 
             // Открытый фокусом список забирает стрелки, Enter и Esc до навигации фокуса.
             if (_activeTab == TabNpc && HandleNpcDropdownKey(key)) return;
+            if (_activeTab == TabMain && _mainScopeDropdownOpen
+                && HandleMainScopeDropdownKey(BuildMainFrame(), key)) return;
+            if (_activeTab == TabMain && _mainLocationDropdownOpen
+                && HandleMainLocationDropdownKey(BuildMainFrame(), key)) return;
 
             // «Главное»: ↑/↓ водят цель по ленте «Сейчас в мире», фокус остаётся на Tab.
             if (_activeTab == TabMain && _pickingColor == null && MainWorldCount > 0
@@ -1123,7 +1175,7 @@ namespace NpcTrackerMod.UI
 
             UpdateActiveTabContent();
 
-            bool held = _searchFocused
+            bool held = (_searchFocused || _mainSearchFocused)
                 && Microsoft.Xna.Framework.Input.Keyboard.GetState()
                     .IsKeyDown(Microsoft.Xna.Framework.Input.Keys.Back);
 
@@ -1145,31 +1197,34 @@ namespace NpcTrackerMod.UI
             if (--_searchBackspaceNext > 0) return;
 
             _searchBackspaceNext = SEARCH_BACKSPACE_REPEAT;
-            DeleteSearchLastChar();
+            if (_mainSearchFocused) DeleteMainSearchLastChar();
+            else DeleteSearchLastChar();
         }
 
         public override void receiveScrollWheelAction(int direction)
         {
-            // Главное: колесо листает ленту под курсором, иначе — тело вкладки.
+            // Раскрытый список режима листается колесом, как список фильтра NPC.
+            if (_activeTab == TabMain && _mainScopeDropdownOpen)
+            {
+                _mainScopeDropdownScroll = UiMath.ClampScroll(
+                    _mainScopeDropdownScroll + (direction > 0 ? -1 : 1),
+                    _mainScopeDropdownValues.Count, MainScopeDropdownRows(BuildMainFrame()));
+                return;
+            }
+
+            if (_activeTab == TabMain && _mainLocationDropdownOpen)
+            {
+                ScrollMainLocationDropdown(direction > 0 ? -1 : 1);
+                return;
+            }
+
+            // Главное: колесо листает список, остальное тело вкладки не прокручивается.
             if (_activeTab == TabMain)
             {
-                bool overRows = MainWorldWheelRect()
-                    .Contains(Game1.getMouseX(), Game1.getMouseY());
-                int rowStep = direction > 0 ? -1 : 1;
-                if (MainWorldScrollable && overRows)
+                var mainFrame = BuildMainFrame();
+                if (mainFrame.MaxScroll > 0)
                 {
-                    ScrollMainWorld(rowStep);
-                    RebuildInteractive();
-                    return;
-                }
-                if (_mainPane.Scrollable)
-                {
-                    ScrollMainBody(ScrollPane.WheelDelta(direction));
-                    return;
-                }
-                if (MainWorldScrollable)
-                {
-                    ScrollMainWorld(rowStep);
+                    ScrollMainWorld(mainFrame, direction > 0 ? -1 : 1);
                     RebuildInteractive();
                     return;
                 }

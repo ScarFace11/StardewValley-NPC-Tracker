@@ -61,7 +61,7 @@ namespace NpcTrackerMod.UI
         private void DrawKV(SpriteBatch b, string key, string value, int x, ref int y,
             float rightEdge, float labelWidth)
         {
-            int rowH = INFO_ROW_H;
+            int rowH = UiMetrics.RowH;
             var font = Game1.smallFont;
             string fullKey = key + ":";
             var labelRect = new Rectangle(x, y, (int)Math.Max(0, labelWidth - 12f), rowH);

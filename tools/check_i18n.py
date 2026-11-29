@@ -14,10 +14,10 @@ I18N = ROOT / "NpcTrackerMod" / "i18n"
 DEFAULT = I18N / "default.json"
 RU = I18N / "ru.json"
 TOKEN_RE = re.compile(r"\{\{([^}]+)\}\}")
-STATIC_T_RE = re.compile(r'(?<![A-Za-z0-9_])T\(\s*"([^"]+)"\s*(?=,|\))')
-STATIC_GET_RE = re.compile(
-    r"LocalizationHelper\.Get\(\s*[^,]+,\s*\"([^\"]+)\"\s*(?=,|\))", re.S
-)
+STATIC_T_CALL_RE = re.compile(r"(?<![A-Za-z0-9_])T\(")
+STATIC_GET_CALL_RE = re.compile(r"LocalizationHelper\.Get\(")
+STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
+KEY_RE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$")
 
 # Ключи, собираемые из литерального префикса и переменной.
 DYNAMIC_KEYS = {
@@ -60,12 +60,82 @@ def source_files() -> list[Path]:
     return files
 
 
+def skip_string(text: str, start: int) -> int:
+    """Индекс после закрывающей кавычки, с учётом обратного слэша."""
+    index = start + 1
+    while index < len(text):
+        if text[index] == "\\":
+            index += 2
+            continue
+        if text[index] == '"':
+            return index + 1
+        index += 1
+    return len(text)
+
+
+def arguments(text: str, open_paren: int) -> list[str]:
+    """Аргументы вызова: разрез по запятым верхнего уровня."""
+    depth = 0
+    index = open_paren + 1
+    start = index
+    parts: list[str] = []
+    while index < len(text):
+        char = text[index]
+        if char == '"':
+            index = skip_string(text, index)
+            continue
+        if char in "({[":
+            depth += 1
+        elif char in ")}]":
+            if depth == 0:
+                parts.append(text[start:index])
+                return parts
+            depth -= 1
+        elif char == "," and depth == 0:
+            parts.append(text[start:index])
+            start = index + 1
+        index += 1
+    parts.append(text[start:])
+    return parts
+
+
+def first_argument(text: str, open_paren: int) -> str:
+    parts = arguments(text, open_paren)
+    return parts[0] if parts else ""
+
+
+def literal_keys(argument: str) -> list[str]:
+    """Все ключи-литералы аргумента: тернарники и вложенные вызовы тоже видит."""
+    keys: list[str] = []
+    for literal in STRING_RE.finditer(argument):
+        before = argument[: literal.start()].rstrip()
+        after = argument[literal.end() :].lstrip()
+        # Склейка "prefix." + suffix — это динамический ключ, а не статический.
+        if before.endswith("+") or after.startswith("+"):
+            continue
+        key = literal.group(1)
+        if KEY_RE.match(key):
+            keys.append(key)
+    return keys
+
+
+def call_keys(text: str) -> list[str]:
+    """Ключи-литералы в аргументе T(...) и втором аргументе LocalizationHelper.Get(...)."""
+    keys: list[str] = []
+    for match in STATIC_T_CALL_RE.finditer(text):
+        keys += literal_keys(first_argument(text, match.end() - 1))
+    for match in STATIC_GET_CALL_RE.finditer(text):
+        parts = arguments(text, match.end() - 1)
+        if len(parts) > 1:
+            keys += literal_keys(parts[1])
+    return keys
+
+
 def static_keys() -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     for path in source_files():
         text = path.read_text(encoding="utf-8", errors="replace")
-        for match in list(STATIC_T_RE.finditer(text)) + list(STATIC_GET_RE.finditer(text)):
-            key = match.group(1)
+        for key in call_keys(text):
             found.setdefault(key, []).append(str(path.relative_to(ROOT)))
     return found
 
@@ -118,7 +188,7 @@ def main() -> int:
     for key in sorted(static):
         if key not in default:
             errors.append(
-                f"статический T(\"{key}\") отсутствует в default.json "
+                f"ключ-литерал {key} отсутствует в default.json "
                 f"({', '.join(sorted(set(static[key])))})"
             )
 

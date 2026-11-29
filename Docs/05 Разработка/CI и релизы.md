@@ -20,7 +20,7 @@ updated: 2026-11-06
 | `actions/setup-dotnet@v5` (8.0.x) | SDK |
 | `actions/setup-python@v5` | Python для проверки i18n |
 | Validate JSON | `node -e` парсит `manifest.json`, `i18n/default.json`, `i18n/ru.json` — падает на невалидном JSON |
-| Validate i18n | `python tools/check_i18n.py`: одинаковый набор ключей, отсутствующие/лишние ключи, `{{tokens}}`, все статические `T("...")` и известные динамические префиксы |
+| Validate i18n | `python tools/check_i18n.py`: одинаковый набор ключей, отсутствующие/лишние ключи, `{{tokens}}`, все ключи-литералы первого аргумента `T(...)`, включая тернарники и вложенные вызовы, и известные динамические префиксы |
 | Build & run tests | `dotnet test NpcTrackerMod.Tests/...` |
 | Compile mod (optional) | только если задана переменная репозитория `GAME_PATH` |
 

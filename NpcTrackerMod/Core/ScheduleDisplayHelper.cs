@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using StardewModdingAPI;
 using StardewValley;
@@ -44,27 +45,50 @@ namespace NpcTrackerMod.Core
                 currentLocation, out time);
         }
 
-        /// <summary>Ближайшая запись, где NPC действительно меняет локацию, а не повторяет текущую.</summary>
-        public static bool TryGetNextChange(NPC npc, out int time, out string location)
+        /// <summary>Ближайшая реальная смена точки: повторные слоты той же локации и тайла пропускаются.</summary>
+        public static bool TryGetNextMove(NPC npc, string currentLocation, out int time, out string location)
         {
             time     = 0;
             location = null;
+            if (npc?.Schedule == null || npc.Schedule.Count == 0) return false;
 
-            if (npc?.Schedule == null || npc.Schedule.Count == 0)
-                return false;
-
-            var entries = new List<(int Time, string Location)>(npc.Schedule.Count);
+            var entries = new List<(int Time, string Location, int X, int Y)>(npc.Schedule.Count);
             foreach (var entry in npc.Schedule)
-                entries.Add((entry.Key, entry.Value?.targetLocationName));
-
-            if (NextSchedulePicker.TryPickDifferent(entries, Game1.timeOfDay,
-                npc.currentLocation?.Name, out time, out location))
             {
-                location = BedToHome(npc, location);
-                return true;
+                var desc = entry.Value;
+                entries.Add((entry.Key, desc?.targetLocationName,
+                    desc?.targetTile.X ?? 0, desc?.targetTile.Y ?? 0));
             }
 
-            return false;
+            (int X, int Y)? point = null;
+            if (!string.IsNullOrWhiteSpace(currentLocation)
+                && string.Equals(npc.currentLocation?.Name?.Trim(), currentLocation.Trim(),
+                    StringComparison.OrdinalIgnoreCase))
+                point = (npc.TilePoint.X, npc.TilePoint.Y);
+
+            if (!NextSchedulePicker.TryPickNextPoint(entries, Game1.timeOfDay, currentLocation,
+                    point, out time, out location))
+                return false;
+
+            location = BedToHome(npc, location);
+            return true;
+        }
+
+        /// <summary>Все записи с локацией уже прошли: следующий уход будет только завтра.</summary>
+        public static bool IsScheduleFinished(NPC npc, int currentTime)
+        {
+            if (npc?.Schedule == null || npc.Schedule.Count == 0) return false;
+
+            bool hasLocation = false;
+            foreach (var entry in npc.Schedule)
+            {
+                string location = entry.Value?.targetLocationName;
+                if (!string.IsNullOrWhiteSpace(location)) hasLocation = true;
+                if (!string.IsNullOrEmpty(location) && entry.Key > currentTime) return false;
+            }
+
+            // Пустое расписание — это отсутствие данных, а не завершённый день.
+            return hasLocation;
         }
 
         /// <summary>`bed` в игровом расписании означает дом NPC, а не отдельную локацию.</summary>
@@ -72,36 +96,6 @@ namespace NpcTrackerMod.Core
             string.Equals(location, "bed", System.StringComparison.OrdinalIgnoreCase)
                 ? npc?.DefaultMap ?? location
                 : location;
-
-        /// <summary>Локализованная строка «Сейчас: Saloon до 16:50» — где NPC сейчас и до какого времени.</summary>
-        public static string GetCurrentStopLabel(NPC npc, ITranslationHelper i18n)
-        {
-            string location = npc?.currentLocation?.Name;
-            if (string.IsNullOrEmpty(location)) return null;
-
-            string shown = DisplayText.Location(location, i18n);
-
-            return TryGetStayUntil(npc, location, out int until)
-                ? LocalizationHelper.Get(i18n, "tooltip.nowUntil", new
-                {
-                    location = shown,
-                    time = DisplayText.Time(until)
-                })
-                : LocalizationHelper.Get(i18n, "tooltip.nowAt", new { location = shown });
-        }
-
-        /// <summary>Локализованная строка «→ Saloon в 12:00» для ближайшей смены локации.</summary>
-        public static string GetNextChangeLabel(NPC npc, ITranslationHelper i18n)
-        {
-            if (!TryGetNextChange(npc, out int nextTime, out string nextLocation))
-                return null;
-
-            return LocalizationHelper.Get(i18n, "tooltip.nextAt", new
-            {
-                location = DisplayText.Location(nextLocation, i18n),
-                time = DisplayText.Time(nextTime)
-            });
-        }
 
         /// <summary>Локализованная строка «→ Saloon в 12:00» для следующей записи расписания.</summary>
         public static string GetNextDestinationLabel(NPC npc, ITranslationHelper i18n)

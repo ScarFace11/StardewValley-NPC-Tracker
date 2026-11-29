@@ -28,7 +28,7 @@ namespace NpcTrackerMod.UI
 
         // Просветы блока шагов: флажки, ряд полей «NPC» и «Вариант», ряд стрелок и шкала.
         private int RoutesStepGap => Math.Max(8, UiMetrics.Gap + 2);
-        private int RoutesModeBtnH => MainRowH - 4;
+        private int RoutesModeBtnH => UiMetrics.ButtonRowH - 4;
         private int RoutesLineGap => Math.Max(6, UiMetrics.Gap / 2);
 
         private int StepCardPad => Math.Max(8, UiMetrics.Gap);
@@ -36,12 +36,12 @@ namespace NpcTrackerMod.UI
         private int StepCardH => StepCardPad * 2 + StepNavH + RoutesLineGap + StepBarH;
         private int StepFieldH => UiMetrics.ControlH;
 
-        private int RoutesStepBlockH => MainRowH + RoutesStepGap + StepCardH
+        private int RoutesStepBlockH => UiMetrics.ButtonRowH + RoutesStepGap + StepCardH
             + RoutesStepGap + StepFieldH + RoutesStepGap + StepFieldH;
 
         // Всё, что занимает панель, кроме двух отступов групп: две пары кнопок, жёлоб и шаги.
-        // Первая пара занимает MainRowH вместе с шагом до второй, вторая — высоту кнопок.
-        private int RoutesFixedH => MainRowH + UiMetrics.Gap + RoutesModeBtnH
+        // Первая пара занимает высоту крупного ряда вместе с шагом до второй, вторая — высоту кнопок.
+        private int RoutesFixedH => UiMetrics.ButtonRowH + UiMetrics.Gap + RoutesModeBtnH
             + TimeFilterLabelH + RoutesLineGap + RoutesSliderH + RoutesStepBlockH;
 
         // Прежний ритм, пока остаток высоты его вмещает; иначе два отступа делят остаток.
@@ -50,16 +50,16 @@ namespace NpcTrackerMod.UI
             RoutesGroupOffsetPref, RoutesGroupOffsetMin);
 
         // Крайний масштаб: панель растёт, чтобы даже минимальный отступ групп остался внутри.
-        private int RoutesRequiredHeight => MainContentOffset + RoutesFixedH
+        private int RoutesRequiredHeight => Frame.OffsetY + RoutesFixedH
             + RoutesGroupOffsetMin * 2 + PAD;
 
         // ── Позиции навигатора шагов ──────────────────────────────────────────────────
         private int StepNavH => Math.Max(26, UiMetrics.SmallH + 6);
         // Стрелки обжимают подпись с двух сторон: назад — слева, вперёд — справа.
-        private int StepCardX => MainLeft;
-        private int StepCardW => Math.Max(1, MainRight - MainLeft);
+        private int StepCardX => Frame.Left;
+        private int StepCardW => Math.Max(1, Frame.Right - Frame.Left);
         private int StepCardY => _mainStep == null
-            ? MainContentTop
+            ? Frame.Top
             : _mainStep.Bounds.Bottom + RoutesStepGap;
 
         private Rectangle StepCardRect() =>
@@ -129,11 +129,11 @@ namespace NpcTrackerMod.UI
             UiMeasure.Width(Game1.smallFont, T("main.locations")),
             UiMeasure.Width(Game1.smallFont, T("main.route"))));
 
-        private int RoutesModePairX => MainLeft + RoutesModeLabelW + 18;
+        private int RoutesModePairX => Frame.Left + RoutesModeLabelW + 18;
 
         private Rectangle RoutesModeBtnRect(int y, bool second)
         {
-            int pairW = Math.Max(160, MainRight - RoutesModePairX);
+            int pairW = Math.Max(160, Frame.Right - RoutesModePairX);
             int w = Math.Max(70, (pairW - UiMetrics.Gap) / 2);
             return new Rectangle(second ? RoutesModePairX + pairW - w : RoutesModePairX,
                 y, w, RoutesModeBtnH);
@@ -146,7 +146,7 @@ namespace NpcTrackerMod.UI
         /// <summary>Две пары кнопок режимов и флажки шагов.</summary>
         private void BuildRoutesControls()
         {
-            int y = MainContentTop;
+            int y = Frame.Top;
 
             // Каждая пара — две кнопки: нажатие выбирает вариант, а не листает одно состояние.
             _routesLocationsCurrent = new ClickableStateButton(
@@ -156,7 +156,7 @@ namespace NpcTrackerMod.UI
                 RoutesModeBtnRect(y, true), () => T("main.locations.all"),
                 () => _state.SwitchTargetLocations, () => SetLocationsMode(true));
 
-            y += MainRowH + UiMetrics.Gap;
+            y += UiMetrics.ButtonRowH + UiMetrics.Gap;
 
             _routesRouteDay = new ClickableStateButton(
                 RoutesModeBtnRect(y, false), () => T("main.route.day"),
@@ -168,7 +168,7 @@ namespace NpcTrackerMod.UI
             y = TimeSliderTrackRect().Bottom + RoutesGroupOffset;
 
             // Включение шагов из режима «Все варианты» возвращает дневной маршрут.
-            _mainStep = new ClickableCheckbox(new Rectangle(MainLeft, y, StepModeW, MainRowH),
+            _mainStep = new ClickableCheckbox(new Rectangle(Frame.Left, y, StepModeW, UiMetrics.ButtonRowH),
                 T("main.stepMode"),
                 () => _state.RouteStepMode,
                 v =>
@@ -239,10 +239,10 @@ namespace NpcTrackerMod.UI
         private Rectangle StepArrowsRect(int rowY)
         {
             int w = (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, T("main.stepArrows"))) + 56;
-            w = Math.Min(w, Math.Max(0, MainRight - (MainLeft + StepModeW)));
+            w = Math.Min(w, Math.Max(0, Frame.Right - (Frame.Left + StepModeW)));
 
-            return new Rectangle(Math.Max(MainLeft + StepModeW, MainRight - w), rowY,
-                w, MainRowH);
+            return new Rectangle(Math.Max(Frame.Left + StepModeW, Frame.Right - w), rowY,
+                w, UiMetrics.ButtonRowH);
         }
 
         // Флажок стрелок имеет смысл только при включённом пошаговом просмотре.
@@ -290,9 +290,9 @@ namespace NpcTrackerMod.UI
 
             // Подписи стоят одной колонкой слева, поля занимают остаток строки целиком.
             if (StepNpcPickVisible())
-                DrawStepFieldLabel(b, "NPC", MainLeft, StepLabelW, StepNpcRowY);
+                DrawStepFieldLabel(b, "NPC", Frame.Left, StepLabelW, StepNpcRowY);
             if (StepNpcDropdownVisible())
-                DrawStepFieldLabel(b, T("main.stepVariant"), MainLeft, StepLabelW, StepVarRowY);
+                DrawStepFieldLabel(b, T("main.stepVariant"), Frame.Left, StepLabelW, StepVarRowY);
 
             int navY = MainStepNavY();
 
@@ -358,7 +358,7 @@ namespace NpcTrackerMod.UI
 
             // Подписи подсказка не нужна: она не обрезается, а эффект объясняют кнопки.
             UiText.Draw(b, Game1.smallFont, label,
-                new Rectangle(MainLeft, y, RoutesModeLabelW, RoutesModeBtnH),
+                new Rectangle(Frame.Left, y, RoutesModeLabelW, RoutesModeBtnH),
                 UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f, null);
 
             first.Draw(b, first.ContainsPoint(mouse.X, mouse.Y));
@@ -568,10 +568,10 @@ namespace NpcTrackerMod.UI
             track.Y - RoutesLineGap - TimeFilterLabelH;
 
         private Rectangle TimeSliderTrackRect() =>
-            new Rectangle(MainLeft,
-                (_routesRouteDay?.Bounds.Bottom ?? MainContentTop) + RoutesGroupOffset
+            new Rectangle(Frame.Left,
+                (_routesRouteDay?.Bounds.Bottom ?? Frame.Top) + RoutesGroupOffset
                     + TimeFilterLabelH + RoutesLineGap,
-                Math.Max(140, MainRight - MainLeft), RoutesSliderH);
+                Math.Max(140, Frame.Right - Frame.Left), RoutesSliderH);
 
         private Rectangle TimeSliderHitRect()
         {
@@ -583,7 +583,7 @@ namespace NpcTrackerMod.UI
         private int TimeSliderThumbX()
         {
             var track = TimeSliderTrackRect();
-            return UiMath.SliderThumbX(track.X, track.Width, _timeFilterIndex, TimeSteps.Length - 1);
+            return UiMath.SliderThumbX(track.X, track.Width, _timeFilterIndex, TimeSteps.Values.Length - 1);
         }
 
         /// <summary>Рисует фильтр времени: жёлоб слайдера и значение справа; подпись даёт заголовок группы.</summary>
@@ -596,7 +596,7 @@ namespace NpcTrackerMod.UI
             // Подпись и значение идут своей строкой над жёлобом, чтобы жёлоб занял всю ширину.
             int lineY = TimeFilterLineY(track);
             UiText.Draw(b, Game1.smallFont, T("main.group.timeFilter"),
-                new Rectangle(MainLeft, lineY, Math.Max(1, track.Width / 2), TimeFilterLabelH),
+                new Rectangle(Frame.Left, lineY, Math.Max(1, track.Width / 2), TimeFilterLabelH),
                 UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f, null);
 
             UiTheme.DrawSlider(b, track, TimeSliderThumbX(), hover);
@@ -609,7 +609,7 @@ namespace NpcTrackerMod.UI
                 });
             var valueSz = Game1.smallFont.MeasureString(value);
             b.DrawString(Game1.smallFont, value,
-                new Vector2(MainRight - valueSz.X,
+                new Vector2(Frame.Right - valueSz.X,
                     lineY + (TimeFilterLabelH - valueSz.Y) / 2f),
                 UiColors.Time, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
@@ -620,11 +620,11 @@ namespace NpcTrackerMod.UI
         private void ApplyTimeSliderX(int mouseX)
         {
             var track  = TimeSliderTrackRect();
-            int newIdx = UiMath.SliderIndex(mouseX, track.X, track.Width, TimeSteps.Length - 1);
+            int newIdx = UiMath.SliderIndex(mouseX, track.X, track.Width, TimeSteps.Values.Length - 1);
             if (newIdx == _timeFilterIndex) return;
 
             _timeFilterIndex        = newIdx;
-            _state.TimeFilter       = TimeSteps[_timeFilterIndex];
+            _state.TimeFilter       = TimeSteps.Values[_timeFilterIndex];
             _tiles.Clear();
             _state.SwitchGetNpcPath = true;
         }
@@ -633,8 +633,8 @@ namespace NpcTrackerMod.UI
         private void CycleTimeFilter()
         {
             int next = _timeFilterIndex + 1;
-            _timeFilterIndex        = next >= TimeSteps.Length ? 0 : next;
-            _state.TimeFilter       = TimeSteps[_timeFilterIndex];
+            _timeFilterIndex        = next >= TimeSteps.Values.Length ? 0 : next;
+            _state.TimeFilter       = TimeSteps.Values[_timeFilterIndex];
             _tiles.Clear();
             _state.SwitchGetNpcPath = true;
         }
@@ -719,8 +719,8 @@ namespace NpcTrackerMod.UI
             UiMeasure.Width(Game1.smallFont, T("main.stepVariant")))) + 12;
         private int StepNpcRowY => StepCardY + StepCardH + RoutesStepGap;
         private int StepVarRowY => StepNpcRowY + StepFieldH + RoutesStepGap;
-        private int StepFieldX => MainLeft + StepLabelW;
-        private int StepFieldW => Math.Max(90, MainRight - StepFieldX);
+        private int StepFieldX => Frame.Left + StepLabelW;
+        private int StepFieldW => Math.Max(90, Frame.Right - StepFieldX);
 
         /// <summary>Поле выбора NPC для шагов: своя строка на всю ширину.</summary>
         private Rectangle StepNpcPickField() => _mainStep == null
@@ -764,10 +764,10 @@ namespace NpcTrackerMod.UI
         }
 
         private Rectangle StepNpcPickListRect() =>
-            DropdownListRect(StepNpcPickField(), StepNpcCandidates().Count);
+            DropdownLayout.ListRect(StepNpcPickField(), StepNpcCandidates().Count, Frame);
 
         private int StepNpcPickVisibleRows() =>
-            DropdownVisibleRows(StepNpcPickListRect());
+            DropdownLayout.VisibleRows(StepNpcPickListRect());
 
         private int StepNpcPickMaxScroll =>
             UiMath.ScrollMax(_stepNpcPickValues.Count, StepNpcPickVisibleRows());
@@ -783,7 +783,7 @@ namespace NpcTrackerMod.UI
             int max = StepNpcPickMaxScroll;
             if (max <= 0) return;
 
-            var track = StepNpcDropdownScrollTrack(StepNpcPickListRect());
+            var track = DropdownLayout.ScrollTrack(StepNpcPickListRect());
             if (track.Height <= 0) return;
 
             int thumbH = UiMath.ThumbHeight(track.Height, _stepNpcPickValues.Count,
@@ -878,7 +878,7 @@ namespace NpcTrackerMod.UI
 
                 if (list.Contains(x, y))
                 {
-                    int row = (y - list.Y - 4) / STEP_ROUTE_ROW_H;
+                    int row = (y - list.Y - 4) / DropdownLayout.RowH;
                     if (row >= 0 && row < StepNpcPickVisibleRows())
                     {
                         int index = _stepNpcPickScroll + row;
@@ -916,7 +916,7 @@ namespace NpcTrackerMod.UI
                 if (index >= _stepNpcPickValues.Count) break;
 
                 string npc = _stepNpcPickValues[index];
-                _interactive.Add((DropdownRowRect(list, row), () => SelectStepNpc(npc), npc));
+                _interactive.Add((DropdownLayout.RowRect(list, row), () => SelectStepNpc(npc), npc));
             }
         }
 
@@ -928,53 +928,11 @@ namespace NpcTrackerMod.UI
             && _mainStep != null
             && _stepNpcDropdownValues.Count > 0;
 
-        private int STEP_ROUTE_ROW_H => Math.Max(38, UiMetrics.SmallLineH + 8);
-        private const int STEP_ROUTE_MAX_ROWS = 5;
-
-        // Минимальная ширина раскрытого списка: в него должны влезать длинные названия вариантов.
-        private const int DROPDOWN_MIN_WIDTH = 280;
-
-        /// <summary>Раскрытый список любого поля шагов: на всю ширину контента, до пяти строк.</summary>
-        private Rectangle DropdownListRect(Rectangle field, int count)
-        {
-            int above = Math.Max(0, field.Y - 2 - (BY + PAD + 4));
-            int below = Math.Max(0, BY + BoxH - PAD - 4 - (field.Bottom + 2));
-            int wantedRows = Math.Min(count, STEP_ROUTE_MAX_ROWS);
-            int wantedHeight = wantedRows * STEP_ROUTE_ROW_H + 8;
-
-            bool openUp = below < wantedHeight && above >= below;
-            int room = openUp ? above : below;
-            int rows = Math.Min(count,
-                Math.Min(STEP_ROUTE_MAX_ROWS, Math.Max(1, room / STEP_ROUTE_ROW_H)));
-            int height = Math.Min(wantedHeight, rows * STEP_ROUTE_ROW_H + 8);
-            int y = openUp ? field.Y - 2 - height : field.Bottom + 2;
-
-            // Список шире поля: названия сезонов и дней не должны обрезаться до «Ce...».
-            int width = Math.Max(field.Width, Math.Min(MainRight - MainLeft,
-                DROPDOWN_MIN_WIDTH));
-            int x = Math.Min(field.X, MainRight - width);
-
-            return new Rectangle(x, y, width, height);
-        }
-
-        private int DropdownVisibleRows(Rectangle list) =>
-            Math.Max(1, (list.Height - 8) / STEP_ROUTE_ROW_H);
-
-        /// <summary>Строка списка останавливается перед полосой прокрутки.</summary>
-        private Rectangle DropdownRowRect(Rectangle list, int row) =>
-            new Rectangle(list.X + 8, list.Y + 4 + row * STEP_ROUTE_ROW_H,
-                Math.Max(1, list.Width - 8 - ScrollPane.Inset), STEP_ROUTE_ROW_H - 2);
-
         private Rectangle StepNpcDropdownListRect() =>
-            DropdownListRect(StepNpcDropdownRect(), _stepNpcDropdownValues.Count);
+            DropdownLayout.ListRect(StepNpcDropdownRect(), _stepNpcDropdownValues.Count, Frame);
 
         private int StepNpcDropdownVisibleRows() =>
-            DropdownVisibleRows(StepNpcDropdownListRect());
-
-        // Полоса списка той же ширины и вставки, что у остальных прокруток мода.
-        private Rectangle StepNpcDropdownScrollTrack(Rectangle list) =>
-            new Rectangle(list.Right - ScrollPane.Inset, list.Y + 4,
-                ScrollPane.Width, Math.Max(1, list.Height - 8));
+            DropdownLayout.VisibleRows(StepNpcDropdownListRect());
 
         private Rectangle StepNpcDropdownScrollHitRect(Rectangle list) =>
             new Rectangle(list.Right - ScrollPane.Inset - 2, list.Y + 2,
@@ -985,7 +943,7 @@ namespace NpcTrackerMod.UI
             int max = StepNpcDropdownMaxScroll;
             if (max <= 0) return;
 
-            var track = StepNpcDropdownScrollTrack(StepNpcDropdownListRect());
+            var track = DropdownLayout.ScrollTrack(StepNpcDropdownListRect());
             if (track.Height <= 0) return;
 
             int thumbH = UiMath.ThumbHeight(track.Height,
@@ -1269,7 +1227,7 @@ namespace NpcTrackerMod.UI
                 int index = _stepNpcDropdownScroll + row;
                 if (index >= _stepNpcDropdownValues.Count) break;
 
-                var rect = DropdownRowRect(list, row);
+                var rect = DropdownLayout.RowRect(list, row);
                 int idx = index;
                 _interactive.Add((rect, () => SelectStepNpcIndex(idx), VariantTooltip(idx)));
             }
@@ -1295,7 +1253,7 @@ namespace NpcTrackerMod.UI
 
                 if (list.Contains(x, y))
                 {
-                    int row = (y - list.Y - 4) / STEP_ROUTE_ROW_H;
+                    int row = (y - list.Y - 4) / DropdownLayout.RowH;
                     if (row >= 0 && row < StepNpcDropdownVisibleRows())
                         SelectStepNpcIndex(_stepNpcDropdownScroll + row);
                     return true;
@@ -1364,24 +1322,6 @@ namespace NpcTrackerMod.UI
         }
 
         /// <summary>Поле без иконок: имя выбранного пункта и ванильная стрелка списка.</summary>
-        private static void DrawPlainDropField(SpriteBatch b, Rectangle bounds, string text)
-        {
-            IClickableMenu.drawTextureBox(b, Game1.mouseCursors, OptionsDropDown.dropDownBGSource,
-                bounds.X, bounds.Y, bounds.Width - 48, bounds.Height, Color.White, 4f, false);
-
-            if (!string.IsNullOrEmpty(text))
-                b.DrawString(Game1.smallFont,
-                    UiText.Fit(Game1.smallFont, text, bounds.Width - 68),
-                    new Vector2(bounds.X + 12,
-                        bounds.Y + (bounds.Height - Game1.smallFont.MeasureString("A").Y) / 2f),
-                    Game1.textColor, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.88f);
-
-            b.Draw(Game1.mouseCursors,
-                new Vector2(bounds.X + bounds.Width - 48, bounds.Y),
-                OptionsDropDown.dropDownButtonSource, Color.White,
-                0f, Vector2.Zero, 4f, SpriteEffects.None, 0.88f);
-        }
-
         /// <summary>Поле NPC для шагов и его раскрытый список выбранных NPC.</summary>
         private void DrawStepNpcPick(SpriteBatch b)
         {
@@ -1392,7 +1332,7 @@ namespace NpcTrackerMod.UI
             var field = StepNpcPickField();
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
 
-            DrawPlainDropField(b, field, _state.StepNpc ?? string.Empty);
+            DropdownLayout.DrawField(b, field, _state.StepNpc ?? string.Empty);
 
             if (field.Contains(mouse)) _hoverText = T("main.stepNpc.pick.tip");
 
@@ -1413,7 +1353,7 @@ namespace NpcTrackerMod.UI
                 int index = _stepNpcPickScroll + row;
                 if (index >= _stepNpcPickValues.Count) break;
 
-                var rect = DropdownRowRect(list, row);
+                var rect = DropdownLayout.RowRect(list, row);
                 if (rect.Bottom > list.Bottom - 4) break;
 
                 bool hover = rect.Contains(mouse);
@@ -1429,7 +1369,7 @@ namespace NpcTrackerMod.UI
             int maxScroll = StepNpcPickMaxScroll;
             if (maxScroll <= 0) return;
 
-            var track = StepNpcDropdownScrollTrack(list);
+            var track = DropdownLayout.ScrollTrack(list);
             if (track.Height <= 0) return;
 
             int thumbH = UiMath.ThumbHeight(track.Height, _stepNpcPickValues.Count, rows, 20);
@@ -1469,7 +1409,7 @@ namespace NpcTrackerMod.UI
                 int index = _stepNpcDropdownScroll + row;
                 if (index >= _stepNpcDropdownValues.Count) break;
 
-                var rect = DropdownRowRect(list, row);
+                var rect = DropdownLayout.RowRect(list, row);
                 if (rect.Bottom > list.Bottom - 4) break;
                 bool hover = rect.Contains(mouse);
 
@@ -1499,7 +1439,7 @@ namespace NpcTrackerMod.UI
             int maxScroll = StepNpcDropdownMaxScroll;
             if (maxScroll <= 0) return;
 
-            var track = StepNpcDropdownScrollTrack(list);
+            var track = DropdownLayout.ScrollTrack(list);
             if (track.Height <= 0) return;
 
             int thumbH = UiMath.ThumbHeight(track.Height,

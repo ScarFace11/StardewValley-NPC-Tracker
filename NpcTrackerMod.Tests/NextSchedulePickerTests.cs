@@ -138,42 +138,118 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
-        public void TryPickDifferent_SkipsSameLocationEntries()
+        public void TryPickNextPoint_SkipsRepeatedSameLocationAndTile()
         {
-            var entries = new List<(int, string)>
+            var entries = new List<(int, string, int, int)>
             {
-                (710, "Home"),
-                (730, "Home"),
-                (800, "Town")
+                (700, "Town", 5, 5),
+                (800, "Town", 5, 5),
+                (900, "Town", 5, 5),
+                (1000, "Town", 6, 5)
             };
 
-            Assert.True(NextSchedulePicker.TryPickDifferent(entries, 700, "Home",
+            Assert.True(NextSchedulePicker.TryPickNextPoint(entries, 750, "Town", null,
                 out int time, out string location));
-            Assert.Equal(800, time);
+            Assert.Equal(1000, time);
             Assert.Equal("Town", location);
         }
 
         [Fact]
-        public void TryPickDifferent_ReturnsFirstEntryWithoutCurrentLocation()
+        public void TryPickNextPoint_ReturnsFalseWhenOnlyRepeatsFollow()
         {
-            var entries = new List<(int, string)> { (800, "Town") };
+            var entries = new List<(int, string, int, int)>
+            {
+                (700, "Town", 5, 5),
+                (800, "Town", 5, 5),
+                (900, "Town", 5, 5)
+            };
 
-            Assert.True(NextSchedulePicker.TryPickDifferent(entries, 700, null,
+            Assert.False(NextSchedulePicker.TryPickNextPoint(entries, 750, "Town", (5, 5),
+                out _, out _));
+        }
+
+        [Fact]
+        public void TryPickNextPoint_ReturnsDifferentLocationEvenWithSameTile()
+        {
+            var entries = new List<(int, string, int, int)>
+            {
+                (700, "Town", 5, 5),
+                (800, "Beach", 5, 5)
+            };
+
+            Assert.True(NextSchedulePicker.TryPickNextPoint(entries, 750, "Town", null,
                 out int time, out string location));
             Assert.Equal(800, time);
+            Assert.Equal("Beach", location);
+        }
+
+        [Fact]
+        public void TryPickNextPoint_UsesCurrentPointWhenNoPastEntryExists()
+        {
+            var entries = new List<(int, string, int, int)>
+            {
+                (800, "Town", 5, 5),
+                (900, "Town", 5, 6)
+            };
+
+            Assert.True(NextSchedulePicker.TryPickNextPoint(entries, 700, "Town", (5, 5),
+                out int time, out string location));
+            Assert.Equal(900, time);
             Assert.Equal("Town", location);
         }
 
         [Fact]
-        public void TryPickDifferent_ReturnsFalseWhenScheduleNeverChangesLocation()
+        public void TryPickNextPoint_WithoutAnchorSkipsSameLocationUntilARealMove()
         {
-            var entries = new List<(int, string)>
+            var entries = new List<(int, string, int, int)>
             {
-                (710, "Home"),
-                (730, "Home")
+                (800, "Town", 5, 5),
+                (900, "Town", 6, 5),
+                (1000, "Beach", 1, 1)
             };
 
-            Assert.False(NextSchedulePicker.TryPickDifferent(entries, 700, "Home", out _, out _));
+            Assert.True(NextSchedulePicker.TryPickNextPoint(entries, 700, "Town", null,
+                out int time, out string location));
+            Assert.Equal(1000, time);
+            Assert.Equal("Beach", location);
+        }
+
+        [Fact]
+        public void TryPickNextPoint_IgnoresPastAndCurrentTimes()
+        {
+            var entries = new List<(int, string, int, int)>
+            {
+                (700, "Town", 1, 1),
+                (800, "Town", 1, 2),
+                (900, "Town", 1, 3)
+            };
+
+            Assert.True(NextSchedulePicker.TryPickNextPoint(entries, 800, "Town", null,
+                out int time, out string location));
+            Assert.Equal(900, time);
+            Assert.Equal("Town", location);
+        }
+
+        [Fact]
+        public void TryPickNextPoint_NullEntriesReturnsFalse()
+        {
+            Assert.False(NextSchedulePicker.TryPickNextPoint(null, 900, "Town", null,
+                out _, out _));
+        }
+
+        [Fact]
+        public void TryPickNextPoint_ComparesLocationIgnoringCaseAndSpaces()
+        {
+            var entries = new List<(int, string, int, int)>
+            {
+                (800, " town ", 5, 5),
+                (900, "TOWN", 5, 6)
+            };
+
+            Assert.True(NextSchedulePicker.TryPickNextPoint(entries, 700, "Town", (5, 5),
+                out int time, out string location));
+            Assert.Equal(900, time);
+            Assert.Equal("TOWN", location);
         }
     }
 }
