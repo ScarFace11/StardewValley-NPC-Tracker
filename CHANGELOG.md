@@ -58,6 +58,7 @@ All notable changes to this mod are documented in this file.
 - The tile inspector card has a «Шаги» button left of «Меню» (`inspect.btn.steps`): it closes the inspector and opens the main menu on the Routes tab with that NPC pinned for the step-by-step view (`StepNpcName`), step mode on, snap to the current step and its routes requested. The NPC is added to the selection first if needed, because `ModState.StepNpc` only resolves selected NPCs.
 
 ### Fixed
+- Before the first schedule entry «На время» showed «нет данных» for a villager while «По локации» showed when his stay ends: `TileInspectProvider.BuildSchedule` now prepends the implicit home span (`ScheduleSpanGrouper.WithHomeStart`, 06:00 to the first entry, `npc.DefaultMap`), so `TryGetStay` finds the home stay in both modes, and `MainLocationHereRow` no longer guesses the time from the next entry (`ScheduleSpanGrouperTests`, `LocationEventTests`).
 - In the expanded Main panel the header name field and the open location list both drew a caret, because both read the same focus flag; `DrawMainSearch` now takes the focus flag as an argument and the header field is unfocused while the list takes the typing.
 - In the expanded Main panel the summary line could run under the corner close button at narrow widths; it now reserves the same right margin as the title (`panel.Width - 74`).
 - In «На время» the compact row dropped the next location; it is back in the row tooltip (`main.time.rowTip`, «Пляж · до 13:00 → Город») while the row stays one line tall, so three villagers still fit above the time bar.

@@ -49,5 +49,22 @@ namespace NpcTrackerMod.Core
 
             return spans;
         }
+
+        /// <summary>До первой записи расписания житель стоит дома: неявный отрезок с начала суток.</summary>
+        public static List<ScheduleSpan> WithHomeStart(List<ScheduleSpan> spans, string home,
+            int dayStart = 600)
+        {
+            if (spans == null || spans.Count == 0 || string.IsNullOrWhiteSpace(home)) return spans;
+
+            int first = spans[0].Start;
+            if (first <= dayStart) return spans;
+
+            var result = new List<ScheduleSpan>(spans.Count + 1)
+            {
+                new ScheduleSpan(dayStart, first, home),
+            };
+            result.AddRange(spans);
+            return result;
+        }
     }
 }

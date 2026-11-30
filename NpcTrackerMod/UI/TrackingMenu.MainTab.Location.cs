@@ -127,7 +127,7 @@ namespace NpcTrackerMod.UI
             return null;
         }
 
-        // Текущий посетитель получает конец своего отрезка: без него строка «здесь» кажется пустой.
+        // Конец стоянки берётся только из отрезков: утро до первой записи уже покрыто домом.
         private MainPresenceRow MainLocationHereRow(string npc, string location)
         {
             var spans = MainSpansFor(npc);
@@ -143,16 +143,7 @@ namespace NpcTrackerMod.UI
                     MainRowKind.Here, location);
             }
 
-            // Отрезки не покрывают текущий момент (утро до первой записи, модовый варп): время стоянки
-            // даёт ближайшая запись тех же отрезков, а не сырой npc.Schedule с другими вариантами.
-            if (ScheduleSpanPicker.TryGetNextSpanChange(spans, Game1.timeOfDay, location,
-                    out int until, out _))
-            {
-                return new MainPresenceRow(npc,
-                    ScheduleTime.MinutesUntil(Game1.timeOfDay, until), until, null,
-                    MainRowKind.Here, location);
-            }
-
+            // Утро до первой записи уже покрыто домом, поэтому время стоянки здесь не угадывается.
             return new MainPresenceRow(npc, null, 0, null, MainRowKind.Here, location);
         }
 

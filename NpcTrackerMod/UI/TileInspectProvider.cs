@@ -103,7 +103,17 @@ namespace NpcTrackerMod.UI
             ModState state,
             NPC npc,
             string npcName,
-            bool preferSelectedVariant = true)
+            bool preferSelectedVariant = true) =>
+            // До первой записи житель стоит дома: без этого отрезка режимы расходятся утром.
+            ScheduleSpanGrouper.WithHomeStart(
+                BuildSpans(registry, state, npc, npcName, preferSelectedVariant), npc?.DefaultMap);
+
+        private static List<ScheduleSpan> BuildSpans(
+            NpcRegistry registry,
+            ModState state,
+            NPC npc,
+            string npcName,
+            bool preferSelectedVariant)
         {
             var store = registry.Store;
             string variant = preferSelectedVariant ? state?.SelectedVariantKey : null;

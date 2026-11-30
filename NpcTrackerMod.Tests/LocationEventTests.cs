@@ -264,5 +264,24 @@ namespace NpcTrackerMod.Tests
         {
             Assert.Empty(LocationEventBuilder.LocationNames(null));
         }
+
+        [Fact]
+        public void Build_homeSpanBeforeFirstEntry_ShowsVisitorHomeAndArrival()
+        {
+            var spans = ScheduleSpanGrouper.WithHomeStart(
+                new List<ScheduleSpan> { Span(900, 1200, "Town") }, "JoshuaHouse");
+            var npcs = Npcs(("Joshua", spans));
+
+            var home = LocationEventBuilder.Build("JoshuaHouse", 700, npcs);
+            Assert.Equal(2, home.Count);
+            Assert.Equal(LocationEventKind.Here, home[0].Kind);
+            Assert.Equal(LocationEventKind.Leave, home[1].Kind);
+            Assert.Equal(900, home[1].Time);
+
+            var town = Assert.Single(LocationEventBuilder.Build("Town", 700, npcs));
+            Assert.Equal(LocationEventKind.Arrive, town.Kind);
+            Assert.Equal(900, town.Time);
+            Assert.Equal(120, town.MinutesLeft);
+        }
     }
 }
