@@ -28,6 +28,16 @@ namespace NpcTrackerMod.UI
         private List<string> _mainLocationChoices;
         private int _mainLocationChoicesDay = -1;
         private int _mainLocationChoicesRevision = -1;
+        // Горизонт списка «Сегодня»: сколько событий вперёд показывать.
+        private enum MainLocationHorizon { TwoHours, SixHours, Day }
+
+        private static readonly MainLocationHorizon[] MainLocationHorizonOrder =
+        {
+            MainLocationHorizon.TwoHours, MainLocationHorizon.SixHours, MainLocationHorizon.Day
+        };
+
+        private MainLocationHorizon _mainLocationHorizon = MainLocationHorizon.Day;
+        private MainLocationHorizon _mainLocationRowsHorizon = MainLocationHorizon.Day;
         private int _mainTravelMinutes = -1;
         private string _mainTravelFrom;
         private string _mainTravelTo;
@@ -202,6 +212,7 @@ namespace NpcTrackerMod.UI
             if (_mainLocationRows != null && _mainLocationRevision == revision
                 && _mainLocationTime == Game1.timeOfDay && _mainLocationDay == MainCacheDay
                 && _mainLocationRowsToday == _mainLocationToday
+                && _mainLocationRowsHorizon == MainLocationHorizonActive
                 && string.Equals(_mainLocationRowsName, location, StringComparison.Ordinal))
                 return _mainLocationRows;
 
@@ -227,9 +238,18 @@ namespace NpcTrackerMod.UI
                 }
             }
 
+            // Готовые строки дешево режутся по горизонту; те, кто уже здесь, остаются всегда.
+            int horizonMinutes = MainLocationHorizonMinutes(MainLocationHorizonActive);
+            if (horizonMinutes > 0)
+            {
+                rows.RemoveAll(row => row.Kind != MainRowKind.Here
+                    && !(row.MinutesLeft is int left && left <= horizonMinutes));
+            }
+
             _mainLocationRows = rows;
             _mainLocationRowsName = location;
             _mainLocationRowsToday = _mainLocationToday;
+            _mainLocationRowsHorizon = MainLocationHorizonActive;
             _mainLocationRevision = revision;
             _mainLocationTime = Game1.timeOfDay;
             _mainLocationDay = MainCacheDay;
@@ -271,6 +291,30 @@ namespace NpcTrackerMod.UI
             return rows.Count > 0 ? rows[0] : default(MainPresenceRow);
         }
 
+        // Три горизонта «Сегодня»: 2 часа, 6 часов, весь день.
+        private bool ClickMainLocationHorizon(MainFrame frame, int x, int y, bool playSound)
+        {
+            for (int slot = 0; slot < MainLocationHorizonOrder.Length; slot++)
+            {
+                if (!MainLocationHorizonRect(frame, slot).Contains(x, y)) continue;
+
+                SetMainLocationHorizon(MainLocationHorizonOrder[slot]);
+                ClickSound(playSound);
+                return true;
+            }
+
+            return false;
+        }
+
+        private void SetMainLocationHorizon(MainLocationHorizon horizon)
+        {
+            if (_mainLocationHorizon == horizon) return;
+
+            _mainLocationHorizon = horizon;
+            _mainWorldScroll = 0;
+            RebuildInteractive();
+        }
+
         private void ToggleMainLocationToday()
         {
             _mainLocationToday = !_mainLocationToday;
@@ -294,12 +338,65 @@ namespace NpcTrackerMod.UI
                 frame.ListHeaderTop + (MainListHeaderH - MainScopeFieldH) / 2,
                 MainLocationModeW, MainScopeFieldH);
 
+        private string MainLocationHorizonLabel(MainLocationHorizon horizon) => horizon switch
+        {
+            MainLocationHorizon.TwoHours => T("main.location.horizon.h2"),
+            MainLocationHorizon.SixHours => T("main.location.horizon.h6"),
+            _ => T("main.location.horizon.day"),
+        };
+
+        // -1 — весь день, иначе минуты горизонта.
+        private static int MainLocationHorizonMinutes(MainLocationHorizon horizon) => horizon switch
+        {
+            MainLocationHorizon.TwoHours => 120,
+            MainLocationHorizon.SixHours => 360,
+            _ => -1,
+        };
+
+        // Кнопки горизонта одной ширины: поле локации не дёргается при смене фильтра.
+        private int MainLocationHorizonW
+        {
+            get
+            {
+                float widest = 0f;
+                foreach (var horizon in MainLocationHorizonOrder)
+                    widest = Math.Max(widest,
+                        UiMeasure.Width(Game1.smallFont, MainLocationHorizonLabel(horizon)));
+                return (int)Math.Ceiling(widest) + 20;
+            }
+        }
+
+        private int MainLocationHorizonBlockW =>
+            MainLocationHorizonOrder.Length * (MainLocationHorizonW + MainGap);
+
+        // В узком окне горизонт уступает место названию локации.
+        private bool MainLocationHorizonsFit =>
+            MainListHeaderRight - (MainLeft + MainLocationModeW + MainGap * 2
+                + MainLocationHorizonBlockW) >= 120;
+
+        // Фильтр включается только когда кнопки видны: скрытый фильтр не должен резать список.
+        private MainLocationHorizon MainLocationHorizonActive =>
+            _mainLocationToday && MainLocationHorizonsFit
+                ? _mainLocationHorizon
+                : MainLocationHorizon.Day;
+
+        private Rectangle MainLocationHorizonRect(MainFrame frame, int slot)
+        {
+            var mode = MainLocationModeRect(frame);
+            return new Rectangle(mode.Right + MainGap + slot * (MainLocationHorizonW + MainGap),
+                mode.Y, MainLocationHorizonW, MainScopeFieldH);
+        }
+
         // Поле занимает всю оставшуюся строку: длинные названия локаций больше не режутся.
         private Rectangle MainLocationFieldRect(MainFrame frame)
         {
             var mode = MainLocationModeRect(frame);
-            return new Rectangle(mode.Right + MainGap, mode.Y,
-                Math.Max(1, MainListHeaderRight - mode.Right - MainGap), MainScopeFieldH);
+            int left = mode.Right;
+            // В «Сегодня» перед полем стоят три горизонта.
+            if (_mainLocationToday && MainLocationHorizonsFit)
+                left = MainLocationHorizonRect(frame, MainLocationHorizonOrder.Length - 1).Right;
+            return new Rectangle(left + MainGap, mode.Y,
+                Math.Max(1, MainListHeaderRight - left - MainGap), MainScopeFieldH);
         }
 
         private void DrawMainLocationHeader(SpriteBatch b, MainFrame frame, Point mouse)
@@ -310,6 +407,19 @@ namespace NpcTrackerMod.UI
                 T(_mainLocationToday ? "main.location.mode.today" : "main.location.mode.now"),
                 _mainLocationToday, modeHover);
             if (modeHover) _hoverText = T("main.location.mode.tip");
+
+            if (_mainLocationToday && MainLocationHorizonsFit)
+            {
+                for (int slot = 0; slot < MainLocationHorizonOrder.Length; slot++)
+                {
+                    var horizon = MainLocationHorizonOrder[slot];
+                    var horizonRect = MainLocationHorizonRect(frame, slot);
+                    bool horizonHover = horizonRect.Contains(mouse);
+                    UiTheme.DrawStateButton(b, horizonRect, MainLocationHorizonLabel(horizon),
+                        _mainLocationHorizon == horizon, horizonHover);
+                    if (horizonHover) _hoverText = T("main.location.horizon.tip");
+                }
+            }
 
             var field = MainLocationFieldRect(frame);
             DropdownLayout.DrawField(b, field, MainLocationLabelFor(MainLocationNow));

@@ -2045,6 +2045,15 @@ namespace NpcTrackerMod.UI
 
             _interactive.Add((MainLocationModeRect(frame), ToggleMainLocationToday,
                 T("main.location.mode.tip")));
+            if (_mainLocationToday && MainLocationHorizonsFit)
+            {
+                for (int slot = 0; slot < MainLocationHorizonOrder.Length; slot++)
+                {
+                    var horizon = MainLocationHorizonOrder[slot];
+                    _interactive.Add((MainLocationHorizonRect(frame, slot),
+                        () => SetMainLocationHorizon(horizon), T("main.location.horizon.tip")));
+                }
+            }
             _interactive.Add((MainLocationFieldRect(frame), ToggleMainLocationDropdown,
                 T("main.location.tip")));
             AddMainLocationDropdownInteractive(frame);
@@ -2218,6 +2227,9 @@ namespace NpcTrackerMod.UI
                 ClickSound(playSound);
                 return true;
             }
+
+            if (_mainLocationToday && MainLocationHorizonsFit
+                && ClickMainLocationHorizon(frame, x, y, playSound)) return true;
 
             if (!MainLocationFieldRect(frame).Contains(x, y)) return false;
 
