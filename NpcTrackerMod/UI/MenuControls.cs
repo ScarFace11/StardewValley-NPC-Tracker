@@ -148,9 +148,9 @@ namespace NpcTrackerMod.UI
 
         public static int RowH => Math.Max(38, UiMetrics.SmallLineH + 8);
 
-        /// <summary>Раскрытый список поля: на всю ширину контента, до пяти строк, вверх при нехватке места снизу.</summary>
+        /// <summary>Раскрытый список поля: до пяти строк, вверх при нехватке места снизу.</summary>
         public static Rectangle ListRect(Rectangle field, int count, MenuFrame frame,
-            int extraHeight = 0, int minWidth = 0)
+            int extraHeight = 0, int minWidth = 0, bool alignToField = false)
         {
             int above = Math.Max(0, field.Y - 2 - (frame.Panel.Y + frame.Pad + 4));
             int below = Math.Max(0, frame.Panel.Bottom - frame.Pad - 4 - (field.Bottom + 2));
@@ -169,6 +169,12 @@ namespace NpcTrackerMod.UI
             int width = Math.Max(Math.Max(field.Width, minWidth),
                 Math.Min(frame.Right - frame.Left, MinWidth));
             int x = Math.Min(field.X, frame.Right - width);
+            if (alignToField)
+            {
+                // Список повторяет левую кромку и ширину поля, не уходя за панель.
+                x = field.X;
+                width = Math.Max(1, field.Width);
+            }
 
             return new Rectangle(x, y, width, height);
         }

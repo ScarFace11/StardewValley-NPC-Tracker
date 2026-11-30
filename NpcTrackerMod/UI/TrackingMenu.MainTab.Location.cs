@@ -271,11 +271,11 @@ namespace NpcTrackerMod.UI
             if (field.Contains(mouse)) _hoverText = T("main.location.tip");
         }
 
-        // Список на всю ширину контента; первая строка внутри — поле поиска.
+        // Список выровнен по полю локации; первая строка внутри — поле поиска.
         private Rectangle MainLocationDropdownRect(MainFrame frame) =>
             DropdownLayout.ListRect(MainLocationFieldRect(frame),
                 Math.Min(_mainLocationDropdownValues.Count, DropdownLayout.MaxRows - 1),
-                Frame, DropdownLayout.RowH, MainWidth);
+                Frame, DropdownLayout.RowH, alignToField: true);
 
         private static Rectangle MainLocationSearchRowRect(Rectangle list) =>
             new Rectangle(list.X + 8, list.Y + 4,
