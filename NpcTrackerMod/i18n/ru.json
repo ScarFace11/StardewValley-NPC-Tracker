@@ -334,6 +334,8 @@
   "main.table.collapse.tip": "Свернуть таблицу",
   "main.location.current": "Текущая локация",
   "main.location.tip": "Выбрать локацию",
+  "main.location.travel": "идти ~{{time}}",
+  "main.location.travel.tip": "Оценка ходьбы от вашей текущей локации",
   "main.location.here": "находится здесь",
   "main.location.hereUntil": "находится здесь до {{time}}",
   "main.location.timeUnknown": "нет данных",

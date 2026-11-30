@@ -334,6 +334,8 @@
   "main.table.collapse.tip": "Collapse the table",
   "main.location.current": "Current location",
   "main.location.tip": "Choose a location",
+  "main.location.travel": "walk ~{{time}}",
+  "main.location.travel.tip": "Estimated walk from where you are now",
   "main.location.here": "is here now",
   "main.location.hereUntil": "is here until {{time}}",
   "main.location.timeUnknown": "no data",

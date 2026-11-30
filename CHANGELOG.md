@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Added
+- «По локации» now shows how long the player needs to walk to the selected location, so an arrival can be compared with the walk: `LocationTravel.FindPath` gives the number of warps and `NpcTravelTime.PlayerMinutes` turns it into in-game minutes from the player's `Speed + addedSpeed` and the observed clock. The `main.location.travel` label («идти ~10 мин») sits on the right of every row's second line and of the location card's second line, with `main.location.travel.tip` on hover; it is skipped when the player is already there or no warp path exists.
 - The expanded Main table now has its own header controls: a name search field and the three mode buttons. They reuse `BuildMainFrame(forceSearch: true)`, so the large list can be filtered (also in «По локации») and switched between schedule, time and location without closing the panel.
 - The Main name search now follows the NPC-tab input: it keeps the caret at the tail instead of showing the placeholder while focused, and a clear cross appears inside the field once text is entered (`main.search.clear.tip`); the location search uses the same field.
 - The Main expand button now lives inside the table's top-right corner and is reserved above the first row, so it no longer narrows the filter field or covers a row; it appears only when the current table has at least three NPCs.

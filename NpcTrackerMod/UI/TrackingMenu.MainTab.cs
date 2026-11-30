@@ -1205,10 +1205,27 @@ namespace NpcTrackerMod.UI
                 string kicker = T(arrive ? "main.location.arrives" : "main.location.leaves");
                 detail = kicker + " · " + detail;
             }
+
+            // Справа — сколько идти до этой локации: видно, успеваешь ли к событию.
+            string travel = MainTravelLabel();
+            int travelW = travel == null
+                ? 0
+                : Math.Min(MainLabelW(travel) + 2, Math.Max(1, textW / 2));
             UiText.Draw(b, Game1.smallFont, detail,
-                new Rectangle(textX, lineY + MainLineH, textW, MainLineH),
+                new Rectangle(textX, lineY + MainLineH,
+                    Math.Max(1, textW - (travelW > 0 ? travelW + 6 : 0)), MainLineH),
                 UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
+
+            if (travel != null)
+            {
+                var travelRect = new Rectangle(card.Right - 10 - travelW, lineY + MainLineH,
+                    travelW, MainLineH);
+                UiText.Draw(b, Game1.smallFont, travel, travelRect,
+                    UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
+                if (travelRect.Contains(Game1.getMouseX(), Game1.getMouseY()))
+                    _hoverText = T("main.location.travel.tip");
+            }
         }
 
         // Пустая карточка держит высоту и место, чтобы шапка и список не подпрыгивали.

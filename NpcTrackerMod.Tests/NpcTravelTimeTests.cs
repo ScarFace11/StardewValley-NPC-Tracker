@@ -54,6 +54,25 @@ namespace NpcTrackerMod.Tests
             Assert.Equal(907, estimate.ArrivalTime);
         }
 
+        [Theory]
+        [InlineData(0, 5, 0)]
+        [InlineData(-2, 5, 0)]
+        [InlineData(1, 5, 10)]
+        [InlineData(2, 5, 20)]
+        public void PlayerMinutes_CountsEachLocationHop(int hops, int speed, int expected)
+        {
+            Assert.Equal(expected, NpcTravelTime.PlayerMinutes(hops, speed));
+        }
+
+        [Fact]
+        public void PlayerMinutes_UsesObservedClock()
+        {
+            int hop = NpcTravelTime.MinutesForTiles(NpcTravelTime.TilesPerLocation, 5, 3500);
+
+            Assert.Equal(2, hop);
+            Assert.Equal(6, NpcTravelTime.PlayerMinutes(3, 5, 3500));
+        }
+
         [Fact]
         public void Estimate_EmptyRouteReturnsDepartureTime()
         {

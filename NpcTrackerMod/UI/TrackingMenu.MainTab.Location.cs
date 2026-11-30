@@ -28,6 +28,10 @@ namespace NpcTrackerMod.UI
         private List<string> _mainLocationChoices;
         private int _mainLocationChoicesDay = -1;
         private int _mainLocationChoicesRevision = -1;
+        private int _mainTravelMinutes = -1;
+        private string _mainTravelFrom;
+        private string _mainTravelTo;
+        private int _mainTravelDay = -1;
         private bool _mainLocationDropdownOpen;
         private int _mainLocationDropdownIndex;
         private int _mainLocationDropdownScroll;
@@ -45,6 +49,47 @@ namespace NpcTrackerMod.UI
                 if (string.Equals(choice, name, StringComparison.OrdinalIgnoreCase)) return true;
 
             return false;
+        }
+
+        // Скорость игрока для оценки ходьбы — та же, что у NPC в инспекторе.
+        private static double MainPlayerSpeed =>
+            Game1.player == null
+                ? NpcTravelTime.DefaultSpeed
+                : Math.Max(1.0, Game1.player.Speed + Game1.player.addedSpeed);
+
+        // Сколько идти игроку до выбранной локации: путь по варпам и ходьба; null — пути нет.
+        private int? MainLocationTravelMinutes()
+        {
+            string from = Game1.currentLocation?.Name;
+            string to = MainLocationNow;
+            if (string.IsNullOrEmpty(from) || string.IsNullOrEmpty(to)) return null;
+            if (SameLocation(from, to)) return 0;
+
+            if (_mainTravelMinutes >= 0 && _mainTravelDay == MainCacheDay
+                && string.Equals(_mainTravelFrom, from, StringComparison.Ordinal)
+                && string.Equals(_mainTravelTo, to, StringComparison.Ordinal))
+                return _mainTravelMinutes;
+
+            var path = LocationTravel.FindPath(from, to);
+            int? minutes = path.Count > 1
+                ? NpcTravelTime.PlayerMinutes(path.Count - 1, MainPlayerSpeed,
+                    _state.RealMillisecondsPerGameMinute)
+                : (int?)null;
+
+            _mainTravelFrom = from;
+            _mainTravelTo = to;
+            _mainTravelDay = MainCacheDay;
+            _mainTravelMinutes = minutes ?? -1;
+            return minutes;
+        }
+
+        // Подпись «идти ~N» для строки и карточки; пусто, если игрок уже здесь.
+        private string MainTravelLabel()
+        {
+            int? minutes = MainLocationTravelMinutes();
+            if (!(minutes is int value) || value < 1) return null;
+
+            return T("main.location.travel", new { time = MainMinutesLabel(value) });
         }
 
         private string MainPlaceTitle(MainFrame frame) =>
@@ -563,10 +608,26 @@ namespace NpcTrackerMod.UI
                         new { time = DisplayText.Time(presence.LeaveTime) }),
                 _ => T("main.location.here"),
             };
+            // Справа на второй строке — сколько идти игроку до этой локации.
+            string travel = MainTravelLabel();
+            int travelW = travel == null
+                ? 0
+                : Math.Min(MainLabelW(travel) + 2, Math.Max(1, textW / 2));
             UiText.Draw(b, Game1.smallFont, status,
-                new Rectangle(textX, lineY + MainLineH, textW, MainLineH),
+                new Rectangle(textX, lineY + MainLineH,
+                    Math.Max(1, textW - (travelW > 0 ? travelW + 6 : 0)), MainLineH),
                 UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
+
+            if (travel != null)
+            {
+                var travelRect = new Rectangle(textX + textW - travelW, lineY + MainLineH,
+                    travelW, MainLineH);
+                UiText.Draw(b, Game1.smallFont, travel, travelRect,
+                    UiColors.Muted, UiTextAlign.Right, 1f, false, 0.87f, null);
+                if (travelRect.Contains(Game1.getMouseX(), Game1.getMouseY()))
+                    _hoverText = T("main.location.travel.tip");
+            }
 
             string time;
             if (presence.MinutesLeft is int left)

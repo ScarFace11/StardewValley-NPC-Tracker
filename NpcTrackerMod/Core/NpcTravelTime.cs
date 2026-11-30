@@ -54,6 +54,8 @@ namespace NpcTrackerMod.Core
         public const int TileSize = 64;
         public const int TicksPerSecond = 60;
         public const int RealMillisecondsPerGameMinute = 700;
+        /// <summary>Средняя ходьба по одной локации до перехода: маршрута игрока у нас нет.</summary>
+        public const int TilesPerLocation = 32;
 
         /// <summary>Сколько игровых минут занимает проход указанного числа тайлов.</summary>
         public static int MinutesForTiles(int tiles, double speed = DefaultSpeed,
@@ -67,6 +69,14 @@ namespace NpcTrackerMod.Core
             double realMilliseconds = tiles * ((double)TileSize / speed) *
                                       (1000.0 / TicksPerSecond);
             return (int)Math.Ceiling(realMilliseconds / realMillisecondsPerGameMinute);
+        }
+
+        /// <summary>Оценка пути игрока между локациями по числу переходов и его скорости.</summary>
+        public static int PlayerMinutes(int hops, double speed = DefaultSpeed,
+            double realMillisecondsPerGameMinute = RealMillisecondsPerGameMinute)
+        {
+            if (hops <= 0) return 0;
+            return hops * MinutesForTiles(TilesPerLocation, speed, realMillisecondsPerGameMinute);
         }
 
         /// <summary>
