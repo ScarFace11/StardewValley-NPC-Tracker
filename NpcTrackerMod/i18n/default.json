@@ -330,7 +330,6 @@
   "main.time.remaining": "{{time}} left",
   "main.time.empty": "No schedule data for this time.",
   "main.time.tip": "Choose the projection time",
-  "main.table.title": "Table",
   "main.table.expand.tip": "Expand the table over the window",
   "main.table.collapse.tip": "Collapse the table",
   "main.location.current": "Current location",

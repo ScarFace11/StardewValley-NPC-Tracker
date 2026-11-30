@@ -212,8 +212,7 @@ namespace NpcTrackerMod.UI
 
             if (_mainSearchFocused)
             {
-                if (_mainViewMode == MainViewMode.Location
-                    && (!_mainTableExpanded || _mainLocationDropdownOpen))
+                if (_mainViewMode == MainViewMode.Location)
                 {
                     if (_state.MainLocationSearch.Length >= 30) return;
 
@@ -1089,7 +1088,7 @@ namespace NpcTrackerMod.UI
                     if (key == Microsoft.Xna.Framework.Input.Keys.Up ||
                         key == Microsoft.Xna.Framework.Input.Keys.Down)
                     {
-                        HandleMainLocationDropdownKey(BuildVisibleMainFrame(), key);
+                        HandleMainLocationDropdownKey(BuildMainFrame(), key);
                         return;
                     }
                     if (key == Microsoft.Xna.Framework.Input.Keys.Enter)
@@ -1226,10 +1225,10 @@ namespace NpcTrackerMod.UI
                     return;
                 }
 
-                var expanded = BuildMainExpandedFrame();
-                if (expanded.MaxScroll > 0)
+                var listFrame = BuildMainFrame();
+                if (listFrame.MaxScroll > 0)
                 {
-                    ScrollMainWorld(expanded, direction > 0 ? -1 : 1);
+                    ScrollMainWorld(listFrame, direction > 0 ? -1 : 1);
                     RebuildInteractive();
                 }
                 return;

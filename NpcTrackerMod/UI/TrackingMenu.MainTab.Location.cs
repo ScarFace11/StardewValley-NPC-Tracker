@@ -253,28 +253,17 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        // В развёрнутой панели переключатель и поле стоят во второй строке её шапки.
-        private Rectangle MainLocationModeRect(MainFrame frame)
-        {
-            if (_mainTableExpanded)
-            {
-                var row = MainExpandedControlRect();
-                return new Rectangle(row.X, row.Y + (row.Height - MainScopeFieldH) / 2,
-                    MainLocationModeW, MainScopeFieldH);
-            }
-
-            return new Rectangle(MainLeft,
+        private Rectangle MainLocationModeRect(MainFrame frame) =>
+            new Rectangle(MainLeft,
                 frame.ListHeaderTop + (MainListHeaderH - MainScopeFieldH) / 2,
                 MainLocationModeW, MainScopeFieldH);
-        }
 
         // Поле занимает всю оставшуюся строку: длинные названия локаций больше не режутся.
         private Rectangle MainLocationFieldRect(MainFrame frame)
         {
             var mode = MainLocationModeRect(frame);
-            int right = _mainTableExpanded ? MainExpandedControlRect().Right : MainListHeaderRight;
             return new Rectangle(mode.Right + MainGap, mode.Y,
-                Math.Max(1, right - mode.Right - MainGap), MainScopeFieldH);
+                Math.Max(1, MainListHeaderRight - mode.Right - MainGap), MainScopeFieldH);
         }
 
         private void DrawMainLocationHeader(SpriteBatch b, MainFrame frame, Point mouse)
@@ -428,7 +417,7 @@ namespace NpcTrackerMod.UI
             _mainLocationDropdownScroll = UiMath.ClampScroll(
                 _mainLocationDropdownScroll + delta,
                 _mainLocationDropdownValues.Count,
-                MainLocationDropdownRows(BuildVisibleMainFrame()));
+                MainLocationDropdownRows(BuildMainFrame()));
         }
 
         private bool ClickMainLocationDropdown(MainFrame frame, int x, int y)
