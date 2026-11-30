@@ -640,7 +640,7 @@ namespace NpcTrackerMod.UI
             else
                 time = "—";
             UiText.Draw(b, Game1.smallFont, time,
-                new Rectangle(row.Right - MAIN_ROW_PAD_RIGHT - timeW, lineY, timeW, MainLineH),
+                new Rectangle(MainRowAuxRight(row) - timeW, lineY, timeW, MainLineH),
                 UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
         }
     }

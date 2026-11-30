@@ -954,9 +954,15 @@ namespace NpcTrackerMod.UI
 
         // ── Обработка ввода ───────────────────────────────────────────────────────────
 
-        /// <summary>Правый клик: на вкладке NPC открывает инспектор тайла для строки под курсором.</summary>
+        /// <summary>Правый клик: «Главное» делает строку целью HUD, вкладка NPC открывает инспектор тайла.</summary>
         public override void receiveRightClick(int x, int y, bool playSound = true)
         {
+            if (_activeTab == TabMain)
+            {
+                if (ClickMainTargetRow(BuildMainFrame(), x, y)) ClickSound(playSound);
+                return;
+            }
+
             if (_activeTab != TabNpc) return;
 
             ClickNpcRight(x, y);

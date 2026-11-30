@@ -1458,9 +1458,9 @@ namespace NpcTrackerMod.UI
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             if (frame.ShowExpand) DrawMainTableButton(b, frame, mouse);
             int timeW = MainTimeWidth();
-            // Пометка «оповещения выкл.» живёт только в списке расписания.
+            // Метка алертов живёт только в списке расписания и только там, где есть что переключать.
             int alertsOffW = frame.ViewMode == MainViewMode.Schedule
-                && rows.Any(row => IsDepartureAlertMuted(row.NpcName))
+                && rows.Any(MainAlertsMarkVisible)
                     ? MainAlertsOffW
                     : 0;
 
@@ -1556,14 +1556,28 @@ namespace NpcTrackerMod.UI
             {
                 case MainViewMode.AtTime:
                     DrawMainTimeRow(b, rect, row, frame.Time);
-                    return;
+                    break;
                 case MainViewMode.Location:
                     DrawMainLocationRow(b, rect, row);
-                    return;
+                    break;
+                default:
+                    DrawMainWorldRow(b, rect, row, timeW, alertsOffW, mouse,
+                        frame.Scope != MainScope.Here);
+                    break;
             }
 
-            bool showOrigin = frame.Scope != MainScope.Here;
-            DrawMainWorldRow(b, rect, row, timeW, alertsOffW, mouse, showOrigin);
+            DrawMainStepButton(b, rect, mouse);
+        }
+
+        // Маленькая кнопка «Шаги»: открывает пошаговый просмотр этого NPC, как в инспекторе.
+        private void DrawMainStepButton(SpriteBatch b, Rectangle row, Point mouse)
+        {
+            var rect = MainStepButtonRect(row);
+            bool hover = rect.Contains(mouse);
+            UiTheme.DrawButton(b, rect, string.Empty, hover);
+            DrawArrow(b, new Rectangle(rect.X + (rect.Width - 12) / 2,
+                rect.Y + (rect.Height - 11) / 2, 12, 11), left: false);
+            if (hover) _hoverText = T("main.row.steps.tip");
         }
 
         // Общая раскладка строки: аватар, отступ текста и запас под правую колонку.
@@ -1574,9 +1588,20 @@ namespace NpcTrackerMod.UI
                 row.Y + (row.Height - MainAvatar) / 2, MainAvatar, MainAvatar);
             int textX = avatar.Right + 10;
             return (avatar, textX,
-                Math.Max(1, row.Right - MAIN_ROW_PAD_RIGHT - reservedW - textX),
+                Math.Max(1, MainRowAuxRight(row) - reservedW - textX),
                 row.Y + Math.Max(2, (row.Height - MainLineH * 2) / 2));
         }
+
+        // Маленькая кнопка «Шаги» в правом краю строки.
+        private int MainStepButtonSize => Math.Max(18, MainLineH - 4);
+        private const int MAIN_STEP_BUTTON_GAP = 4;
+        private Rectangle MainStepButtonRect(Rectangle row) =>
+            new Rectangle(row.Right - MAIN_ROW_PAD_RIGHT - MainStepButtonSize,
+                row.Y + (row.Height - MainStepButtonSize) / 2,
+                MainStepButtonSize, MainStepButtonSize);
+        // Правый край текста и колонок строки не заходит под кнопку шагов.
+        private int MainRowAuxRight(Rectangle row) =>
+            row.Right - MAIN_ROW_PAD_RIGHT - MainStepButtonSize - MAIN_STEP_BUTTON_GAP;
 
         private void DrawMainAvatar(SpriteBatch b, Rectangle avatar, string npcName)
         {
@@ -1594,7 +1619,7 @@ namespace NpcTrackerMod.UI
 
             int textX = avatar.Right + 10;
             int leftTimeW = MainTimeLeftW;
-            int textW = Math.Max(1, row.Right - MAIN_ROW_PAD_RIGHT - leftTimeW - 8 - textX);
+            int textW = Math.Max(1, MainRowAuxRight(row) - leftTimeW - 8 - textX);
             int lineY = row.Y + (row.Height - MainLineH) / 2;
 
             int nameW = Math.Min(MainLabelW(presence.NpcName) + 2, textW);
@@ -1652,7 +1677,7 @@ namespace NpcTrackerMod.UI
                 })
                 : "—";
             UiText.Draw(b, Game1.smallFont, left,
-                new Rectangle(row.Right - MAIN_ROW_PAD_RIGHT - leftTimeW, lineY,
+                new Rectangle(MainRowAuxRight(row) - leftTimeW, lineY,
                     leftTimeW, MainLineH),
                 UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
         }
@@ -1703,9 +1728,10 @@ namespace NpcTrackerMod.UI
                 _ => T(_registry.BuildStatus.IsRunning ? "main.now.building" : "main.now.stays"),
             };
             bool muted = IsDepartureAlertMuted(npcName);
-            int markW = muted ? alertsOffW : 0;
+            bool markShown = alertsOffW > 0 && MainAlertsMarkVisible(presence);
+            int markW = markShown ? alertsOffW : 0;
             // Вторая строка не делит место с колонкой времени: та живёт только на первой.
-            int statusW = Math.Max(1, row.Right - MAIN_ROW_PAD_RIGHT - textX - markW);
+            int statusW = Math.Max(1, MainRowAuxRight(row) - textX - markW);
             // Длинное «· Локация» не обрезается до многоточия: остаётся время ухода.
             if (presence.Kind == MainRowKind.Leaves
                 && UiMeasure.Width(Game1.smallFont, status) > statusW)
@@ -1723,15 +1749,27 @@ namespace NpcTrackerMod.UI
                 ? T("main.now.until", new { time = MainMinutesLabel(left) })
                 : "—";
             UiText.Draw(b, Game1.smallFont, time,
-                new Rectangle(row.Right - MAIN_ROW_PAD_RIGHT - timeW, lineY, timeW, MainLineH),
+                new Rectangle(MainRowAuxRight(row) - timeW, lineY, timeW, MainLineH),
                 UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
 
-            if (!muted) return;
+            if (!markShown) return;
 
-            UiText.Draw(b, Game1.smallFont, T("main.now.alertsOff"),
-                new Rectangle(row.Right - MAIN_ROW_PAD_RIGHT - markW, lineY + MainLineH, markW, MainLineH),
+            var mark = MainAlertMarkRect(row, presence) ?? default;
+            UiText.Draw(b, Game1.smallFont,
+                T(muted ? "main.now.alertsOff" : "main.now.alertsOn"), mark,
                 UiColors.Muted, UiTextAlign.Right, 1f, false, 0.87f,
                 full => _hoverText = full);
+            if (mark.Contains(mouse)) _hoverText = T("main.row.alerts.tip");
+        }
+
+        // Метка алертов на второй строке; null — у этой строки её нет.
+        private Rectangle? MainAlertMarkRect(Rectangle row, MainPresenceRow presence)
+        {
+            if (!MainAlertsMarkVisible(presence)) return null;
+
+            int lineY = row.Y + Math.Max(2, (row.Height - MainLineH * 2) / 2);
+            return new Rectangle(MainRowAuxRight(row) - MainAlertsOffW,
+                lineY + MainLineH, MainAlertsOffW, MainLineH);
         }
 
         // ── Подписи ───────────────────────────────────────────────────────────────────
@@ -1783,8 +1821,20 @@ namespace NpcTrackerMod.UI
             }
         }
 
+        // Клик по метке переключает алерты, поэтому ширина считается по обоим состояниям.
         private int MainAlertsOffW =>
-            (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, T("main.now.alertsOff"))) + 8;
+            (int)Math.Ceiling(UiMeasure.MaxWidth(Game1.smallFont,
+                T("main.now.alertsOff"), T("main.now.alertsOn"))) + 8;
+
+        // Метка видна у отключённых NPC и у тех, кто уходит в пределах порога.
+        private bool MainAlertsMarkVisible(MainPresenceRow presence)
+        {
+            if (IsDepartureAlertMuted(presence.NpcName)) return true;
+
+            return presence.Kind == MainRowKind.Leaves
+                && presence.MinutesLeft is int left
+                && left <= Math.Max(1, _config.DepartureAlertMinutes);
+        }
 
         // Подсказка к статусу строки: куда и во сколько житель идёт по текущей записи.
         private string MainRowEventTip(MainPresenceRow row)
@@ -1882,6 +1932,51 @@ namespace NpcTrackerMod.UI
             _state.SwitchTargetNPC = true;
             _tiles.Clear();
             _state.SwitchGetNpcPath = true;
+            RebuildInteractive();
+        }
+
+        // «Шаги» из строки: тот же пошаговый режим, что открывает кнопка инспектора.
+        private void OpenMainSteps(string npc)
+        {
+            if (string.IsNullOrEmpty(npc)) return;
+
+            if (!_state.SelectedNpcNames.Contains(npc)) SelectMainTarget(npc);
+
+            bool stepModeOn = _state.RouteStepMode;
+            _state.StepNpcName = npc;
+            _state.SwitchGlobalNpcPath = false;
+            SetRouteStepMode(true);
+            if (stepModeOn)
+            {
+                // Режим уже был включён: сбрасываем шаг на текущий для нового NPC.
+                _state.RouteStepIndex = 0;
+                _state.RouteStepSnapToTime = true;
+                _state.RouteStepScheduleKey = null;
+                _tiles.Clear();
+                _state.SwitchGetNpcPath = true;
+            }
+
+            // Шаги для этого NPC могли не строиться, пока он не был выбран.
+            _requestNpcRoutes?.Invoke();
+
+            _tiles.Clear();
+            _state.CurrentNpcList.Clear();
+
+            _config.LastActiveTab = TabRoutes;
+            _saveConfig();
+            SwitchTab(TabRoutes);
+        }
+
+        // Клик по метке «оповещения выкл.»: переключает HUD-алерты ухода для этого NPC.
+        private void ToggleNpcAlerts(string npc)
+        {
+            if (string.IsNullOrEmpty(npc)) return;
+
+            _config.DepartureAlertMutedNpcs ??= new List<string>();
+            if (!_config.DepartureAlertMutedNpcs.Remove(npc))
+                _config.DepartureAlertMutedNpcs.Add(npc);
+
+            _saveConfig();
             RebuildInteractive();
         }
 
@@ -2008,6 +2103,25 @@ namespace NpcTrackerMod.UI
         {
             if (frame.Scope == MainScope.Selected) SetMainTarget(npc);
             else ToggleMainSelection(npc);
+        }
+
+        // Shift+клик и правый клик по строке: цель HUD в любом режиме.
+        private bool ClickMainTargetRow(MainFrame frame, int x, int y)
+        {
+            if (frame.RowCapacity <= 0) return false;
+
+            for (int i = _mainWorldScroll; i < frame.Rows.Count
+                && i - _mainWorldScroll < frame.Shown; i++)
+            {
+                if (!MainWorldRowRect(frame, i - _mainWorldScroll).Contains(x, y)) continue;
+
+                string npc = frame.Rows[i].NpcName;
+                if (MainIsSelected(npc)) SetMainTarget(npc);
+                else SelectMainTarget(npc);
+                return true;
+            }
+
+            return false;
         }
 
         private void AddMainWorldHit(MainFrame frame, int index, int shown)
@@ -2172,15 +2286,40 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            // Клик по строке добавляет жителя в избранные или убирает его оттуда.
+            // Shift+клик по строке назначает цель HUD, не меняя выбор.
+            if (IsShiftHeld() && ClickMainTargetRow(frame, x, y))
+            {
+                ClickSound(playSound);
+                return;
+            }
+
+            // Клик по строке: кнопка шагов, метка алертов, иначе выбор или цель HUD.
             if (frame.RowCapacity > 0)
             {
                 for (int i = _mainWorldScroll; i < frame.Rows.Count
                     && i - _mainWorldScroll < frame.Shown; i++)
                 {
-                    if (!MainWorldRowRect(frame, i - _mainWorldScroll).Contains(x, y)) continue;
+                    var rowRect = MainWorldRowRect(frame, i - _mainWorldScroll);
+                    if (!rowRect.Contains(x, y)) continue;
 
-                    ActivateMainRow(frame, frame.Rows[i].NpcName);
+                    var row = frame.Rows[i];
+                    if (MainStepButtonRect(rowRect).Contains(x, y))
+                    {
+                        OpenMainSteps(row.NpcName);
+                        ClickSound(playSound);
+                        return;
+                    }
+
+                    if (frame.ViewMode == MainViewMode.Schedule
+                        && MainAlertMarkRect(rowRect, row) is Rectangle mark
+                        && mark.Contains(x, y))
+                    {
+                        ToggleNpcAlerts(row.NpcName);
+                        ClickSound(playSound);
+                        return;
+                    }
+
+                    ActivateMainRow(frame, row.NpcName);
                     ClickSound(playSound);
                     return;
                 }
