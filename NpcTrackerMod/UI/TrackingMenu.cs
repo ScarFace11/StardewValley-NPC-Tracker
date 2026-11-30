@@ -212,7 +212,8 @@ namespace NpcTrackerMod.UI
 
             if (_mainSearchFocused)
             {
-                if (_mainViewMode == MainViewMode.Location)
+                if (_mainViewMode == MainViewMode.Location
+                    && (!_mainTableExpanded || _mainLocationDropdownOpen))
                 {
                     if (_state.MainLocationSearch.Length >= 30) return;
 
@@ -400,6 +401,7 @@ namespace NpcTrackerMod.UI
             _focusActive   = false;
             _searchFocused = false;
             _mainSearchFocused = false;
+            _mainTableExpanded = false;
             CloseNpcDropdown();
             CloseMainScopeDropdown(false);
             CloseStepNpcDropdown();
@@ -780,6 +782,12 @@ namespace NpcTrackerMod.UI
                         ActivateSnapped();
                         break;
                     case Buttons.B:
+                        if (_activeTab == TabMain && _mainTableExpanded)
+                        {
+                            if (_mainLocationDropdownOpen) CloseMainLocationDropdown();
+                            else ToggleMainTableExpanded();
+                            break;
+                        }
                         if (_activeTab == TabNpc && _npcDropdown != NpcDropdownKind.None)
                         {
                             CloseNpcDropdown();
@@ -1066,6 +1074,13 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
+            if (_activeTab == TabMain && _mainTableExpanded && !_mainLocationDropdownOpen
+                && key == Microsoft.Xna.Framework.Input.Keys.Escape)
+            {
+                ToggleMainTableExpanded();
+                return;
+            }
+
             if (_searchFocused || _mainSearchFocused)
             {
                 // Поиск внутри списка локаций: стрелки и Enter работают по списку.
@@ -1074,7 +1089,7 @@ namespace NpcTrackerMod.UI
                     if (key == Microsoft.Xna.Framework.Input.Keys.Up ||
                         key == Microsoft.Xna.Framework.Input.Keys.Down)
                     {
-                        HandleMainLocationDropdownKey(BuildMainFrame(), key);
+                        HandleMainLocationDropdownKey(BuildVisibleMainFrame(), key);
                         return;
                     }
                     if (key == Microsoft.Xna.Framework.Input.Keys.Enter)
@@ -1203,6 +1218,23 @@ namespace NpcTrackerMod.UI
 
         public override void receiveScrollWheelAction(int direction)
         {
+            if (_activeTab == TabMain && _mainTableExpanded)
+            {
+                if (_mainLocationDropdownOpen)
+                {
+                    ScrollMainLocationDropdown(direction > 0 ? -1 : 1);
+                    return;
+                }
+
+                var expanded = BuildMainExpandedFrame();
+                if (expanded.MaxScroll > 0)
+                {
+                    ScrollMainWorld(expanded, direction > 0 ? -1 : 1);
+                    RebuildInteractive();
+                }
+                return;
+            }
+
             // Раскрытый список режима листается колесом, как список фильтра NPC.
             if (_activeTab == TabMain && _mainScopeDropdownOpen)
             {
