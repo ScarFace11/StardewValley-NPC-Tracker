@@ -441,10 +441,11 @@ namespace NpcTrackerMod.UI
                 return true;
             }
 
-            // Повторный клик по полю только закрывает список; переключатель обрабатывается дальше.
-            bool continuesToHeader = MainLocationModeRect(frame).Contains(x, y);
+            // Повторный клик по полю только закрывает список; переключатели обрабатываются дальше.
+            bool continuesToControls = MainLocationModeRect(frame).Contains(x, y)
+                || MainModeSlotAt(x, y) >= 0;
             CloseMainLocationDropdown();
-            return !continuesToHeader;
+            return !continuesToControls;
         }
 
         private bool HandleMainLocationDropdownKey(MainFrame frame, Keys key)

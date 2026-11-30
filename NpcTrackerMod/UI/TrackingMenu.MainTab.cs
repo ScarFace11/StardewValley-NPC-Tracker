@@ -2018,18 +2018,22 @@ namespace NpcTrackerMod.UI
             return true;
         }
 
-        private bool ClickMainModeSlot(int x, int y, bool playSound)
+        private int MainModeSlotAt(int x, int y)
         {
             for (int slot = 0; slot < MainModeOrder.Length; slot++)
-            {
-                if (!MainModeRect(slot).Contains(x, y)) continue;
+                if (MainModeRect(slot).Contains(x, y)) return slot;
 
-                SetMainViewMode(MainModeOrder[slot]);
-                ClickSound(playSound);
-                return true;
-            }
+            return -1;
+        }
 
-            return false;
+        private bool ClickMainModeSlot(int x, int y, bool playSound)
+        {
+            int slot = MainModeSlotAt(x, y);
+            if (slot < 0) return false;
+
+            SetMainViewMode(MainModeOrder[slot]);
+            ClickSound(playSound);
+            return true;
         }
 
         // Кроссбар, переключатель «Сейчас/Сегодня» и поле локации: общий код вкладки и панели.
