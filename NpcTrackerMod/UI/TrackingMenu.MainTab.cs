@@ -40,6 +40,8 @@ namespace NpcTrackerMod.UI
         // В «На время» строка компактная: три жителя должны помещаться без второй строки.
         private int MainTimeAvatar => Math.Max(22, MainAvatar - 10);
         private int MainTimeRowH => Math.Max(MainTimeAvatar + 14, MainLineH + 12);
+        // Карточка одной строкой: та же высота, что у компактной строки «На время».
+        private int MainCardOneLineH => MainTimeRowH;
         private int MainRowHFor(MainViewMode mode) =>
             mode == MainViewMode.AtTime ? MainTimeRowH : MainRowH;
         private int MainRowHFor(MainFrame frame) => MainRowHFor(frame.ViewMode);
@@ -664,6 +666,7 @@ namespace NpcTrackerMod.UI
             public int Time;
             public bool EmptySelected;
             public int CardH;
+            public bool CardOneLine;
             public int ListHeaderTop;
             public int ListLeft;
             public int TableTop;
@@ -734,6 +737,7 @@ namespace NpcTrackerMod.UI
                 Time = viewTime,
                 EmptySelected = emptySelected,
                 CardH = cardH,
+                CardOneLine = cardH == MainCardOneLineH,
                 ListHeaderTop = listHeaderTop,
                 ListLeft = MainLeft,
                 TableTop = tableTop,
@@ -747,7 +751,7 @@ namespace NpcTrackerMod.UI
             };
         }
 
-        // В «На время» три строки важнее карточки: если без неё они влезают, а с ней нет — уходит.
+        // В «На время» три строки важнее карточки: обычная, потом одна строка, иначе карточки нет.
         private int MainCardHeightFor(MainViewMode mode, int rowCount, int spaceForCardAndRows,
             int rowH)
         {
@@ -755,13 +759,19 @@ namespace NpcTrackerMod.UI
 
             int rows = MAIN_TIME_MIN_ROWS * rowH;
             if (spaceForCardAndRows < rows) return MainCardH;
+            if (spaceForCardAndRows >= MainCardH + rows) return MainCardH;
 
-            return spaceForCardAndRows < MainCardH + rows ? 0 : MainCardH;
+            return spaceForCardAndRows >= MainCardOneLineH + rows ? MainCardOneLineH : 0;
         }
 
-        private Rectangle MainTablePanelRect() =>
-            new Rectangle(Frame.Panel.X + 14, Frame.Panel.Y + 56,
-                Math.Max(1, Frame.Panel.Width - 28), Math.Max(1, Frame.Panel.Height - 70));
+        // Панель начинается у шапки окна: над первой строкой нет пустой полосы.
+        private Rectangle MainTablePanelRect()
+        {
+            int top = Frame.Top - 10;
+            return new Rectangle(Frame.Panel.X + 14, top,
+                Math.Max(1, Frame.Panel.Width - 28),
+                Math.Max(1, Frame.Panel.Bottom - 14 - top));
+        }
 
         private Rectangle MainTableCloseRect()
         {
@@ -929,6 +939,12 @@ namespace NpcTrackerMod.UI
 
             UiTheme.DrawRowBox(b, card, Color.White);
 
+            if (frame.CardOneLine)
+            {
+                DrawMainNextOneLine(b, card, frame);
+                return;
+            }
+
             if (frame.ViewMode == MainViewMode.AtTime)
             {
                 DrawMainNextTime(b, card, frame);
@@ -1025,6 +1041,23 @@ namespace NpcTrackerMod.UI
                     new Rectangle(textX, lineY + MainLineH, textW, MainLineH),
                     UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
                     full => _hoverText = full);
+        }
+
+        // Карточка в одну строку: в тесном окне «На время» повторяет компактную строку списка.
+        private void DrawMainNextOneLine(SpriteBatch b, Rectangle card, MainFrame frame)
+        {
+            var row = frame.Nearest;
+            if (string.IsNullOrEmpty(row.NpcName))
+            {
+                UiText.Draw(b, Game1.smallFont, T("main.time.empty"),
+                    new Rectangle(card.X + 10, card.Y + (card.Height - MainLineH) / 2,
+                        Math.Max(1, card.Width - 20), MainLineH),
+                    UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                    full => _hoverText = full);
+                return;
+            }
+
+            DrawMainTimeRow(b, card, row, frame.Time);
         }
 
         // Карточка режима времени: имя, место и конец текущего отрезка, как в строке таблицы.
