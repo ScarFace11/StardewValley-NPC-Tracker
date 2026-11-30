@@ -2305,8 +2305,8 @@ namespace NpcTrackerMod.UI
                     var row = frame.Rows[i];
                     if (MainStepButtonRect(rowRect).Contains(x, y))
                     {
+                        // Смену вкладки озвучивает сам SwitchTab.
                         OpenMainSteps(row.NpcName);
-                        ClickSound(playSound);
                         return;
                     }
 
