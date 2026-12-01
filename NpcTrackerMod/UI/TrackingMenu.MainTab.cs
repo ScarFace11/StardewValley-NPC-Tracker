@@ -975,25 +975,25 @@ namespace NpcTrackerMod.UI
             var row = frame.Nearest;
             if (string.IsNullOrEmpty(row.NpcName))
             {
-                if (locationMode)
-                {
-                    UiText.Draw(b, Game1.smallFont, T("main.location.emptyNow"),
-                        new Rectangle(card.X + 10, card.Y + (card.Height - MainLineH) / 2,
-                            card.Width - 20, MainLineH),
-                        UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
-                        full => _hoverText = full);
-                }
-                else
-                {
-                    DrawMainNextEmpty(b, card, "main.next.noNpcTitle", "main.next.noNpcDetail");
-                }
+                DrawMainNextEmpty(b, card,
+                    locationMode ? "main.location.emptyNow" : "main.next.noNpcTitle",
+                    locationMode ? null : "main.next.noNpcDetail");
                 return;
             }
 
             var (avatar, textX, textW, lineY) = MainCardLayout(card);
             DrawMainAvatar(b, avatar, row.NpcName);
 
-            string title;
+            // Заголовок общий для обоих режимов: время пишется, только когда его есть от чего считать.
+            string title = row.MinutesLeft is int minutes
+                && !(locationMode ? row.Kind == MainRowKind.Here : row.ScheduleFinished)
+                ? T("main.next.title", new
+                {
+                    npc = row.NpcName,
+                    time = T("main.now.until", new { time = MainMinutesLabel(minutes) }),
+                })
+                : row.NpcName;
+
             string detail = null;
             string travel = null;
 
@@ -1001,13 +1001,6 @@ namespace NpcTrackerMod.UI
             {
                 bool here = row.Kind == MainRowKind.Here;
                 bool arrive = row.Kind == MainRowKind.Arrive;
-                title = row.MinutesLeft is int minutes && !here
-                    ? T("main.next.title", new
-                    {
-                        npc = row.NpcName,
-                        time = T("main.now.until", new { time = MainMinutesLabel(minutes) }),
-                    })
-                    : row.NpcName;
                 if (here)
                 {
                     string location = DisplayLocationName(MainLocationNow);
@@ -1052,23 +1045,6 @@ namespace NpcTrackerMod.UI
             }
             else
             {
-                string kicker = row.Kind switch
-                {
-                    MainRowKind.Moves => T("main.next.kickerMove"),
-                    MainRowKind.Scheduled => T("main.next.kickerSchedule"),
-                    MainRowKind.Finished => T("main.next.kickerFinished"),
-                    _ => T("main.next.kickerLeave"),
-                };
-                title = row.ScheduleFinished
-                    ? row.NpcName
-                    : row.MinutesLeft is int left
-                        ? T("main.next.title", new
-                        {
-                            npc = row.NpcName,
-                            time = T("main.now.until", new { time = MainMinutesLabel(left) }),
-                        })
-                        : row.NpcName;
-
                 string body = null;
                 if (row.MinutesLeft is int)
                 {
@@ -1101,7 +1077,17 @@ namespace NpcTrackerMod.UI
                     body = T("inspect.scheduleFinished");
                 }
 
-                if (body != null) detail = kicker + " · " + body;
+                if (body != null)
+                {
+                    string kicker = row.Kind switch
+                    {
+                        MainRowKind.Moves => T("main.next.kickerMove"),
+                        MainRowKind.Scheduled => T("main.next.kickerSchedule"),
+                        MainRowKind.Finished => T("main.next.kickerFinished"),
+                        _ => T("main.next.kickerLeave"),
+                    };
+                    detail = kicker + " · " + body;
+                }
             }
 
             UiText.Draw(b, Game1.smallFont, title,
@@ -1134,6 +1120,17 @@ namespace NpcTrackerMod.UI
         {
             int textX = card.X + 10;
             int textW = Math.Max(1, card.Right - 10 - textX);
+            // Одна строка — когда у пустого состояния нет пояснения под заголовком.
+            if (detailKey == null)
+            {
+                UiText.Draw(b, Game1.smallFont, T(titleKey),
+                    new Rectangle(textX, card.Y + (card.Height - MainLineH) / 2,
+                        textW, MainLineH),
+                    UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                    full => _hoverText = full);
+                return;
+            }
+
             int lineY = card.Y + (card.Height - MainLineH * 2) / 2;
 
             UiText.Draw(b, Game1.smallFont, T(titleKey),
