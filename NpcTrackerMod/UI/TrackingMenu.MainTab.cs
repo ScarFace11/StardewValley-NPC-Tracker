@@ -656,6 +656,8 @@ namespace NpcTrackerMod.UI
         private sealed class MainFrame
         {
             public List<MainPresenceRow> Rows;
+            // Полный набор до переноса строки в карточку: по нему считаются сводки.
+            public List<MainPresenceRow> AllRows;
             public string Target;
             public MainPresenceRow Nearest;
             public int PinH;
@@ -705,6 +707,7 @@ namespace NpcTrackerMod.UI
                 MainViewMode.Location => MainLocationCardRow(rows, target),
                 _ => MainTabLayout.NearestHereRow(rows),
             };
+            var allRows = rows;
             // «На время»: подробная карточка стала закреплённой первой строкой, поэтому в списке её нет.
             bool pinned = viewMode == MainViewMode.AtTime
                 && !string.IsNullOrEmpty(nearest.NpcName);
@@ -713,10 +716,24 @@ namespace NpcTrackerMod.UI
                 rows = rows.Where(row => !string.Equals(row.NpcName, nearest.NpcName,
                     StringComparison.Ordinal)).ToList();
             }
+            // Карточка — выделение ближайшего: её строка уходит из списка, чтобы житель не повторялся.
+            else if (!string.IsNullOrEmpty(nearest.NpcName) && rows.Count > 1)
+            {
+                int cardRow = rows.FindIndex(row =>
+                    string.Equals(row.NpcName, nearest.NpcName, StringComparison.Ordinal)
+                    && row.Kind == nearest.Kind
+                    && row.LeaveTime == nearest.LeaveTime);
+                if (cardRow >= 0)
+                {
+                    var withoutCard = new List<MainPresenceRow>(rows);
+                    withoutCard.RemoveAt(cardRow);
+                    rows = withoutCard;
+                }
+            }
 
             bool emptySelected = viewMode != MainViewMode.Location
                 && scope == MainScope.Selected && _state.SelectedNpcNames.Count == 0;
-            bool showExpand = !_mainTableExpanded && rows.Count >= 3;
+            bool showExpand = !_mainTableExpanded && allRows.Count >= 3;
             int rowH = MainRowH;
             int listBottom = MainListBottomFor(viewMode);
             // Карточка осталась у расписания и «По локации».
@@ -733,6 +750,7 @@ namespace NpcTrackerMod.UI
             return new MainFrame
             {
                 Rows = rows,
+                AllRows = allRows,
                 Target = target,
                 Nearest = nearest,
                 PinH = pinH,
@@ -1730,14 +1748,14 @@ namespace NpcTrackerMod.UI
             switch (frame.Scope)
             {
                 case MainScope.All:
-                    return T("main.place.summaryAll", new { count = frame.Rows.Count });
+                    return T("main.place.summaryAll", new { count = frame.AllRows.Count });
                 case MainScope.Selected:
-                    if (frame.Rows.Count == 0) return T("main.place.summarySelectedEmpty");
+                    if (frame.AllRows.Count == 0) return T("main.place.summarySelectedEmpty");
                     if (!(frame.Nearest.MinutesLeft is int first))
-                        return T("main.place.summarySelectedIdle", new { count = frame.Rows.Count });
+                        return T("main.place.summarySelectedIdle", new { count = frame.AllRows.Count });
                     return T("main.place.summarySelected", new
                     {
-                        count = frame.Rows.Count,
+                        count = frame.AllRows.Count,
                         npc = frame.Nearest.NpcName,
                         time = T("main.now.until", new { time = MainMinutesLabel(Math.Max(0, first)) }),
                     });
@@ -1745,7 +1763,7 @@ namespace NpcTrackerMod.UI
                     if (frame.Summary.Count == 0) return T("main.now.empty");
                     if (frame.Summary.Leaving == 0)
                     {
-                        if (MainTabLayout.MovesWithin(frame.Rows, MainTabLayout.SummaryWindowMinutes) > 0)
+                        if (MainTabLayout.MovesWithin(frame.AllRows, MainTabLayout.SummaryWindowMinutes) > 0)
                             return T("main.place.summaryMoves", new { count = frame.Summary.Count });
                         return T("main.place.summaryHereNone", new { count = frame.Summary.Count });
                     }

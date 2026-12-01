@@ -258,13 +258,13 @@ namespace NpcTrackerMod.UI
 
         private string MainLocationSummary(MainFrame frame)
         {
-            if (frame.Rows.Count == 0)
+            if (frame.AllRows.Count == 0)
                 return T(_mainLocationToday ? "main.location.empty" : "main.location.emptyNow");
 
             int here = 0;
             int arrive = 0;
             int leave = 0;
-            foreach (var row in frame.Rows)
+            foreach (var row in frame.AllRows)
             {
                 switch (row.Kind)
                 {
