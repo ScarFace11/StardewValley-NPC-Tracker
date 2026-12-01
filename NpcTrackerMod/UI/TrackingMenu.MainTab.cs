@@ -1539,12 +1539,16 @@ namespace NpcTrackerMod.UI
                 case MainViewMode.AtTime:
                 {
                     bool unknown = string.IsNullOrEmpty(presence.Location);
-                    string location = unknown ? null : DisplayLocationName(presence.Location);
-                    rightW = unknown ? 0
+                    // Warp-комнаты — технические телепорты: в колонке места они только дублируют имя.
+                    string location = unknown || LocationEventBuilder.IsWarpLocation(presence.Location)
+                        ? null
+                        : DisplayLocationName(presence.Location);
+                    int locationW = location == null ? 0
                         : Math.Min(MainLabelW(location) + 2, Math.Max(1, textW / 2));
+                    rightW = locationW;
                     right = location;
                     nameW = Math.Min(MainLabelW(presence.NpcName) + 2,
-                        Math.Max(1, textW - rightW - 6));
+                        Math.Max(1, textW - locationW - 6));
                     detailW = textW;
                     detail = unknown
                         ? T("main.now.unknownLocation")

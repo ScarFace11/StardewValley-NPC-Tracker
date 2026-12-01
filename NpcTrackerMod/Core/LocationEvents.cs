@@ -121,8 +121,9 @@ namespace NpcTrackerMod.Core
             return names;
         }
 
-        private static bool IsWarpLocation(string name) =>
-            name.IndexOf("Warp", StringComparison.OrdinalIgnoreCase) >= 0;
+        public static bool IsWarpLocation(string name) =>
+            !string.IsNullOrEmpty(name)
+            && name.IndexOf("Warp", StringComparison.OrdinalIgnoreCase) >= 0;
 
         private static void Add(List<LocationEvent> events, HashSet<string> seen, LocationEvent item)
         {

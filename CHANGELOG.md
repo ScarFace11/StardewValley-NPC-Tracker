@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- The «На время» row no longer shows a technical warp room as the villager's current place: `LocationEventBuilder.IsWarpLocation` (already used to filter the «По локации» location list) now hides those names in the row's right column, so a row reads «Brianna» instead of «Brianna · Brianna Wa…»; the name gets the freed width.
 - The pinned «На время» row was three lines tall inside the small tab too, so the tab's table looked shifted: it now uses the ordinary row height there (`MainRowH`) and only the expanded panel spends `MainTimePinH` on three lines (`detailed: frame.PinH > MainRowH`).
 - The expanded panel glued its header to the top edge while leaving an empty band below the table: `MainContentTop` is now `panel.Y + 24`, so the title and the «Свернуть» button have room above them and the free space at the bottom is used.
 - In the «На время» tab the list plate was one pinned row too short: `DrawMainWorld` clamped its height to `MainListHFor(frame)`, which measures only the area below the pin, while the plate starts at `TableTop`. It now clamps to `frame.ListBottom - frame.TableTop`, so the pinned villager and every visible row sit inside the plate instead of the last row being cut by its edge.
