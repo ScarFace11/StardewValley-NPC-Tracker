@@ -1362,7 +1362,6 @@ namespace NpcTrackerMod.UI
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             if (frame.ShowExpand) DrawMainTableButton(b, frame);
-            int timeW = MainTimeWidth();
             // Метка алертов живёт только в списке расписания и только там, где есть что переключать.
             int alertsOffW = frame.ViewMode == MainViewMode.Schedule
                 && rows.Any(MainAlertsMarkVisible)
@@ -1372,12 +1371,12 @@ namespace NpcTrackerMod.UI
             // Закреплённая первая строка: та же отрисовка, только подробная и без прокрутки.
             if (frame.PinH > 0)
                 DrawMainRowSlot(b, frame, MainPinRect(frame), frame.Pinned,
-                    mouse, timeW, alertsOffW, detailed: true);
+                    mouse, alertsOffW, detailed: true);
 
             int from = _mainWorldScroll;
             for (int i = from; i < count && i - from < shown; i++)
                 DrawMainRowSlot(b, frame, MainWorldRowRect(frame, i - from), rows[i],
-                    mouse, timeW, alertsOffW);
+                    mouse, alertsOffW);
 
             if (frame.MaxScroll == 0) return;
 
@@ -1435,7 +1434,7 @@ namespace NpcTrackerMod.UI
         }
 
         private void DrawMainRowSlot(SpriteBatch b, MainFrame frame, Rectangle rect,
-            MainPresenceRow row, Point mouse, int timeW, int alertsOffW, bool detailed = false)
+            MainPresenceRow row, Point mouse, int alertsOffW, bool detailed = false)
         {
             bool hover = rect.Contains(mouse);
             bool selected = MainIsSelected(row.NpcName);
@@ -1461,19 +1460,7 @@ namespace NpcTrackerMod.UI
                 _hoverText = frame.Scope == MainScope.Selected
                     ? T("main.now.target.tip")
                     : T(selected ? "main.btn.deselect.tip" : "main.btn.select.tip");
-            switch (frame.ViewMode)
-            {
-                case MainViewMode.AtTime:
-                    DrawMainTimeRow(b, rect, row, frame.Time, detailed);
-                    break;
-                case MainViewMode.Location:
-                    DrawMainLocationRow(b, rect, row);
-                    break;
-                default:
-                    DrawMainWorldRow(b, rect, row, timeW, alertsOffW, mouse,
-                        frame.Scope != MainScope.Here);
-                    break;
-            }
+            DrawMainRow(b, frame, rect, row, mouse, alertsOffW, detailed);
 
             DrawMainStepButton(b, rect, mouse);
         }
@@ -1523,139 +1510,200 @@ namespace NpcTrackerMod.UI
                 preferPortrait: !_config.ShowGameFaces);
         }
 
-        // Строка «На время»: имя и место, ниже — до какого времени и куда уйдёт дальше.
-        private void DrawMainTimeRow(SpriteBatch b, Rectangle row, MainPresenceRow presence,
-            int time, bool detailed)
+        // Единая отрисовка строки списка: режим задаёт только тексты, раскладка и бюджет высоты — здесь.
+        private void DrawMainRow(SpriteBatch b, MainFrame frame, Rectangle row,
+            MainPresenceRow presence, Point mouse, int alertsOffW, bool detailed)
         {
-            // В закреплённой строке остаток времени уходит на третью строку, и текст занимает всю ширину.
+            var mode = frame.ViewMode;
+            bool atTime = mode == MainViewMode.AtTime;
+            // Правая колонка живёт на первой строке, поэтому вторая её не делит.
+            int columnW = atTime ? (detailed ? 0 : MainTimeLeftW) : MainTimeWidth();
             var (avatar, textX, textW, lineY) = MainRowLayout(row,
-                detailed ? 0 : MainTimeLeftW + 8, detailed ? 3 : 2);
+                atTime && detailed ? 0 : columnW + 8, detailed ? 3 : 2);
             DrawMainAvatar(b, avatar, presence.NpcName);
             int auxRight = MainRowAuxRight(row);
-            int leftTimeW = MainTimeLeftW;
 
-            bool unknown = string.IsNullOrEmpty(presence.Location);
-            string location = unknown ? null : DisplayLocationName(presence.Location);
-            int locationW = unknown ? 0 : Math.Min(MainLabelW(location) + 2,
-                Math.Max(1, textW / 2));
-            int nameW = Math.Min(MainLabelW(presence.NpcName) + 2,
-                Math.Max(1, textW - locationW - 6));
+            int nameW;
+            int detailW;
+            string origin = null;
+            string right;
+            int rightW;
+            string detail;
+            string label = null;
+            int labelW = 0;
+            int labelX = 0;
+            string labelTip = null;
+            string remaining = null;
+            int remainingY = lineY + MainLineH;
+
+            switch (mode)
+            {
+                case MainViewMode.AtTime:
+                {
+                    bool unknown = string.IsNullOrEmpty(presence.Location);
+                    string location = unknown ? null : DisplayLocationName(presence.Location);
+                    rightW = unknown ? 0
+                        : Math.Min(MainLabelW(location) + 2, Math.Max(1, textW / 2));
+                    right = location;
+                    nameW = Math.Min(MainLabelW(presence.NpcName) + 2,
+                        Math.Max(1, textW - rightW - 6));
+                    detailW = textW;
+                    detail = unknown
+                        ? T("main.now.unknownLocation")
+                        : presence.LeaveTime > 0
+                            ? T("main.time.stayUntil", new
+                            {
+                                time = DisplayText.Time(presence.LeaveTime),
+                                location = DisplayLocationName(presence.Destination),
+                            })
+                            : T("main.time.staysHere");
+                    remaining = presence.LeaveTime > 0
+                        ? T("main.time.remaining", new
+                        {
+                            time = MainMinutesLabel(ScheduleTime.MinutesUntil(
+                                frame.Time, presence.LeaveTime)),
+                        })
+                        : "—";
+                    if (detailed) remainingY = lineY + MainLineH * 2;
+                    break;
+                }
+                case MainViewMode.Location:
+                {
+                    nameW = textW;
+                    string travel = MainTravelLabel();
+                    int travelW = travel == null
+                        ? 0
+                        : Math.Min(MainLabelW(travel) + 2, Math.Max(1, textW / 2));
+                    rightW = MainTimeWidth();
+                    right = presence.MinutesLeft is int left
+                        ? T(presence.Kind == MainRowKind.Here
+                                ? "main.time.remaining"
+                                : "main.now.until",
+                            new { time = MainMinutesLabel(left) })
+                        : presence.Kind == MainRowKind.Here
+                            ? T("main.location.timeUnknown")
+                            : "—";
+                    detail = presence.Kind switch
+                    {
+                        MainRowKind.Arrive => string.IsNullOrEmpty(presence.Location)
+                            ? T("main.location.arrives")
+                            : T("main.location.arrivesFrom",
+                                new { location = DisplayLocationName(presence.Location) }),
+                        MainRowKind.Leaves => string.IsNullOrEmpty(presence.Destination)
+                            ? T("main.location.leaves")
+                            : T("main.location.leavesTo",
+                                new { location = DisplayLocationName(presence.Destination) }),
+                        MainRowKind.Here when presence.LeaveTime > 0 =>
+                            T("main.location.hereUntil",
+                                new { time = DisplayText.Time(presence.LeaveTime) }),
+                        _ => T("main.location.here"),
+                    };
+                    detailW = Math.Max(1, textW - (travelW > 0 ? travelW + 6 : 0));
+                    label = travel;
+                    labelW = travelW;
+                    labelX = textX + textW - travelW;
+                    labelTip = travel == null ? null : T("main.location.travel.tip");
+                    break;
+                }
+                default:
+                {
+                    nameW = Math.Min(MainLabelW(presence.NpcName) + 2, textW);
+                    // В смешанном списке видно, откуда житель: иначе «текущая локация» в шапке путает.
+                    if (frame.Scope != MainScope.Here && !string.IsNullOrEmpty(presence.Location))
+                    {
+                        string text = "· " + DisplayLocationName(presence.Location);
+                        if (textW - nameW - 6 > 24) origin = text;
+                    }
+
+                    bool markShown = alertsOffW > 0 && MainAlertsMarkVisible(presence);
+                    int markW = markShown ? alertsOffW : 0;
+                    string status = presence.Kind switch
+                    {
+                        MainRowKind.UnknownLocation => T("main.now.unknownLocation"),
+                        MainRowKind.Finished => T("inspect.scheduleFinished"),
+                        MainRowKind.Leaves when string.IsNullOrEmpty(presence.Destination) =>
+                            T("main.now.leavesAtTime",
+                                new { time = DisplayText.Time(presence.LeaveTime) }),
+                        MainRowKind.Leaves => T("main.now.leavesAt", new
+                        {
+                            time = DisplayText.Time(presence.LeaveTime),
+                            location = DisplayLocationName(presence.Destination),
+                        }),
+                        MainRowKind.Moves => T("main.now.movesAt",
+                            new { time = DisplayText.Time(presence.LeaveTime) }),
+                        MainRowKind.Scheduled => T("main.now.scheduledAt",
+                            new { time = DisplayText.Time(presence.LeaveTime) }),
+                        // Пустое время во время сборки — ожидание, а не отсутствие расписания.
+                        _ => T(_registry.BuildStatus.IsRunning ? "main.now.building" : "main.now.stays"),
+                    };
+                    // Длинное «· Локация» не обрезается до многоточия: остаётся время ухода.
+                    if (presence.Kind == MainRowKind.Leaves
+                        && UiMeasure.Width(Game1.smallFont, status)
+                            > Math.Max(1, auxRight - textX - markW))
+                    {
+                        status = T("main.now.leavesAtTime",
+                            new { time = DisplayText.Time(presence.LeaveTime) });
+                    }
+
+                    rightW = MainTimeWidth();
+                    right = presence.MinutesLeft is int minutes
+                        ? T("main.now.until", new { time = MainMinutesLabel(minutes) })
+                        : "—";
+                    detail = status;
+                    detailW = Math.Max(1, auxRight - textX - markW);
+                    label = markShown
+                        ? T(IsDepartureAlertMuted(presence.NpcName)
+                            ? "main.now.alertsOff"
+                            : "main.now.alertsOn")
+                        : null;
+                    labelW = markW;
+                    labelX = auxRight - markW;
+                    labelTip = markShown ? T("main.row.alerts.tip") : null;
+                    break;
+                }
+            }
+
             UiText.Draw(b, Game1.smallFont, presence.NpcName,
                 new Rectangle(textX, lineY, nameW, MainLineH),
                 UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f,
                 full => _hoverText = full);
-            if (!unknown)
-                UiText.Draw(b, Game1.smallFont, location,
-                    new Rectangle(auxRight - locationW, lineY, locationW, MainLineH),
+
+            if (origin != null)
+                UiText.Draw(b, Game1.smallFont, origin,
+                    new Rectangle(textX + nameW + 6, lineY, textW - nameW - 6, MainLineH),
+                    UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
+                    full => _hoverText = full);
+
+            if (right != null && rightW > 0)
+                UiText.Draw(b, Game1.smallFont, right,
+                    new Rectangle(auxRight - rightW, lineY, rightW, MainLineH),
                     UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f,
                     full => _hoverText = full);
 
-            // Вторая строка — конец текущего отрезка и куда житель уйдёт дальше.
-            string stay = unknown
-                ? T("main.now.unknownLocation")
-                : presence.LeaveTime > 0
-                    ? T("main.time.stayUntil", new
-                    {
-                        time = DisplayText.Time(presence.LeaveTime),
-                        location = DisplayLocationName(presence.Destination),
-                    })
-                    : T("main.time.staysHere");
-            UiText.Draw(b, Game1.smallFont, stay,
-                new Rectangle(textX, lineY + MainLineH, textW, MainLineH),
+            var detailRect = new Rectangle(textX, lineY + MainLineH, detailW, MainLineH);
+            UiText.Draw(b, Game1.smallFont, detail, detailRect,
                 UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
-
-            string left = presence.LeaveTime > 0
-                ? T("main.time.remaining", new
-                {
-                    time = MainMinutesLabel(ScheduleTime.MinutesUntil(time, presence.LeaveTime)),
-                })
-                : "—";
-            UiText.Draw(b, Game1.smallFont, left,
-                new Rectangle(auxRight - leftTimeW,
-                    detailed ? lineY + MainLineH * 2 : lineY + MainLineH,
-                    leftTimeW, MainLineH),
-                UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
-        }
-
-        private void DrawMainWorldRow(SpriteBatch b, Rectangle row, MainPresenceRow presence,
-            int timeW, int alertsOffW, Point mouse, bool showOrigin)
-        {
-            string npcName = presence.NpcName;
-            var (avatar, textX, textW, lineY) = MainRowLayout(row, timeW + 8);
-            DrawMainAvatar(b, avatar, npcName);
-
-            int nameW = Math.Min(MainLabelW(npcName) + 2, textW);
-            UiText.Draw(b, Game1.smallFont, npcName,
-                new Rectangle(textX, lineY, nameW, MainLineH),
-                UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f,
-                full => _hoverText = full);
-
-            // В смешанном списке видно, откуда житель: иначе «текущая локация» в шапке путает.
-            if (showOrigin && !string.IsNullOrEmpty(presence.Location))
+            if (mode == MainViewMode.Schedule && detailRect.Contains(mouse))
             {
-                string origin = "· " + DisplayLocationName(presence.Location);
-                int originW = textW - nameW - 6;
-                if (originW > 24)
-                {
-                    UiText.Draw(b, Game1.smallFont, origin,
-                        new Rectangle(textX + nameW + 6, lineY, originW, MainLineH),
-                        UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
-                        full => _hoverText = full);
-                }
+                string eventTip = MainRowEventTip(presence);
+                if (eventTip != null) _hoverText = eventTip;
             }
 
-            string status = presence.Kind switch
+            if (label != null && labelW > 0)
             {
-                MainRowKind.UnknownLocation => T("main.now.unknownLocation"),
-                MainRowKind.Finished => T("inspect.scheduleFinished"),
-                MainRowKind.Leaves when string.IsNullOrEmpty(presence.Destination) =>
-                    T("main.now.leavesAtTime", new { time = DisplayText.Time(presence.LeaveTime) }),
-                MainRowKind.Leaves => T("main.now.leavesAt", new
-                {
-                    time = DisplayText.Time(presence.LeaveTime),
-                    location = DisplayLocationName(presence.Destination),
-                }),
-                MainRowKind.Moves => T("main.now.movesAt",
-                    new { time = DisplayText.Time(presence.LeaveTime) }),
-                MainRowKind.Scheduled => T("main.now.scheduledAt",
-                    new { time = DisplayText.Time(presence.LeaveTime) }),
-                // Пустое время во время сборки — ожидание, а не отсутствие расписания.
-                _ => T(_registry.BuildStatus.IsRunning ? "main.now.building" : "main.now.stays"),
-            };
-            bool muted = IsDepartureAlertMuted(npcName);
-            bool markShown = alertsOffW > 0 && MainAlertsMarkVisible(presence);
-            int markW = markShown ? alertsOffW : 0;
-            // Вторая строка не делит место с колонкой времени: та живёт только на первой.
-            int statusW = Math.Max(1, MainRowAuxRight(row) - textX - markW);
-            // Длинное «· Локация» не обрезается до многоточия: остаётся время ухода.
-            if (presence.Kind == MainRowKind.Leaves
-                && UiMeasure.Width(Game1.smallFont, status) > statusW)
-                status = T("main.now.leavesAtTime",
-                    new { time = DisplayText.Time(presence.LeaveTime) });
+                var labelRect = new Rectangle(labelX, lineY + MainLineH, labelW, MainLineH);
+                UiText.Draw(b, Game1.smallFont, label, labelRect,
+                    UiColors.Muted, UiTextAlign.Right, 1f, false, 0.87f,
+                    full => _hoverText = full);
+                if (labelRect.Contains(mouse)) _hoverText = labelTip;
+            }
 
-            var statusRect = new Rectangle(textX, lineY + MainLineH, statusW, MainLineH);
-            UiText.Draw(b, Game1.smallFont, status,
-                statusRect, UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
-                full => _hoverText = full);
-            string eventTip = statusRect.Contains(mouse) ? MainRowEventTip(presence) : null;
-            if (eventTip != null) _hoverText = eventTip;
-
-            string time = presence.MinutesLeft is int left
-                ? T("main.now.until", new { time = MainMinutesLabel(left) })
-                : "—";
-            UiText.Draw(b, Game1.smallFont, time,
-                new Rectangle(MainRowAuxRight(row) - timeW, lineY, timeW, MainLineH),
-                UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
-
-            if (!markShown) return;
-
-            var mark = MainAlertMarkRect(row, presence) ?? default;
-            UiText.Draw(b, Game1.smallFont,
-                T(muted ? "main.now.alertsOff" : "main.now.alertsOn"), mark,
-                UiColors.Muted, UiTextAlign.Right, 1f, false, 0.87f,
-                full => _hoverText = full);
-            if (mark.Contains(mouse)) _hoverText = T("main.row.alerts.tip");
+            if (remaining != null)
+                UiText.Draw(b, Game1.smallFont, remaining,
+                    new Rectangle(auxRight - MainTimeLeftW, remainingY,
+                        MainTimeLeftW, MainLineH),
+                    UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
         }
 
         // Метка алертов на второй строке; null — у этой строки её нет.

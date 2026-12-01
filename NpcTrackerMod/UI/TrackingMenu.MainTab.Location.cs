@@ -692,66 +692,6 @@ namespace NpcTrackerMod.UI
         }
 
         // Строка локации: имя, событие второй строкой и время до него справа.
-        private void DrawMainLocationRow(SpriteBatch b, Rectangle row, MainPresenceRow presence)
-        {
-            int timeW = MainTimeWidth();
-            var (avatar, textX, textW, lineY) = MainRowLayout(row, timeW + 8);
-            DrawMainAvatar(b, avatar, presence.NpcName);
 
-            UiText.Draw(b, Game1.smallFont, presence.NpcName,
-                new Rectangle(textX, lineY, textW, MainLineH),
-                UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f,
-                full => _hoverText = full);
-
-            string status = presence.Kind switch
-            {
-                MainRowKind.Arrive => string.IsNullOrEmpty(presence.Location)
-                    ? T("main.location.arrives")
-                    : T("main.location.arrivesFrom",
-                        new { location = DisplayLocationName(presence.Location) }),
-                MainRowKind.Leaves => string.IsNullOrEmpty(presence.Destination)
-                    ? T("main.location.leaves")
-                    : T("main.location.leavesTo",
-                        new { location = DisplayLocationName(presence.Destination) }),
-                MainRowKind.Here when presence.LeaveTime > 0 =>
-                    T("main.location.hereUntil",
-                        new { time = DisplayText.Time(presence.LeaveTime) }),
-                _ => T("main.location.here"),
-            };
-            // Справа на второй строке — сколько идти игроку до этой локации.
-            string travel = MainTravelLabel();
-            int travelW = travel == null
-                ? 0
-                : Math.Min(MainLabelW(travel) + 2, Math.Max(1, textW / 2));
-            UiText.Draw(b, Game1.smallFont, status,
-                new Rectangle(textX, lineY + MainLineH,
-                    Math.Max(1, textW - (travelW > 0 ? travelW + 6 : 0)), MainLineH),
-                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
-                full => _hoverText = full);
-
-            if (travel != null)
-            {
-                var travelRect = new Rectangle(textX + textW - travelW, lineY + MainLineH,
-                    travelW, MainLineH);
-                UiText.Draw(b, Game1.smallFont, travel, travelRect,
-                    UiColors.Muted, UiTextAlign.Right, 1f, false, 0.87f, null);
-                if (travelRect.Contains(Game1.getMouseX(), Game1.getMouseY()))
-                    _hoverText = T("main.location.travel.tip");
-            }
-
-            string time;
-            if (presence.MinutesLeft is int left)
-                time = T(presence.Kind == MainRowKind.Here
-                        ? "main.time.remaining"
-                        : "main.now.until",
-                    new { time = MainMinutesLabel(left) });
-            else if (presence.Kind == MainRowKind.Here)
-                time = T("main.location.timeUnknown");
-            else
-                time = "—";
-            UiText.Draw(b, Game1.smallFont, time,
-                new Rectangle(MainRowAuxRight(row) - timeW, lineY, timeW, MainLineH),
-                UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
-        }
     }
 }
