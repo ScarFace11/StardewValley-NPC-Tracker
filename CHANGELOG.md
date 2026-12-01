@@ -5,6 +5,7 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- The card above the table is clickable in the schedule and location modes: a click makes that villager the target through the same `ActivateMainRow` and the same hint as a list row (`MainRowTipKey`), with no visual change (the rectangle comes from `MainCardRect`, shared with the drawing).
 - Arrow keys reach the villager shown in the card again: `MoveMainTarget` walks `MainTabLayout.NavRows(rows, card)` instead of `frame.Rows` plus `PinH > 0`, so the card's row is first in the walk (and first for the pinned row of «На время», including when it is the only row), with the scroll offset taken from the walk rather than from `PinH`.
 - The card above the table no longer repeats a table row: the nearest villager's row is moved into the card (matched by `NpcName`/`Kind`/`LeaveTime`, skipped when it is the only row), the same way «На время» already pins it. Counts and summaries read `MainFrame.AllRows`, the pre-move list, so «всего», «придёт/уйдёт» and the selected-scope summary keep counting the villager shown in the card, and the magnifier still appears at three villagers (`allRows.Count`).
 - The «На время» row no longer shows a technical warp room as the villager's current place: `LocationEventBuilder.IsWarpLocation` (already used to filter the «По локации» location list) now hides those names in the row's right column, so a row reads «Brianna» instead of «Brianna · Brianna Wa…»; the name gets the freed width.

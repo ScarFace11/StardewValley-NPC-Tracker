@@ -966,16 +966,30 @@ namespace NpcTrackerMod.UI
 
         private void DrawMainNext(SpriteBatch b, MainFrame frame)
         {
-            // У «На время» карточки нет: её роль играет закреплённая первая строка таблицы.
-            if (frame.CardH <= 0) return;
-
-            var card = new Rectangle(MainLeft, MainNextTop, MainWidth, frame.CardH);
-            // На очень крупном UI карточка не заезжает на нижнюю строку времени.
-            if (!MainRowVisible(card) || card.Bottom > frame.ListBottom) return;
+            if (!(MainCardRect(frame) is Rectangle card)) return;
 
             UiTheme.DrawRowBox(b, card, Color.White);
             DrawMainCard(b, frame, card);
         }
+
+        // Прямоугольник карточки; null — когда карточки нет или она не влезла.
+        private Rectangle? MainCardRect(MainFrame frame)
+        {
+            // У «На время» карточки нет: её роль играет закреплённая первая строка таблицы.
+            if (frame.CardH <= 0) return null;
+
+            var card = new Rectangle(MainLeft, MainNextTop, MainWidth, frame.CardH);
+            // На очень крупном UI карточка не заезжает на нижнюю строку времени.
+            return !MainRowVisible(card) || card.Bottom > frame.ListBottom ? (Rectangle?)null : card;
+        }
+
+        // Подсказка строки: в избранном клик задаёт цель, иначе — выбрать или снять.
+        private string MainRowTipKey(MainFrame frame, string npc) =>
+            T(frame.Scope == MainScope.Selected
+                ? "main.now.target.tip"
+                : MainIsSelected(npc)
+                    ? "main.btn.deselect.tip"
+                    : "main.btn.select.tip");
 
         // Карточка над таблицей: режим задаёт только тексты, раскладка и подсказки общие.
         private void DrawMainCard(SpriteBatch b, MainFrame frame, Rectangle card)
@@ -2016,6 +2030,15 @@ namespace NpcTrackerMod.UI
                 _interactive.Add((MainTableButtonRect(frame), ToggleMainTableExpanded,
                     T("main.table.expand.tip")));
 
+            // Карточка кликается как строка списка: житель из неё становится целью.
+            if (!frame.EmptySelected && !string.IsNullOrEmpty(frame.Nearest.NpcName)
+                && MainCardRect(frame) is Rectangle cardRect)
+            {
+                string cardNpc = frame.Nearest.NpcName;
+                _interactive.Add((cardRect, () => ActivateMainRow(frame, cardNpc),
+                    MainRowTipKey(frame, cardNpc)));
+            }
+
             if (frame.EmptySelected && MainListHFor(frame) > 0)
             {
                 _interactive.Add((MainEmptySelectRect(frame), () => SwitchTab(TabNpc),
@@ -2027,11 +2050,7 @@ namespace NpcTrackerMod.UI
                 {
                     string pinned = frame.Nearest.NpcName;
                     _interactive.Add((MainPinRect(frame), () => ActivateMainRow(frame, pinned),
-                        T(frame.Scope == MainScope.Selected
-                            ? "main.now.target.tip"
-                            : MainIsSelected(pinned)
-                                ? "main.btn.deselect.tip"
-                                : "main.btn.select.tip")));
+                        MainRowTipKey(frame, pinned)));
                 }
 
                 if (frame.RowCapacity > 0)
