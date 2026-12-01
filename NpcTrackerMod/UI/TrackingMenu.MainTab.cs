@@ -2073,20 +2073,30 @@ namespace NpcTrackerMod.UI
                     : T(MainIsSelected(npc) ? "main.btn.deselect.tip" : "main.btn.select.tip")));
         }
 
-        /// <summary>Стрелки и геймпад водят цель по списку.</summary>
+        /// <summary>Стрелки и геймпад водят цель по списку, начиная с закреплённой строки.</summary>
         private void MoveMainTarget(int delta)
         {
             var frame = BuildMainFrame();
-            if (frame.Rows.Count == 0 || delta == 0) return;
+            if (delta == 0) return;
 
-            int index = frame.Rows.FindIndex(row => string.Equals(row.NpcName,
+            // Закреплённая строка идёт первой в обходе: в frame.Rows её нет.
+            var nav = new List<MainPresenceRow>();
+            if (frame.PinH > 0) nav.Add(frame.Pinned);
+            nav.AddRange(frame.Rows);
+            if (nav.Count == 0) return;
+
+            int index = nav.FindIndex(row => string.Equals(row.NpcName,
                 _state.CurrentNpcName, StringComparison.Ordinal));
+            // Цели нет в списке — обход начинается с первой строки, а не с середины.
             if (index < 0) index = 0;
-            int next = Math.Max(0, Math.Min(frame.Rows.Count - 1, index + delta));
+            int next = Math.Max(0, Math.Min(nav.Count - 1, index + delta));
             if (next == index) return;
 
-            SetMainTarget(frame.Rows[next].NpcName);
-            ScrollMainWorldTo(frame, next);
+            SetMainTarget(nav[next].NpcName);
+            // Прокрутка живёт на frame.Rows: у закреплённой строки номер -1, она и так видна.
+            int scrollIndex = next - (frame.PinH > 0 ? 1 : 0);
+            if (scrollIndex < 0) _mainWorldScroll = 0;
+            else ScrollMainWorldTo(frame, scrollIndex);
             Game1.playSound("smallSelect");
         }
 

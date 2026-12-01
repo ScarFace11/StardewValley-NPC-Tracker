@@ -7,6 +7,9 @@ All notable changes to this mod are documented in this file.
 ### Fixed
 - In «На время» the card no longer gives up in a short window: `MainCardHeightFor` now falls back to `MainCardOneLineH` with two rows (`MAIN_TIME_MIN_ROWS - 1`) before returning 0, so the nearest villager stays visible whenever a one-line card and two rows fit. With `BOX_H = 660` the content area is about 580 px (well above `MainCardH + 3 * MainRowH`), so a normal window keeps the full card and its three rows.
 
+### Fixed
+- Arrow keys and the gamepad now walk the target through the pinned «На время» row too: `MoveMainTarget` builds its own list (`pinned` + `frame.Rows`), so the pass starts from the pinned NPC and, when that NPC is already the target, the first step goes to the first scrolled row instead of staying put or jumping back. The scroll index is shifted by the pin (`scrollIndex = next - 1`), so the list never scrolls to a negative row.
+
 ### Changed
 - In «На время» the card became the table's pinned first row (`MainPinRect`, `frame.PinH`, `MainTimePinH`): it stays put while the rest scrolls and is absent from `frame.Rows`, so it is never doubled. It is drawn by the same `DrawMainTimeRow` with `detailed: true` (three lines), while ordinary rows stay two lines. `DrawMainNextTime`, `MainCardAtTimeH` and `DrawMainWorldSlot` are gone: the slot now takes a rect and a row (`DrawMainRowSlot`), and hit-testing for the pinned and the scrolled rows goes through `MainRowHit`.
 - The big table is no longer full screen: `MainTablePanelRect` takes the window's width and adds three rows of height (`MainRowH * 3`), centred on the window and clamped to the screen. Clicking outside the panel closes it like the cross.
