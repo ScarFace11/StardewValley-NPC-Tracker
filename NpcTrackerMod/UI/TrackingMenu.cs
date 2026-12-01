@@ -212,7 +212,7 @@ namespace NpcTrackerMod.UI
 
             if (_mainSearchFocused)
             {
-                if (_mainViewMode == MainViewMode.Location)
+                if (MainMode == MainViewMode.Location)
                 {
                     if (_state.MainLocationSearch.Length >= 30) return;
 
@@ -400,7 +400,7 @@ namespace NpcTrackerMod.UI
             _focusActive   = false;
             _searchFocused = false;
             _mainSearchFocused = false;
-            _mainTableExpanded = false;
+            MainTableOpen = false;
             CloseNpcDropdown();
             CloseMainScopeDropdown(false);
             CloseStepNpcDropdown();
@@ -781,7 +781,7 @@ namespace NpcTrackerMod.UI
                         ActivateSnapped();
                         break;
                     case Buttons.B:
-                        if (_activeTab == TabMain && _mainTableExpanded)
+                        if (_activeTab == TabMain && MainTableOpen)
                         {
                             if (_mainLocationDropdownOpen) CloseMainLocationDropdown();
                             else ToggleMainTableExpanded();
@@ -832,7 +832,7 @@ namespace NpcTrackerMod.UI
 
                 var panel = new Rectangle(BX, BY, BoxW, BoxH);
                 // Большая таблица рисуется поверх окна: его рамку, заголовок и вкладки не дублируем.
-                bool fullTable = _activeTab == TabMain && _mainTableExpanded;
+                bool fullTable = _activeTab == TabMain && MainTableOpen;
                 if (!fullTable)
                 {
                     UiTheme.DrawPanel(b, panel);
@@ -982,7 +982,7 @@ namespace NpcTrackerMod.UI
                 base.receiveLeftClick(x, y, playSound);
 
                 // В большой таблице нет вкладок и крестика окна: все клики достаются ей.
-                if (_activeTab == TabMain && _mainTableExpanded)
+                if (_activeTab == TabMain && MainTableOpen)
                 {
                     ClickMain(x, y, playSound);
                     return;
@@ -1090,7 +1090,7 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            if (_activeTab == TabMain && _mainTableExpanded && !_mainLocationDropdownOpen
+            if (_activeTab == TabMain && MainTableOpen && !_mainLocationDropdownOpen
                 && key == Microsoft.Xna.Framework.Input.Keys.Escape)
             {
                 ToggleMainTableExpanded();

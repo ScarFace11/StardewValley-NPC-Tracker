@@ -44,6 +44,15 @@ namespace NpcTrackerMod.Core
         /// <summary>Какой список показывает Главная: эту локацию, всех жителей или выделенных.</summary>
         public MainScope MainListScope { get; set; }
 
+        /// <summary>Режим вкладки «Главное»: расписание, «На время» или «По локации».</summary>
+        public MainViewMode MainViewMode { get; set; } = MainViewMode.Schedule;
+
+        /// <summary>Развёрнута ли таблица «Главного» на весь экран.</summary>
+        public bool MainTableExpanded { get; set; }
+
+        /// <summary>«По локации» показывает весь день, а не только посетителей сейчас.</summary>
+        public bool MainLocationToday { get; set; }
+
         /// <summary>Отображать тайловую сетку.</summary>
         public bool DisplayGrid { get; set; }
 

@@ -20,8 +20,12 @@ namespace NpcTrackerMod.UI
         private int _mainLocationTime = -1;
         private int _mainLocationDay = -1;
         private bool _mainLocationRowsToday;
-        // false — только посетители сейчас, true — все приходы и уходы дня.
-        private bool _mainLocationToday;
+        // false — только посетители сейчас, true — все приходы и уходы дня; выбор переживает закрытие меню.
+        private bool MainLocationToday
+        {
+            get => _state.MainLocationToday;
+            set => _state.MainLocationToday = value;
+        }
         private List<(string Npc, IReadOnlyList<ScheduleSpan> Spans)> _mainSpans;
         private int _mainSpansDay = -1;
         private int _mainSpansRevision = -1;
@@ -211,7 +215,7 @@ namespace NpcTrackerMod.UI
             int revision = _registry.Store.Revision;
             if (_mainLocationRows != null && _mainLocationRevision == revision
                 && _mainLocationTime == Game1.timeOfDay && _mainLocationDay == MainCacheDay
-                && _mainLocationRowsToday == _mainLocationToday
+                && _mainLocationRowsToday == MainLocationToday
                 && _mainLocationRowsHorizon == MainLocationHorizonActive
                 && string.Equals(_mainLocationRowsName, location, StringComparison.Ordinal))
                 return _mainLocationRows;
@@ -220,7 +224,7 @@ namespace NpcTrackerMod.UI
             foreach (var item in LocationEventBuilder.Build(location, Game1.timeOfDay,
                 MainScheduleSpans(), MainLocationPresent(location)))
             {
-                if (!_mainLocationToday && item.Kind != LocationEventKind.Here) continue;
+                if (!MainLocationToday && item.Kind != LocationEventKind.Here) continue;
 
                 switch (item.Kind)
                 {
@@ -248,7 +252,7 @@ namespace NpcTrackerMod.UI
 
             _mainLocationRows = rows;
             _mainLocationRowsName = location;
-            _mainLocationRowsToday = _mainLocationToday;
+            _mainLocationRowsToday = MainLocationToday;
             _mainLocationRowsHorizon = MainLocationHorizonActive;
             _mainLocationRevision = revision;
             _mainLocationTime = Game1.timeOfDay;
@@ -259,7 +263,7 @@ namespace NpcTrackerMod.UI
         private string MainLocationSummary(MainFrame frame)
         {
             if (frame.AllRows.Count == 0)
-                return T(_mainLocationToday ? "main.location.empty" : "main.location.emptyNow");
+                return T(MainLocationToday ? "main.location.empty" : "main.location.emptyNow");
 
             int here = 0;
             int arrive = 0;
@@ -274,7 +278,7 @@ namespace NpcTrackerMod.UI
                 }
             }
 
-            if (!_mainLocationToday) return T("main.location.summaryNow", new { here });
+            if (!MainLocationToday) return T("main.location.summaryNow", new { here });
 
             return T("main.location.summary", new { here, arrive, leave });
         }
@@ -317,7 +321,7 @@ namespace NpcTrackerMod.UI
 
         private void ToggleMainLocationToday()
         {
-            _mainLocationToday = !_mainLocationToday;
+            MainLocationToday = !MainLocationToday;
             _mainWorldScroll = 0;
             RebuildInteractive();
         }
@@ -376,7 +380,7 @@ namespace NpcTrackerMod.UI
 
         // Фильтр включается только когда кнопки видны: скрытый фильтр не должен резать список.
         private MainLocationHorizon MainLocationHorizonActive =>
-            _mainLocationToday && MainLocationHorizonsFit
+            MainLocationToday && MainLocationHorizonsFit
                 ? _mainLocationHorizon
                 : MainLocationHorizon.Day;
 
@@ -393,7 +397,7 @@ namespace NpcTrackerMod.UI
             var mode = MainLocationModeRect(frame);
             int left = mode.Right;
             // В «Сегодня» перед полем стоят три горизонта.
-            if (_mainLocationToday && MainLocationHorizonsFit)
+            if (MainLocationToday && MainLocationHorizonsFit)
                 left = MainLocationHorizonRect(frame, MainLocationHorizonOrder.Length - 1).Right;
             return new Rectangle(left + MainGap, mode.Y,
                 Math.Max(1, MainListFieldRight(frame) - left - MainGap), MainScopeFieldH);
@@ -404,11 +408,11 @@ namespace NpcTrackerMod.UI
             var mode = MainLocationModeRect(frame);
             bool modeHover = mode.Contains(mouse);
             UiTheme.DrawStateButton(b, mode,
-                T(_mainLocationToday ? "main.location.mode.today" : "main.location.mode.now"),
-                _mainLocationToday, modeHover);
+                T(MainLocationToday ? "main.location.mode.today" : "main.location.mode.now"),
+                MainLocationToday, modeHover);
             if (modeHover) _hoverText = T("main.location.mode.tip");
 
-            if (_mainLocationToday && MainLocationHorizonsFit)
+            if (MainLocationToday && MainLocationHorizonsFit)
             {
                 for (int slot = 0; slot < MainLocationHorizonOrder.Length; slot++)
                 {
