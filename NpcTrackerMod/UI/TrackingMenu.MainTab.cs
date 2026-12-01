@@ -729,7 +729,7 @@ namespace NpcTrackerMod.UI
             };
         }
 
-        // В «На время» три строки важнее карточки: обычная, потом одна строка, иначе карточки нет.
+        // В «На время» три строки важнее карточки: обычная, потом одна строка, потом две строки, иначе карточки нет.
         private int MainCardHeightFor(MainViewMode mode, int rowCount, int spaceForCardAndRows,
             int rowH)
         {
@@ -738,8 +738,12 @@ namespace NpcTrackerMod.UI
             int rows = MAIN_TIME_MIN_ROWS * rowH;
             if (spaceForCardAndRows < rows) return MainCardH;
             if (spaceForCardAndRows >= MainCardH + rows) return MainCardH;
+            if (spaceForCardAndRows >= MainCardOneLineH + rows) return MainCardOneLineH;
 
-            return spaceForCardAndRows >= MainCardOneLineH + rows ? MainCardOneLineH : 0;
+            // Тесное окно: одна строка карточки важнее третьей строки списка.
+            return spaceForCardAndRows >= MainCardOneLineH + (MAIN_TIME_MIN_ROWS - 1) * rowH
+                ? MainCardOneLineH
+                : 0;
         }
 
         // От часа и выше минуты читаются как «1ч30», а не «90 мин».

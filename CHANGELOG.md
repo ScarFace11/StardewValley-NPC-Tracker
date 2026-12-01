@@ -4,6 +4,9 @@ All notable changes to this mod are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- In «На время» the card no longer gives up in a short window: `MainCardHeightFor` now falls back to `MainCardOneLineH` with two rows (`MAIN_TIME_MIN_ROWS - 1`) before returning 0, so the nearest villager stays visible whenever a one-line card and two rows fit. With `BOX_H = 660` the content area is about 580 px (well above `MainCardH + 3 * MainRowH`), so a normal window keeps the full card and its three rows.
+
 ### Changed
 - «На время» rows are two lines again, like every other mode (`MainRowHFor` returns `MainRowH`): name and the current location on the first line, `main.time.stayUntil` (until time and next location) plus `main.time.remaining` on the second. The one-line drawer survived only as `DrawMainTimeRowCompact` for the compact card (`MainCardOneLineH`), so the flat look and the missing destination are gone.
 - The Main list now starts right after its header row (`listTop = tableTop`): the 40 px strip that hosted the magnifier is gone, so every mode's list is that much taller (`MAIN_TABLE_TOOLBAR_H` removed) and a window that had less than a row of slack left now shows one more villager.
