@@ -371,8 +371,8 @@ namespace NpcTrackerMod.UI
 
         // В узком окне горизонт уступает место названию локации.
         private bool MainLocationHorizonsFit =>
-            MainListHeaderRight - (MainLeft + MainLocationModeW + MainGap * 2
-                + MainLocationHorizonBlockW) >= 120;
+            MainWidth - (MainLocationModeW + MainGap * 2 + MainLocationHorizonBlockW)
+                - (MAIN_TABLE_BUTTON + MainGap) >= 120;
 
         // Фильтр включается только когда кнопки видны: скрытый фильтр не должен резать список.
         private MainLocationHorizon MainLocationHorizonActive =>
@@ -396,7 +396,7 @@ namespace NpcTrackerMod.UI
             if (_mainLocationToday && MainLocationHorizonsFit)
                 left = MainLocationHorizonRect(frame, MainLocationHorizonOrder.Length - 1).Right;
             return new Rectangle(left + MainGap, mode.Y,
-                Math.Max(1, MainListHeaderRight - left - MainGap), MainScopeFieldH);
+                Math.Max(1, MainListFieldRight(frame) - left - MainGap), MainScopeFieldH);
         }
 
         private void DrawMainLocationHeader(SpriteBatch b, MainFrame frame, Point mouse)
