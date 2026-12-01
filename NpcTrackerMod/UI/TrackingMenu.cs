@@ -400,7 +400,6 @@ namespace NpcTrackerMod.UI
             _focusActive   = false;
             _searchFocused = false;
             _mainSearchFocused = false;
-            _mainTableExpanded = false;
             CloseNpcDropdown();
             CloseMainScopeDropdown(false);
             CloseStepNpcDropdown();
@@ -781,12 +780,6 @@ namespace NpcTrackerMod.UI
                         ActivateSnapped();
                         break;
                     case Buttons.B:
-                        if (_activeTab == TabMain && _mainTableExpanded)
-                        {
-                            if (_mainLocationDropdownOpen) CloseMainLocationDropdown();
-                            else ToggleMainTableExpanded();
-                            break;
-                        }
                         if (_activeTab == TabNpc && _npcDropdown != NpcDropdownKind.None)
                         {
                             CloseNpcDropdown();
@@ -1079,13 +1072,6 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            if (_activeTab == TabMain && _mainTableExpanded && !_mainLocationDropdownOpen
-                && key == Microsoft.Xna.Framework.Input.Keys.Escape)
-            {
-                ToggleMainTableExpanded();
-                return;
-            }
-
             if (_searchFocused || _mainSearchFocused)
             {
                 // Поиск внутри списка локаций: стрелки и Enter работают по списку.
@@ -1223,23 +1209,6 @@ namespace NpcTrackerMod.UI
 
         public override void receiveScrollWheelAction(int direction)
         {
-            if (_activeTab == TabMain && _mainTableExpanded)
-            {
-                if (_mainLocationDropdownOpen)
-                {
-                    ScrollMainLocationDropdown(direction > 0 ? -1 : 1);
-                    return;
-                }
-
-                var listFrame = BuildMainFrame();
-                if (listFrame.MaxScroll > 0)
-                {
-                    ScrollMainWorld(listFrame, direction > 0 ? -1 : 1);
-                    RebuildInteractive();
-                }
-                return;
-            }
-
             // Раскрытый список режима листается колесом, как список фильтра NPC.
             if (_activeTab == TabMain && _mainScopeDropdownOpen)
             {

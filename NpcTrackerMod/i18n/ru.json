@@ -333,8 +333,6 @@
   "main.time.remaining": "ещё {{time}}",
   "main.time.empty": "На это время в расписании данных нет.",
   "main.time.tip": "Выбрать время прогноза",
-  "main.table.expand.tip": "Развернуть таблицу поверх окна",
-  "main.table.collapse.tip": "Свернуть таблицу",
   "main.location.current": "Текущая локация",
   "main.location.tip": "Выбрать локацию",
   "main.location.travel": "идти ~{{time}}",

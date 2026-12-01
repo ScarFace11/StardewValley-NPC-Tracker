@@ -4,6 +4,13 @@ All notable changes to this mod are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- «На время» rows are two lines again, like every other mode (`MainRowHFor` returns `MainRowH`): name and the current location on the first line, `main.time.stayUntil` (until time and next location) plus `main.time.remaining` on the second. The one-line drawer survived only as `DrawMainTimeRowCompact` for the compact card (`MainCardOneLineH`), so the flat look and the missing destination are gone.
+- The Main list now starts right after its header row (`listTop = tableTop`): the 40 px strip that hosted the magnifier is gone, so every mode's list is that much taller (`MAIN_TABLE_TOOLBAR_H` removed) and a window that had less than a row of slack left now shows one more villager.
+
+### Removed
+- The Main magnifier button and the wooden panel it opened (`main.table.expand.tip`/`main.table.collapse.tip`, `MainTablePanelRect`, `MainTableCloseRect`, `_mainTableExpanded`, `ShowExpand` and the toolbar strip): the panel showed the same frame at the same size, so it only cloned the controls; its wheel, B and Escape handling went with it.
+
 ### Added
 - «По локации → Сегодня» got a horizon filter: three state buttons «2 ч», «6 ч», «день» (`main.location.horizon.h2`/`h6`/`day`) sit between the «Сейчас/Сегодня» switch and the location field. Filtering is applied to the already built rows in `MainLocationRows`: villagers who are there stay, arrivals and departures are kept while `MinutesLeft <= 120`/`360`; `MainLocationHorizonActive` is part of the cache key so nothing recomputes, and the nearest-event card, the summary and the counts all read the filtered list. The buttons are hidden in a narrow window (`MainLocationHorizonsFit`), and the filter is off there, so a hidden control never cuts the list.
 - Main rows got quick actions in every mode: `Shift`+click or a right click makes the row the HUD target (`ClickMainTargetRow`, an unselected villager is added to the selection first, so the target resolves), and a small arrow button at the row's right edge opens that NPC's step-by-step view (`main.row.steps.tip`, `OpenMainSteps`): it pins `StepNpcName`, turns step mode on with a snap to the current step, requests the routes and switches to the Routes tab, exactly like the inspector's «Шаги». The step button reserves its own strip, so the time column, the travel label and the status text stop short of it.
