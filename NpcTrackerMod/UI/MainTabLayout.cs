@@ -123,6 +123,22 @@ namespace NpcTrackerMod.UI
             return hasFinished ? finished : default;
         }
 
+        /// <summary>Строка, которую забирает карточка: житель, вид события и время; единственную строку карточка не забирает.</summary>
+        public static int CardRowIndex(IReadOnlyList<MainPresenceRow> rows, MainPresenceRow card)
+        {
+            if (rows == null || rows.Count <= 1 || string.IsNullOrEmpty(card.NpcName)) return -1;
+
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var row = rows[i];
+                if (string.Equals(row.NpcName, card.NpcName, StringComparison.Ordinal)
+                    && row.Kind == card.Kind
+                    && row.LeaveTime == card.LeaveTime) return i;
+            }
+
+            return -1;
+        }
+
         /// <summary>Цель без явного выбора — верхняя строка ленты; порядок задаёт вызывающий.</summary>
         public static string ResolveTarget(IEnumerable<string> orderedNames, string current)
         {

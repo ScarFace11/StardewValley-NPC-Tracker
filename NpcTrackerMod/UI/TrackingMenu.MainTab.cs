@@ -717,12 +717,9 @@ namespace NpcTrackerMod.UI
                     StringComparison.Ordinal)).ToList();
             }
             // Карточка — выделение ближайшего: её строка уходит из списка, чтобы житель не повторялся.
-            else if (!string.IsNullOrEmpty(nearest.NpcName) && rows.Count > 1)
+            else
             {
-                int cardRow = rows.FindIndex(row =>
-                    string.Equals(row.NpcName, nearest.NpcName, StringComparison.Ordinal)
-                    && row.Kind == nearest.Kind
-                    && row.LeaveTime == nearest.LeaveTime);
+                int cardRow = MainTabLayout.CardRowIndex(rows, nearest);
                 if (cardRow >= 0)
                 {
                     var withoutCard = new List<MainPresenceRow>(rows);

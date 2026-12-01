@@ -346,5 +346,69 @@ namespace NpcTrackerMod.Tests
             Assert.Null(MainTabLayout.ResolveTarget(Array.Empty<string>(), "Abigail"));
             Assert.Null(MainTabLayout.ResolveTarget(null, null));
         }
+
+        private static MainPresenceRow Row(string name, int minutes, int leaveTime, MainRowKind kind) =>
+            new MainPresenceRow(name, minutes, leaveTime, null, kind);
+
+        // Карточка забирает строку, когда совпали житель, вид события и время; минуты не в счёт.
+        [Fact]
+        public void CardRowIndex_matches_villager_kind_and_time()
+        {
+            var rows = new List<MainPresenceRow>
+            {
+                Row("Abigail", 30, 600, MainRowKind.Arrive),
+                Row("Abigail", 60, 600, MainRowKind.Leaves),
+                Row("Abigail", 0, 720, MainRowKind.Leaves),
+                Row("Sam", 10, 660, MainRowKind.Leaves),
+            };
+
+            Assert.Equal(2, MainTabLayout.CardRowIndex(rows, Row("Abigail", 45, 720, MainRowKind.Leaves)));
+        }
+
+        [Fact]
+        public void CardRowIndex_ignores_same_villager_at_other_time()
+        {
+            var rows = new List<MainPresenceRow>
+            {
+                Row("Abigail", 30, 600, MainRowKind.Arrive),
+                Row("Abigail", 0, 720, MainRowKind.Leaves),
+            };
+
+            Assert.Equal(-1, MainTabLayout.CardRowIndex(rows, Row("Abigail", 30, 660, MainRowKind.Arrive)));
+        }
+
+        [Fact]
+        public void CardRowIndex_ignores_same_villager_with_other_kind()
+        {
+            var rows = new List<MainPresenceRow>
+            {
+                Row("Abigail", 30, 600, MainRowKind.Arrive),
+                Row("Sam", 0, 600, MainRowKind.Leaves),
+            };
+
+            Assert.Equal(-1, MainTabLayout.CardRowIndex(rows, Row("Abigail", 30, 600, MainRowKind.Leaves)));
+        }
+
+        [Fact]
+        public void CardRowIndex_keeps_a_sole_row()
+        {
+            var rows = new List<MainPresenceRow> { Row("Abigail", 30, 600, MainRowKind.Leaves) };
+
+            Assert.Equal(-1, MainTabLayout.CardRowIndex(rows, rows[0]));
+        }
+
+        [Fact]
+        public void CardRowIndex_without_card_or_rows_is_minus_one()
+        {
+            var rows = new List<MainPresenceRow>
+            {
+                Row("Abigail", 30, 600, MainRowKind.Leaves),
+                Row("Sam", 10, 660, MainRowKind.Leaves),
+            };
+
+            Assert.Equal(-1, MainTabLayout.CardRowIndex(rows, default(MainPresenceRow)));
+            Assert.Equal(-1, MainTabLayout.CardRowIndex(rows, Row(null, 30, 600, MainRowKind.Leaves)));
+            Assert.Equal(-1, MainTabLayout.CardRowIndex(null, rows[0]));
+        }
     }
 }
