@@ -400,6 +400,7 @@ namespace NpcTrackerMod.UI
             _focusActive   = false;
             _searchFocused = false;
             _mainSearchFocused = false;
+            _mainTableExpanded = false;
             CloseNpcDropdown();
             CloseMainScopeDropdown(false);
             CloseStepNpcDropdown();
@@ -780,6 +781,12 @@ namespace NpcTrackerMod.UI
                         ActivateSnapped();
                         break;
                     case Buttons.B:
+                        if (_activeTab == TabMain && _mainTableExpanded)
+                        {
+                            if (_mainLocationDropdownOpen) CloseMainLocationDropdown();
+                            else ToggleMainTableExpanded();
+                            break;
+                        }
                         if (_activeTab == TabNpc && _npcDropdown != NpcDropdownKind.None)
                         {
                             CloseNpcDropdown();
@@ -824,10 +831,14 @@ namespace NpcTrackerMod.UI
                 _hoverText = null;
 
                 var panel = new Rectangle(BX, BY, BoxW, BoxH);
-                UiTheme.DrawPanel(b, panel);
-                UiTheme.DrawTitlePlate(b, panel, T("menu.title"));
-
-                DrawSideTabs(b);
+                // Большая таблица рисуется поверх окна: его рамку, заголовок и вкладки не дублируем.
+                bool fullTable = _activeTab == TabMain && _mainTableExpanded;
+                if (!fullTable)
+                {
+                    UiTheme.DrawPanel(b, panel);
+                    UiTheme.DrawTitlePlate(b, panel, T("menu.title"));
+                    DrawSideTabs(b);
+                }
 
                 switch (_activeTab)
                 {
@@ -841,10 +852,10 @@ namespace NpcTrackerMod.UI
                 DrawSnapFocus(b);
 
                 // Полоска прокрутки, если окно выше вьюпорта.
-                if (MaxMenuScroll > 0)
+                if (!fullTable && MaxMenuScroll > 0)
                     DrawMenuScrollbar(b);
 
-                _closeBtn.draw(b);
+                if (!fullTable) _closeBtn.draw(b);
 
                 // Hover-тултип — только когда курсор над элементом с подсказкой.
                 if (!string.IsNullOrEmpty(_hoverText))
@@ -970,6 +981,13 @@ namespace NpcTrackerMod.UI
 
                 base.receiveLeftClick(x, y, playSound);
 
+                // В большой таблице нет вкладок и крестика окна: все клики достаются ей.
+                if (_activeTab == TabMain && _mainTableExpanded)
+                {
+                    ClickMain(x, y, playSound);
+                    return;
+                }
+
                 if (_closeBtn.containsPoint(x, y))
                 {
                     exitThisMenu();
@@ -1069,6 +1087,13 @@ namespace NpcTrackerMod.UI
                     _saveConfig();
                 }
                 _rebindTarget = null;
+                return;
+            }
+
+            if (_activeTab == TabMain && _mainTableExpanded && !_mainLocationDropdownOpen
+                && key == Microsoft.Xna.Framework.Input.Keys.Escape)
+            {
+                ToggleMainTableExpanded();
                 return;
             }
 

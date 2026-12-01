@@ -16,12 +16,19 @@ namespace NpcTrackerMod.UI
     public partial class TrackingMenu
     {
         // ── Раскладка ─────────────────────────────────────────────────────────────────
-        private int MainLeft => Frame.Left;
-        private int MainRight => Frame.Right;
+        // Большая таблица занимает весь экран; обычная живёт в строках вкладки.
+        private int MainLeft  => _mainTableExpanded ? MainTablePanelRect().X + 18 : Frame.Left;
+        private int MainRight => _mainTableExpanded ? MainTablePanelRect().Right - 18 : Frame.Right;
         private int MainWidth => Math.Max(1, MainRight - MainLeft);
+        // Справа в строке названия стоит крестик закрытия.
+        private int MainHeaderWidth => Math.Max(1, MainWidth - (_mainTableExpanded ? 46 : 0));
         // Первые подписи сидят чуть выше общей рамки контента, чтобы не упираться в заголовок окна.
-        private int MainContentTop => Math.Max(Frame.Panel.Y + 28, Frame.Top - 10);
-        private int MainBottom => Frame.Bottom;
+        private int MainContentTop => _mainTableExpanded
+            ? MainTablePanelRect().Y + 12
+            : Math.Max(Frame.Panel.Y + 28, Frame.Top - 10);
+        private int MainBottom => _mainTableExpanded
+            ? MainTablePanelRect().Bottom - 12
+            : Frame.Bottom;
 
         private int MainLineH  => Math.Max(24, UiMetrics.SmallLineH);
         private int MainTitleH => Math.Max(28, UiMetrics.DialogueLineH);
@@ -58,12 +65,18 @@ namespace NpcTrackerMod.UI
         private const int MAIN_LIST_MAX_ROWS = 14;
         // «На время» держит три строки даже в невысоком окне.
         private const int MAIN_TIME_MIN_ROWS = 3;
+        private const int MAIN_TABLE_BUTTON = 32;
+        private const int MAIN_TABLE_MAX_ROWS = 30;
+
+        // В большой таблице шапку заменяет одна строка названия: блок «ЛОКАЦИЯ» не дублируется.
+        private int MainKickerH => _mainTableExpanded ? 0 : MainLineH;
+        private int MainSummaryH => _mainTableExpanded ? 0 : MainLineH;
 
         // Верх фиксирован: локация, сводка и карточка; заголовок списка идёт сразу за карточкой или за сводкой.
         private int MainPlaceKickerTop => MainContentTop;
-        private int MainPlaceTitleTop => MainPlaceKickerTop + MainLineH;
+        private int MainPlaceTitleTop => MainPlaceKickerTop + MainKickerH;
         private int MainSummaryTop => MainPlaceTitleTop + MainTitleH;
-        private int MainModeTop => MainSummaryTop + MainLineH + MainGap;
+        private int MainModeTop => MainSummaryTop + MainSummaryH + MainGap;
         private int MainModeH => Math.Max(MainScopeFieldH, UiTheme.SliderTrackH);
         private int MainNextTop => MainModeTop + MainModeH + MainGap;
         private int MainListHeaderH => Math.Max(MainLineH, MainScopeFieldH);
@@ -86,6 +99,7 @@ namespace NpcTrackerMod.UI
 
         private int _mainWorldScroll;
         private bool _mainWorldDragging;
+        private bool _mainTableExpanded;
         private List<MainPresenceRow> _mainAllRows;
         private int _mainAllTime = -1;
         private int _mainAllDay = -1;
@@ -651,6 +665,7 @@ namespace NpcTrackerMod.UI
             public bool EmptySelected;
             public int CardH;
             public bool CardOneLine;
+            public bool ShowExpand;
             public int ListHeaderTop;
             public int ListLeft;
             public int TableTop;
@@ -692,6 +707,7 @@ namespace NpcTrackerMod.UI
             };
             bool emptySelected = viewMode != MainViewMode.Location
                 && scope == MainScope.Selected && _state.SelectedNpcNames.Count == 0;
+            bool showExpand = !_mainTableExpanded && rows.Count >= 3;
             int rowH = MainRowHFor(viewMode);
             int listBottom = MainListBottomFor(viewMode);
             // Место под карточку, заголовок списка и сами строки.
@@ -700,7 +716,8 @@ namespace NpcTrackerMod.UI
             int listHeaderTop = MainNextTop + cardH + MainGap;
             int tableTop = listHeaderTop + MainListHeaderH;
             int listTop = tableTop;
-            int capacity = MainTabLayout.ListRows(listTop, listBottom, rowH, MAIN_LIST_MAX_ROWS);
+            int capacity = MainTabLayout.ListRows(listTop, listBottom, rowH,
+                _mainTableExpanded ? MAIN_TABLE_MAX_ROWS : MAIN_LIST_MAX_ROWS);
             int shown = Math.Min(Math.Max(1, capacity), Math.Max(1, rows.Count));
 
             return new MainFrame
@@ -717,6 +734,7 @@ namespace NpcTrackerMod.UI
                 EmptySelected = emptySelected,
                 CardH = cardH,
                 CardOneLine = cardH == MainCardOneLineH,
+                ShowExpand = showExpand,
                 ListHeaderTop = listHeaderTop,
                 ListLeft = MainLeft,
                 TableTop = tableTop,
@@ -744,6 +762,32 @@ namespace NpcTrackerMod.UI
             return spaceForCardAndRows >= MainCardOneLineH + (MAIN_TIME_MIN_ROWS - 1) * rowH
                 ? MainCardOneLineH
                 : 0;
+        }
+
+        // Большая таблица занимает весь экран: она шире и выше окна, а не повторяет его.
+        private Rectangle MainTablePanelRect() =>
+            new Rectangle(0, 0, Game1.uiViewport.Width, Game1.uiViewport.Height);
+
+        private Rectangle MainTableCloseRect()
+        {
+            var panel = MainTablePanelRect();
+            return new Rectangle(panel.Right - 42, panel.Y + 10, 32, 32);
+        }
+
+        // Лупа стоит в строке названия, а не в полосе над таблицей: строки списка она не съедает.
+        private Rectangle MainTableButtonRect(MainFrame frame) =>
+            new Rectangle(MainRight - MAIN_TABLE_BUTTON,
+                MainPlaceTitleTop + (MainTitleH - MAIN_TABLE_BUTTON) / 2,
+                MAIN_TABLE_BUTTON, MAIN_TABLE_BUTTON);
+
+        private void ToggleMainTableExpanded()
+        {
+            _mainTableExpanded = !_mainTableExpanded;
+            _mainWorldScroll = 0;
+            _mainSearchFocused = false;
+            CloseMainScopeDropdown(false);
+            CloseMainLocationDropdown(false);
+            RebuildInteractive();
         }
 
         // От часа и выше минуты читаются как «1ч30», а не «90 мин».
@@ -777,6 +821,7 @@ namespace NpcTrackerMod.UI
         {
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             var frame = BuildMainFrame();
+            if (_mainTableExpanded) UiTheme.DrawPanel(b, MainTablePanelRect());
 
             DrawMainHeader(b, frame);
             DrawMainModeRow(b, mouse);
@@ -786,6 +831,7 @@ namespace NpcTrackerMod.UI
             DrawMainTimeBar(b, mouse, frame);
             DrawMainScopeDropdown(b, frame);
             DrawMainLocationDropdown(b, frame);
+            if (_mainTableExpanded) DrawMainTableClose(b, mouse);
         }
 
         private void DrawMainModeButton(SpriteBatch b, Rectangle rect, MainViewMode mode, Point mouse)
@@ -803,22 +849,53 @@ namespace NpcTrackerMod.UI
 
         private void DrawMainHeader(SpriteBatch b, MainFrame frame)
         {
-            var placeKicker = new Rectangle(MainLeft, MainPlaceKickerTop, MainWidth, MainLineH);
-            if (MainRowVisible(placeKicker))
+            if (!_mainTableExpanded)
             {
-                UiText.Draw(b, Game1.smallFont, T("main.place.kicker"), placeKicker,
-                    UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f, null);
+                var placeKicker = new Rectangle(MainLeft, MainPlaceKickerTop, MainWidth, MainLineH);
+                if (MainRowVisible(placeKicker))
+                {
+                    UiText.Draw(b, Game1.smallFont, T("main.place.kicker"), placeKicker,
+                        UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f, null);
+                }
             }
 
             string title = MainPlaceTitle(frame);
-            var titleRect = new Rectangle(MainLeft, MainPlaceTitleTop, MainWidth, MainTitleH);
+            int titleW = Math.Max(1, MainHeaderWidth
+                - (frame.ShowExpand ? MAIN_TABLE_BUTTON + MainGap : 0));
+            var titleRect = new Rectangle(MainLeft, MainPlaceTitleTop, titleW, MainTitleH);
             if (MainRowVisible(titleRect))
                 UiTheme.DrawSectionHeader(b, title, titleRect, full => _hoverText = full);
+
+            if (frame.ShowExpand) DrawMainTableButton(b, frame);
+
+            if (_mainTableExpanded) return;
 
             var summary = new Rectangle(MainLeft, MainSummaryTop, MainWidth, MainLineH);
             if (MainRowVisible(summary))
                 UiText.Draw(b, Game1.smallFont, MainSummaryText(frame),
                     summary, UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f, null);
+        }
+
+        private void DrawMainTableButton(SpriteBatch b, MainFrame frame)
+        {
+            var rect = MainTableButtonRect(frame);
+            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            bool hover = rect.Contains(mouse);
+            UiTheme.DrawButton(b, rect, string.Empty, hover);
+            DrawSearchIcon(b, rect.X + (rect.Width - 20) / 2,
+                rect.Y + (rect.Height - 20) / 2, 20);
+            if (hover) _hoverText = T("main.table.expand.tip");
+        }
+
+        private void DrawMainTableClose(SpriteBatch b, Point mouse)
+        {
+            var rect = MainTableCloseRect();
+            bool hover = rect.Contains(mouse);
+            UiTheme.DrawButton(b, rect, string.Empty, hover);
+            b.Draw(Game1.mouseCursors,
+                new Rectangle(rect.X + 7, rect.Y + 7, rect.Width - 14, rect.Height - 14),
+                new Rectangle(337, 494, 12, 12), Color.White);
+            if (hover) _hoverText = T("main.table.collapse.tip");
         }
 
         private void DrawMainModeRow(SpriteBatch b, Point mouse)
@@ -1985,6 +2062,10 @@ namespace NpcTrackerMod.UI
         {
             var frame = BuildMainFrame();
 
+            if (_mainTableExpanded)
+                _interactive.Add((MainTableCloseRect(), ToggleMainTableExpanded,
+                    T("main.table.collapse.tip")));
+
             AddMainModesInteractive();
             AddMainViewControlInteractive(frame);
 
@@ -2042,6 +2123,10 @@ namespace NpcTrackerMod.UI
 
         private void AddMainRowsInteractive(MainFrame frame)
         {
+            if (frame.ShowExpand)
+                _interactive.Add((MainTableButtonRect(frame), ToggleMainTableExpanded,
+                    T("main.table.expand.tip")));
+
             if (frame.EmptySelected && MainListHFor(frame) > 0)
             {
                 _interactive.Add((MainEmptySelectRect(frame), () => SwitchTab(TabNpc),
@@ -2219,12 +2304,26 @@ namespace NpcTrackerMod.UI
         {
             var frame = BuildMainFrame();
 
+            if (_mainTableExpanded && MainTableCloseRect().Contains(x, y))
+            {
+                ToggleMainTableExpanded();
+                ClickSound(playSound);
+                return;
+            }
+
             if (MainSearchRect(frame) is Rectangle search
                 && ClickMainSearchField(search, x, y, playSound)) return;
             if (_mainSearchFocused) _mainSearchFocused = false;
 
             if (ClickMainLocationDropdown(frame, x, y)) return;
             if (ClickMainScopeDropdown(frame, x, y)) return;
+
+            if (frame.ShowExpand && MainTableButtonRect(frame).Contains(x, y))
+            {
+                ToggleMainTableExpanded();
+                ClickSound(playSound);
+                return;
+            }
 
             if (ClickMainModeSlot(x, y, playSound)) return;
             if (ClickMainViewControl(x, y, frame, playSound)) return;
