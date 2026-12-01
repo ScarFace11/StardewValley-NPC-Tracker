@@ -5,6 +5,8 @@ All notable changes to this mod are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- The pinned «На время» row was three lines tall inside the small tab too, so the tab's table looked shifted: it now uses the ordinary row height there (`MainRowH`) and only the expanded panel spends `MainTimePinH` on three lines (`detailed: frame.PinH > MainRowH`).
+- The expanded panel glued its header to the top edge while leaving an empty band below the table: `MainContentTop` is now `panel.Y + 24`, so the title and the «Свернуть» button have room above them and the free space at the bottom is used.
 - In the «На время» tab the list plate was one pinned row too short: `DrawMainWorld` clamped its height to `MainListHFor(frame)`, which measures only the area below the pin, while the plate starts at `TableTop`. It now clamps to `frame.ListBottom - frame.TableTop`, so the pinned villager and every visible row sit inside the plate instead of the last row being cut by its edge.
 - In «По локации» the row status was squeezed by the time column reserved for the first line, so it read «уйдёт…»: the second line now spans to `MainRowAuxRight`. The walk estimate is no longer drawn per row — it repeated the same value on every villager and was cut to «идти ~…»; it stays in the location card, where it fits.
 - Arrow keys and the gamepad now walk the target through the pinned «На время» row too: `MoveMainTarget` builds its own list (`pinned` + `frame.Rows`), so the pass starts from the pinned NPC and, when that NPC is already the target, the first step goes to the first scrolled row instead of staying put or jumping back. The scroll index is shifted by the pin (`scrollIndex = next - 1`), so the list never scrolls to a negative row.

@@ -25,8 +25,9 @@ namespace NpcTrackerMod.UI
             MainWidth - (_mainTableExpanded ? MainCollapseW + MainGap : 0));
         private int MainCollapseW => MainLabelW(T("main.table.collapse")) + 24;
         // Первые подписи сидят чуть выше общей рамки контента, чтобы не упираться в заголовок окна.
+        // В развёрнутой панели шапка отступает от кромки: снизу всё равно остаётся запас.
         private int MainContentTop => _mainTableExpanded
-            ? MainTablePanelRect().Y + 12
+            ? MainTablePanelRect().Y + 24
             : Math.Max(Frame.Panel.Y + 26, Frame.Top - 14);
         // Время уходит к самой кромке окна: над ним остаётся место списку.
         private int MainBottom => _mainTableExpanded
@@ -720,7 +721,8 @@ namespace NpcTrackerMod.UI
             int listBottom = MainListBottomFor(viewMode);
             // Карточка осталась у расписания и «По локации».
             int cardH = viewMode == MainViewMode.AtTime ? 0 : MainCardH;
-            int pinH = pinned ? MainTimePinH : 0;
+            // В тесной вкладке закреплённая строка не выше обычной, три строки — только в развёрнутой панели.
+            int pinH = !pinned ? 0 : _mainTableExpanded ? MainTimePinH : MainRowH;
             int listHeaderTop = MainNextTop + cardH + MainGap;
             int tableTop = listHeaderTop + MainListHeaderH;
             int listTop = tableTop + pinH;
@@ -1364,7 +1366,7 @@ namespace NpcTrackerMod.UI
             // Закреплённая первая строка: та же отрисовка, только подробная и без прокрутки.
             if (frame.PinH > 0)
                 DrawMainRowSlot(b, frame, MainPinRect(frame), frame.Nearest,
-                    mouse, alertsOffW, detailed: true);
+                    mouse, alertsOffW, detailed: frame.PinH > MainRowH);
 
             int from = _mainWorldScroll;
             for (int i = from; i < count && i - from < shown; i++)
