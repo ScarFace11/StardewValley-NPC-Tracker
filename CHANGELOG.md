@@ -4,11 +4,14 @@ All notable changes to this mod are documented in this file.
 
 ## [Unreleased]
 
-
 ### Fixed
+- In the «На время» tab the list plate was one pinned row too short: `DrawMainWorld` clamped its height to `MainListHFor(frame)`, which measures only the area below the pin, while the plate starts at `TableTop`. It now clamps to `frame.ListBottom - frame.TableTop`, so the pinned villager and every visible row sit inside the plate instead of the last row being cut by its edge.
+- In «По локации» the row status was squeezed by the time column reserved for the first line, so it read «уйдёт…»: the second line now spans to `MainRowAuxRight`. The walk estimate is no longer drawn per row — it repeated the same value on every villager and was cut to «идти ~…»; it stays in the location card, where it fits.
 - Arrow keys and the gamepad now walk the target through the pinned «На время» row too: `MoveMainTarget` builds its own list (`pinned` + `frame.Rows`), so the pass starts from the pinned NPC and, when that NPC is already the target, the first step goes to the first scrolled row instead of staying put or jumping back. The scroll index is shifted by the pin (`scrollIndex = next - 1`), so the list never scrolls to a negative row.
 
 ### Changed
+- Leaving the expanded table is now a labelled wooden button `main.table.collapse` («Свернуть», `MainTableCollapseRect`) centred on the title line, not a bare cross: the cross read as «close the menu». `main.table.expand.tip`/`collapse.tip` no longer say «на весь экран» — the panel is a window-sized table.
+- The three mode buttons are centred as a group (`MainModeRect`), so the row no longer leaves an empty band on the right.
 - The schedule, location and time rows are drawn by one `DrawMainRow` (+`DrawMainRowSlot` for the plate, frame and step button): the mode only supplies texts and the right column width, while the row height, column reserve and line count are computed in that one place. `DrawMainWorldRow`, `DrawMainLocationRow` and `DrawMainTimeRow` are gone; `DrawMainWorldSlot`'s `timeW` parameter is gone with them.
 - In «На время» the card became the table's pinned first row (`MainPinRect`, `frame.PinH`, `MainTimePinH`): it stays put while the rest scrolls and is absent from `frame.Rows`, so it is never doubled. It is drawn by the same `DrawMainRow` with `detailed: true` (three lines), while ordinary rows stay two lines. `MainFrame.Pinned` is gone: in «На время» the pinned row is `Nearest`, which `PinH` already implies. `DrawMainNextTime`, `MainCardAtTimeH` and `DrawMainWorldSlot` are gone: the slot now takes a rect and a row (`DrawMainRowSlot`), and hit-testing for the pinned and the scrolled rows goes through `MainRowHit`.
 - The big table is no longer full screen: `MainTablePanelRect` takes the window's width and adds three rows of height (`MainRowH * 3`), centred on the window and clamped to the screen. Clicking outside the panel closes it like the cross.
