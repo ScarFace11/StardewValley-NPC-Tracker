@@ -410,5 +410,57 @@ namespace NpcTrackerMod.Tests
             Assert.Equal(-1, MainTabLayout.CardRowIndex(rows, Row(null, 30, 600, MainRowKind.Leaves)));
             Assert.Equal(-1, MainTabLayout.CardRowIndex(null, rows[0]));
         }
+
+        // Стрелки начинают с карточки, даже когда её строки в списке уже нет.
+        [Fact]
+        public void NavRows_starts_from_card_row_moved_out_of_list()
+        {
+            var card = Row("Abigail", 30, 600, MainRowKind.Leaves);
+            var rows = new List<MainPresenceRow> { Row("Sam", 10, 660, MainRowKind.Leaves) };
+
+            var (nav, cardOffset) = MainTabLayout.NavRows(rows, card);
+
+            Assert.Equal(1, cardOffset);
+            Assert.Equal(new[] { "Abigail", "Sam" }, nav.Select(row => row.NpcName));
+        }
+
+        [Fact]
+        public void NavRows_card_row_stays_sole_row_without_copy()
+        {
+            var card = Row("Abigail", 30, 600, MainRowKind.Leaves);
+            var rows = new List<MainPresenceRow> { card };
+
+            var (nav, cardOffset) = MainTabLayout.NavRows(rows, card);
+
+            Assert.Equal(0, cardOffset);
+            Assert.Single(nav);
+            Assert.Equal("Abigail", nav[0].NpcName);
+        }
+
+        [Fact]
+        public void NavRows_pinned_row_alone_is_still_navigable()
+        {
+            var card = Row("Abigail", 30, 600, MainRowKind.Here);
+
+            var (nav, cardOffset) = MainTabLayout.NavRows(new List<MainPresenceRow>(), card);
+
+            Assert.Equal(1, cardOffset);
+            Assert.Single(nav);
+        }
+
+        [Fact]
+        public void NavRows_without_card_lists_rows_only()
+        {
+            var rows = new List<MainPresenceRow>
+            {
+                Row("Abigail", 30, 600, MainRowKind.Leaves),
+                Row("Sam", 10, 660, MainRowKind.Leaves),
+            };
+
+            var (nav, cardOffset) = MainTabLayout.NavRows(rows, default(MainPresenceRow));
+
+            Assert.Equal(0, cardOffset);
+            Assert.Equal(new[] { "Abigail", "Sam" }, nav.Select(row => row.NpcName));
+        }
     }
 }

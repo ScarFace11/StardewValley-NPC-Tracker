@@ -129,14 +129,40 @@ namespace NpcTrackerMod.UI
             if (rows == null || rows.Count <= 1 || string.IsNullOrEmpty(card.NpcName)) return -1;
 
             for (int i = 0; i < rows.Count; i++)
-            {
-                var row = rows[i];
-                if (string.Equals(row.NpcName, card.NpcName, StringComparison.Ordinal)
-                    && row.Kind == card.Kind
-                    && row.LeaveTime == card.LeaveTime) return i;
-            }
+                if (SameRow(rows[i], card)) return i;
 
             return -1;
+        }
+
+        /// <summary>Обход строк стрелками: строка карточки идёт первой, если её нет в списке; второй результат — сдвиг прокрутки.</summary>
+        public static (List<MainPresenceRow> Rows, int CardOffset) NavRows(
+            IEnumerable<MainPresenceRow> listRows, MainPresenceRow card)
+        {
+            var nav = new List<MainPresenceRow>();
+            int cardOffset = 0;
+            if (!string.IsNullOrEmpty(card.NpcName) && !ContainsSame(listRows, card))
+            {
+                nav.Add(card);
+                cardOffset = 1;
+            }
+
+            if (listRows != null) nav.AddRange(listRows);
+            return (nav, cardOffset);
+        }
+
+        private static bool SameRow(MainPresenceRow left, MainPresenceRow right) =>
+            string.Equals(left.NpcName, right.NpcName, StringComparison.Ordinal)
+            && left.Kind == right.Kind
+            && left.LeaveTime == right.LeaveTime;
+
+        private static bool ContainsSame(IEnumerable<MainPresenceRow> rows, MainPresenceRow card)
+        {
+            if (rows == null) return false;
+
+            foreach (var row in rows)
+                if (SameRow(row, card)) return true;
+
+            return false;
         }
 
         /// <summary>Цель без явного выбора — верхняя строка ленты; порядок задаёт вызывающий.</summary>

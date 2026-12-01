@@ -2137,10 +2137,8 @@ namespace NpcTrackerMod.UI
             var frame = BuildMainFrame();
             if (delta == 0) return;
 
-            // Закреплённая строка идёт первой в обходе: в frame.Rows её нет.
-            var nav = new List<MainPresenceRow>();
-            if (frame.PinH > 0) nav.Add(frame.Nearest);
-            nav.AddRange(frame.Rows);
+            // Строка карточки (закреплённая в «На время») идёт первой в обходе: в frame.Rows её нет.
+            var (nav, cardOffset) = MainTabLayout.NavRows(frame.Rows, frame.Nearest);
             if (nav.Count == 0) return;
 
             int index = nav.FindIndex(row => string.Equals(row.NpcName,
@@ -2151,8 +2149,8 @@ namespace NpcTrackerMod.UI
             if (next == index) return;
 
             SetMainTarget(nav[next].NpcName);
-            // Прокрутка живёт на frame.Rows: у закреплённой строки номер -1, она и так видна.
-            int scrollIndex = next - (frame.PinH > 0 ? 1 : 0);
+            // Прокрутка живёт на frame.Rows: у строки карточки номер -1, она и так видна.
+            int scrollIndex = next - cardOffset;
             if (scrollIndex < 0) _mainWorldScroll = 0;
             else ScrollMainWorldTo(frame, scrollIndex);
             Game1.playSound("smallSelect");
