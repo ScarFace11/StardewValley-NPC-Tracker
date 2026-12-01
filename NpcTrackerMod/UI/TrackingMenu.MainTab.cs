@@ -957,13 +957,13 @@ namespace NpcTrackerMod.UI
             if (!MainRowVisible(card) || card.Bottom > frame.ListBottom) return;
 
             UiTheme.DrawRowBox(b, card, Color.White);
+            DrawMainCard(b, frame, card);
+        }
 
-            if (frame.ViewMode == MainViewMode.Location)
-            {
-                DrawMainNextLocation(b, card, frame);
-                return;
-            }
-
+        // Карточка над таблицей: режим задаёт только тексты, раскладка и подсказки общие.
+        private void DrawMainCard(SpriteBatch b, MainFrame frame, Rectangle card)
+        {
+            bool locationMode = frame.ViewMode == MainViewMode.Location;
             if (frame.EmptySelected)
             {
                 DrawMainNextEmpty(b, card, "main.next.emptyTitle", "main.next.emptyDetail");
@@ -973,166 +973,158 @@ namespace NpcTrackerMod.UI
             var row = frame.Nearest;
             if (string.IsNullOrEmpty(row.NpcName))
             {
-                DrawMainNextEmpty(b, card, "main.next.noNpcTitle", "main.next.noNpcDetail");
-                return;
-            }
-
-            var (avatar, textX, textW, lineY) = MainCardLayout(card);
-            DrawMainAvatar(b, avatar, row.NpcName);
-
-            string kicker = row.Kind switch
-            {
-                MainRowKind.Moves => T("main.next.kickerMove"),
-                MainRowKind.Scheduled => T("main.next.kickerSchedule"),
-                MainRowKind.Finished => T("main.next.kickerFinished"),
-                _ => T("main.next.kickerLeave"),
-            };
-
-            string title;
-            if (row.ScheduleFinished) title = row.NpcName;
-            else if (row.MinutesLeft is int left)
-                title = T("main.next.title", new { npc = row.NpcName,
-                    time = T("main.now.until", new { time = MainMinutesLabel(left) }) });
-            else title = row.NpcName;
-            UiText.Draw(b, Game1.smallFont, title,
-                new Rectangle(textX, lineY, textW, MainLineH),
-                UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f,
-                full => _hoverText = full);
-
-            string detail = null;
-            if (row.MinutesLeft is int)
-            {
-                string body;
-                if (row.LeavesLocation && !string.IsNullOrEmpty(row.Destination))
+                if (locationMode)
                 {
-                    body = frame.Scope == MainScope.Here
-                        ? T("main.next.detail", new
-                        {
-                            location = DisplayLocationName(row.Destination),
-                            time = DisplayText.Time(row.LeaveTime),
-                        })
-                        : T("main.next.detailFrom", new
-                        {
-                            from = DisplayLocationName(row.Location),
-                            destination = DisplayLocationName(row.Destination),
-                            time = DisplayText.Time(row.LeaveTime),
-                        });
+                    UiText.Draw(b, Game1.smallFont, T("main.location.emptyNow"),
+                        new Rectangle(card.X + 10, card.Y + (card.Height - MainLineH) / 2,
+                            card.Width - 20, MainLineH),
+                        UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                        full => _hoverText = full);
                 }
                 else
                 {
-                    body = row.Kind == MainRowKind.Scheduled
-                        ? T("main.next.scheduleDetail", new
-                        {
-                            location = DisplayLocationName(row.Location),
-                        })
-                        : T("main.next.moveDetail", new
-                        {
-                            location = DisplayLocationName(row.Location),
-                        });
+                    DrawMainNextEmpty(b, card, "main.next.noNpcTitle", "main.next.noNpcDetail");
                 }
-                detail = kicker + " · " + body;
-            }
-            else if (row.ScheduleFinished)
-            {
-                detail = kicker + " · " + T("inspect.scheduleFinished");
-            }
-
-            if (detail != null)
-                UiText.Draw(b, Game1.smallFont, detail,
-                    new Rectangle(textX, lineY + MainLineH, textW, MainLineH),
-                    UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
-                    full => _hoverText = full);
-        }
-
-        // Карточка локации: ближайший приход или уход, чтобы его не искать в таблице.
-        private void DrawMainNextLocation(SpriteBatch b, Rectangle card, MainFrame frame)
-        {
-            var row = frame.Nearest;
-            if (string.IsNullOrEmpty(row.NpcName))
-            {
-                UiText.Draw(b, Game1.smallFont, T("main.location.emptyNow"),
-                    new Rectangle(card.X + 10, card.Y + (card.Height - MainLineH) / 2,
-                        card.Width - 20, MainLineH),
-                    UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
-                    full => _hoverText = full);
                 return;
             }
 
             var (avatar, textX, textW, lineY) = MainCardLayout(card);
             DrawMainAvatar(b, avatar, row.NpcName);
-            bool here = row.Kind == MainRowKind.Here;
-            bool arrive = row.Kind == MainRowKind.Arrive;
 
-            string title = row.MinutesLeft is int minutes && !here
-                ? T("main.next.title", new { npc = row.NpcName,
-                    time = T("main.now.until", new { time = MainMinutesLabel(minutes) }) })
-                : row.NpcName;
+            string title;
+            string detail = null;
+            string travel = null;
+
+            if (locationMode)
+            {
+                bool here = row.Kind == MainRowKind.Here;
+                bool arrive = row.Kind == MainRowKind.Arrive;
+                title = row.MinutesLeft is int minutes && !here
+                    ? T("main.next.title", new
+                    {
+                        npc = row.NpcName,
+                        time = T("main.now.until", new { time = MainMinutesLabel(minutes) }),
+                    })
+                    : row.NpcName;
+                if (here)
+                {
+                    string location = DisplayLocationName(MainLocationNow);
+                    detail = row.LeaveTime > 0
+                        ? T("main.location.cardHereUntil", new
+                        {
+                            location,
+                            time = DisplayText.Time(row.LeaveTime),
+                        })
+                        : T("main.location.cardHereNoTime", new { location });
+                }
+                else if (arrive && string.IsNullOrEmpty(row.Location))
+                {
+                    detail = T("main.location.cardAt",
+                        new { time = DisplayText.Time(row.LeaveTime) });
+                }
+                else if (arrive)
+                {
+                    detail = T("main.location.cardFrom", new
+                    {
+                        location = DisplayLocationName(row.Location),
+                        time = DisplayText.Time(row.LeaveTime),
+                    });
+                }
+                else
+                {
+                    detail = T("main.location.cardTo", new
+                    {
+                        location = DisplayLocationName(row.Destination),
+                        time = DisplayText.Time(row.LeaveTime),
+                    });
+                }
+
+                if (!here)
+                {
+                    string kicker = T(arrive ? "main.location.arrives" : "main.location.leaves");
+                    detail = kicker + " · " + detail;
+                }
+
+                // Справа — сколько идти до этой локации: видно, успеваешь ли к событию.
+                travel = MainTravelLabel();
+            }
+            else
+            {
+                string kicker = row.Kind switch
+                {
+                    MainRowKind.Moves => T("main.next.kickerMove"),
+                    MainRowKind.Scheduled => T("main.next.kickerSchedule"),
+                    MainRowKind.Finished => T("main.next.kickerFinished"),
+                    _ => T("main.next.kickerLeave"),
+                };
+                title = row.ScheduleFinished
+                    ? row.NpcName
+                    : row.MinutesLeft is int left
+                        ? T("main.next.title", new
+                        {
+                            npc = row.NpcName,
+                            time = T("main.now.until", new { time = MainMinutesLabel(left) }),
+                        })
+                        : row.NpcName;
+
+                string body = null;
+                if (row.MinutesLeft is int)
+                {
+                    if (row.LeavesLocation && !string.IsNullOrEmpty(row.Destination))
+                    {
+                        body = frame.Scope == MainScope.Here
+                            ? T("main.next.detail", new
+                            {
+                                location = DisplayLocationName(row.Destination),
+                                time = DisplayText.Time(row.LeaveTime),
+                            })
+                            : T("main.next.detailFrom", new
+                            {
+                                from = DisplayLocationName(row.Location),
+                                destination = DisplayLocationName(row.Destination),
+                                time = DisplayText.Time(row.LeaveTime),
+                            });
+                    }
+                    else
+                    {
+                        body = row.Kind == MainRowKind.Scheduled
+                            ? T("main.next.scheduleDetail",
+                                new { location = DisplayLocationName(row.Location) })
+                            : T("main.next.moveDetail",
+                                new { location = DisplayLocationName(row.Location) });
+                    }
+                }
+                else if (row.ScheduleFinished)
+                {
+                    body = T("inspect.scheduleFinished");
+                }
+
+                if (body != null) detail = kicker + " · " + body;
+            }
+
             UiText.Draw(b, Game1.smallFont, title,
                 new Rectangle(textX, lineY, textW, MainLineH),
                 UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f,
                 full => _hoverText = full);
 
-            string detail;
-            if (here)
-            {
-                string location = DisplayLocationName(MainLocationNow);
-                detail = row.LeaveTime > 0
-                    ? T("main.location.cardHereUntil", new
-                    {
-                        location,
-                        time = DisplayText.Time(row.LeaveTime),
-                    })
-                    : T("main.location.cardHereNoTime", new { location });
-            }
-            else if (arrive && string.IsNullOrEmpty(row.Location))
-            {
-                detail = T("main.location.cardAt", new
-                {
-                    time = DisplayText.Time(row.LeaveTime),
-                });
-            }
-            else if (arrive)
-            {
-                detail = T("main.location.cardFrom", new
-                {
-                    location = DisplayLocationName(row.Location),
-                    time = DisplayText.Time(row.LeaveTime),
-                });
-            }
-            else
-            {
-                detail = T("main.location.cardTo", new
-                {
-                    location = DisplayLocationName(row.Destination),
-                    time = DisplayText.Time(row.LeaveTime),
-                });
-            }
-            if (!here)
-            {
-                string kicker = T(arrive ? "main.location.arrives" : "main.location.leaves");
-                detail = kicker + " · " + detail;
-            }
-
-            // Справа — сколько идти до этой локации: видно, успеваешь ли к событию.
-            string travel = MainTravelLabel();
             int travelW = travel == null
                 ? 0
                 : Math.Min(MainLabelW(travel) + 2, Math.Max(1, textW / 2));
-            UiText.Draw(b, Game1.smallFont, detail,
-                new Rectangle(textX, lineY + MainLineH,
-                    Math.Max(1, textW - (travelW > 0 ? travelW + 6 : 0)), MainLineH),
-                UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
-                full => _hoverText = full);
+            if (detail != null)
+                UiText.Draw(b, Game1.smallFont, detail,
+                    new Rectangle(textX, lineY + MainLineH,
+                        Math.Max(1, textW - (travelW > 0 ? travelW + 6 : 0)), MainLineH),
+                    UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
+                    full => _hoverText = full);
 
-            if (travel != null)
-            {
-                var travelRect = new Rectangle(card.Right - 10 - travelW, lineY + MainLineH,
-                    travelW, MainLineH);
-                UiText.Draw(b, Game1.smallFont, travel, travelRect,
-                    UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
-                if (travelRect.Contains(Game1.getMouseX(), Game1.getMouseY()))
-                    _hoverText = T("main.location.travel.tip");
-            }
+            if (travel == null) return;
+
+            var travelRect = new Rectangle(card.Right - 10 - travelW, lineY + MainLineH,
+                travelW, MainLineH);
+            UiText.Draw(b, Game1.smallFont, travel, travelRect,
+                UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
+            if (travelRect.Contains(Game1.getMouseX(), Game1.getMouseY()))
+                _hoverText = T("main.location.travel.tip");
         }
 
         // Пустая карточка держит высоту и место, чтобы шапка и список не подпрыгивали.
