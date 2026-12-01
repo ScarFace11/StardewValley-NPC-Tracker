@@ -37,14 +37,9 @@ namespace NpcTrackerMod.UI
         private int MainCardAvatar => Math.Max(40, UiMetrics.SmallH + 10);
         // Запас по высоте нужен рамке выделения, но в тесном окне лишние 8 px съедают целую строку.
         private int MainRowH => MainLineH * 2 + 10;
-        // Компактная строка осталась только у однострочной карточки «На время».
+        // Аватар однострочной карточки «На время» меньше, чем в строке списка.
         private int MainTimeAvatar => Math.Max(22, MainAvatar - 10);
-        private int MainTimeRowH => Math.Max(MainTimeAvatar + 14, MainLineH + 12);
-        // Карточка одной строкой: та же высота, что у компактной строки.
-        private int MainCardOneLineH => MainTimeRowH;
-        // Все режимы делят одну высоту строки: в «На время» вторая строка снова нужна.
-        private int MainRowHFor(MainViewMode mode) => MainRowH;
-        private int MainRowHFor(MainFrame frame) => MainRowHFor(frame.ViewMode);
+        private int MainCardOneLineH => Math.Max(MainTimeAvatar + 14, MainLineH + 12);
         // Отступы держат рамку выделения внутри таблицы, не наезжая на её деревянный край.
         private const int MAIN_ROW_PAD_LEFT = 14;
         private const int MAIN_ROW_PAD_RIGHT = 14;
@@ -141,8 +136,8 @@ namespace NpcTrackerMod.UI
             Math.Max(1, MainListWidthFor(frame) - (frame.MaxScroll > 0 ? MAIN_ROW_SCROLL_GAP : 0));
 
         private Rectangle MainWorldRowRect(MainFrame frame, int shown) =>
-            new Rectangle(frame.ListLeft, frame.ListTop + shown * MainRowHFor(frame),
-                MainRowWidthFor(frame), MainRowHFor(frame) - MAIN_ROW_GAP);
+            new Rectangle(frame.ListLeft, frame.ListTop + shown * MainRowH,
+                MainRowWidthFor(frame), MainRowH - MAIN_ROW_GAP);
 
         // Рамка выделения вписана в строку с отступом от её краёв.
         private static Rectangle MainRowFrameRect(Rectangle row) =>
@@ -153,7 +148,7 @@ namespace NpcTrackerMod.UI
         private Rectangle MainWorldTrackRect(MainFrame frame)
         {
             int height = Math.Min(MainListHFor(frame),
-                frame.Shown * MainRowHFor(frame) - MAIN_ROW_GAP);
+                frame.Shown * MainRowH - MAIN_ROW_GAP);
             int x = frame.ListLeft + MainListWidthFor(frame) - MAIN_SCROLLBAR_W - MAIN_ROW_GAP;
             return new Rectangle(x, frame.ListTop + MAIN_ROW_GAP, MAIN_SCROLLBAR_W,
                 Math.Max(1, height - MAIN_ROW_GAP * 2));
@@ -708,7 +703,7 @@ namespace NpcTrackerMod.UI
             bool emptySelected = viewMode != MainViewMode.Location
                 && scope == MainScope.Selected && _state.SelectedNpcNames.Count == 0;
             bool showExpand = !_mainTableExpanded && rows.Count >= 3;
-            int rowH = MainRowHFor(viewMode);
+            int rowH = MainRowH;
             int listBottom = MainListBottomFor(viewMode);
             // Место под карточку, заголовок списка и сами строки.
             int listSpace = listBottom - (MainNextTop + MainGap + MainListHeaderH);
@@ -747,18 +742,18 @@ namespace NpcTrackerMod.UI
             };
         }
 
-        // В «На время» три строки важнее карточки: обычная, потом одна строка, потом две строки, иначе карточки нет.
+        // В «На время» карточка ужимается раньше списка: полная, одной строкой, и только потом места нет.
         private int MainCardHeightFor(MainViewMode mode, int rowCount, int spaceForCardAndRows,
             int rowH)
         {
             if (mode != MainViewMode.AtTime || rowCount < MAIN_TIME_MIN_ROWS) return MainCardH;
 
             int rows = MAIN_TIME_MIN_ROWS * rowH;
-            if (spaceForCardAndRows < rows) return MainCardH;
-            if (spaceForCardAndRows >= MainCardH + rows) return MainCardH;
-            if (spaceForCardAndRows >= MainCardOneLineH + rows) return MainCardOneLineH;
+            // Места нет даже на три строки или хватает и на полную карточку — высота не меняется.
+            if (spaceForCardAndRows < rows || spaceForCardAndRows >= MainCardH + rows)
+                return MainCardH;
 
-            // Тесное окно: одна строка карточки важнее третьей строки списка.
+            // Между ними: одна строка карточки важнее третьей строки списка, но не двух.
             return spaceForCardAndRows >= MainCardOneLineH + (MAIN_TIME_MIN_ROWS - 1) * rowH
                 ? MainCardOneLineH
                 : 0;
@@ -771,11 +766,12 @@ namespace NpcTrackerMod.UI
         private Rectangle MainTableCloseRect()
         {
             var panel = MainTablePanelRect();
-            return new Rectangle(panel.Right - 42, panel.Y + 10, 32, 32);
+            return new Rectangle(panel.Right - MAIN_TABLE_BUTTON - 10, panel.Y + 10,
+                MAIN_TABLE_BUTTON, MAIN_TABLE_BUTTON);
         }
 
         // Лупа стоит в строке названия, а не в полосе над таблицей: строки списка она не съедает.
-        private Rectangle MainTableButtonRect(MainFrame frame) =>
+        private Rectangle MainTableButtonRect() =>
             new Rectangle(MainRight - MAIN_TABLE_BUTTON,
                 MainPlaceTitleTop + (MainTitleH - MAIN_TABLE_BUTTON) / 2,
                 MAIN_TABLE_BUTTON, MAIN_TABLE_BUTTON);
@@ -866,7 +862,7 @@ namespace NpcTrackerMod.UI
             if (MainRowVisible(titleRect))
                 UiTheme.DrawSectionHeader(b, title, titleRect, full => _hoverText = full);
 
-            if (frame.ShowExpand) DrawMainTableButton(b, frame);
+            if (frame.ShowExpand) DrawMainTableButton(b);
 
             if (_mainTableExpanded) return;
 
@@ -876,9 +872,9 @@ namespace NpcTrackerMod.UI
                     summary, UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f, null);
         }
 
-        private void DrawMainTableButton(SpriteBatch b, MainFrame frame)
+        private void DrawMainTableButton(SpriteBatch b)
         {
-            var rect = MainTableButtonRect(frame);
+            var rect = MainTableButtonRect();
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             bool hover = rect.Contains(mouse);
             UiTheme.DrawButton(b, rect, string.Empty, hover);
@@ -1068,7 +1064,7 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            DrawMainTimeRowCompact(b, card, row, frame.Time);
+            DrawMainCardTimeOneLine(b, card, row, frame.Time);
         }
 
         // Карточка режима времени: имя, место и конец текущего отрезка, как в строке таблицы.
@@ -1460,7 +1456,7 @@ namespace NpcTrackerMod.UI
             _mainWorldScroll = UiMath.ClampScroll(_mainWorldScroll, count, shown);
 
             // Общая плашка списка: строки лежат на ней, как карточки в макете.
-            int rowH = MainRowHFor(frame);
+            int rowH = MainRowH;
             var listBox = new Rectangle(frame.ListLeft, frame.TableTop, MainListWidthFor(frame),
                 Math.Min(MainListHFor(frame), shown * rowH));
             UiTheme.DrawRowBox(b, listBox, Color.White);
@@ -1619,11 +1615,11 @@ namespace NpcTrackerMod.UI
                 preferPortrait: !_config.ShowGameFaces);
         }
 
-        // В режиме времени строка компактная: имя и место с концом отрезка помещаются в одну строку.
-        // Строка «На время»: имя и место, ниже — до какого времени и куда дальше.
+        // Строка «На время»: имя и место, ниже — до какого времени и куда уйдёт дальше.
         private void DrawMainTimeRow(SpriteBatch b, Rectangle row, MainPresenceRow presence, int time)
         {
-            var (avatar, textX, textW, lineY) = MainRowLayout(row, 0);
+            // Колонка времени резервируется сразу для обеих строк: вторая строка не залезает под неё.
+            var (avatar, textX, textW, lineY) = MainRowLayout(row, MainTimeLeftW + 8);
             DrawMainAvatar(b, avatar, presence.NpcName);
             int auxRight = MainRowAuxRight(row);
             int leftTimeW = MainTimeLeftW;
@@ -1655,8 +1651,7 @@ namespace NpcTrackerMod.UI
                     })
                     : T("main.time.staysHere");
             UiText.Draw(b, Game1.smallFont, stay,
-                new Rectangle(textX, lineY + MainLineH,
-                    Math.Max(1, textW - leftTimeW - 8), MainLineH),
+                new Rectangle(textX, lineY + MainLineH, textW, MainLineH),
                 UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
 
@@ -1672,17 +1667,19 @@ namespace NpcTrackerMod.UI
                 UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
         }
 
-        // Однострочный вариант для компактной карточки «На время».
-        private void DrawMainTimeRowCompact(SpriteBatch b, Rectangle row, MainPresenceRow presence, int time)
+        // Однострочная карточка «На время» в тесном окне: имя, место и остаток в одной строке.
+        private void DrawMainCardTimeOneLine(SpriteBatch b, Rectangle card, MainPresenceRow presence,
+            int time)
         {
-            var avatar = new Rectangle(row.X + MAIN_ROW_PAD_LEFT,
-                row.Y + (row.Height - MainTimeAvatar) / 2, MainTimeAvatar, MainTimeAvatar);
+            const int pad = 10;
+            var avatar = new Rectangle(card.X + pad,
+                card.Y + (card.Height - MainTimeAvatar) / 2, MainTimeAvatar, MainTimeAvatar);
             DrawMainAvatar(b, avatar, presence.NpcName);
 
             int textX = avatar.Right + 10;
             int leftTimeW = MainTimeLeftW;
-            int textW = Math.Max(1, MainRowAuxRight(row) - leftTimeW - 8 - textX);
-            int lineY = row.Y + (row.Height - MainLineH) / 2;
+            int textW = Math.Max(1, card.Right - pad - leftTimeW - 8 - textX);
+            int lineY = card.Y + (card.Height - MainLineH) / 2;
 
             int nameW = Math.Min(MainLabelW(presence.NpcName) + 2, textW);
             UiText.Draw(b, Game1.smallFont, presence.NpcName,
@@ -1739,8 +1736,7 @@ namespace NpcTrackerMod.UI
                 })
                 : "—";
             UiText.Draw(b, Game1.smallFont, left,
-                new Rectangle(MainRowAuxRight(row) - leftTimeW, lineY,
-                    leftTimeW, MainLineH),
+                new Rectangle(card.Right - pad - leftTimeW, lineY, leftTimeW, MainLineH),
                 UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
         }
 
@@ -2124,7 +2120,7 @@ namespace NpcTrackerMod.UI
         private void AddMainRowsInteractive(MainFrame frame)
         {
             if (frame.ShowExpand)
-                _interactive.Add((MainTableButtonRect(frame), ToggleMainTableExpanded,
+                _interactive.Add((MainTableButtonRect(), ToggleMainTableExpanded,
                     T("main.table.expand.tip")));
 
             if (frame.EmptySelected && MainListHFor(frame) > 0)
@@ -2318,7 +2314,7 @@ namespace NpcTrackerMod.UI
             if (ClickMainLocationDropdown(frame, x, y)) return;
             if (ClickMainScopeDropdown(frame, x, y)) return;
 
-            if (frame.ShowExpand && MainTableButtonRect(frame).Contains(x, y))
+            if (frame.ShowExpand && MainTableButtonRect().Contains(x, y))
             {
                 ToggleMainTableExpanded();
                 ClickSound(playSound);
