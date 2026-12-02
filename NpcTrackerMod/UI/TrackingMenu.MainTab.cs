@@ -23,7 +23,8 @@ namespace NpcTrackerMod.UI
         // Справа в строке названия стоит подписанная кнопка возврата к вкладке.
         private int MainHeaderWidth => Math.Max(1,
             MainWidth - (MainTableOpen ? MainCollapseW + MainGap : 0));
-        private int MainCollapseW => MainLabelW(T("main.table.collapse")) + 24;
+        // Ширина с запасом под игровую стрелку «назад» слева от подписи.
+        private int MainCollapseW => MainLabelW(T("main.table.collapse")) + 52;
         // Первые подписи сидят чуть выше общей рамки контента, чтобы не упираться в заголовок окна.
         // В развёрнутой панели шапка отступает от кромки: снизу всё равно остаётся запас.
         private int MainContentTop => MainTableOpen
@@ -795,13 +796,13 @@ namespace NpcTrackerMod.UI
             return new Rectangle(window.X, y, window.Width, height);
         }
 
-        // Выход из таблицы — кнопка с словом: крестик читался как закрытие всего меню.
+        // Выход из таблицы — кнопка уровня окна: она сидит на верхней рамке панели, как плашка заголовка.
         private Rectangle MainTableCollapseRect()
         {
             var panel = MainTablePanelRect();
-            return new Rectangle(panel.Right - 18 - MainCollapseW,
-                MainPlaceTitleTop + (MainTitleH - MainScopeFieldH) / 2,
-                MainCollapseW, MainScopeFieldH);
+            int height = MainScopeFieldH;
+            int y = Math.Max(2, panel.Y - height / 2);
+            return new Rectangle(panel.Right - 18 - MainCollapseW, y, MainCollapseW, height);
         }
 
         // Лупа живёт в строке заголовка таблицы, рядом с полем фильтра: строки списка она не съедает.
@@ -918,11 +919,13 @@ namespace NpcTrackerMod.UI
             if (hover) _hoverText = T("main.table.expand.tip");
         }
 
+        // Стрелка «назад» и место на рамке: кнопку не спутать с переключателями режимов.
         private void DrawMainTableCollapse(SpriteBatch b, Point mouse)
         {
             var rect = MainTableCollapseRect();
             bool hover = rect.Contains(mouse);
-            UiTheme.DrawButton(b, rect, T("main.table.collapse"), hover);
+            UiTheme.DrawButtonWithIcon(b, rect, T("main.table.collapse"), hover,
+                new Rectangle(352, 495, 12, 11));
             if (hover) _hoverText = T("main.table.collapse.tip");
         }
 
