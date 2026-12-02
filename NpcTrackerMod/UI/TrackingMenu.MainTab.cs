@@ -52,7 +52,7 @@ namespace NpcTrackerMod.UI
         private int MainTitleH => Math.Max(28, UiMetrics.DialogueLineH);
         private int MainGap    => Math.Max(6, UiMetrics.Gap - 2);
         private int MainAvatar => Math.Max(28, UiMetrics.SmallH + 4);
-        private int MainCardAvatar => Math.Max(40, UiMetrics.SmallH + 10);
+        private int MainCardAvatar => Math.Max(52, UiMetrics.SmallH + 18);
         // Запас по высоте нужен рамке выделения, но в тесном окне лишние 8 px съедают целую строку.
         private int MainRowH => MainLineH * 2 + 10;
         // Отступы держат рамку выделения внутри таблицы, не наезжая на её деревянный край.
@@ -62,7 +62,7 @@ namespace NpcTrackerMod.UI
         private const int MAIN_ROW_FRAME_INSET_X = 10;
         private const int MAIN_ROW_FRAME_INSET_Y = 4;
         // Две строки вместо трёх: карточка и две строки списка должны помещаться вместе.
-        private int MainCardH => Math.Max(MainCardAvatar + MainGap * 2, MainLineH * 2 + MainGap);
+        private int MainCardH => Math.Max(MainCardAvatar + MainGap * 2, MainLineH * 2 + MainGap * 2);
         private int MainScopeFieldH => Math.Max(36, UiMetrics.SmallH + 14);
         private static readonly string[] MainScopeKeys =
             { "main.scope.here", "main.scope.all", "main.scope.selected" };
@@ -157,8 +157,10 @@ namespace NpcTrackerMod.UI
         private int MainListWidthFor(MainFrame frame) => frame.ListWidth;
         private int MainListOffsetFor(MainFrame frame) => 0;
 
+        // Отступ от нижней полосы со «Сейчас»: список не липнет к ней.
         private int MainListBottomFor(MainViewMode mode) =>
-            (mode == MainViewMode.AtTime ? MainTimeBarTop - MainGap : MainBottom - MainGap);
+            (mode == MainViewMode.AtTime ? MainTimeBarTop - MainGap : MainBottom - MainGap)
+            - MainGap;
 
         private int MainListHFor(MainFrame frame) => Math.Max(0, frame.ListBottom - frame.ListTop);
 
