@@ -293,8 +293,6 @@
   "main.now.scheduledAt": "scheduled at {{time}}",
   "main.now.next.tip": "goes to {{location}} at {{time}}",
   "main.now.until": "in {{time}}",
-  "main.place.kicker": "LOCATION",
-  "main.place.kickerSet": "SET",
   "main.place.summary": "Villagers: {{count}} · leaving within the hour: {{leaving}}",
   "main.place.summaryMoves": "Villagers: {{count}} · moves within the hour",
   "main.place.summaryAll": "Villagers on the map: {{count}}",

@@ -607,7 +607,7 @@ namespace NpcTrackerMod.UI
 
             // Повторный клик по полю только закрывает список; переключатели обрабатываются дальше.
             bool continuesToControls = MainLocationModeRect(frame).Contains(x, y)
-                || MainModeSlotAt(x, y) >= 0;
+                || MainModeSlotAt(frame, x, y) >= 0;
             CloseMainLocationDropdown();
             return !continuesToControls;
         }

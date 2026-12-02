@@ -293,8 +293,6 @@
   "main.now.scheduledAt": "по расписанию в {{time}}",
   "main.now.next.tip": "в {{time}} идёт в {{location}}",
   "main.now.until": "через {{time}}",
-  "main.place.kicker": "ЛОКАЦИЯ",
-  "main.place.kickerSet": "НАБОР",
   "main.place.summary": "Жителей: {{count}} · в ближайший час уйдут: {{leaving}}",
   "main.place.summaryMoves": "Жителей: {{count}} · в ближайший час будут перемещения",
   "main.place.summaryAll": "Жителей на карте: {{count}}",
