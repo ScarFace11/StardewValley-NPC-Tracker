@@ -893,19 +893,6 @@ namespace NpcTrackerMod.UI
         // От часа и выше минуты читаются как «1ч30», а не «90 мин».
         private string MainMinutesLabel(int minutes) => MainTabLayout.MinutesLabel(minutes, T);
 
-        // Ширина подписи «ещё 7ч»: в английском хвост «left» длиннее, чем у «через».
-        private int MainTimeLeftW
-        {
-            get
-            {
-                string sample = T("main.time.remaining", new
-                {
-                    time = T("main.now.hoursMinutes", new { hours = 99, minutes = 59 }),
-                });
-                return (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, sample)) + 8;
-            }
-        }
-
         private int MainTimeWidth()
         {
             string minutes = T("main.now.until", new
@@ -1104,11 +1091,9 @@ namespace NpcTrackerMod.UI
 
             var (textX, textW, lineY) = MainCardLayout(card);
 
-            // «На время» считает остаток от выбранного часа: в строках этого режима MinutesLeft пуст.
+            // В «На время» заголовок — имя, а абсолютное время стоит в подробности: «до 18:20 · …».
             bool atTime = frame.ViewMode == MainViewMode.AtTime;
-            int? cardMinutes = row.MinutesLeft;
-            if (atTime && row.LeaveTime > 0)
-                cardMinutes = Math.Max(0, ScheduleTime.MinutesUntil(frame.Time, row.LeaveTime));
+            int? cardMinutes = atTime ? null : row.MinutesLeft;
 
             // Заголовок общий для режимов: время пишется, только когда его есть от чего считать.
             string title = cardMinutes is int minutes
@@ -1116,9 +1101,7 @@ namespace NpcTrackerMod.UI
                 ? T("main.next.title", new
                 {
                     npc = row.NpcName,
-                    time = atTime
-                        ? T("main.time.remaining", new { time = MainMinutesLabel(minutes) })
-                        : T("main.now.until", new { time = MainMinutesLabel(minutes) }),
+                    time = T("main.now.until", new { time = MainMinutesLabel(minutes) }),
                 })
                 : row.NpcName;
 
@@ -1664,7 +1647,8 @@ namespace NpcTrackerMod.UI
             var mode = frame.ViewMode;
             bool atTime = mode == MainViewMode.AtTime;
             // Правая колонка живёт на первой строке, поэтому вторая её не делит.
-            int columnW = atTime ? MainTimeLeftW : MainTimeWidth();
+            // В «На время» второй колонки нет: остаток заменило абсолютное время в подробности.
+            int columnW = atTime ? 0 : MainTimeWidth();
             var (avatar, textX, textW, lineY) = MainRowLayout(row, columnW + 8);
             DrawMainAvatar(b, avatar, presence.NpcName);
             int auxRight = MainRowAuxRight(row);
@@ -1678,8 +1662,6 @@ namespace NpcTrackerMod.UI
             string label = null;
             int labelW = 0;
             string labelTip = null;
-            string remaining = null;
-            int remainingY = lineY + MainLineH;
 
             switch (mode)
             {
@@ -1706,13 +1688,6 @@ namespace NpcTrackerMod.UI
                                 location = DisplayLocationName(presence.Destination),
                             })
                             : T("main.time.staysHere");
-                    remaining = presence.LeaveTime > 0
-                        ? T("main.time.remaining", new
-                        {
-                            time = MainMinutesLabel(ScheduleTime.MinutesUntil(
-                                frame.Time, presence.LeaveTime)),
-                        })
-                        : "—";
                     break;
                 }
                 case MainViewMode.Location:
@@ -1846,12 +1821,6 @@ namespace NpcTrackerMod.UI
                     full => _hoverText = full);
                 if (labelRect.Contains(mouse)) _hoverText = labelTip;
             }
-
-            if (remaining != null)
-                UiText.Draw(b, Game1.smallFont, remaining,
-                    new Rectangle(auxRight - MainTimeLeftW, remainingY,
-                        MainTimeLeftW, MainLineH),
-                    UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
         }
 
         // Метка алертов на второй строке; null — у этой строки её нет.
