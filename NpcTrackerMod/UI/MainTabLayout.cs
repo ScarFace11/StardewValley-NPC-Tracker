@@ -186,11 +186,7 @@ namespace NpcTrackerMod.UI
         {
             if (string.IsNullOrWhiteSpace(query)) return true;
 
-            string needle = query.Trim();
-            if (ContainsText(row.NpcName, needle)) return true;
-
-            return MatchesPlace(row.Location, needle, displayLocation)
-                || MatchesPlace(row.Destination, needle, displayLocation);
+            return MatchesSearchTrimmed(row, query.Trim(), displayLocation);
         }
 
         /// <summary>Готовый отфильтрованный список: пустой запрос отдаёт тот же набор, иначе — прежний порядок без лишних строк.</summary>
@@ -201,11 +197,23 @@ namespace NpcTrackerMod.UI
             if (string.IsNullOrWhiteSpace(query))
                 return rows as List<MainPresenceRow> ?? new List<MainPresenceRow>(rows);
 
+            // Запрос обрезается один раз на список: фильтр вызывается каждый кадр.
+            string needle = query.Trim();
             var matches = new List<MainPresenceRow>();
             foreach (var row in rows)
-                if (MatchesSearch(row, query, displayLocation)) matches.Add(row);
+                if (MatchesSearchTrimmed(row, needle, displayLocation)) matches.Add(row);
 
             return matches;
+        }
+
+        // Готовая (обрезанная) игла: проверка без повторного Trim на каждой строке.
+        private static bool MatchesSearchTrimmed(MainPresenceRow row, string needle,
+            Func<string, string> displayLocation)
+        {
+            if (ContainsText(row.NpcName, needle)) return true;
+
+            return MatchesPlace(row.Location, needle, displayLocation)
+                || MatchesPlace(row.Destination, needle, displayLocation);
         }
 
         private static bool MatchesPlace(string location, string query,
