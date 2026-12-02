@@ -184,9 +184,8 @@ namespace NpcTrackerMod.UI
         public static bool MatchesSearch(MainPresenceRow row, string query,
             Func<string, string> displayLocation)
         {
-            if (string.IsNullOrWhiteSpace(query)) return true;
-
-            return MatchesSearchTrimmed(row, query.Trim(), displayLocation);
+            string needle = query?.Trim();
+            return string.IsNullOrEmpty(needle) || MatchesRow(row, needle, displayLocation);
         }
 
         /// <summary>Готовый отфильтрованный список: пустой запрос отдаёт тот же набор, иначе — прежний порядок без лишних строк.</summary>
@@ -194,36 +193,32 @@ namespace NpcTrackerMod.UI
             Func<string, string> displayLocation)
         {
             if (rows == null) return new List<MainPresenceRow>();
-            if (string.IsNullOrWhiteSpace(query))
-                return rows as List<MainPresenceRow> ?? new List<MainPresenceRow>(rows);
 
             // Запрос обрезается один раз на список: фильтр вызывается каждый кадр.
-            string needle = query.Trim();
+            string needle = query?.Trim();
+            if (string.IsNullOrEmpty(needle))
+                return rows as List<MainPresenceRow> ?? new List<MainPresenceRow>(rows);
+
             var matches = new List<MainPresenceRow>();
             foreach (var row in rows)
-                if (MatchesSearchTrimmed(row, needle, displayLocation)) matches.Add(row);
+                if (MatchesRow(row, needle, displayLocation)) matches.Add(row);
 
             return matches;
         }
 
-        // Готовая (обрезанная) игла: проверка без повторного Trim на каждой строке.
-        private static bool MatchesSearchTrimmed(MainPresenceRow row, string needle,
-            Func<string, string> displayLocation)
-        {
-            if (ContainsText(row.NpcName, needle)) return true;
+        // Строка против уже обрезанного запроса: без повторного Trim на каждой строке.
+        private static bool MatchesRow(MainPresenceRow row, string needle,
+            Func<string, string> displayLocation) =>
+            ContainsText(row.NpcName, needle)
+            || MatchesPlace(row.Location, needle, displayLocation)
+            || MatchesPlace(row.Destination, needle, displayLocation);
 
-            return MatchesPlace(row.Location, needle, displayLocation)
-                || MatchesPlace(row.Destination, needle, displayLocation);
-        }
-
-        private static bool MatchesPlace(string location, string query,
-            Func<string, string> displayLocation)
-        {
-            if (string.IsNullOrEmpty(location)) return false;
-            if (ContainsText(location, query)) return true;
-
-            return ContainsText(displayLocation?.Invoke(location), query);
-        }
+        // Пустое место не доходит до локализатора: там проверять нечего.
+        private static bool MatchesPlace(string location, string needle,
+            Func<string, string> displayLocation) =>
+            !string.IsNullOrEmpty(location)
+            && (ContainsText(location, needle)
+                || ContainsText(displayLocation?.Invoke(location), needle));
 
         private static bool ContainsText(string text, string query) =>
             !string.IsNullOrEmpty(text)
