@@ -167,13 +167,12 @@ namespace NpcTrackerMod.UI
         // ── Флажок ───────────────────────────────────────────────────────────────────
 
         /// <summary>Ванильный флажок: коричневая рамка и зелёный крест у выбранного.</summary>
-        public static void DrawCheckSprite(SpriteBatch b, int x, int y, bool on, float alpha = 1f,
-            float scale = 3.5f)
+        public static void DrawCheckSprite(SpriteBatch b, int x, int y, bool on, float alpha = 1f)
         {
             var src = on ? new Rectangle(236, 425, 9, 9) : new Rectangle(227, 425, 9, 9);
 
             b.Draw(Game1.mouseCursors, new Vector2(x, y), src, Color.White * alpha, 0f,
-                Vector2.Zero, scale, SpriteEffects.None, 0.9f);
+                Vector2.Zero, 3.5f, SpriteEffects.None, 0.9f);
         }
 
         // ── Слайдер и полоса прокрутки ───────────────────────────────────────────────

@@ -1582,20 +1582,31 @@ namespace NpcTrackerMod.UI
                 UiTheme.DrawRowFrame(b, MainRowFrameRect(rect), UiColors.RowFrame);
             }
             if (hover)
-                _hoverText = T("main.now.target.tip");
+                _hoverText = MainRowTipKey(frame, row.NpcName);
             DrawMainRow(b, frame, rect, row, mouse, alertsOffW);
 
             DrawMainFavButton(b, rect, mouse, row.NpcName, hoverEnabled);
             DrawMainStepButton(b, rect, mouse, hoverEnabled);
         }
 
+        // Сердечко дружбы уже знакомо по этому моду: цветное — в избранном, блёклое — нет.
         private void DrawMainFavButton(SpriteBatch b, Rectangle row, Point mouse, string npc,
             bool hoverEnabled)
         {
             var rect = MainFavRect(row);
             bool selected = MainIsSelected(npc);
             bool hover = hoverEnabled && rect.Contains(mouse);
-            UiTheme.DrawCheckSprite(b, rect.X, rect.Y, selected, 1f, MAIN_FAV_SCALE);
+
+            const int scale = 4;
+            var heart = new Rectangle(211, 428, 7, 6);
+            var target = new Rectangle(rect.X + (rect.Width - heart.Width * scale) / 2,
+                rect.Y + (rect.Height - heart.Height * scale) / 2,
+                heart.Width * scale, heart.Height * scale);
+            Color tint = selected
+                ? Color.White
+                : hover ? new Color(196, 168, 132) : new Color(168, 148, 120);
+            b.Draw(Game1.mouseCursors, target, heart, tint);
+
             if (hover) _hoverText = T(selected ? "main.btn.deselect.tip" : "main.btn.select.tip");
         }
 
@@ -1634,9 +1645,8 @@ namespace NpcTrackerMod.UI
             new Rectangle(row.Right - MAIN_ROW_PAD_RIGHT - MainStepButtonSize,
                 row.Y + (row.Height - MainStepButtonSize) / 2,
                 MainStepButtonSize, MainStepButtonSize);
-        // Явный контрол «в избранное»: флажок у правого края строки, а не клик по всей строке.
-        private const int MAIN_FAV_SIZE = 24;
-        private const float MAIN_FAV_SCALE = 2.5f;
+        // Явный контрол «в избранное»: крупное сердце у правого края, по размеру как кнопка шагов+.
+        private const int MAIN_FAV_SIZE = 32;
         private Rectangle MainFavRect(Rectangle row) =>
             new Rectangle(MainStepButtonRect(row).X - MAIN_FAV_SIZE - MAIN_STEP_BUTTON_GAP,
                 row.Y + (row.Height - MAIN_FAV_SIZE) / 2, MAIN_FAV_SIZE, MAIN_FAV_SIZE);
@@ -2146,8 +2156,8 @@ namespace NpcTrackerMod.UI
                 && MainCardRect(frame) is Rectangle cardRect)
             {
                 string cardNpc = frame.Nearest.NpcName;
-                _interactive.Add((cardRect, () => ActivateMainRow(cardNpc),
-                    T("main.now.target.tip")));
+                _interactive.Add((cardRect, () => ActivateMainRow(frame, cardNpc),
+                    MainRowTipKey(frame, cardNpc)));
             }
 
             if (frame.EmptySelected && MainListHFor(frame) > 0)
@@ -2195,8 +2205,20 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        // Клик по строке только ведёт цель HUD: в избранное добавляет флажок строки.
-        private void ActivateMainRow(string npc) => SetMainTarget(npc);
+        // Клик по строке меняет избранное, а в самих «избранных» только ведёт цель HUD.
+        private void ActivateMainRow(MainFrame frame, string npc)
+        {
+            if (frame.Scope == MainScope.Selected) SetMainTarget(npc);
+            else ToggleMainSelection(npc);
+        }
+
+        // Подсказка строки: в избранном клик задаёт цель, иначе — выбрать или снять.
+        private string MainRowTipKey(MainFrame frame, string npc) =>
+            T(frame.Scope == MainScope.Selected
+                ? "main.now.target.tip"
+                : MainIsSelected(npc)
+                    ? "main.btn.deselect.tip"
+                    : "main.btn.select.tip");
 
         // Строка под курсором: закреплённая первая или одна из прокручиваемых.
         private bool MainRowHit(MainFrame frame, int x, int y, out MainPresenceRow row,
@@ -2233,7 +2255,8 @@ namespace NpcTrackerMod.UI
         {
             string npc = frame.Rows[index].NpcName;
             var rowRect = MainWorldRowRect(frame, shown);
-            _interactive.Add((rowRect, () => ActivateMainRow(npc), T("main.now.target.tip")));
+            _interactive.Add((rowRect, () => ActivateMainRow(frame, npc),
+                MainRowTipKey(frame, npc)));
             _interactive.Add((MainFavRect(rowRect), () => ToggleMainSelection(npc),
                 T(MainIsSelected(npc) ? "main.btn.deselect.tip" : "main.btn.select.tip")));
         }
@@ -2440,7 +2463,7 @@ namespace NpcTrackerMod.UI
                     return;
                 }
 
-                ActivateMainRow(hit.NpcName);
+                ActivateMainRow(frame, hit.NpcName);
                 ClickSound(playSound);
             }
 
