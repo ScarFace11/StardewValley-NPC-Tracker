@@ -1221,7 +1221,7 @@ namespace NpcTrackerMod.UI
             return new Rectangle(MainLeft, field.Y, width, field.Height);
         }
 
-        // Поиск ищет и имя, и место: «Гил» оставляет жителей этой локации.
+        // Поиск ищет имя, текущее место и следующую локацию: «Салун» находит и тех, кто там, и тех, кто туда идёт.
         private List<MainPresenceRow> MainSearchRows(List<MainPresenceRow> rows)
         {
             string query = _state.MainSearch?.Trim();
@@ -1229,7 +1229,8 @@ namespace NpcTrackerMod.UI
 
             return rows.Where(row =>
                 row.NpcName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
-                || MatchesMainPlace(row.Location, query)).ToList();
+                || MatchesMainPlace(row.Location, query)
+                || MatchesMainPlace(row.Destination, query)).ToList();
         }
 
         private bool MatchesMainPlace(string location, string query)
