@@ -50,6 +50,9 @@ namespace NpcTrackerMod.Core
         /// <summary>Развёрнута ли таблица «Главного» на весь экран.</summary>
         public bool MainTableExpanded { get; set; }
 
+        /// <summary>Выбранный час режима «На время»; 0 — взять текущее игровое время.</summary>
+        public int MainViewTime { get; set; }
+
         /// <summary>«По локации» показывает весь день, а не только посетителей сейчас.</summary>
         public bool MainLocationToday { get; set; }
 

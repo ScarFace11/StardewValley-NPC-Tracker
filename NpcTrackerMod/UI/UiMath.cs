@@ -54,6 +54,26 @@ namespace NpcTrackerMod.UI
             return trackX + (int)((long)i * trackWidth / steps);
         }
 
+        /// <summary>Центр бегунка: крайние шаги стоят внутри жёлоба на половину его ширины.</summary>
+        public static int SliderThumbCenterX(int trackX, int trackWidth, int knobWidth, int index,
+            int steps)
+        {
+            int knob = Math.Max(0, knobWidth);
+            int span = trackWidth - knob;
+            if (steps <= 0 || span <= 0) return trackX + knob / 2;
+
+            int i = Clamp(index, 0, steps);
+            return trackX + knob / 2 + (int)((long)i * span / steps);
+        }
+
+        /// <summary>Шаг под курсором с учётом ширины бегунка — обратное к SliderThumbCenterX.</summary>
+        public static int SliderIndexAt(int x, int trackX, int trackWidth, int knobWidth, int steps)
+        {
+            int knob = Math.Max(0, knobWidth);
+            int span = Math.Max(1, trackWidth - knob);
+            return SliderIndex(x - knob / 2, trackX, span, steps);
+        }
+
         /// <summary>Отступ группы: предпочтительный, сжатый по остатку высоты, но не ниже минимума.</summary>
         public static int GroupOffset(int space, int preferred, int minimum) =>
             space >= preferred * 2 ? preferred : Math.Max(minimum, Math.Max(0, space) / 2);

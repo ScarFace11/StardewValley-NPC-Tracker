@@ -73,6 +73,45 @@ namespace NpcTrackerMod.Tests
             }
         }
 
+        [Fact]
+        public void SliderThumbCenter_KeepsKnobInsideTheTrack()
+        {
+            // Жёлоб 200 px, бегунок 40 px: центр ходит от 120 до 280.
+            Assert.Equal(120, UiMath.SliderThumbCenterX(100, 200, 40, 0, 4));
+            Assert.Equal(200, UiMath.SliderThumbCenterX(100, 200, 40, 2, 4));
+            Assert.Equal(280, UiMath.SliderThumbCenterX(100, 200, 40, 4, 4));
+        }
+
+        [Fact]
+        public void SliderThumbCenter_MovesFromTheFirstStep()
+        {
+            // Каждый шаг времени сдвигает бегунок: в начале шкалы нет «мёртвой зоны».
+            int previous = UiMath.SliderThumbCenterX(40, 500, 40, 0, 120);
+            for (int index = 1; index <= 120; index++)
+            {
+                int current = UiMath.SliderThumbCenterX(40, 500, 40, index, 120);
+                Assert.True(current > previous, $"шаг {index} не сдвинул бегунок");
+                previous = current;
+            }
+        }
+
+        [Fact]
+        public void SliderThumbCenterAndIndexAt_RoundTrip()
+        {
+            for (int index = 0; index <= 120; index++)
+            {
+                int thumb = UiMath.SliderThumbCenterX(40, 500, 40, index, 120);
+                Assert.Equal(index, UiMath.SliderIndexAt(thumb, 40, 500, 40, 120));
+            }
+        }
+
+        [Fact]
+        public void SliderIndexAt_ClampsOutsideTheKnobTravel()
+        {
+            Assert.Equal(0, UiMath.SliderIndexAt(-500, 100, 200, 40, 4));
+            Assert.Equal(4, UiMath.SliderIndexAt(5000, 100, 200, 40, 4));
+        }
+
         // ── Прокрутка ────────────────────────────────────────────────────────────────
 
         [Theory]

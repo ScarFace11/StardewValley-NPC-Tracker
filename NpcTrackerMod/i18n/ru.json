@@ -1,5 +1,5 @@
 {
-  "tab.main": "Главное",
+  "tab.main": "Жители",
   "tab.routes": "Маршруты",
   "tab.npc": "NPC",
   "tab.settings": "Настройки",
@@ -363,8 +363,8 @@
   "main.location.mode.today": "Сегодня",
   "main.location.mode.tip": "Сейчас — посетители и время до ухода, Сегодня — все приходы и уходы",
   "main.location.summaryNow": "Здесь сейчас: {{here}}",
-  "main.search.placeholder": "Имя или место",
-  "main.search.tip": "Отфильтровать список по имени или локации",
+  "main.search.placeholder": "Поиск",
+  "main.search.tip": "Поиск по имени жителя, текущему и следующему месту",
   "main.search.clear.tip": "Очистить поиск",
   "main.scroll.up": "Прокрутить ленту вверх",
   "main.scroll.down": "Прокрутить ленту вниз",

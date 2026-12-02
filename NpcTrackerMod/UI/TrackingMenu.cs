@@ -13,7 +13,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>Главное меню мода. Пять боковых вкладок: Главное, Маршруты, NPC, Настройки, Инфо.</summary>
+    /// <summary>Главное меню мода. Пять боковых вкладок: Жители, Маршруты, NPC, Настройки, Инфо.</summary>
     public partial class TrackingMenu : IClickableMenu
     {
         // ── Размеры ──────────────────────────────────────────────────────────────────

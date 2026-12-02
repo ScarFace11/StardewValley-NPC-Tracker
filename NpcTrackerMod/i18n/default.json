@@ -1,5 +1,5 @@
 {
-  "tab.main": "Main",
+  "tab.main": "Residents",
   "tab.routes": "Routes",
   "tab.npc": "NPC",
   "tab.settings": "Settings",
@@ -363,8 +363,8 @@
   "main.location.mode.today": "Today",
   "main.location.mode.tip": "Now shows visitors and when they leave; Today shows all arrivals and departures",
   "main.location.summaryNow": "Here now: {{here}}",
-  "main.search.placeholder": "Name or place",
-  "main.search.tip": "Filter the list by name or location",
+  "main.search.placeholder": "Search",
+  "main.search.tip": "Search by villager name, current or next place",
   "main.search.clear.tip": "Clear the search",
   "main.scroll.up": "Scroll the list up",
   "main.scroll.down": "Scroll the list down",

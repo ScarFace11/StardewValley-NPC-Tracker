@@ -12,7 +12,7 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>Вкладка «Главное»: текущая локация, ближайший уход и кто здесь сейчас.</summary>
+    /// <summary>Вкладка «Жители»: текущая локация, ближайший уход и кто здесь сейчас.</summary>
     public partial class TrackingMenu
     {
         // ── Раскладка ─────────────────────────────────────────────────────────────────
@@ -20,15 +20,12 @@ namespace NpcTrackerMod.UI
         private int MainLeft  => MainTableOpen ? MainTablePanelRect().X + 18 : Frame.Left;
         private int MainRight => MainTableOpen ? MainTablePanelRect().Right - 18 : Frame.Right;
         private int MainWidth => Math.Max(1, MainRight - MainLeft);
-        // Слева от названия — ванильная иконка карты: единственный акцент шапки вместо второй рамки.
-        private const int MAIN_TITLE_ICON = 32;
-        private int MainTitleLeft => MainLeft + (MainTableOpen ? 0 : MAIN_TITLE_ICON + 8);
         // Справа в шапке стоят «сейчас» и кнопка возврата: ширину названия задаёт ближний из них.
         private int MainHeaderWidth
         {
             get
             {
-                if (!MainTableOpen) return Math.Max(1, MainWidth - (MainTitleLeft - MainLeft));
+                if (!MainTableOpen) return Math.Max(1, MainWidth);
                 if (MainNowLabelRect() is Rectangle now) return Math.Max(1, now.X - MainGap - MainLeft);
 
                 return Math.Max(1, MainTableCollapseRect().X - MainGap * 2 - MainLeft);
@@ -54,7 +51,6 @@ namespace NpcTrackerMod.UI
         private int MainTitleH => Math.Max(28, UiMetrics.DialogueLineH);
         private int MainGap    => Math.Max(6, UiMetrics.Gap - 2);
         private int MainAvatar => Math.Max(28, UiMetrics.SmallH + 4);
-        private int MainCardAvatar => Math.Max(40, UiMetrics.SmallH + 10);
         // Запас по высоте нужен рамке выделения, но в тесном окне лишние 8 px съедают целую строку.
         private int MainRowH => MainLineH * 2 + 10;
         // Отступы держат рамку выделения внутри таблицы, не наезжая на её деревянный край.
@@ -64,7 +60,7 @@ namespace NpcTrackerMod.UI
         private const int MAIN_ROW_FRAME_INSET_X = 10;
         private const int MAIN_ROW_FRAME_INSET_Y = 4;
         // Две строки вместо трёх: карточка и две строки списка должны помещаться вместе.
-        private int MainCardH => Math.Max(MainCardAvatar + MainGap * 2, MainLineH * 2 + MainGap);
+        private int MainCardH => Math.Max(MainLineH * 2 + MainGap, UiMetrics.SmallH + 18);
         private int MainScopeFieldH => Math.Max(36, UiMetrics.SmallH + 14);
         private static readonly string[] MainScopeKeys =
             { "main.scope.here", "main.scope.all", "main.scope.selected" };
@@ -128,7 +124,6 @@ namespace NpcTrackerMod.UI
             get => _state.MainViewMode;
             set => _state.MainViewMode = value;
         }
-        private int _mainViewTime;
         private bool _mainTimeDragging;
         private List<MainPresenceRow> _mainTimeRows;
         private int _mainTimeRowsTime = -1;
@@ -209,8 +204,8 @@ namespace NpcTrackerMod.UI
 
         private MainScope MainScopeNow => _state.MainListScope;
 
-        private int MainViewTime => _mainViewTime > 0
-            ? _mainViewTime
+        private int MainViewTime => _state.MainViewTime > 0
+            ? _state.MainViewTime
             : MainTimeFromIndex(MainTimeIndexFor(Game1.timeOfDay));
 
         private static int MainTimeIndexFor(int time) =>
@@ -234,7 +229,7 @@ namespace NpcTrackerMod.UI
 
         private void SetMainViewTime(int index)
         {
-            _mainViewTime = MainTimeFromIndex(index);
+            _state.MainViewTime = MainTimeFromIndex(index);
             bool modeChanged = MainMode != MainViewMode.AtTime;
             MainMode = MainViewMode.AtTime;
             _mainWorldScroll = 0;
@@ -284,28 +279,43 @@ namespace NpcTrackerMod.UI
 
         private int MainTimeLabelW => Math.Max(44, MainLabelW("00:00") + 8);
 
-        private int MainModeButtonW
+        // Каждая кнопка режима получает ширину своей подписи: равные трети резали «Расписание».
+        private int MainModeWidthFor(MainViewMode mode) =>
+            Math.Max(64, MainLabelW(MainModeLabel(mode)) + 26);
+
+        private int[] MainModeWidths()
         {
-            get
+            var widths = new int[MainModeOrder.Length];
+            int total = (widths.Length - 1) * MainGap;
+            for (int i = 0; i < widths.Length; i++)
             {
-                float widest = 0f;
-                foreach (var mode in MainModeOrder)
-                    widest = Math.Max(widest, UiMeasure.Width(Game1.smallFont, MainModeLabel(mode)));
-                int ideal = Math.Max(78, (int)Math.Ceiling(widest) + 22);
-                // Три кнопки делят ширину: последняя не выходит за правый край.
-                int max = Math.Max(1, (MainWidth - MainGap * 2) / 3);
-                return Math.Min(ideal, max);
+                widths[i] = MainModeWidthFor(MainModeOrder[i]);
+                total += widths[i];
             }
+
+            if (total <= MainWidth) return widths;
+
+            // Узкое окно: ширины сжимаются по подписи, но кнопка остаётся нажимаемой.
+            int available = Math.Max(widths.Length, MainWidth - (widths.Length - 1) * MainGap);
+            int sum = 0;
+            foreach (int width in widths) sum += width;
+            for (int i = 0; i < widths.Length; i++)
+                widths[i] = Math.Max(1, widths[i] * available / Math.Max(1, sum));
+
+            return widths;
         }
 
-        // Три кнопки стоят группой по центру, а не у левого края.
+        // Кнопки разной ширины стоят группой по центру, а не у левого края.
         private Rectangle MainModeRect(int slot)
         {
-            int total = MainModeOrder.Length * MainModeButtonW
-                + (MainModeOrder.Length - 1) * MainGap;
+            var widths = MainModeWidths();
+            int total = (widths.Length - 1) * MainGap;
+            foreach (int width in widths) total += width;
+
             int left = MainLeft + Math.Max(0, (MainWidth - total) / 2);
-            return new Rectangle(left + slot * (MainModeButtonW + MainGap), MainModeTop,
-                MainModeButtonW, MainModeH);
+            for (int i = 0; i < slot; i++) left += widths[i] + MainGap;
+
+            return new Rectangle(left, MainModeTop, widths[slot], MainModeH);
         }
 
         // Кроссбар — нижняя строка кадра: вкладки или развёрнутой панели.
@@ -367,17 +377,19 @@ namespace NpcTrackerMod.UI
                 track.Height + 12);
         }
 
+        // Бегунок ходит центром по жёлобу: крайние шаги не прячутся под его половиной.
         private int MainTimeThumbX()
         {
             var track = MainTimeSliderTrackRect();
-            return UiMath.SliderThumbX(track.X, track.Width, MainTimeIndexFor(MainViewTime),
-                MAIN_TIME_STEPS);
+            return UiMath.SliderThumbCenterX(track.X, track.Width, UiTheme.SliderKnobW,
+                MainTimeIndexFor(MainViewTime), MAIN_TIME_STEPS);
         }
 
         private void ApplyMainTimeX(int mouseX)
         {
             var track = MainTimeSliderTrackRect();
-            SetMainViewTime(UiMath.SliderIndex(mouseX, track.X, track.Width, MAIN_TIME_STEPS));
+            SetMainViewTime(UiMath.SliderIndexAt(mouseX, track.X, track.Width,
+                UiTheme.SliderKnobW, MAIN_TIME_STEPS));
         }
 
         private void ShiftMainTime(int delta)
@@ -938,14 +950,8 @@ namespace NpcTrackerMod.UI
 
         private void DrawMainHeader(SpriteBatch b, MainFrame frame)
         {
-            if (!MainTableOpen)
-                b.Draw(Game1.mouseCursors,
-                    new Rectangle(MainLeft, MainPlaceTitleTop + (MainTitleH - MAIN_TITLE_ICON) / 2,
-                        MAIN_TITLE_ICON, MAIN_TITLE_ICON),
-                    new Rectangle(48, 368, 16, 16), Color.White);
-
             string title = MainPlaceTitle(frame);
-            var titleRect = new Rectangle(MainTitleLeft, MainPlaceTitleTop, MainHeaderWidth, MainTitleH);
+            var titleRect = new Rectangle(MainLeft, MainPlaceTitleTop, MainHeaderWidth, MainTitleH);
             if (MainRowVisible(titleRect))
                 UiTheme.DrawSectionHeader(b, title, titleRect, full => _hoverText = full);
 
@@ -1051,13 +1057,11 @@ namespace NpcTrackerMod.UI
                 UiColors.Time, UiTextAlign.Right, 1f, true, 0.87f, null);
         }
 
-        // Раскладка карточки: крупный аватар и две строки текста справа.
-        private (Rectangle Avatar, int TextX, int TextW, int LineY) MainCardLayout(Rectangle card)
+        // Карточка — заголовок таблицы: без аватара и колонки, которые повторяли строку списка.
+        private (int TextX, int TextW, int LineY) MainCardLayout(Rectangle card)
         {
-            var avatar = new Rectangle(card.X + 10, card.Y + (card.Height - MainCardAvatar) / 2,
-                MainCardAvatar, MainCardAvatar);
-            int textX = avatar.Right + 10;
-            return (avatar, textX, Math.Max(1, card.Right - 10 - textX),
+            int textX = card.X + 16;
+            return (textX, Math.Max(1, card.Right - 16 - textX),
                 card.Y + (card.Height - MainLineH * 2) / 2);
         }
 
@@ -1079,14 +1083,6 @@ namespace NpcTrackerMod.UI
             return !MainRowVisible(card) || card.Bottom > frame.ListBottom ? (Rectangle?)null : card;
         }
 
-        // Подсказка строки: в избранном клик задаёт цель, иначе — выбрать или снять.
-        private string MainRowTipKey(MainFrame frame, string npc) =>
-            T(frame.Scope == MainScope.Selected
-                ? "main.now.target.tip"
-                : MainIsSelected(npc)
-                    ? "main.btn.deselect.tip"
-                    : "main.btn.select.tip");
-
         // Карточка над таблицей: режим задаёт только тексты, раскладка и подсказки общие.
         private void DrawMainCard(SpriteBatch b, MainFrame frame, Rectangle card)
         {
@@ -1106,8 +1102,7 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            var (avatar, textX, textW, lineY) = MainCardLayout(card);
-            DrawMainAvatar(b, avatar, row.NpcName);
+            var (textX, textW, lineY) = MainCardLayout(card);
 
             // «На время» считает остаток от выбранного часа: в строках этого режима MinutesLeft пуст.
             bool atTime = frame.ViewMode == MainViewMode.AtTime;
@@ -1240,7 +1235,7 @@ namespace NpcTrackerMod.UI
 
             UiText.Draw(b, Game1.smallFont, title,
                 new Rectangle(textX, lineY, textW, MainLineH),
-                UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f,
+                UiColors.Wood, UiTextAlign.Left, 1f, true, 0.87f,
                 full => _hoverText = full);
 
             int travelW = travel == null
@@ -1266,8 +1261,8 @@ namespace NpcTrackerMod.UI
         // Пустая карточка держит высоту и место, чтобы шапка и список не подпрыгивали.
         private void DrawMainNextEmpty(SpriteBatch b, Rectangle card, string titleKey, string detailKey)
         {
-            int textX = card.X + 10;
-            int textW = Math.Max(1, card.Right - 10 - textX);
+            int textX = card.X + 16;
+            int textW = Math.Max(1, card.Right - 16 - textX);
             // Одна строка — когда у пустого состояния нет пояснения под заголовком.
             if (detailKey == null)
             {
@@ -1593,12 +1588,21 @@ namespace NpcTrackerMod.UI
                 UiTheme.DrawRowFrame(b, MainRowFrameRect(rect), UiColors.RowFrame);
             }
             if (hover)
-                _hoverText = frame.Scope == MainScope.Selected
-                    ? T("main.now.target.tip")
-                    : T(selected ? "main.btn.deselect.tip" : "main.btn.select.tip");
+                _hoverText = T("main.now.target.tip");
             DrawMainRow(b, frame, rect, row, mouse, alertsOffW);
 
+            DrawMainFavButton(b, rect, mouse, row.NpcName, hoverEnabled);
             DrawMainStepButton(b, rect, mouse, hoverEnabled);
+        }
+
+        private void DrawMainFavButton(SpriteBatch b, Rectangle row, Point mouse, string npc,
+            bool hoverEnabled)
+        {
+            var rect = MainFavRect(row);
+            bool selected = MainIsSelected(npc);
+            bool hover = hoverEnabled && rect.Contains(mouse);
+            UiTheme.DrawCheckSprite(b, rect.X, rect.Y, selected, 1f, MAIN_FAV_SCALE);
+            if (hover) _hoverText = T(selected ? "main.btn.deselect.tip" : "main.btn.select.tip");
         }
 
         // Маленькая кнопка «Шаги»: открывает пошаговый просмотр этого NPC, как в инспекторе.
@@ -1636,9 +1640,15 @@ namespace NpcTrackerMod.UI
             new Rectangle(row.Right - MAIN_ROW_PAD_RIGHT - MainStepButtonSize,
                 row.Y + (row.Height - MainStepButtonSize) / 2,
                 MainStepButtonSize, MainStepButtonSize);
-        // Правый край текста и колонок строки не заходит под кнопку шагов.
+        // Явный контрол «в избранное»: флажок у правого края строки, а не клик по всей строке.
+        private const int MAIN_FAV_SIZE = 24;
+        private const float MAIN_FAV_SCALE = 2.5f;
+        private Rectangle MainFavRect(Rectangle row) =>
+            new Rectangle(MainStepButtonRect(row).X - MAIN_FAV_SIZE - MAIN_STEP_BUTTON_GAP,
+                row.Y + (row.Height - MAIN_FAV_SIZE) / 2, MAIN_FAV_SIZE, MAIN_FAV_SIZE);
+        // Правый край текста и колонок строки не заходит под флажок и кнопку шагов.
         private int MainRowAuxRight(Rectangle row) =>
-            row.Right - MAIN_ROW_PAD_RIGHT - MainStepButtonSize - MAIN_STEP_BUTTON_GAP;
+            MainFavRect(row).X - MAIN_STEP_BUTTON_GAP;
 
         private void DrawMainAvatar(SpriteBatch b, Rectangle avatar, string npcName)
         {
@@ -2158,8 +2168,8 @@ namespace NpcTrackerMod.UI
                 && MainCardRect(frame) is Rectangle cardRect)
             {
                 string cardNpc = frame.Nearest.NpcName;
-                _interactive.Add((cardRect, () => ActivateMainRow(frame, cardNpc),
-                    MainRowTipKey(frame, cardNpc)));
+                _interactive.Add((cardRect, () => ActivateMainRow(cardNpc),
+                    T("main.now.target.tip")));
             }
 
             if (frame.EmptySelected && MainListHFor(frame) > 0)
@@ -2207,12 +2217,8 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        // Клик по строке меняет избранное, а в самих «избранных» только ведёт цель HUD.
-        private void ActivateMainRow(MainFrame frame, string npc)
-        {
-            if (frame.Scope == MainScope.Selected) SetMainTarget(npc);
-            else ToggleMainSelection(npc);
-        }
+        // Клик по строке только ведёт цель HUD: в избранное добавляет флажок строки.
+        private void ActivateMainRow(string npc) => SetMainTarget(npc);
 
         // Строка под курсором: закреплённая первая или одна из прокручиваемых.
         private bool MainRowHit(MainFrame frame, int x, int y, out MainPresenceRow row,
@@ -2248,12 +2254,10 @@ namespace NpcTrackerMod.UI
         private void AddMainWorldHit(MainFrame frame, int index, int shown)
         {
             string npc = frame.Rows[index].NpcName;
-            bool keepSelection = frame.Scope == MainScope.Selected;
-            _interactive.Add((MainWorldRowRect(frame, shown),
-                () => ActivateMainRow(frame, npc),
-                keepSelection
-                    ? T("main.now.target.tip")
-                    : T(MainIsSelected(npc) ? "main.btn.deselect.tip" : "main.btn.select.tip")));
+            var rowRect = MainWorldRowRect(frame, shown);
+            _interactive.Add((rowRect, () => ActivateMainRow(npc), T("main.now.target.tip")));
+            _interactive.Add((MainFavRect(rowRect), () => ToggleMainSelection(npc),
+                T(MainIsSelected(npc) ? "main.btn.deselect.tip" : "main.btn.select.tip")));
         }
 
         /// <summary>Стрелки и геймпад водят цель по списку, начиная с закреплённой строки.</summary>
@@ -2432,9 +2436,17 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            // Клик по строке, включая закреплённую: кнопка шагов, метка алертов, иначе выбор или цель HUD.
+            // Клик по строке, включая закреплённую: флажок избранного, кнопка шагов, метка алертов,
+            // иначе — цель HUD.
             if (MainRowHit(frame, x, y, out var hit, out var hitRect))
             {
+                if (MainFavRect(hitRect).Contains(x, y))
+                {
+                    ToggleMainSelection(hit.NpcName);
+                    ClickSound(playSound);
+                    return;
+                }
+
                 if (MainStepButtonRect(hitRect).Contains(x, y))
                 {
                     // Смену вкладки озвучивает сам SwitchTab.
@@ -2451,7 +2463,7 @@ namespace NpcTrackerMod.UI
                     return;
                 }
 
-                ActivateMainRow(frame, hit.NpcName);
+                ActivateMainRow(hit.NpcName);
                 ClickSound(playSound);
             }
 
