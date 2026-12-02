@@ -462,5 +462,104 @@ namespace NpcTrackerMod.Tests
             Assert.Equal(0, cardOffset);
             Assert.Equal(new[] { "Abigail", "Sam" }, nav.Select(row => row.NpcName));
         }
+
+        private static MainPresenceRow SearchRow(string name, string location, string destination) =>
+            new MainPresenceRow(name, null, 0, destination, MainRowKind.Here, location);
+
+        // Подмена DisplayLocationName: известные внутренние имена получают подпись, остальные остаются как есть.
+        private static string DisplayPlace(string name) => name switch
+        {
+            "SeedShop" => "Магазин Пьера",
+            "Saloon" => "Салун",
+            _ => name,
+        };
+
+        [Theory]
+        [InlineData("Abigail", "abi")]
+        [InlineData("Abigail", "ABI")]
+        public void MatchesSearch_finds_villager_by_name(string name, string query) =>
+            Assert.True(MainTabLayout.MatchesSearch(
+                SearchRow(name, "SeedShop", null), query, DisplayPlace));
+
+        [Theory]
+        [InlineData("seed")]
+        [InlineData("SEEDSHOP")]
+        public void MatchesSearch_finds_current_location_by_internal_name(string query) =>
+            Assert.True(MainTabLayout.MatchesSearch(
+                SearchRow("Abigail", "SeedShop", null), query, DisplayPlace));
+
+        [Fact]
+        public void MatchesSearch_finds_current_location_by_display_name() =>
+            Assert.True(MainTabLayout.MatchesSearch(
+                SearchRow("Abigail", "SeedShop", null), "пьер", DisplayPlace));
+
+        [Fact]
+        public void MatchesSearch_finds_destination_by_internal_and_display_name()
+        {
+            Assert.True(MainTabLayout.MatchesSearch(
+                SearchRow("Abigail", "SeedShop", "Saloon"), "SALOON", DisplayPlace));
+            Assert.True(MainTabLayout.MatchesSearch(
+                SearchRow("Abigail", "SeedShop", "Saloon"), "салун", DisplayPlace));
+        }
+
+        [Fact]
+        public void MatchesSearch_does_not_confuse_current_place_with_destination() =>
+            Assert.False(MainTabLayout.MatchesSearch(
+                SearchRow("Abigail", "SeedShop", null), "салун", DisplayPlace));
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        public void MatchesSearch_blank_query_matches_every_row(string query) =>
+            Assert.True(MainTabLayout.MatchesSearch(
+                SearchRow("Abigail", null, null), query, DisplayPlace));
+
+        [Fact]
+        public void MatchesSearch_trims_surrounding_spaces() =>
+            Assert.True(MainTabLayout.MatchesSearch(
+                SearchRow("Abigail", "SeedShop", "Saloon"), "  салун ", DisplayPlace));
+
+        [Fact]
+        public void MatchesSearch_unknown_text_does_not_match() =>
+            Assert.False(MainTabLayout.MatchesSearch(
+                SearchRow("Abigail", "SeedShop", "Saloon"), "Гильдия", DisplayPlace));
+
+        [Fact]
+        public void MatchesSearch_without_display_names_uses_internal_only() =>
+            Assert.True(MainTabLayout.MatchesSearch(
+                SearchRow("Abigail", "SeedShop", null), "shop", null));
+
+        [Fact]
+        public void MatchesSearch_empty_row_is_safe() =>
+            Assert.False(MainTabLayout.MatchesSearch(default(MainPresenceRow), "abi", DisplayPlace));
+
+        [Fact]
+        public void FilterSearch_keeps_order_and_only_matching_rows()
+        {
+            var rows = new List<MainPresenceRow>
+            {
+                SearchRow("Abigail", "SeedShop", null),
+                SearchRow("Sam", "Farm", "Saloon"),
+                SearchRow("Pam", "Saloon", null),
+                SearchRow("Sebastian", "Beach", null),
+            };
+
+            var filtered = MainTabLayout.FilterSearch(rows, "салун", DisplayPlace);
+
+            Assert.Equal(new[] { "Sam", "Pam" }, filtered.Select(row => row.NpcName));
+        }
+
+        [Fact]
+        public void FilterSearch_blank_query_returns_the_same_rows()
+        {
+            var rows = new List<MainPresenceRow> { SearchRow("Abigail", "SeedShop", null) };
+
+            Assert.Same(rows, MainTabLayout.FilterSearch(rows, "   ", DisplayPlace));
+        }
+
+        [Fact]
+        public void FilterSearch_null_rows_is_empty() =>
+            Assert.Empty(MainTabLayout.FilterSearch(null, "abi", DisplayPlace));
     }
 }

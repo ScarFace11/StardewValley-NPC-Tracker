@@ -180,6 +180,47 @@ namespace NpcTrackerMod.UI
             return first;
         }
 
+        /// <summary>Строка проходит поиск «Главного»: имя, текущее место или следующая локация, без учёта регистра.</summary>
+        public static bool MatchesSearch(MainPresenceRow row, string query,
+            Func<string, string> displayLocation)
+        {
+            if (string.IsNullOrWhiteSpace(query)) return true;
+
+            string needle = query.Trim();
+            if (ContainsText(row.NpcName, needle)) return true;
+
+            return MatchesPlace(row.Location, needle, displayLocation)
+                || MatchesPlace(row.Destination, needle, displayLocation);
+        }
+
+        /// <summary>Готовый отфильтрованный список: пустой запрос отдаёт тот же набор, иначе — прежний порядок без лишних строк.</summary>
+        public static List<MainPresenceRow> FilterSearch(IEnumerable<MainPresenceRow> rows, string query,
+            Func<string, string> displayLocation)
+        {
+            if (rows == null) return new List<MainPresenceRow>();
+            if (string.IsNullOrWhiteSpace(query))
+                return rows as List<MainPresenceRow> ?? new List<MainPresenceRow>(rows);
+
+            var matches = new List<MainPresenceRow>();
+            foreach (var row in rows)
+                if (MatchesSearch(row, query, displayLocation)) matches.Add(row);
+
+            return matches;
+        }
+
+        private static bool MatchesPlace(string location, string query,
+            Func<string, string> displayLocation)
+        {
+            if (string.IsNullOrEmpty(location)) return false;
+            if (ContainsText(location, query)) return true;
+
+            return ContainsText(displayLocation?.Invoke(location), query);
+        }
+
+        private static bool ContainsText(string text, string query) =>
+            !string.IsNullOrEmpty(text)
+            && text.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+
         /// <summary>Строка влезает в ширину с отступами: длинные подписи шапки сокращаются.</summary>
         public static bool FitsWidth(int width, int textW, int pad) =>
             textW <= Math.Max(1, width - pad);

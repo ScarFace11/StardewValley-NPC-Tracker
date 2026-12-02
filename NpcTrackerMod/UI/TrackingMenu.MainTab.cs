@@ -1255,26 +1255,9 @@ namespace NpcTrackerMod.UI
             return new Rectangle(MainLeft, field.Y, width, field.Height);
         }
 
-        // Поиск ищет имя, текущее место и следующую локацию: «Салун» находит и тех, кто там, и тех, кто туда идёт.
-        private List<MainPresenceRow> MainSearchRows(List<MainPresenceRow> rows)
-        {
-            string query = _state.MainSearch?.Trim();
-            if (string.IsNullOrEmpty(query)) return rows;
-
-            return rows.Where(row =>
-                row.NpcName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
-                || MatchesMainPlace(row.Location, query)
-                || MatchesMainPlace(row.Destination, query)).ToList();
-        }
-
-        private bool MatchesMainPlace(string location, string query)
-        {
-            if (string.IsNullOrEmpty(location)) return false;
-
-            return location.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
-                || DisplayLocationName(location).IndexOf(query,
-                    StringComparison.OrdinalIgnoreCase) >= 0;
-        }
+        // Поиск ищет имя, текущее место и следующую локацию: правило живёт в MainTabLayout и покрыто тестами.
+        private List<MainPresenceRow> MainSearchRows(List<MainPresenceRow> rows) =>
+            MainTabLayout.FilterSearch(rows, _state.MainSearch, DisplayLocationName);
 
         // Другого поиска в «По локации» нет: клик по полю открывает список локаций.
         private void FocusMainSearch()
