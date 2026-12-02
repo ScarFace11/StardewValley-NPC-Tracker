@@ -106,10 +106,15 @@ namespace NpcTrackerMod.UI
             return T("main.location.travel", new { time = MainMinutesLabel(value) });
         }
 
-        private string MainPlaceTitle(MainFrame frame) =>
-            frame.ViewMode == MainViewMode.Location
-                ? LocationTitle(MainLocationNow)
-                : LocationTitle(Game1.currentLocation?.Name);
+        // Заголовок называет набор: место — только для «в этой локации», иначе «Все жители»/«Избранные».
+        private string MainPlaceTitle(MainFrame frame)
+        {
+            if (frame.ViewMode == MainViewMode.Location) return LocationTitle(MainLocationNow);
+            if (frame.Scope == MainScope.All) return T("main.title.all");
+            if (frame.Scope == MainScope.Selected) return T("main.title.selected");
+
+            return LocationTitle(Game1.currentLocation?.Name);
+        }
 
         private string LocationTitle(string location) =>
             string.IsNullOrEmpty(location) ? T("main.now.title") : DisplayLocationName(location);

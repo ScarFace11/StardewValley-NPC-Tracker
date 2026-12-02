@@ -20,12 +20,15 @@ namespace NpcTrackerMod.UI
         private int MainLeft  => MainTableOpen ? MainTablePanelRect().X + 18 : Frame.Left;
         private int MainRight => MainTableOpen ? MainTablePanelRect().Right - 18 : Frame.Right;
         private int MainWidth => Math.Max(1, MainRight - MainLeft);
+        // Иконка набора стоит слева от названия: ванильные карта, социум и сердечко дружбы.
+        private const int MAIN_TITLE_ICON = 32;
+        private int MainTitleLeft => MainLeft + (MainTableOpen ? 0 : MAIN_TITLE_ICON + 8);
         // Справа в шапке стоят «сейчас» и кнопка возврата: ширину названия задаёт ближний из них.
         private int MainHeaderWidth
         {
             get
             {
-                if (!MainTableOpen) return Math.Max(1, MainWidth);
+                if (!MainTableOpen) return Math.Max(1, MainWidth - (MainTitleLeft - MainLeft));
                 if (MainNowLabelRect() is Rectangle now) return Math.Max(1, now.X - MainGap - MainLeft);
 
                 return Math.Max(1, MainTableCollapseRect().X - MainGap * 2 - MainLeft);
@@ -935,10 +938,41 @@ namespace NpcTrackerMod.UI
         private bool MainRowVisible(Rectangle rect) =>
             rect.Width > 0 && rect.Height > 0 && rect.Bottom <= MainBottom;
 
+        private Rectangle MainPlaceIcon() =>
+            MainMode == MainViewMode.Location || MainScopeNow == MainScope.Here
+                ? new Rectangle(48, 368, 16, 16)
+                : MainScopeNow == MainScope.All
+                    ? new Rectangle(32, 368, 16, 16)
+                    : new Rectangle(211, 428, 7, 6);
+
+        // Иконка набора в той же строке, что и название: карта — место, социум — все, сердце — избранные.
+        private void DrawMainPlaceIcon(SpriteBatch b)
+        {
+            if (MainTableOpen) return;
+
+            var icon = MainPlaceIcon();
+            int top = MainPlaceTitleTop + (MainTitleH - MAIN_TITLE_ICON) / 2;
+            if (icon.Width == 16)
+            {
+                b.Draw(Game1.mouseCursors,
+                    new Rectangle(MainLeft, top, MAIN_TITLE_ICON, MAIN_TITLE_ICON), icon, Color.White);
+                return;
+            }
+
+            // Сердечко 7×6 — целый масштаб 4x, чтобы штрихи остались пиксельными.
+            const int scale = 4;
+            b.Draw(Game1.mouseCursors,
+                new Rectangle(MainLeft + (MAIN_TITLE_ICON - icon.Width * scale) / 2,
+                    top + (MAIN_TITLE_ICON - icon.Height * scale) / 2,
+                    icon.Width * scale, icon.Height * scale),
+                icon, Color.White);
+        }
+
         private void DrawMainHeader(SpriteBatch b, MainFrame frame)
         {
+            DrawMainPlaceIcon(b);
             string title = MainPlaceTitle(frame);
-            var titleRect = new Rectangle(MainLeft, MainPlaceTitleTop, MainHeaderWidth, MainTitleH);
+            var titleRect = new Rectangle(MainTitleLeft, MainPlaceTitleTop, MainHeaderWidth, MainTitleH);
             if (MainRowVisible(titleRect))
                 UiTheme.DrawSectionHeader(b, title, titleRect, full => _hoverText = full);
 
@@ -962,7 +996,11 @@ namespace NpcTrackerMod.UI
                 Math.Max(1, MainWidth / 2), MainLineH);
             if (!MainRowVisible(placeKicker)) return;
 
-            UiText.Draw(b, Game1.smallFont, T("main.place.kicker"), placeKicker,
+            // Подпись над заголовком повторяет его смысл: место или набор жителей.
+            string kicker = frame.ViewMode == MainViewMode.Location || frame.Scope == MainScope.Here
+                ? "main.place.kicker"
+                : "main.place.kickerSet";
+            UiText.Draw(b, Game1.smallFont, T(kicker), placeKicker,
                 UiColors.Gold, UiTextAlign.Left, 1f, false, 0.87f, null);
             var summary = new Rectangle(MainLeft + MainWidth / 2, MainPlaceKickerTop,
                 Math.Max(1, MainWidth - MainWidth / 2), MainLineH);
