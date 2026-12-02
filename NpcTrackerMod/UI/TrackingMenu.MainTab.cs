@@ -20,9 +20,7 @@ namespace NpcTrackerMod.UI
         private int MainLeft  => MainTableOpen ? MainTablePanelRect().X + 18 : Frame.Left;
         private int MainRight => MainTableOpen ? MainTablePanelRect().Right - 18 : Frame.Right;
         private int MainWidth => Math.Max(1, MainRight - MainLeft);
-        // Иконка набора стоит слева от названия: ванильные карта, социум и сердечко дружбы.
-        private const int MAIN_TITLE_ICON = 32;
-        private int MainTitleLeft => MainLeft + (MainTableOpen ? 0 : MAIN_TITLE_ICON + 8);
+        private int MainTitleLeft => MainLeft;
         // Справа в шапке стоят «сейчас» и кнопка возврата: ширину названия задаёт ближний из них.
         private int MainHeaderWidth
         {
@@ -74,7 +72,6 @@ namespace NpcTrackerMod.UI
         // Малый отступ сверху: первая строка не липнет к деревянной плашке.
         private const int MAIN_TABLE_TOP_PAD = 6;
         // Жёлоб плюс просвет: строка не заходит под полосу прокрутки.
-        private const int MAIN_LIST_RESERVE = MAIN_SCROLLBAR_W + 10;
         private const int MAIN_ROW_SCROLL_GAP = MAIN_SCROLLBAR_W + 8;
         private const int MAIN_LIST_MAX_ROWS = 14;
         private const int MAIN_TABLE_BUTTON = 32;
@@ -156,12 +153,9 @@ namespace NpcTrackerMod.UI
 
         private int MainWorldCount => BuildMainFrame().Rows.Count;
 
-        private int MainListWidthFor(MainFrame frame) =>
-            frame.MaxScroll > 0 ? Math.Max(1, frame.ListWidth - MAIN_LIST_RESERVE) : frame.ListWidth;
-
-        // Узкая таблица центрируется в контенте: слева и справа остаётся одинаковый отступ.
-        private int MainListOffsetFor(MainFrame frame) =>
-            Math.Max(0, (MainWidth - MainListWidthFor(frame)) / 2);
+        // Таблица во всю строку поиска и лупы: полоса прокрутки сужает только строки.
+        private int MainListWidthFor(MainFrame frame) => frame.ListWidth;
+        private int MainListOffsetFor(MainFrame frame) => 0;
 
         private int MainListBottomFor(MainViewMode mode) =>
             (mode == MainViewMode.AtTime ? MainTimeBarTop - MainGap : MainBottom - MainGap);
@@ -936,22 +930,10 @@ namespace NpcTrackerMod.UI
         private bool MainRowVisible(Rectangle rect) =>
             rect.Width > 0 && rect.Height > 0 && rect.Bottom <= MainBottom;
 
-        // У единственного оставшегося заголовка (место или панель) слева стоит ванильная карта.
-        private void DrawMainPlaceIcon(SpriteBatch b)
-        {
-            if (MainTableOpen) return;
-
-            b.Draw(Game1.mouseCursors,
-                new Rectangle(MainLeft, MainPlaceTitleTop + (MainTitleH - MAIN_TITLE_ICON) / 2,
-                    MAIN_TITLE_ICON, MAIN_TITLE_ICON),
-                new Rectangle(48, 368, 16, 16), Color.White);
-        }
-
         private void DrawMainHeader(SpriteBatch b, MainFrame frame)
         {
             if (!MainTitleVisible) return;
 
-            DrawMainPlaceIcon(b);
             string title = MainPlaceTitle(frame);
             var titleRect = new Rectangle(MainTitleLeft, MainPlaceTitleTop, MainHeaderWidth, MainTitleH);
             if (MainRowVisible(titleRect))
