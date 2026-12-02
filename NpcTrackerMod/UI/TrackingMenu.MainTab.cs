@@ -58,6 +58,9 @@ namespace NpcTrackerMod.UI
         // Отступы держат рамку выделения внутри таблицы, не наезжая на её деревянный край.
         private const int MAIN_ROW_PAD_LEFT = 14;
         private const int MAIN_ROW_PAD_RIGHT = 14;
+        // Отступ текста от аватара (вторая строка) и зазор до правой колонки времени.
+        private const int MAIN_ROW_TEXT_GAP = 10;
+        private const int MAIN_COLUMN_GAP = 8;
         private const int MAIN_ROW_FRAME = 3;
         private const int MAIN_ROW_FRAME_INSET_X = 10;
         private const int MAIN_ROW_FRAME_INSET_Y = 4;
@@ -1473,19 +1476,13 @@ namespace NpcTrackerMod.UI
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             if (frame.ShowExpand) DrawMainTableButton(b, frame);
-            // Метка алертов живёт только в списке расписания и только там, где есть что переключать.
-            int alertsOffW = frame.ViewMode == MainViewMode.Schedule
-                && rows.Any(MainAlertsMarkVisible)
-                    ? MainAlertsOffW
-                    : 0;
-
             // Открытый список поверх строк не должен подсвечивать фон под собой.
             bool rowHover = !_mainScopeDropdownOpen && !_mainLocationDropdownOpen;
 
             int from = _mainWorldScroll;
             for (int i = from; i < count && i - from < shown; i++)
                 DrawMainRowSlot(b, frame, MainWorldRowRect(frame, i - from), rows[i],
-                    mouse, alertsOffW, rowHover);
+                    mouse, rowHover);
 
             if (frame.MaxScroll == 0) return;
 
@@ -1543,7 +1540,7 @@ namespace NpcTrackerMod.UI
         }
 
         private void DrawMainRowSlot(SpriteBatch b, MainFrame frame, Rectangle rect,
-            MainPresenceRow row, Point mouse, int alertsOffW, bool hoverEnabled)
+            MainPresenceRow row, Point mouse, bool hoverEnabled)
         {
             bool hover = hoverEnabled && rect.Contains(mouse);
             bool selected = MainIsSelected(row.NpcName);
@@ -1567,7 +1564,7 @@ namespace NpcTrackerMod.UI
             }
             if (hover)
                 _hoverText = MainRowTipKey(frame, row.NpcName);
-            DrawMainRow(b, frame, rect, row, mouse, alertsOffW);
+            DrawMainRow(b, frame, rect, row, mouse);
 
             DrawMainFavButton(b, rect, mouse, row.NpcName, hoverEnabled);
             DrawMainStepButton(b, rect, mouse, hoverEnabled);
@@ -1588,12 +1585,12 @@ namespace NpcTrackerMod.UI
             b.Draw(Game1.mouseCursors, position, heart, tint, 0f, Vector2.Zero,
                 MAIN_FAV_SCALE, SpriteEffects.None, 0.9f);
 
-            if (hover) _hoverText = T(selected ? "main.btn.deselect.tip" : "main.btn.select.tip");
+            if (hover) _hoverText = MainFavTip(npc);
         }
 
         // Маленькая кнопка «Шаги»: открывает пошаговый просмотр этого NPC, как в инспекторе.
         private void DrawMainStepButton(SpriteBatch b, Rectangle row, Point mouse,
-            bool hoverEnabled = true)
+            bool hoverEnabled)
         {
             var rect = MainStepButtonRect(row);
             bool hover = hoverEnabled && rect.Contains(mouse);
@@ -1603,20 +1600,21 @@ namespace NpcTrackerMod.UI
             if (hover) _hoverText = T("main.row.steps.tip");
         }
 
-        // Верх текста в строке: блок из lines строк стоит по центру, но не выше двух пикселей от края.
-        private int MainRowLineY(Rectangle row, int lines = 2) =>
-            row.Y + Math.Max(2, (row.Height - MainLineH * lines) / 2);
+        // Две строки текста стоят по центру, но не выше двух пикселей от края.
+        private int MainRowLineY(Rectangle row) =>
+            row.Y + Math.Max(2, (row.Height - MainLineH * 2) / 2);
 
         // Раскладка строки: аватар, имя после сердца и вторая строка под сердцем, а не после него.
         private (Rectangle Avatar, int TextX, int DetailX, int TextW, int LineY) MainRowLayout(
-            Rectangle row, int reservedW, int lines = 2)
+            Rectangle row, int columnW)
         {
             var avatar = new Rectangle(row.X + MAIN_ROW_PAD_LEFT,
                 row.Y + (row.Height - MainAvatar) / 2, MainAvatar, MainAvatar);
-            int textX = MainFavRect(row).Right + 3;
-            return (avatar, textX, avatar.Right + 10,
+            int textX = MainFavRect(row).Right + MAIN_FAV_TEXT_GAP;
+            int reservedW = columnW > 0 ? columnW + MAIN_COLUMN_GAP : 0;
+            return (avatar, textX, avatar.Right + MAIN_ROW_TEXT_GAP,
                 Math.Max(1, MainRowAuxRight(row) - reservedW - textX),
-                MainRowLineY(row, lines));
+                MainRowLineY(row));
         }
 
         // Маленькая кнопка «Шаги» в правом краю строки.
@@ -1630,12 +1628,18 @@ namespace NpcTrackerMod.UI
         private const float MAIN_FAV_SCALE = 3.5f;
         private const int MAIN_FAV_W = 25;
         private const int MAIN_FAV_H = 21;
+        private const int MAIN_FAV_GAP = 4;
+        private const int MAIN_FAV_TEXT_GAP = 3;
         private Rectangle MainFavRect(Rectangle row)
         {
             int height = Math.Max(MAIN_FAV_H, MainLineH);
-            return new Rectangle(row.X + MAIN_ROW_PAD_LEFT + MainAvatar + 4,
+            return new Rectangle(row.X + MAIN_ROW_PAD_LEFT + MainAvatar + MAIN_FAV_GAP,
                 row.Y + (row.Height - height) / 2, MAIN_FAV_W, height);
         }
+
+        // Подсказка сердечка: что сделает клик по нему в любом наборе.
+        private string MainFavTip(string npc) =>
+            T(MainIsSelected(npc) ? "main.btn.deselect.tip" : "main.btn.select.tip");
         // Правый край текста и колонок строки не заходит под кнопку шагов.
         private int MainRowAuxRight(Rectangle row) =>
             row.Right - MAIN_ROW_PAD_RIGHT - MainStepButtonSize - MAIN_STEP_BUTTON_GAP;
@@ -1649,14 +1653,13 @@ namespace NpcTrackerMod.UI
 
         // Единая отрисовка строки списка: режим задаёт только тексты, раскладка и бюджет высоты — здесь.
         private void DrawMainRow(SpriteBatch b, MainFrame frame, Rectangle row,
-            MainPresenceRow presence, Point mouse, int alertsOffW)
+            MainPresenceRow presence, Point mouse)
         {
             var mode = frame.ViewMode;
-            bool atTime = mode == MainViewMode.AtTime;
             // Правая колонка живёт на первой строке, поэтому вторая её не делит.
             // В «На время» второй колонки нет: остаток заменило абсолютное время в подробности.
-            int columnW = atTime ? 0 : MainTimeWidth();
-            var (avatar, textX, detailX, textW, lineY) = MainRowLayout(row, columnW + 8);
+            int columnW = mode == MainViewMode.AtTime ? 0 : MainTimeWidth();
+            var (avatar, textX, detailX, textW, lineY) = MainRowLayout(row, columnW);
             DrawMainAvatar(b, avatar, presence.NpcName);
             int auxRight = MainRowAuxRight(row);
 
@@ -1666,9 +1669,7 @@ namespace NpcTrackerMod.UI
             string right;
             int rightW;
             string detail;
-            string label = null;
-            int labelW = 0;
-            string labelTip = null;
+            Rectangle? mark = null;
 
             switch (mode)
             {
@@ -1745,8 +1746,8 @@ namespace NpcTrackerMod.UI
                         if (textW - nameW - 6 > 24) origin = text;
                     }
 
-                    bool markShown = alertsOffW > 0 && MainAlertsMarkVisible(presence);
-                    int markW = markShown ? alertsOffW : 0;
+                    mark = MainAlertMarkRect(row, presence);
+                    int markW = mark?.Width ?? 0;
                     string status = presence.Kind switch
                     {
                         MainRowKind.UnknownLocation => T("main.now.unknownLocation"),
@@ -1769,7 +1770,7 @@ namespace NpcTrackerMod.UI
                     // Длинное «· Локация» не обрезается до многоточия: остаётся время ухода.
                     if (presence.Kind == MainRowKind.Leaves
                         && UiMeasure.Width(Game1.smallFont, status)
-                            > Math.Max(1, auxRight - textX - markW))
+                            > Math.Max(1, auxRight - detailX - markW))
                     {
                         status = T("main.now.leavesAtTime",
                             new { time = DisplayText.Time(presence.LeaveTime) });
@@ -1781,9 +1782,6 @@ namespace NpcTrackerMod.UI
                         : "—";
                     detail = status;
                     detailW = Math.Max(1, auxRight - detailX - markW);
-                    label = markShown ? T("main.now.alertsOff") : null;
-                    labelW = markW;
-                    labelTip = markShown ? T("main.row.alerts.tip") : null;
                     break;
                 }
             }
@@ -1815,26 +1813,21 @@ namespace NpcTrackerMod.UI
                 if (eventTip != null) _hoverText = eventTip;
             }
 
-            if (labelW > 0)
+            if (mark is Rectangle markRect)
             {
-                var labelRect = new Rectangle(auxRight - labelW, lineY + MainLineH,
-                    labelW, MainLineH);
-                UiText.Draw(b, Game1.smallFont, label, labelRect,
+                UiText.Draw(b, Game1.smallFont, T("main.now.alertsOff"), markRect,
                     UiColors.Muted, UiTextAlign.Right, 1f, false, 0.87f,
                     full => _hoverText = full);
-                if (labelRect.Contains(mouse)) _hoverText = labelTip;
+                if (markRect.Contains(mouse)) _hoverText = T("main.row.alerts.tip");
             }
         }
 
         // Метка алертов на второй строке; null — у этой строки её нет.
-        private Rectangle? MainAlertMarkRect(Rectangle row, MainPresenceRow presence)
-        {
-            if (!MainAlertsMarkVisible(presence)) return null;
-
-            int lineY = MainRowLineY(row);
-            return new Rectangle(MainRowAuxRight(row) - MainAlertsOffW,
-                lineY + MainLineH, MainAlertsOffW, MainLineH);
-        }
+        private Rectangle? MainAlertMarkRect(Rectangle row, MainPresenceRow presence) =>
+            MainAlertsMuted(presence)
+                ? new Rectangle(MainRowAuxRight(row) - MainAlertMarkW,
+                    MainRowLineY(row) + MainLineH, MainAlertMarkW, MainLineH)
+                : (Rectangle?)null;
 
         // ── Подписи ───────────────────────────────────────────────────────────────────
 
@@ -1883,10 +1876,10 @@ namespace NpcTrackerMod.UI
         }
 
         // Метка — только исключение: у кого оповещения выключены (`ToggleNpcAlerts` включает обратно).
-        private int MainAlertsOffW =>
+        private int MainAlertMarkW =>
             (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, T("main.now.alertsOff"))) + 8;
 
-        private bool MainAlertsMarkVisible(MainPresenceRow presence) =>
+        private bool MainAlertsMuted(MainPresenceRow presence) =>
             IsDepartureAlertMuted(presence.NpcName);
 
         // Подсказка к статусу строки: куда и во сколько житель идёт по текущей записи.
@@ -2188,11 +2181,7 @@ namespace NpcTrackerMod.UI
 
         // Подсказка строки: в избранном клик задаёт цель, иначе — выбрать или снять.
         private string MainRowTipKey(MainFrame frame, string npc) =>
-            T(frame.Scope == MainScope.Selected
-                ? "main.now.target.tip"
-                : MainIsSelected(npc)
-                    ? "main.btn.deselect.tip"
-                    : "main.btn.select.tip");
+            frame.Scope == MainScope.Selected ? T("main.now.target.tip") : MainFavTip(npc);
 
         // Строка под курсором: закреплённая первая или одна из прокручиваемых.
         private bool MainRowHit(MainFrame frame, int x, int y, out MainPresenceRow row,
@@ -2231,8 +2220,7 @@ namespace NpcTrackerMod.UI
             var rowRect = MainWorldRowRect(frame, shown);
             _interactive.Add((rowRect, () => ActivateMainRow(frame, npc),
                 MainRowTipKey(frame, npc)));
-            _interactive.Add((MainFavRect(rowRect), () => ToggleMainSelection(npc),
-                T(MainIsSelected(npc) ? "main.btn.deselect.tip" : "main.btn.select.tip")));
+            _interactive.Add((MainFavRect(rowRect), () => ToggleMainSelection(npc), MainFavTip(npc)));
         }
 
         /// <summary>Стрелки и геймпад водят цель по списку, начиная с закреплённой строки.</summary>
