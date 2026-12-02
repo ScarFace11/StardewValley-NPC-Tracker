@@ -54,6 +54,7 @@ namespace NpcTrackerMod.UI
         private int MainTitleH => Math.Max(28, UiMetrics.DialogueLineH);
         private int MainGap    => Math.Max(6, UiMetrics.Gap - 2);
         private int MainAvatar => Math.Max(28, UiMetrics.SmallH + 4);
+        private int MainCardAvatar => Math.Max(40, UiMetrics.SmallH + 10);
         // Запас по высоте нужен рамке выделения, но в тесном окне лишние 8 px съедают целую строку.
         private int MainRowH => MainLineH * 2 + 10;
         // Отступы держат рамку выделения внутри таблицы, не наезжая на её деревянный край.
@@ -63,7 +64,7 @@ namespace NpcTrackerMod.UI
         private const int MAIN_ROW_FRAME_INSET_X = 10;
         private const int MAIN_ROW_FRAME_INSET_Y = 4;
         // Две строки вместо трёх: карточка и две строки списка должны помещаться вместе.
-        private int MainCardH => Math.Max(MainLineH * 2 + MainGap, UiMetrics.SmallH + 18);
+        private int MainCardH => Math.Max(MainCardAvatar + MainGap * 2, MainLineH * 2 + MainGap);
         private int MainScopeFieldH => Math.Max(36, UiMetrics.SmallH + 14);
         private static readonly string[] MainScopeKeys =
             { "main.scope.here", "main.scope.all", "main.scope.selected" };
@@ -92,9 +93,11 @@ namespace NpcTrackerMod.UI
         private int MainCardTop => MainTitleVisible
             ? MainModeTop + MainModeH + MainGap
             : MainContentTop;
-        private int MainListHeaderTop => MainTitleVisible
+        // Сводка набора — отдельная строка над таблицей: кнопки режимов она больше не сжимает.
+        private int MainSummaryTop => MainTitleVisible
             ? MainCardTop + MainCardH + MainGap
             : MainModeTop + MainModeH + MainGap;
+        private int MainListHeaderTop => MainSummaryTop + MainLineH + MainGap;
         private int MainListHeaderH => Math.Max(MainLineH, MainScopeFieldH);
 
         // Поле режима не меняет ширину при смене подписи: меряется по всем вариантам.
@@ -315,17 +318,10 @@ namespace NpcTrackerMod.UI
             return widths;
         }
 
-        // Сводка набора стоит справа в строке режимов, но не забирает у них больше половины ширины.
-        private int MainSummaryWidth(MainFrame frame) =>
-            Math.Min(MainLabelW(MainSummaryText(frame)) + 2, Math.Max(1, MainWidth / 2));
-
-        private int MainModesWidth(MainFrame frame) =>
-            Math.Max(1, MainWidth - MainSummaryWidth(frame) - MainGap);
-
-        // Кнопки разной ширины стоят от левого края: справа от них — сводка.
+        // Кнопки разной ширины стоят от левого края во всю строку.
         private Rectangle MainModeRect(MainFrame frame, int slot)
         {
-            var widths = MainModeWidths(MainModesWidth(frame));
+            var widths = MainModeWidths(MainWidth);
             int left = MainLeft;
             for (int i = 0; i < slot; i++) left += widths[i] + MainGap;
 
@@ -918,6 +914,7 @@ namespace NpcTrackerMod.UI
             DrawMainHeader(b, frame);
             DrawMainModeRow(b, frame, mouse);
             DrawMainNext(b, frame);
+            DrawMainSummary(b, frame);
             DrawMainListHeader(b, frame, mouse);
             DrawMainWorld(b, frame);
             DrawMainTimeBar(b, mouse, frame);
@@ -998,7 +995,6 @@ namespace NpcTrackerMod.UI
                 return;
 
             DrawMainModeButtons(b, frame, mouse);
-            DrawMainModeSummary(b, frame);
         }
 
         private void DrawMainModeButtons(SpriteBatch b, MainFrame frame, Point mouse)
@@ -1007,13 +1003,16 @@ namespace NpcTrackerMod.UI
                 DrawMainModeButton(b, MainModeRect(frame, slot), MainModeOrder[slot], mouse);
         }
 
-        // Счёт и сводка набора занимают место прежней шапки, но одной строкой с режимами.
-        private void DrawMainModeSummary(SpriteBatch b, MainFrame frame)
+        // Счёт и сводка набора живут отдельной строкой над таблицей, во всю ширину.
+        private void DrawMainSummary(SpriteBatch b, MainFrame frame)
         {
-            int width = MainSummaryWidth(frame);
-            var rect = new Rectangle(MainRight - width,
-                MainModeTop + (MainModeH - MainLineH) / 2, width, MainLineH);
-            UiText.Draw(b, Game1.smallFont, MainSummaryText(frame), rect, UiColors.InkSoft,
+            string text = MainSummaryText(frame);
+            if (string.IsNullOrEmpty(text)) return;
+
+            var rect = new Rectangle(MainLeft, MainSummaryTop, MainWidth, MainLineH);
+            if (!MainRowVisible(rect)) return;
+
+            UiText.Draw(b, Game1.smallFont, text, rect, UiColors.InkSoft,
                 UiTextAlign.Right, 1f, false, 0.87f, full => _hoverText = full);
         }
 
@@ -1053,11 +1052,13 @@ namespace NpcTrackerMod.UI
                 UiColors.Time, UiTextAlign.Right, 1f, true, 0.87f, null);
         }
 
-        // Карточка — заголовок таблицы: без аватара и колонки, которые повторяли строку списка.
-        private (int TextX, int TextW, int LineY) MainCardLayout(Rectangle card)
+        // Раскладка карточки: портрет жителя в рамке и две строки текста справа.
+        private (Rectangle Avatar, int TextX, int TextW, int LineY) MainCardLayout(Rectangle card)
         {
-            int textX = card.X + 16;
-            return (textX, Math.Max(1, card.Right - 16 - textX),
+            var avatar = new Rectangle(card.X + 10, card.Y + (card.Height - MainCardAvatar) / 2,
+                MainCardAvatar, MainCardAvatar);
+            int textX = avatar.Right + 10;
+            return (avatar, textX, Math.Max(1, card.Right - 10 - textX),
                 card.Y + (card.Height - MainLineH * 2) / 2);
         }
 
@@ -1098,7 +1099,8 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            var (textX, textW, lineY) = MainCardLayout(card);
+            var (avatar, textX, textW, lineY) = MainCardLayout(card);
+            DrawMainAvatar(b, avatar, row.NpcName);
 
             // В «На время» заголовок — имя, а абсолютное время стоит в подробности: «до 18:20 · …».
             bool atTime = frame.ViewMode == MainViewMode.AtTime;
@@ -1850,8 +1852,8 @@ namespace NpcTrackerMod.UI
         // Сводка под локацией говорит о том наборе, который сейчас в списке.
         private string MainSummaryText(MainFrame frame)
         {
-            if (frame.EmptySelected)
-                return T("main.place.summarySelectedEmpty");
+            // Пустые «избранные» уже названы карточкой — сводка не повторяет её.
+            if (frame.EmptySelected) return string.Empty;
             if (frame.ViewMode == MainViewMode.Location)
                 return MainLocationSummary(frame);
             // Верхняя строка показывает текущее время, выбранное — на кроссбаре внизу.
