@@ -1598,8 +1598,7 @@ namespace NpcTrackerMod.UI
             bool hover = hoverEnabled && rect.Contains(mouse);
 
             var heart = new Rectangle(211, 428, 7, 6);
-            var position = new Vector2(rect.X + (rect.Width - MAIN_FAV_W) / 2,
-                rect.Y + (rect.Height - MAIN_FAV_H) / 2);
+            var position = new Vector2(rect.X, rect.Y + (rect.Height - MAIN_FAV_H) / 2);
             // Неактивное сердце — та же белая текстура с прозрачностью, как у флажков (`DrawCheckSprite`).
             Color tint = selected ? Color.White : Color.White * (hover ? 0.6f : 0.35f);
             b.Draw(Game1.mouseCursors, position, heart, tint, 0f, Vector2.Zero,
@@ -1624,14 +1623,14 @@ namespace NpcTrackerMod.UI
         private int MainRowLineY(Rectangle row, int lines = 2) =>
             row.Y + Math.Max(2, (row.Height - MainLineH * lines) / 2);
 
-        // Общая раскладка строки: аватар, отступ текста и запас под правую колонку.
-        private (Rectangle Avatar, int TextX, int TextW, int LineY) MainRowLayout(
+        // Раскладка строки: аватар, имя после сердца и вторая строка под сердцем, а не после него.
+        private (Rectangle Avatar, int TextX, int DetailX, int TextW, int LineY) MainRowLayout(
             Rectangle row, int reservedW, int lines = 2)
         {
             var avatar = new Rectangle(row.X + MAIN_ROW_PAD_LEFT,
                 row.Y + (row.Height - MainAvatar) / 2, MainAvatar, MainAvatar);
-            int textX = MainFavRect(row).Right + 4;
-            return (avatar, textX,
+            int textX = MainFavRect(row).Right + 3;
+            return (avatar, textX, avatar.Right + 10,
                 Math.Max(1, MainRowAuxRight(row) - reservedW - textX),
                 MainRowLineY(row, lines));
         }
@@ -1650,9 +1649,8 @@ namespace NpcTrackerMod.UI
         private Rectangle MainFavRect(Rectangle row)
         {
             int height = Math.Max(MAIN_FAV_H, MainLineH);
-            int x = row.X + MAIN_ROW_PAD_LEFT + MainAvatar + 6;
-            return new Rectangle(x - 3, row.Y + (row.Height - height) / 2,
-                MAIN_FAV_W + 6, height);
+            return new Rectangle(row.X + MAIN_ROW_PAD_LEFT + MainAvatar + 4,
+                row.Y + (row.Height - height) / 2, MAIN_FAV_W, height);
         }
         // Правый край текста и колонок строки не заходит под кнопку шагов.
         private int MainRowAuxRight(Rectangle row) =>
@@ -1674,7 +1672,7 @@ namespace NpcTrackerMod.UI
             // Правая колонка живёт на первой строке, поэтому вторая её не делит.
             // В «На время» второй колонки нет: остаток заменило абсолютное время в подробности.
             int columnW = atTime ? 0 : MainTimeWidth();
-            var (avatar, textX, textW, lineY) = MainRowLayout(row, columnW + 8);
+            var (avatar, textX, detailX, textW, lineY) = MainRowLayout(row, columnW + 8);
             DrawMainAvatar(b, avatar, presence.NpcName);
             int auxRight = MainRowAuxRight(row);
 
@@ -1703,7 +1701,7 @@ namespace NpcTrackerMod.UI
                     right = location;
                     nameW = Math.Min(MainLabelW(presence.NpcName) + 2,
                         Math.Max(1, textW - locationW - 6));
-                    detailW = textW;
+                    detailW = Math.Max(1, auxRight - detailX);
                     detail = unknown
                         ? T("main.now.unknownLocation")
                         : presence.LeaveTime > 0
@@ -1750,7 +1748,7 @@ namespace NpcTrackerMod.UI
                         _ => T("main.location.here"),
                     };
                     // Вторая строка занимает всю ширину: колонка времени живёт только на первой.
-                    detailW = Math.Max(1, auxRight - textX);
+                    detailW = Math.Max(1, auxRight - detailX);
                     break;
                 }
                 default:
@@ -1798,7 +1796,7 @@ namespace NpcTrackerMod.UI
                         ? T("main.now.until", new { time = MainMinutesLabel(minutes) })
                         : "—";
                     detail = status;
-                    detailW = Math.Max(1, auxRight - textX - markW);
+                    detailW = Math.Max(1, auxRight - detailX - markW);
                     label = markShown ? T("main.now.alertsOff") : null;
                     labelW = markW;
                     labelTip = markShown ? T("main.row.alerts.tip") : null;
@@ -1823,7 +1821,7 @@ namespace NpcTrackerMod.UI
                     UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f,
                     full => _hoverText = full);
 
-            var detailRect = new Rectangle(textX, lineY + MainLineH, detailW, MainLineH);
+            var detailRect = new Rectangle(detailX, lineY + MainLineH, detailW, MainLineH);
             UiText.Draw(b, Game1.smallFont, detail, detailRect,
                 UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
                 full => _hoverText = full);
