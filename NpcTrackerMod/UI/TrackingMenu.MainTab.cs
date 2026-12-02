@@ -1600,9 +1600,8 @@ namespace NpcTrackerMod.UI
             var heart = new Rectangle(211, 428, 7, 6);
             var position = new Vector2(rect.X + (rect.Width - MAIN_FAV_W) / 2,
                 rect.Y + (rect.Height - MAIN_FAV_H) / 2);
-            Color tint = selected
-                ? Color.White
-                : hover ? new Color(196, 168, 132) : new Color(168, 148, 120);
+            // Неактивное сердце — та же белая текстура с прозрачностью, как у флажков (`DrawCheckSprite`).
+            Color tint = selected ? Color.White : Color.White * (hover ? 0.6f : 0.35f);
             b.Draw(Game1.mouseCursors, position, heart, tint, 0f, Vector2.Zero,
                 MAIN_FAV_SCALE, SpriteEffects.None, 0.9f);
 
