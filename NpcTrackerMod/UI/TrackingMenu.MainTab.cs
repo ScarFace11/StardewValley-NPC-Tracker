@@ -20,12 +20,15 @@ namespace NpcTrackerMod.UI
         private int MainLeft  => MainTableOpen ? MainTablePanelRect().X + 18 : Frame.Left;
         private int MainRight => MainTableOpen ? MainTablePanelRect().Right - 18 : Frame.Right;
         private int MainWidth => Math.Max(1, MainRight - MainLeft);
+        // Слева от названия — ванильная иконка карты: единственный акцент шапки вместо второй рамки.
+        private const int MAIN_TITLE_ICON = 32;
+        private int MainTitleLeft => MainLeft + (MainTableOpen ? 0 : MAIN_TITLE_ICON + 8);
         // Справа в шапке стоят «сейчас» и кнопка возврата: ширину названия задаёт ближний из них.
         private int MainHeaderWidth
         {
             get
             {
-                if (!MainTableOpen) return MainWidth;
+                if (!MainTableOpen) return Math.Max(1, MainWidth - (MainTitleLeft - MainLeft));
                 if (MainNowLabelRect() is Rectangle now) return Math.Max(1, now.X - MainGap - MainLeft);
 
                 return Math.Max(1, MainTableCollapseRect().X - MainGap * 2 - MainLeft);
@@ -37,11 +40,11 @@ namespace NpcTrackerMod.UI
         private const int MAIN_COLLAPSE_GAP = 6;
         private int MainCollapseW => MainLabelW(T("main.table.collapse"))
             + MAIN_COLLAPSE_PAD * 2 + MAIN_COLLAPSE_ICON + MAIN_COLLAPSE_GAP + 2;
-        // Шапка стоит на своей карточке, поэтому ей нужен отступ от заголовка окна.
+        // Первые подписи сидят чуть выше общей рамки контента, чтобы не упираться в заголовок окна.
         // В развёрнутой панели шапка отступает от кромки: снизу всё равно остаётся запас.
         private int MainContentTop => MainTableOpen
             ? MainTablePanelRect().Y + 24
-            : Frame.Top - 4;
+            : Math.Max(Frame.Panel.Y + 26, Frame.Top - 14);
         // Время уходит к самой кромке окна: над ним остаётся место списку.
         private int MainBottom => MainTableOpen
             ? MainTablePanelRect().Bottom - 12
@@ -70,8 +73,6 @@ namespace NpcTrackerMod.UI
         private const int MAIN_ROW_GAP = 4;
         // Малый отступ сверху: первая строка не липнет к деревянной плашке.
         private const int MAIN_TABLE_TOP_PAD = 6;
-        // Отступ карточки шапки: текст не касается её деревянной рамки.
-        private const int MAIN_HEADER_PAD = 10;
         // Жёлоб плюс просвет: строка не заходит под полосу прокрутки.
         private const int MAIN_LIST_RESERVE = MAIN_SCROLLBAR_W + 10;
         private const int MAIN_ROW_SCROLL_GAP = MAIN_SCROLLBAR_W + 8;
@@ -85,16 +86,7 @@ namespace NpcTrackerMod.UI
         // Верх: подпись и сводка в одной строке, ниже название места, дальше кнопки режимов.
         private int MainPlaceKickerTop => MainContentTop;
         private int MainPlaceTitleTop => MainPlaceKickerTop + MainKickerH;
-        // Нижний край шапки: на вкладке он же низ карточки с тем же отступом, в панели карточки нет.
-        private int MainHeaderBottom => MainPlaceTitleTop + MainTitleH
-            + (MainTableOpen ? 0 : MAIN_HEADER_PAD);
-        private int MainModeTop => MainHeaderBottom + MainGap;
-
-        // Пергаментная карточка шапки: место и время читаются отдельно от таблицы под ними.
-        private Rectangle MainHeaderPlateRect() =>
-            new Rectangle(MainLeft - MAIN_HEADER_PAD, MainPlaceKickerTop - MAIN_HEADER_PAD,
-                MainWidth + MAIN_HEADER_PAD * 2,
-                MainHeaderBottom - MainPlaceKickerTop + MAIN_HEADER_PAD);
+        private int MainModeTop => MainPlaceTitleTop + MainTitleH + MainGap;
         private int MainModeH => Math.Max(MainScopeFieldH, UiTheme.SliderTrackH);
         private int MainNextTop => MainModeTop + MainModeH + MainGap;
         private int MainListHeaderH => Math.Max(MainLineH, MainScopeFieldH);
@@ -320,7 +312,19 @@ namespace NpcTrackerMod.UI
         private Rectangle MainTimeBarRect() =>
             new Rectangle(MainLeft, MainTimeBarTop, MainWidth, MainTimeBarH);
 
-        // Текущее время — сам ярлык «сейчас» в шапке: отдельной кнопки в полосе больше нет.
+        // Текущее время есть и кнопкой в полосе, и кликабельным ярлыком в шапке.
+        private int MainNowButtonW => MainLabelW(T("main.time.now.button")) + 20;
+
+        private bool MainNowButtonVisible =>
+            MainWidth - MainTimeLabelW - MainGap - MainNowButtonW - MainGap >= 120;
+
+        private Rectangle MainNowButtonRect()
+        {
+            var bar = MainTimeBarRect();
+            return new Rectangle(bar.X, bar.Y + (bar.Height - MainScopeFieldH) / 2,
+                MainNowButtonW, MainScopeFieldH);
+        }
+
         private int MainNowLabelW => MainLabelW(T("main.time.now",
             new { time = DisplayText.Time(Game1.timeOfDay) })) + 2;
 
@@ -347,12 +351,12 @@ namespace NpcTrackerMod.UI
                 MainNowLabelW, MainLineH);
         }
 
-        // Ползунок занимает всю полосу: кнопка «Сейчас» переехала в шапку.
         private Rectangle MainTimeSliderTrackRect()
         {
             var bar = MainTimeBarRect();
-            int width = Math.Max(1, bar.Width - MainTimeLabelW - MainGap);
-            return new Rectangle(bar.X, bar.Y + (bar.Height - UiTheme.SliderTrackH) / 2,
+            int left = MainNowButtonVisible ? MainNowButtonW + MainGap : 0;
+            int width = Math.Max(1, bar.Width - left - MainTimeLabelW - MainGap);
+            return new Rectangle(bar.X + left, bar.Y + (bar.Height - UiTheme.SliderTrackH) / 2,
                 width, UiTheme.SliderTrackH);
         }
 
@@ -906,7 +910,6 @@ namespace NpcTrackerMod.UI
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             var frame = BuildMainFrame();
             if (MainTableOpen) UiTheme.DrawPanel(b, MainTablePanelRect());
-            else UiTheme.DrawRowBox(b, MainHeaderPlateRect(), Color.White);
 
             DrawMainKickerRow(b, frame);
             DrawMainHeader(b, frame);
@@ -935,8 +938,14 @@ namespace NpcTrackerMod.UI
 
         private void DrawMainHeader(SpriteBatch b, MainFrame frame)
         {
+            if (!MainTableOpen)
+                b.Draw(Game1.mouseCursors,
+                    new Rectangle(MainLeft, MainPlaceTitleTop + (MainTitleH - MAIN_TITLE_ICON) / 2,
+                        MAIN_TITLE_ICON, MAIN_TITLE_ICON),
+                    new Rectangle(48, 368, 16, 16), Color.White);
+
             string title = MainPlaceTitle(frame);
-            var titleRect = new Rectangle(MainLeft, MainPlaceTitleTop, MainHeaderWidth, MainTitleH);
+            var titleRect = new Rectangle(MainTitleLeft, MainPlaceTitleTop, MainHeaderWidth, MainTitleH);
             if (MainRowVisible(titleRect))
                 UiTheme.DrawSectionHeader(b, title, titleRect, full => _hoverText = full);
 
@@ -1020,6 +1029,14 @@ namespace NpcTrackerMod.UI
         // Кроссбар один и тот же в нижней строке вкладки и в шапке панели.
         private void DrawMainTimeSlider(SpriteBatch b, Point mouse, Rectangle bar, int time)
         {
+            if (MainNowButtonVisible)
+            {
+                var now = MainNowButtonRect();
+                bool nowHover = now.Contains(mouse);
+                UiTheme.DrawButton(b, now, T("main.time.now.button"), nowHover);
+                if (nowHover) _hoverText = T("main.time.now.tip");
+            }
+
             var track = MainTimeSliderTrackRect();
             if (track.Width > 20)
             {
@@ -1028,9 +1045,10 @@ namespace NpcTrackerMod.UI
                 if (hover) _hoverText = T("main.time.tip");
             }
 
+            // Время выровнено по центру жёлоба, а не по верхнему краю полосы.
             UiText.Draw(b, Game1.smallFont, DisplayText.Time(time),
                 new Rectangle(bar.Right - MainTimeLabelW, bar.Y, MainTimeLabelW, bar.Height),
-                UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f, null);
+                UiColors.Time, UiTextAlign.Right, 1f, true, 0.87f, null);
         }
 
         // Раскладка карточки: крупный аватар и две строки текста справа.
@@ -1367,8 +1385,9 @@ namespace NpcTrackerMod.UI
 
             if (empty && !focused)
             {
-                // Длинная подсказка не обрывается многоточием: хвост тихо уходит в фон у края поля.
-                UiText.DrawFaded(b, font, placeholder, new Vector2(textX, textY), textW,
+                // Подсказка занимает всю внутренность поля: крестику место нужно только вместе с вводом.
+                int hintW = Math.Max(1, rect.Right - 12 - textX);
+                UiText.DrawFaded(b, font, placeholder, new Vector2(textX, textY), hintW,
                     new Color(122, 104, 82));
             }
             else
@@ -2099,6 +2118,9 @@ namespace NpcTrackerMod.UI
         {
             if (frame.ViewMode == MainViewMode.AtTime)
             {
+                if (MainNowButtonVisible)
+                    _interactive.Add((MainNowButtonRect(), SetMainViewTimeNow,
+                        T("main.time.now.tip")));
                 if (MainNowLabelRect() is Rectangle nowLabel)
                     _interactive.Add((nowLabel, SetMainViewTimeNow, T("main.time.now.tip")));
                 if (MainNowSummaryRect() is Rectangle nowSummary)
@@ -2310,7 +2332,8 @@ namespace NpcTrackerMod.UI
         // Кроссбар, переключатель «Сейчас/Сегодня» и поле локации: общий код вкладки и панели.
         private bool ClickMainViewControl(int x, int y, MainFrame frame, bool playSound)
         {
-            if ((MainNowLabelRect() is Rectangle nowLabel && nowLabel.Contains(x, y))
+            if ((MainNowButtonVisible && MainNowButtonRect().Contains(x, y))
+                || (MainNowLabelRect() is Rectangle nowLabel && nowLabel.Contains(x, y))
                 || (MainNowSummaryRect() is Rectangle nowSummary && nowSummary.Contains(x, y)))
             {
                 SetMainViewTimeNow();

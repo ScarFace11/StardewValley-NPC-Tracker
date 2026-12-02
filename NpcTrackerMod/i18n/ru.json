@@ -323,6 +323,7 @@
   "main.mode.time.tip": "Где NPC будут в выбранный час",
   "main.mode.location.tip": "Кто сейчас в выбранной локации и её события",
   "main.time.now": "сейчас {{time}}",
+  "main.time.now.button": "Сейчас",
   "main.time.now.tip": "Поставить ползунок на текущее время",
   "main.time.cardNoLocation": "Место по расписанию неизвестно",
   "main.time.stayUntil": "до {{time}} · {{location}}",

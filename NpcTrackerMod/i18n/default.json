@@ -323,6 +323,7 @@
   "main.mode.time.tip": "Where NPCs will be at the chosen hour",
   "main.mode.location.tip": "Who is in the chosen location now and its events",
   "main.time.now": "now {{time}}",
+  "main.time.now.button": "Now",
   "main.time.now.tip": "Set the slider to the current time",
   "main.time.cardNoLocation": "Schedule location unknown",
   "main.time.stayUntil": "until {{time}} · {{location}}",
