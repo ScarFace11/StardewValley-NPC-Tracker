@@ -1800,11 +1800,7 @@ namespace NpcTrackerMod.UI
                         : "—";
                     detail = status;
                     detailW = Math.Max(1, auxRight - textX - markW);
-                    label = markShown
-                        ? T(IsDepartureAlertMuted(presence.NpcName)
-                            ? "main.now.alertsOff"
-                            : "main.now.alertsOn")
-                        : null;
+                    label = markShown ? T("main.now.alertsOff") : null;
                     labelW = markW;
                     labelTip = markShown ? T("main.row.alerts.tip") : null;
                     break;
@@ -1905,20 +1901,12 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        // Клик по метке переключает алерты, поэтому ширина считается по обоим состояниям.
+        // Метка — только исключение: у кого оповещения выключены (`ToggleNpcAlerts` включает обратно).
         private int MainAlertsOffW =>
-            (int)Math.Ceiling(UiMeasure.MaxWidth(Game1.smallFont,
-                T("main.now.alertsOff"), T("main.now.alertsOn"))) + 8;
+            (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, T("main.now.alertsOff"))) + 8;
 
-        // Метка видна у отключённых NPC и у тех, кто уходит в пределах порога.
-        private bool MainAlertsMarkVisible(MainPresenceRow presence)
-        {
-            if (IsDepartureAlertMuted(presence.NpcName)) return true;
-
-            return presence.Kind == MainRowKind.Leaves
-                && presence.MinutesLeft is int left
-                && left <= Math.Max(1, _config.DepartureAlertMinutes);
-        }
+        private bool MainAlertsMarkVisible(MainPresenceRow presence) =>
+            IsDepartureAlertMuted(presence.NpcName);
 
         // Подсказка к статусу строки: куда и во сколько житель идёт по текущей записи.
         private string MainRowEventTip(MainPresenceRow row)
