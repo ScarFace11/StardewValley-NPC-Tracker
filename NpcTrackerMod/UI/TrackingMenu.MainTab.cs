@@ -37,11 +37,11 @@ namespace NpcTrackerMod.UI
         private const int MAIN_COLLAPSE_GAP = 6;
         private int MainCollapseW => MainLabelW(T("main.table.collapse"))
             + MAIN_COLLAPSE_PAD * 2 + MAIN_COLLAPSE_ICON + MAIN_COLLAPSE_GAP + 2;
-        // Первые подписи сидят чуть выше общей рамки контента, чтобы не упираться в заголовок окна.
+        // Шапка стоит на своей карточке, поэтому ей нужен отступ от заголовка окна.
         // В развёрнутой панели шапка отступает от кромки: снизу всё равно остаётся запас.
         private int MainContentTop => MainTableOpen
             ? MainTablePanelRect().Y + 24
-            : Math.Max(Frame.Panel.Y + 26, Frame.Top - 14);
+            : Frame.Top - 4;
         // Время уходит к самой кромке окна: над ним остаётся место списку.
         private int MainBottom => MainTableOpen
             ? MainTablePanelRect().Bottom - 12
@@ -70,6 +70,8 @@ namespace NpcTrackerMod.UI
         private const int MAIN_ROW_GAP = 4;
         // Малый отступ сверху: первая строка не липнет к деревянной плашке.
         private const int MAIN_TABLE_TOP_PAD = 6;
+        // Отступ карточки шапки: текст не касается её деревянной рамки.
+        private const int MAIN_HEADER_PAD = 10;
         // Жёлоб плюс просвет: строка не заходит под полосу прокрутки.
         private const int MAIN_LIST_RESERVE = MAIN_SCROLLBAR_W + 10;
         private const int MAIN_ROW_SCROLL_GAP = MAIN_SCROLLBAR_W + 8;
@@ -83,7 +85,16 @@ namespace NpcTrackerMod.UI
         // Верх: подпись и сводка в одной строке, ниже название места, дальше кнопки режимов.
         private int MainPlaceKickerTop => MainContentTop;
         private int MainPlaceTitleTop => MainPlaceKickerTop + MainKickerH;
-        private int MainModeTop => MainPlaceTitleTop + MainTitleH + MainGap;
+        // Нижний край шапки: на вкладке он же низ карточки с тем же отступом, в панели карточки нет.
+        private int MainHeaderBottom => MainPlaceTitleTop + MainTitleH
+            + (MainTableOpen ? 0 : MAIN_HEADER_PAD);
+        private int MainModeTop => MainHeaderBottom + MainGap;
+
+        // Пергаментная карточка шапки: место и время читаются отдельно от таблицы под ними.
+        private Rectangle MainHeaderPlateRect() =>
+            new Rectangle(MainLeft - MAIN_HEADER_PAD, MainPlaceKickerTop - MAIN_HEADER_PAD,
+                MainWidth + MAIN_HEADER_PAD * 2,
+                MainHeaderBottom - MainPlaceKickerTop + MAIN_HEADER_PAD);
         private int MainModeH => Math.Max(MainScopeFieldH, UiTheme.SliderTrackH);
         private int MainNextTop => MainModeTop + MainModeH + MainGap;
         private int MainListHeaderH => Math.Max(MainLineH, MainScopeFieldH);
@@ -895,6 +906,7 @@ namespace NpcTrackerMod.UI
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             var frame = BuildMainFrame();
             if (MainTableOpen) UiTheme.DrawPanel(b, MainTablePanelRect());
+            else UiTheme.DrawRowBox(b, MainHeaderPlateRect(), Color.White);
 
             DrawMainKickerRow(b, frame);
             DrawMainHeader(b, frame);
@@ -949,7 +961,7 @@ namespace NpcTrackerMod.UI
             if (!MainRowVisible(placeKicker)) return;
 
             UiText.Draw(b, Game1.smallFont, T("main.place.kicker"), placeKicker,
-                UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f, null);
+                UiColors.Gold, UiTextAlign.Left, 1f, false, 0.87f, null);
             var summary = new Rectangle(MainLeft + MainWidth / 2, MainPlaceKickerTop,
                 Math.Max(1, MainWidth - MainWidth / 2), MainLineH);
             UiText.Draw(b, Game1.smallFont, MainSummaryText(frame), summary,
