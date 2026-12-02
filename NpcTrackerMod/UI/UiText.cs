@@ -143,6 +143,36 @@ namespace NpcTrackerMod.UI
             return shown;
         }
 
+        /// <summary>Рисует текст с затуханием у правого края: хвост растворяется в фоне, а не обрывается многоточием.</summary>
+        public static void DrawFaded(SpriteBatch b, SpriteFont font, string text, Vector2 position,
+            float maxWidth, Color color, float fadeWidth = 20f, float depth = 0.88f)
+        {
+            if (b == null || font == null || string.IsNullOrEmpty(text) || maxWidth <= 0f) return;
+
+            if (font.MeasureString(text).X <= maxWidth)
+            {
+                b.DrawString(font, text, new Vector2((int)Math.Round(position.X), (int)Math.Round(position.Y)),
+                    color, 0f, Vector2.Zero, 1f, SpriteEffects.None, depth);
+                return;
+            }
+
+            float right = position.X + maxWidth;
+            float fadeStart = right - Math.Max(1f, Math.Min(fadeWidth, maxWidth / 2f));
+            float x = position.X;
+            float y = (int)Math.Round(position.Y);
+            for (int i = 0; i < text.Length; i++)
+            {
+                string glyph = text.Substring(i, 1);
+                float width = font.MeasureString(glyph).X;
+                if (x + width > right) break;
+
+                float alpha = x <= fadeStart ? 1f : 1f - (x - fadeStart) / (right - fadeStart);
+                b.DrawString(font, glyph, new Vector2((int)Math.Round(x), y),
+                    color * Math.Max(0f, alpha), 0f, Vector2.Zero, 1f, SpriteEffects.None, depth);
+                x += width;
+            }
+        }
+
         /// <summary>Добавляет область обрезанной строки в список фокуса геймпада.</summary>
         public static void Register(List<(Rectangle Rect, Action Action, string Hint)> interactive,
             Rectangle bounds, Action action, string hint = null)
