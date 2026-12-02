@@ -289,7 +289,7 @@ namespace NpcTrackerMod.UI
         private Rectangle MainTimeBarRect() =>
             new Rectangle(MainLeft, MainTimeBarTop, MainWidth, MainTimeBarH);
 
-        // Кнопка «Сейчас» возвращает ползунок на текущее время; в узком окне она уступает место жёлобу.
+        // Кнопка «Сейчас» стоит у левого края полосы, время — у правого; в узком окне она уступает место жёлобу.
         private int MainNowButtonW => MainLabelW(T("main.time.now.button")) + 20;
 
         private bool MainNowButtonVisible =>
@@ -298,16 +298,16 @@ namespace NpcTrackerMod.UI
         private Rectangle MainNowButtonRect()
         {
             var bar = MainTimeBarRect();
-            return new Rectangle(bar.Right - MainTimeLabelW - MainGap - MainNowButtonW,
-                bar.Y + (bar.Height - MainScopeFieldH) / 2, MainNowButtonW, MainScopeFieldH);
+            return new Rectangle(bar.X, bar.Y + (bar.Height - MainScopeFieldH) / 2,
+                MainNowButtonW, MainScopeFieldH);
         }
 
         private Rectangle MainTimeSliderTrackRect()
         {
             var bar = MainTimeBarRect();
-            int width = Math.Max(1, bar.Width - MainTimeLabelW - MainGap
-                - (MainNowButtonVisible ? MainNowButtonW + MainGap : 0));
-            return new Rectangle(bar.X, bar.Y + (bar.Height - UiTheme.SliderTrackH) / 2,
+            int left = MainNowButtonVisible ? MainNowButtonW + MainGap : 0;
+            int width = Math.Max(1, bar.Width - left - MainTimeLabelW - MainGap);
+            return new Rectangle(bar.X + left, bar.Y + (bar.Height - UiTheme.SliderTrackH) / 2,
                 width, UiTheme.SliderTrackH);
         }
 
@@ -1036,13 +1036,21 @@ namespace NpcTrackerMod.UI
             var (avatar, textX, textW, lineY) = MainCardLayout(card);
             DrawMainAvatar(b, avatar, row.NpcName);
 
-            // Заголовок общий для обоих режимов: время пишется, только когда его есть от чего считать.
-            string title = row.MinutesLeft is int minutes
+            // «На время» считает остаток от выбранного часа: в строках этого режима MinutesLeft пуст.
+            bool atTime = frame.ViewMode == MainViewMode.AtTime;
+            int? cardMinutes = row.MinutesLeft;
+            if (atTime && row.LeaveTime > 0)
+                cardMinutes = Math.Max(0, ScheduleTime.MinutesUntil(frame.Time, row.LeaveTime));
+
+            // Заголовок общий для режимов: время пишется, только когда его есть от чего считать.
+            string title = cardMinutes is int minutes
                 && !(locationMode ? row.Kind == MainRowKind.Here : row.ScheduleFinished)
                 ? T("main.next.title", new
                 {
                     npc = row.NpcName,
-                    time = T("main.now.until", new { time = MainMinutesLabel(minutes) }),
+                    time = atTime
+                        ? T("main.time.remaining", new { time = MainMinutesLabel(minutes) })
+                        : T("main.now.until", new { time = MainMinutesLabel(minutes) }),
                 })
                 : row.NpcName;
 
@@ -1102,6 +1110,22 @@ namespace NpcTrackerMod.UI
 
                 // Справа — сколько идти до этой локации: видно, успеваешь ли к событию.
                 travel = MainTravelLabel();
+            }
+            else if (atTime)
+            {
+                // Карточка описывает жителя так же, как его строка: конец стоянки и следующая локация.
+                detail = row.LocationUnknown
+                    ? T("main.now.unknownLocation")
+                    : row.LeaveTime > 0
+                        ? string.IsNullOrEmpty(row.Destination)
+                            ? T("main.location.hereUntil",
+                                new { time = DisplayText.Time(row.LeaveTime) })
+                            : T("main.time.stayUntil", new
+                            {
+                                time = DisplayText.Time(row.LeaveTime),
+                                location = DisplayLocationName(row.Destination),
+                            })
+                        : T("main.time.staysHere");
             }
             else
             {

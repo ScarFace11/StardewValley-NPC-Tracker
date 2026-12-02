@@ -97,7 +97,7 @@ namespace NpcTrackerMod.UI
             return minutes;
         }
 
-        // Подпись «идти ~N» для строки и карточки; пусто, если игрок уже здесь.
+        // Подпись «идти N» для карточки; пусто, если игрок уже здесь.
         private string MainTravelLabel()
         {
             int? minutes = MainLocationTravelMinutes();

@@ -239,7 +239,7 @@ namespace NpcTrackerMod.UI
                 Info.TryGetValue(name, out var info);
 
                 string raw = info.Location ?? string.Empty;
-                string display = string.IsNullOrEmpty(raw) ? "~" : DisplayLocationName(raw);
+                string display = string.IsNullOrEmpty(raw) ? "—" : DisplayLocationName(raw);
 
                 rows.Add(new NpcRow(name, mod, raw, display, RankOfStatus(info.Status), display));
             }
