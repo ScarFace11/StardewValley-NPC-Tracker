@@ -1597,15 +1597,14 @@ namespace NpcTrackerMod.UI
             bool selected = MainIsSelected(npc);
             bool hover = hoverEnabled && rect.Contains(mouse);
 
-            const int scale = 4;
             var heart = new Rectangle(211, 428, 7, 6);
-            var target = new Rectangle(rect.X + (rect.Width - heart.Width * scale) / 2,
-                rect.Y + (rect.Height - heart.Height * scale) / 2,
-                heart.Width * scale, heart.Height * scale);
+            var position = new Vector2(rect.X + (rect.Width - MAIN_FAV_W) / 2,
+                rect.Y + (rect.Height - MAIN_FAV_H) / 2);
             Color tint = selected
                 ? Color.White
                 : hover ? new Color(196, 168, 132) : new Color(168, 148, 120);
-            b.Draw(Game1.mouseCursors, target, heart, tint);
+            b.Draw(Game1.mouseCursors, position, heart, tint, 0f, Vector2.Zero,
+                MAIN_FAV_SCALE, SpriteEffects.None, 0.9f);
 
             if (hover) _hoverText = T(selected ? "main.btn.deselect.tip" : "main.btn.select.tip");
         }
@@ -1632,7 +1631,7 @@ namespace NpcTrackerMod.UI
         {
             var avatar = new Rectangle(row.X + MAIN_ROW_PAD_LEFT,
                 row.Y + (row.Height - MainAvatar) / 2, MainAvatar, MainAvatar);
-            int textX = avatar.Right + 10;
+            int textX = MainFavRect(row).Right + 4;
             return (avatar, textX,
                 Math.Max(1, MainRowAuxRight(row) - reservedW - textX),
                 MainRowLineY(row, lines));
@@ -1645,14 +1644,20 @@ namespace NpcTrackerMod.UI
             new Rectangle(row.Right - MAIN_ROW_PAD_RIGHT - MainStepButtonSize,
                 row.Y + (row.Height - MainStepButtonSize) / 2,
                 MainStepButtonSize, MainStepButtonSize);
-        // Явный контрол «в избранное»: крупное сердце у правого края, по размеру как кнопка шагов+.
-        private const int MAIN_FAV_SIZE = 32;
-        private Rectangle MainFavRect(Rectangle row) =>
-            new Rectangle(MainStepButtonRect(row).X - MAIN_FAV_SIZE - MAIN_STEP_BUTTON_GAP,
-                row.Y + (row.Height - MAIN_FAV_SIZE) / 2, MAIN_FAV_SIZE, MAIN_FAV_SIZE);
-        // Правый край текста и колонок строки не заходит под флажок и кнопку шагов.
+        // Сердечко избранного стоит перед именем и в масштабе флажков настроек (3.5).
+        private const float MAIN_FAV_SCALE = 3.5f;
+        private const int MAIN_FAV_W = 25;
+        private const int MAIN_FAV_H = 21;
+        private Rectangle MainFavRect(Rectangle row)
+        {
+            int height = Math.Max(MAIN_FAV_H, MainLineH);
+            int x = row.X + MAIN_ROW_PAD_LEFT + MainAvatar + 6;
+            return new Rectangle(x - 3, row.Y + (row.Height - height) / 2,
+                MAIN_FAV_W + 6, height);
+        }
+        // Правый край текста и колонок строки не заходит под кнопку шагов.
         private int MainRowAuxRight(Rectangle row) =>
-            MainFavRect(row).X - MAIN_STEP_BUTTON_GAP;
+            row.Right - MAIN_ROW_PAD_RIGHT - MainStepButtonSize - MAIN_STEP_BUTTON_GAP;
 
         private void DrawMainAvatar(SpriteBatch b, Rectangle avatar, string npcName)
         {
