@@ -20,11 +20,16 @@ namespace NpcTrackerMod.UI
         private int MainLeft  => MainTableOpen ? MainTablePanelRect().X + 18 : Frame.Left;
         private int MainRight => MainTableOpen ? MainTablePanelRect().Right - 18 : Frame.Right;
         private int MainWidth => Math.Max(1, MainRight - MainLeft);
-        // Справа в строке названия стоит подписанная кнопка возврата к вкладке.
-        private int MainHeaderWidth => Math.Max(1,
-            MainWidth - (MainTableOpen ? MainCollapseW + MainGap : 0));
-        // Ширина с запасом под игровую стрелку «назад» слева от подписи.
-        private int MainCollapseW => MainLabelW(T("main.table.collapse")) + 52;
+        // Справа на рамке стоит кнопка возврата: ширину названия задаёт её левый край, а не отдельный расчёт.
+        private int MainHeaderWidth => MainTableOpen
+            ? Math.Max(1, MainTableCollapseRect().X - MainGap * 2 - MainLeft)
+            : MainWidth;
+        // Ширина складывается из частей: отступ, стрелка 2x, зазор, подпись, отступ и запас на округление шрифта.
+        private const int MAIN_COLLAPSE_PAD = 10;
+        private const int MAIN_COLLAPSE_ICON = 24;
+        private const int MAIN_COLLAPSE_GAP = 6;
+        private int MainCollapseW => MainLabelW(T("main.table.collapse"))
+            + MAIN_COLLAPSE_PAD * 2 + MAIN_COLLAPSE_ICON + MAIN_COLLAPSE_GAP + 2;
         // Первые подписи сидят чуть выше общей рамки контента, чтобы не упираться в заголовок окна.
         // В развёрнутой панели шапка отступает от кромки: снизу всё равно остаётся запас.
         private int MainContentTop => MainTableOpen
@@ -801,7 +806,9 @@ namespace NpcTrackerMod.UI
         {
             var panel = MainTablePanelRect();
             int height = MainScopeFieldH;
-            int y = Math.Max(2, panel.Y - height / 2);
+            // Сверху есть место — низ кнопки остаётся выше строки названия; у прижатой к экрану панели её некуда поднять.
+            int y = Math.Min(panel.Y - height / 2, MainPlaceTitleTop - MainGap - height);
+            y = Math.Max(2, y);
             return new Rectangle(panel.Right - 18 - MainCollapseW, y, MainCollapseW, height);
         }
 
