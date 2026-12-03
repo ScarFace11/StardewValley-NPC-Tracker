@@ -157,7 +157,7 @@ namespace NpcTrackerMod.UI
             // иначе — цель HUD.
             if (MainRowHit(frame, x, y, out var hit, out var hitRect))
             {
-                if (MainFavRect(hitRect).Contains(x, y))
+                if (frame.Scope == MainScope.Selected && MainFavRect(hitRect).Contains(x, y))
                 {
                     ToggleMainFavourite(hit.NpcName);
                     ClickSound(playSound);

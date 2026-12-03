@@ -331,7 +331,9 @@ namespace NpcTrackerMod.UI
             var rowRect = MainWorldRowRect(frame, shown);
             _interactive.Add((rowRect, () => ActivateMainRow(frame, npc),
                 MainRowTipKey(frame, npc)));
-            _interactive.Add((MainFavRect(rowRect), () => ToggleMainFavourite(npc), MainFavTip(npc)));
+            if (frame.Scope == MainScope.Selected)
+                _interactive.Add((MainFavRect(rowRect), () => ToggleMainFavourite(npc),
+                    MainFavTip(npc)));
         }
 
         /// <summary>Стрелки и геймпад водят цель по списку, начиная с закреплённой строки.</summary>

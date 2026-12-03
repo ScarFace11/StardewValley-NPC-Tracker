@@ -41,7 +41,9 @@ namespace NpcTrackerMod.UI
                 _hoverText = MainRowTipKey(frame, row.NpcName);
             DrawMainRow(b, frame, rect, row, mouse);
 
-            DrawMainFavButton(b, rect, mouse, row.NpcName, hoverEnabled);
+            // Сердечко — кнопка снятия с избранного, нужна только там, где клик по строке не снимает выбор.
+            if (frame.Scope == MainScope.Selected)
+                DrawMainFavButton(b, rect, mouse, row.NpcName, hoverEnabled);
             // Без маршрута шагов нет: стрелка исчезает, полоса справа остаётся пустой.
             if (MainHasRoute(row.NpcName))
                 DrawMainStepButton(b, rect, mouse, hoverEnabled);
@@ -81,13 +83,15 @@ namespace NpcTrackerMod.UI
         private int MainRowLineY(Rectangle row) =>
             row.Y + Math.Max(2, (row.Height - MainLineH * 2) / 2);
 
-        // Раскладка строки: аватар, имя после сердца и вторая строка под сердцем, а не после него.
+        // Раскладка строки: аватар, имя после сердца (только в «Избранных») и вторая строка от аватара.
         private (Rectangle Avatar, int TextX, int DetailX, int TextW, int LineY) MainRowLayout(
-            Rectangle row, int columnW)
+            Rectangle row, int columnW, bool showFav)
         {
             var avatar = new Rectangle(row.X + MAIN_ROW_PAD_LEFT,
                 row.Y + (row.Height - MainAvatar) / 2, MainAvatar, MainAvatar);
-            int textX = MainFavRect(row).Right + MAIN_FAV_TEXT_GAP;
+            int textX = showFav
+                ? MainFavRect(row).Right + MAIN_FAV_TEXT_GAP
+                : avatar.Right + MAIN_ROW_TEXT_GAP;
             int reservedW = columnW > 0 ? columnW + MAIN_COLUMN_GAP : 0;
             return (avatar, textX, avatar.Right + MAIN_ROW_TEXT_GAP,
                 Math.Max(1, MainRowAuxRight(row) - reservedW - textX),
@@ -143,7 +147,8 @@ namespace NpcTrackerMod.UI
             // Правая колонка живёт на первой строке, поэтому вторая её не делит.
             // В «На время» второй колонки нет: остаток заменило абсолютное время в подробности.
             int columnW = mode == MainViewMode.AtTime ? 0 : MainTimeWidth();
-            var (avatar, textX, detailX, textW, lineY) = MainRowLayout(row, columnW);
+            var (avatar, textX, detailX, textW, lineY) =
+                MainRowLayout(row, columnW, frame.Scope == MainScope.Selected);
             DrawMainAvatar(b, avatar, presence.NpcName);
             int auxRight = MainRowAuxRight(row);
 
