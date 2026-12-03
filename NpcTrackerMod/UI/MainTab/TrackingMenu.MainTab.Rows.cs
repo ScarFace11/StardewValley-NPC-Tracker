@@ -42,7 +42,9 @@ namespace NpcTrackerMod.UI
             DrawMainRow(b, frame, rect, row, mouse);
 
             DrawMainFavButton(b, rect, mouse, row.NpcName, hoverEnabled);
-            DrawMainStepButton(b, rect, mouse, hoverEnabled);
+            // Без маршрута шагов нет: стрелка исчезает, полоса справа остаётся пустой.
+            if (MainHasRoute(row.NpcName))
+                DrawMainStepButton(b, rect, mouse, hoverEnabled);
         }
 
         // Сердечко дружбы уже знакомо по этому моду: цветное — в избранном, блёклое — нет.
@@ -93,6 +95,7 @@ namespace NpcTrackerMod.UI
         }
 
         // Маленькая кнопка «Шаги» в правом краю строки.
+        private bool MainHasRoute(string npc) => _registry.HasRoute(npc);
         private int MainStepButtonSize => Math.Max(18, MainLineH - 4);
         private const int MAIN_STEP_BUTTON_GAP = 4;
         private Rectangle MainStepButtonRect(Rectangle row) =>

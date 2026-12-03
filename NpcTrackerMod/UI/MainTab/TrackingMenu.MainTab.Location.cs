@@ -504,20 +504,70 @@ namespace NpcTrackerMod.UI
             _mainLocationDropdownScroll = 0;
         }
 
+        // Поиск локации принимает и имя жителя: тогда видны все места из его расписания.
         private List<string> MainLocationFilteredChoices()
         {
             string query = _state.MainLocationSearch?.Trim();
-            if (string.IsNullOrEmpty(query)) return MainLocationChoices();
+            var all = MainLocationChoices();
+            if (string.IsNullOrEmpty(query)) return all;
 
             var matches = new List<string>();
-            foreach (string name in MainLocationChoices())
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string name in all)
             {
                 if (name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
                     || DisplayLocationName(name).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
-                    matches.Add(name);
+                    seen.Add(name);
             }
 
+            var npcLocations = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string npc in MainLocationNpcMatches(query))
+            {
+                foreach (string location in MainNpcLocations(npc))
+                {
+                    if (npcLocations.Contains(location) || !all.Contains(location)) continue;
+
+                    npcLocations.Add(location);
+                }
+            }
+
+            // Порядок остаётся порядком списка локаций, а не порядком найденных жителей.
+            foreach (string name in all)
+                if (seen.Contains(name) || npcLocations.Contains(name)) matches.Add(name);
+
             return matches;
+        }
+
+        // Жители, чьё имя или подпись содержит запрос: поиск локаций ищет и по NPC.
+        private IEnumerable<string> MainLocationNpcMatches(string query)
+        {
+            if (_registry.TotalNpcList == null) yield break;
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string name in _registry.TotalNpcList)
+            {
+                if (string.IsNullOrEmpty(name) || !seen.Add(name)) continue;
+
+                string display = _registry.FindNpc(name)?.displayName ?? name;
+                if (name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
+                    || display.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                    yield return name;
+            }
+        }
+
+        // Все места жителя: текущая локация и локации из отрезков его расписания.
+        private IEnumerable<string> MainNpcLocations(string npc)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            string here = _registry.FindNpc(npc)?.currentLocation?.Name;
+            if (!string.IsNullOrEmpty(here) && seen.Add(here)) yield return here;
+
+            var spans = MainSpansFor(npc);
+            if (spans == null) yield break;
+
+            foreach (var span in spans)
+                if (!string.IsNullOrEmpty(span.Location) && seen.Add(span.Location))
+                    yield return span.Location;
         }
 
         private void CloseMainLocationDropdown(bool rebuild = true)

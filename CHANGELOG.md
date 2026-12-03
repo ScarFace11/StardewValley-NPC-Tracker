@@ -28,6 +28,8 @@ All notable changes to this mod are documented in this file.
 - Arrow keys and the gamepad now walk the target through the pinned «На время» row too: `MoveMainTarget` builds its own list (`pinned` + `frame.Rows`), so the pass starts from the pinned NPC and, when that NPC is already the target, the first step goes to the first scrolled row instead of staying put or jumping back. The scroll index is shifted by the pin (`scrollIndex = next - 1`), so the list never scrolls to a negative row.
 
 ### Changed
+- The location search takes a villager's name too (`main.location.search.placeholder` is now «Локация или житель» / «Location or villager»): `MainLocationFilteredChoices` keeps the matching location names and adds every location from that villager's schedule spans plus their current place, in the list's own order.
+- A row without a route no longer shows the steps arrow: `DrawMainRowSlot` and the click handler check `MainHasRoute` (`NpcRegistry.HasRoute`), so the button is gone while the villager stays in the table.
 - The Main tab is called «Обзор» / «Overview» (`tab.main`) instead of «Жители» / «Residents`: the NPC tab is already about villagers, so a second «Жители» label confused the two.
 - The villager list opens on «все жители» (`ModState.MainListScope` defaults to `MainScope.All`) instead of «в этой локации», so the first open shows everyone instead of an often-empty local list.
 - The nearest-event card got more vertical padding: `MAIN_CARD_PAD_Y` (10 px) keeps its two text lines and the empty state off the card's top and bottom edges.
