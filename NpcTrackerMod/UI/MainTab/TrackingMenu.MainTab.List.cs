@@ -83,7 +83,7 @@ namespace NpcTrackerMod.UI
         }
 
         private void DrawMainSearch(SpriteBatch b, Rectangle rect, Point mouse, string text,
-            string placeholder, string tipKey, bool focused)
+            string placeholder, string tipKey, bool focused, bool tipWhenFocused = false)
         {
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
                 rect.X, rect.Y, rect.Width, rect.Height,
@@ -120,7 +120,7 @@ namespace NpcTrackerMod.UI
 
             if (!empty && MainSearchClearRect(rect).Contains(mouse))
                 _hoverText = T("main.search.clear.tip");
-            else if (_hoverText == null && !focused && rect.Contains(mouse))
+            else if (_hoverText == null && rect.Contains(mouse) && (!focused || tipWhenFocused))
                 _hoverText = tipKey;
         }
 

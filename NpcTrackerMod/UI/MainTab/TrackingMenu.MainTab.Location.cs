@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using NpcTrackerMod.Core;
+using NpcTrackerMod.Rendering;
 using StardewValley;
 using StardewValley.Menus;
 
@@ -50,6 +51,11 @@ namespace NpcTrackerMod.UI
         private int _mainLocationDropdownIndex;
         private int _mainLocationDropdownScroll;
         private readonly List<string> _mainLocationDropdownValues = new List<string>();
+        // Фильтр выпадающего списка: только локации, где сейчас стоят жители.
+        private bool _mainLocationOnlyPopulated;
+        // Данные подсказки строки: полное название и все портреты, если текст или иконки не влезли.
+        private string _mainLocationTipValue;
+        private List<string> _mainLocationTipNpcs;
 
         private string MainLocationNow =>
             !string.IsNullOrEmpty(_mainLocationName) && MainLocationKnown(_mainLocationName)
@@ -439,18 +445,27 @@ namespace NpcTrackerMod.UI
         private Rectangle MainLocationDropdownRect(MainFrame frame) =>
             DropdownLayout.ListRect(MainLocationFieldRect(frame),
                 Math.Min(_mainLocationDropdownValues.Count, DropdownLayout.MaxRows - 1),
-                Frame, DropdownLayout.RowH, alignToField: true);
+                Frame, MainLocationHeaderRows * DropdownLayout.RowH, alignToField: true);
+
+        // Две служебные строки сверху: поиск и фильтр «только с жителями».
+        private static int MainLocationHeaderRows => 2;
 
         private static Rectangle MainLocationSearchRowRect(Rectangle list) =>
             new Rectangle(list.X + 8, list.Y + 4,
                 Math.Max(1, list.Width - 8 - ScrollPane.Inset), DropdownLayout.RowH - 2);
 
+        private static Rectangle MainLocationFilterRowRect(Rectangle list) =>
+            new Rectangle(list.X + 8, list.Y + 4 + DropdownLayout.RowH,
+                Math.Max(1, list.Width - 8 - ScrollPane.Inset), DropdownLayout.RowH - 2);
+
         private static Rectangle MainLocationValueRect(Rectangle list, int row) =>
-            new Rectangle(list.X + 8, list.Y + 4 + (row + 1) * DropdownLayout.RowH,
+            new Rectangle(list.X + 8,
+                list.Y + 4 + (row + MainLocationHeaderRows) * DropdownLayout.RowH,
                 Math.Max(1, list.Width - 8 - ScrollPane.Inset), DropdownLayout.RowH - 2);
 
         private static int MainLocationDropdownRows(Rectangle list) =>
-            Math.Max(1, (list.Height - 8 - DropdownLayout.RowH) / DropdownLayout.RowH);
+            Math.Max(1, (list.Height - 8 - MainLocationHeaderRows * DropdownLayout.RowH)
+                / DropdownLayout.RowH);
 
         private int MainLocationDropdownRows(MainFrame frame) =>
             MainLocationDropdownRows(MainLocationDropdownRect(frame));
@@ -509,8 +524,16 @@ namespace NpcTrackerMod.UI
         {
             string query = _state.MainLocationSearch?.Trim();
             var all = MainLocationChoices();
-            if (string.IsNullOrEmpty(query)) return all;
+            if (string.IsNullOrEmpty(query))
+            {
+                var plain = new List<string>(all);
+                if (_mainLocationOnlyPopulated)
+                    plain.RemoveAll(name => MainLocationPresent(name).Count == 0);
 
+                return plain;
+            }
+
+            var npcNames = new List<string>(MainLocationNpcMatches(query));
             var matches = new List<string>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (string name in all)
@@ -521,7 +544,7 @@ namespace NpcTrackerMod.UI
             }
 
             var npcLocations = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string npc in MainLocationNpcMatches(query))
+            foreach (string npc in npcNames)
             {
                 foreach (string location in MainNpcLocations(npc))
                 {
@@ -534,6 +557,10 @@ namespace NpcTrackerMod.UI
             // Порядок остаётся порядком списка локаций, а не порядком найденных жителей.
             foreach (string name in all)
                 if (seen.Contains(name) || npcLocations.Contains(name)) matches.Add(name);
+
+            // Фильтр «только с жителями» не сужает поиск по имени: там важны и будущие локации.
+            if (_mainLocationOnlyPopulated && npcNames.Count == 0)
+                matches.RemoveAll(name => MainLocationPresent(name).Count == 0);
 
             return matches;
         }
@@ -647,7 +674,14 @@ namespace NpcTrackerMod.UI
                     return true;
                 }
 
-                int row = (y - list.Y - 4 - DropdownLayout.RowH) / DropdownLayout.RowH;
+                if (MainLocationFilterRowRect(list).Contains(x, y))
+                {
+                    ToggleMainLocationOnlyPopulated();
+                    return true;
+                }
+
+                int row = (y - list.Y - 4
+                    - MainLocationHeaderRows * DropdownLayout.RowH) / DropdownLayout.RowH;
                 int index = _mainLocationDropdownScroll + row;
                 if (row >= 0 && row < MainLocationDropdownRows(frame)
                     && index < _mainLocationDropdownValues.Count)
@@ -678,6 +712,54 @@ namespace NpcTrackerMod.UI
             }
         }
 
+        // Фильтр списка локаций: только те, где сейчас стоят жители.
+        private void ToggleMainLocationOnlyPopulated()
+        {
+            _mainLocationOnlyPopulated = !_mainLocationOnlyPopulated;
+            _mainLocationDropdownScroll = 0;
+            RefreshMainLocationDropdown();
+        }
+
+        // Жители строки: в поиске по имени — сам житель, иначе — кто стоит в локации сейчас.
+        private List<(string Name, bool Here)> MainLocationRowNpcs(string location)
+        {
+            var result = new List<(string, bool)>();
+            string query = _state.MainLocationSearch?.Trim();
+            var matched = string.IsNullOrEmpty(query)
+                ? new List<string>()
+                : new List<string>(MainLocationNpcMatches(query));
+
+            if (matched.Count == 0)
+            {
+                foreach (string name in MainLocationPresent(location)) result.Add((name, true));
+                return result;
+            }
+
+            foreach (string npc in matched)
+            {
+                bool here = SameLocation(_registry.FindNpc(npc)?.currentLocation?.Name, location);
+                if (here || MainNpcVisitsLocation(npc, location)) result.Add((npc, here));
+            }
+
+            return result;
+        }
+
+        private bool MainNpcVisitsLocation(string npc, string location)
+        {
+            var spans = MainSpansFor(npc);
+            if (spans == null) return false;
+
+            foreach (var span in spans)
+                if (SameLocation(span.Location, location)) return true;
+
+            return false;
+        }
+
+        private const int MAIN_LOCATION_ICON = 26;
+        private const int MAIN_LOCATION_ICON_GAP = 4;
+        private const int MAIN_LOCATION_ARROW_W = 12;
+        private const int MAIN_LOCATION_ARROW_GAP = 2;
+
         private void AddMainLocationDropdownInteractive(MainFrame frame)
         {
             if (!_mainLocationDropdownOpen) return;
@@ -688,6 +770,8 @@ namespace NpcTrackerMod.UI
             if (!string.IsNullOrEmpty(_state.MainLocationSearch))
                 _interactive.Add((MainSearchClearRect(searchRow),
                     ClearMainLocationSearch, T("main.search.clear.tip")));
+            _interactive.Add((MainLocationFilterRowRect(list), ToggleMainLocationOnlyPopulated,
+                T("main.location.filter.tip")));
             for (int row = 0; row < MainLocationDropdownRows(frame); row++)
             {
                 int index = _mainLocationDropdownScroll + row;
@@ -714,10 +798,21 @@ namespace NpcTrackerMod.UI
             _mainLocationDropdownScroll = UiMath.ClampScroll(_mainLocationDropdownScroll,
                 _mainLocationDropdownValues.Count, rows);
 
+            _mainLocationTipValue = null;
+            _mainLocationTipNpcs = null;
+
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             DrawMainSearch(b, MainLocationSearchRowRect(list), mouse,
                 _state.MainLocationSearch, T("main.location.search.placeholder"),
-                T("main.location.search.tip"), _mainSearchFocused);
+                T("main.location.search.tip"), _mainSearchFocused, tipWhenFocused: true);
+
+            var filterRow = MainLocationFilterRowRect(list);
+            if (filterRow.Contains(mouse)) UiTheme.DrawRowFill(b, filterRow, UiColors.RowHover);
+            UiTheme.DrawCheckSprite(b, filterRow.X + 8,
+                filterRow.Y + (filterRow.Height - 31) / 2, _mainLocationOnlyPopulated);
+            UiText.Draw(b, Game1.smallFont, T("main.location.filter"),
+                new Rectangle(filterRow.X + 46, filterRow.Y, filterRow.Width - 46, filterRow.Height),
+                UiColors.Ink, UiTextAlign.Left, 1f, false, 0.88f, null);
 
             for (int row = 0; row < rows; row++)
             {
@@ -730,17 +825,20 @@ namespace NpcTrackerMod.UI
                 if (index == _mainLocationDropdownIndex) UiTheme.DrawRowFill(b, rect, UiColors.RowCurrent);
                 else if (rect.Contains(mouse)) UiTheme.DrawRowFill(b, rect, UiColors.RowHover);
 
-                UiText.Draw(b, Game1.smallFont,
-                    MainLocationLabelFor(_mainLocationDropdownValues[index]), rect,
-                    UiColors.Ink, UiTextAlign.Left, 1f, true, 0.88f, null);
+                DrawMainLocationRow(b, rect, _mainLocationDropdownValues[index], mouse);
             }
 
-            if (MainLocationDropdownMaxScroll(frame) <= 0) return;
+            if (MainLocationDropdownMaxScroll(frame) <= 0)
+            {
+                DrawMainLocationNpcTip(b);
+                return;
+            }
 
-            // Жёлоб начинается под строкой поиска, а не поверх неё.
+            // Жёлоб начинается под служебными строками поиска и фильтра.
             var track = DropdownLayout.ScrollTrack(list);
-            track = new Rectangle(track.X, track.Y + DropdownLayout.RowH, track.Width,
-                Math.Max(1, track.Height - DropdownLayout.RowH));
+            track = new Rectangle(track.X, track.Y + MainLocationHeaderRows * DropdownLayout.RowH,
+                track.Width,
+                Math.Max(1, track.Height - MainLocationHeaderRows * DropdownLayout.RowH));
             if (track.Height <= 0) return;
 
             int thumbH = UiMath.ThumbHeight(track.Height,
@@ -748,6 +846,98 @@ namespace NpcTrackerMod.UI
             int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH,
                 _mainLocationDropdownScroll, MainLocationDropdownMaxScroll(frame));
             UiTheme.DrawScrollbar(b, track, thumbY, thumbH);
+            DrawMainLocationNpcTip(b);
+        }
+
+        // Строка локации: название, а справа — портреты тех, кто там сейчас или пойдёт туда.
+        private void DrawMainLocationRow(SpriteBatch b, Rectangle rect, string location, Point mouse)
+        {
+            string label = MainLocationLabelFor(location);
+            var npcs = MainLocationRowNpcs(location);
+
+            // Считаем иконки от правого края: тексту остаётся не меньше 80 px.
+            int iconsW = 0;
+            int fit = 0;
+            foreach (var entry in npcs)
+            {
+                int w = MAIN_LOCATION_ICON + MAIN_LOCATION_ICON_GAP
+                    + (entry.Here ? 0 : MAIN_LOCATION_ARROW_W + MAIN_LOCATION_ARROW_GAP);
+                if (rect.Width - 18 - iconsW - w < 80) break;
+
+                iconsW += w;
+                fit++;
+            }
+
+            int textW = Math.Max(1, rect.Width - 18 - iconsW);
+            string fitLabel = UiText.Fit(Game1.smallFont, label, textW);
+
+            UiText.Draw(b, Game1.smallFont, label,
+                new Rectangle(rect.X + 8, rect.Y, textW, rect.Height),
+                UiColors.Ink, UiTextAlign.Left, 1f, true, 0.88f, null);
+
+            int x = rect.Right - 8 - iconsW;
+            for (int i = 0; i < fit; i++)
+            {
+                var entry = npcs[i];
+                var avatar = new Rectangle(x, rect.Y + (rect.Height - MAIN_LOCATION_ICON) / 2,
+                    MAIN_LOCATION_ICON, MAIN_LOCATION_ICON);
+                var npc = _registry.FindNpc(entry.Name);
+                NpcAvatarDraw.TryDraw(b, npc, npc?.Portrait, avatar,
+                    preferPortrait: !_config.ShowGameFaces);
+
+                // Стрелка — житель пойдёт в эту локацию, а не стоит в ней сейчас.
+                if (!entry.Here)
+                    DrawArrow(b, new Rectangle(avatar.Right + MAIN_LOCATION_ARROW_GAP,
+                        rect.Y + (rect.Height - 11) / 2, MAIN_LOCATION_ARROW_W, 11), left: false);
+
+                x += MAIN_LOCATION_ICON + MAIN_LOCATION_ICON_GAP
+                    + (entry.Here ? 0 : MAIN_LOCATION_ARROW_W + MAIN_LOCATION_ARROW_GAP);
+            }
+
+            if (rect.Contains(mouse) && (fitLabel != label || fit < npcs.Count))
+            {
+                _mainLocationTipValue = location;
+                _mainLocationTipNpcs = npcs.ConvertAll(entry => entry.Name);
+            }
+        }
+
+        // Подсказка строки: полное название и все портреты, если в строке они не поместились.
+        private void DrawMainLocationNpcTip(SpriteBatch b)
+        {
+            if (_mainLocationTipNpcs == null || _mainLocationTipNpcs.Count == 0) return;
+
+            const int pad = 10;
+            const int icon = 34;
+            const int gap = 6;
+            const int titleH = 24;
+            var font = Game1.smallFont;
+            string title = MainLocationLabelFor(_mainLocationTipValue);
+            int cols = Math.Min(8, _mainLocationTipNpcs.Count);
+            int rows = (_mainLocationTipNpcs.Count + cols - 1) / cols;
+            int gridW = cols * icon + (cols - 1) * gap;
+            int panelW = Math.Max((int)UiMeasure.Width(font, title) + pad * 2, gridW + pad * 2);
+            int panelH = pad * 2 + titleH + rows * icon + (rows - 1) * gap + 6;
+
+            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            int x = Math.Max(8, Math.Min(mouse.X + 18, Game1.uiViewport.Width - 8 - panelW));
+            int y = Math.Max(8, Math.Min(mouse.Y + 20, Game1.uiViewport.Height - 8 - panelH));
+            var panel = new Rectangle(x, y, panelW, panelH);
+            UiTheme.DrawPanel(b, panel);
+
+            UiText.Draw(b, font, title,
+                new Rectangle(panel.X + pad, panel.Y + pad, panel.Width - pad * 2, titleH),
+                UiColors.Ink, UiTextAlign.Left, 1f, true, 0.9f, null);
+
+            for (int i = 0; i < _mainLocationTipNpcs.Count; i++)
+            {
+                int col = i % cols;
+                int row = i / cols;
+                var rect = new Rectangle(panel.X + pad + col * (icon + gap),
+                    panel.Y + pad + titleH + row * (icon + gap), icon, icon);
+                var npc = _registry.FindNpc(_mainLocationTipNpcs[i]);
+                NpcAvatarDraw.TryDraw(b, npc, npc?.Portrait, rect,
+                    preferPortrait: !_config.ShowGameFaces);
+            }
         }
 
         // Строка локации: имя, событие второй строкой и время до него справа.
