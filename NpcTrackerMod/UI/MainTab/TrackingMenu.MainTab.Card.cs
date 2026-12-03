@@ -20,7 +20,7 @@ namespace NpcTrackerMod.UI
                 MainCardAvatar, MainCardAvatar);
             int textX = avatar.Right + 10;
             return (avatar, textX, Math.Max(1, card.Right - 10 - textX),
-                card.Y + (card.Height - MainLineH * 2) / 2);
+                card.Y + Math.Max(MAIN_CARD_PAD_Y, (card.Height - MainLineH * 2) / 2));
         }
 
         private void DrawMainNext(SpriteBatch b, MainFrame frame)
@@ -229,7 +229,7 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            int lineY = card.Y + (card.Height - MainLineH * 2) / 2;
+            int lineY = card.Y + Math.Max(MAIN_CARD_PAD_Y, (card.Height - MainLineH * 2) / 2);
 
             UiText.Draw(b, Game1.smallFont, T(titleKey),
                 new Rectangle(textX, lineY, textW, MainLineH),

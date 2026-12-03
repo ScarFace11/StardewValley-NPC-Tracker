@@ -42,7 +42,7 @@ namespace NpcTrackerMod.Core
         public bool EnableDisplay { get; set; } = true;
 
         /// <summary>Какой список показывает Главная: эту локацию, всех жителей или выделенных.</summary>
-        public MainScope MainListScope { get; set; }
+        public MainScope MainListScope { get; set; } = MainScope.All;
 
         /// <summary>Режим вкладки «Главное»: расписание, «На время» или «По локации».</summary>
         public MainViewMode MainViewMode { get; set; } = MainViewMode.Schedule;

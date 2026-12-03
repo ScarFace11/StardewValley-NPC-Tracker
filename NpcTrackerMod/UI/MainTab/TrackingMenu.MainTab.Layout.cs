@@ -64,7 +64,10 @@ namespace NpcTrackerMod.UI
         private const int MAIN_ROW_FRAME_INSET_X = 10;
         private const int MAIN_ROW_FRAME_INSET_Y = 4;
         // Две строки вместо трёх: карточка и две строки списка должны помещаться вместе.
-        private int MainCardH => Math.Max(MainCardAvatar + MainGap * 2, MainLineH * 2 + MainGap * 2);
+        // Вертикальный отступ держит текст внутри карточки, а не приклеивает его к кромке.
+        private const int MAIN_CARD_PAD_Y = 10;
+        private int MainCardH => Math.Max(MainCardAvatar + MainGap * 2,
+            MainLineH * 2 + MAIN_CARD_PAD_Y * 2);
         private int MainScopeFieldH => Math.Max(36, UiMetrics.SmallH + 14);
         private static readonly string[] MainScopeKeys =
             { "main.scope.here", "main.scope.all", "main.scope.selected" };

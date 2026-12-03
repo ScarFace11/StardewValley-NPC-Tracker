@@ -99,6 +99,12 @@ namespace NpcTrackerMod.UI
             new Rectangle(row.Right - MAIN_ROW_PAD_RIGHT - MainStepButtonSize,
                 row.Y + (row.Height - MainStepButtonSize) / 2,
                 MainStepButtonSize, MainStepButtonSize);
+        // Хитбокс стрелки шире и выше самой иконки: промахнуться по маленькой кнопке легко.
+        private Rectangle MainStepHitRect(Rectangle row)
+        {
+            var rect = MainStepButtonRect(row);
+            return new Rectangle(rect.X - 4, row.Y, rect.Width + 4, row.Height);
+        }
         // Сердечко избранного стоит перед именем в целом масштабе 4: пиксели не размазываются.
         private const float MAIN_FAV_SCALE = 4f;
         private const int MAIN_FAV_W = 28;

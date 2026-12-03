@@ -164,7 +164,7 @@ namespace NpcTrackerMod.UI
                     return;
                 }
 
-                if (MainStepButtonRect(hitRect).Contains(x, y))
+                if (MainStepHitRect(hitRect).Contains(x, y))
                 {
                     // Смену вкладки озвучивает сам SwitchTab.
                     OpenMainSteps(hit.NpcName);

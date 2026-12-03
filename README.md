@@ -76,7 +76,7 @@ The key-bound actions are rebindable in `config.json` or on the **Settings** tab
 
 | Tab | What is there |
 | --- | --- |
-| **Main** | Display toggles, time filter, schedule-variant chips for step mode |
+| **Overview** | Where villagers are now, the nearest departure card, the schedule / time / location modes and the villager list |
 | **NPC** | All vanilla and modded villagers; track them individually |
 | **Settings** | Key bindings, route colour, position colour, reset to defaults |
 | **Info** | Details for the location and the tracked NPCs |
