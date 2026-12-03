@@ -16,12 +16,30 @@ namespace NpcTrackerMod.UI
     {
         // ── Действия ──────────────────────────────────────────────────────────────────
 
-        /// <summary>Убирает одного NPC из выбранных; остальные остаются.</summary>
-        private void MainDeselect(string npc)
+        /// <summary>Клик по строке вне «избранных»: только избранное, цель HUD не меняется.</summary>
+        private void ToggleMainFavourite(string npc)
         {
             if (string.IsNullOrEmpty(npc)) return;
 
-            _state.SelectedNpcNames.Remove(npc);
+            if (MainIsSelected(npc)) RemoveMainFavourite(npc);
+            else AddMainFavourite(npc);
+        }
+
+        private void AddMainFavourite(string npc)
+        {
+            if (!_state.SelectedNpcNames.Add(npc)) return;
+
+            _state.NotifySelectedNpcNamesChanged();
+            _state.SwitchTargetNPC = true;
+            _tiles.Clear();
+            _state.SwitchGetNpcPath = true;
+            RebuildInteractive();
+        }
+
+        private void RemoveMainFavourite(string npc)
+        {
+            if (!_state.SelectedNpcNames.Remove(npc)) return;
+
             _state.NotifySelectedNpcNamesChanged();
             if (_state.SelectedNpcNames.Count == 0)
             {
@@ -30,23 +48,15 @@ namespace NpcTrackerMod.UI
                 if (_state.RouteStepMode) SetRouteStepMode(false);
             }
 
-            _state.CurrentNpcName = NpcSelection.ResolveCurrentAfterRemoval(
-                _state.SelectedNpcNames, _state.CurrentNpcName);
+            // Шаги снятого жителя не должны остаться висеть на нём.
             if (string.Equals(_state.StepNpcName, npc, StringComparison.Ordinal))
                 _state.StepNpcName = null;
 
             _state.SelectedVariantKey = null;
             _state.SwitchBuildVariant = false;
             _tiles.Clear();
-            _state.CurrentNpcList.Clear();
             _state.SwitchGetNpcPath = true;
-
-            // Снятие выбора не должно отматывать список: цель меняется сама, прокрутка остаётся.
-            int scroll = _mainWorldScroll;
-            InitPosition();
-            var frame = BuildMainFrame();
-            _mainWorldScroll = UiMath.ClampScroll(scroll, frame.Rows.Count, frame.Shown);
-            RebuildTab();
+            RebuildInteractive();
         }
 
         /// <summary>Тот же переход в пошаговый режим, что у флажка на «Маршрутах».</summary>
@@ -68,15 +78,7 @@ namespace NpcTrackerMod.UI
             _state.SwitchGetNpcPath = true;
         }
 
-        /// <summary>Клик по строке вне «избранных»: добавить жителя в выбор или снять его.</summary>
-        private void ToggleMainSelection(string npc)
-        {
-            if (string.IsNullOrEmpty(npc)) return;
-
-            if (MainIsSelected(npc)) MainDeselect(npc);
-            else SelectMainTarget(npc);
-        }
-
+        // Цель HUD ставится явно: Shift+клик, правый клик или строка в самих «избранных».
         private void SelectMainTarget(string npc)
         {
             if (string.IsNullOrEmpty(npc)) return;
@@ -285,7 +287,7 @@ namespace NpcTrackerMod.UI
         private void ActivateMainRow(MainFrame frame, string npc)
         {
             if (frame.Scope == MainScope.Selected) SetMainTarget(npc);
-            else ToggleMainSelection(npc);
+            else ToggleMainFavourite(npc);
         }
 
         // Подсказка строки: в избранном клик задаёт цель, иначе — выбрать или снять.
@@ -329,7 +331,7 @@ namespace NpcTrackerMod.UI
             var rowRect = MainWorldRowRect(frame, shown);
             _interactive.Add((rowRect, () => ActivateMainRow(frame, npc),
                 MainRowTipKey(frame, npc)));
-            _interactive.Add((MainFavRect(rowRect), () => ToggleMainSelection(npc), MainFavTip(npc)));
+            _interactive.Add((MainFavRect(rowRect), () => ToggleMainFavourite(npc), MainFavTip(npc)));
         }
 
         /// <summary>Стрелки и геймпад водят цель по списку, начиная с закреплённой строки.</summary>

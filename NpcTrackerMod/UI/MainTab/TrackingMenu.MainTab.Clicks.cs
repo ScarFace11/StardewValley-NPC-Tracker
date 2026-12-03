@@ -159,7 +159,7 @@ namespace NpcTrackerMod.UI
             {
                 if (MainFavRect(hitRect).Contains(x, y))
                 {
-                    ToggleMainSelection(hit.NpcName);
+                    ToggleMainFavourite(hit.NpcName);
                     ClickSound(playSound);
                     return;
                 }
