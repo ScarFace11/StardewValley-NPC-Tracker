@@ -79,14 +79,9 @@ namespace NpcTrackerMod.UI
         private List<MainPresenceRow> OrderMainTimeRows(IEnumerable<MainPresenceRow> rows, int time) =>
             MainTabLayout.OrderTimeRows(rows, time, null);
 
-        // Карточка режима времени показывает выбранного жителя, а не безликий счётчик.
-        private static MainPresenceRow MainTimeCardRow(List<MainPresenceRow> rows, string target)
-        {
-            foreach (var row in rows)
-                if (string.Equals(row.NpcName, target, StringComparison.Ordinal)) return row;
-
-            return rows.Count > 0 ? rows[0] : default(MainPresenceRow);
-        }
+        // Карточка режима времени — житель, который сменит место раньше всех: порядок задаёт OrderTimeRows.
+        private static MainPresenceRow MainTimeCardRow(List<MainPresenceRow> rows) =>
+            rows.Count > 0 ? rows[0] : default(MainPresenceRow);
 
         // Порядок строгий, по ближайшей смене точки: клик по строке больше не переставляет её вверх.
         private List<MainPresenceRow> OrderMainRows(List<MainPresenceRow> rows)
@@ -305,7 +300,7 @@ namespace NpcTrackerMod.UI
 
             var nearest = viewMode switch
             {
-                MainViewMode.AtTime => MainTimeCardRow(rows, target),
+                MainViewMode.AtTime => MainTimeCardRow(rows),
                 MainViewMode.Location => MainLocationCardRow(rows, target),
                 _ => MainTabLayout.NearestHereRow(rows),
             };
