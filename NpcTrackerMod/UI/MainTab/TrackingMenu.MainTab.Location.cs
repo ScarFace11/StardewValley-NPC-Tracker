@@ -55,7 +55,7 @@ namespace NpcTrackerMod.UI
         private bool _mainLocationOnlyPopulated;
         // Данные подсказки строки: полное название и все портреты, если текст или иконки не влезли.
         private string _mainLocationTipValue;
-        private List<string> _mainLocationTipNpcs;
+        private List<(string Name, bool Here)> _mainLocationTipNpcs;
 
         private string MainLocationNow =>
             !string.IsNullOrEmpty(_mainLocationName) && MainLocationKnown(_mainLocationName)
@@ -801,13 +801,23 @@ namespace NpcTrackerMod.UI
             _mainLocationTipValue = null;
             _mainLocationTipNpcs = null;
 
+            // Поиск и фильтр сидят на своей плашке: список под ними начинается за её рамкой.
+            var header = new Rectangle(list.X + 8, list.Y + 4,
+                Math.Max(1, list.Width - 8 - ScrollPane.Inset),
+                MainLocationHeaderRows * DropdownLayout.RowH - 2);
+            UiTheme.DrawRowFill(b, header, UiColors.RowCurrent);
+            UiTheme.DrawRowFrame(b, header, UiColors.RowFrame);
+
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             DrawMainSearch(b, MainLocationSearchRowRect(list), mouse,
                 _state.MainLocationSearch, T("main.location.search.placeholder"),
                 T("main.location.search.tip"), _mainSearchFocused, tipWhenFocused: true);
 
             var filterRow = MainLocationFilterRowRect(list);
-            if (filterRow.Contains(mouse)) UiTheme.DrawRowFill(b, filterRow, UiColors.RowHover);
+            // Наведение не закрашивает нижнюю кромку рамки плашки поиска и фильтра.
+            if (filterRow.Contains(mouse))
+                UiTheme.DrawRowFill(b, new Rectangle(filterRow.X + 8, filterRow.Y,
+                    Math.Max(1, filterRow.Width - 16), filterRow.Height - 8), UiColors.RowHover);
             UiTheme.DrawCheckSprite(b, filterRow.X + 8,
                 filterRow.Y + (filterRow.Height - 31) / 2, _mainLocationOnlyPopulated);
             UiText.Draw(b, Game1.smallFont, T("main.location.filter"),
@@ -860,8 +870,7 @@ namespace NpcTrackerMod.UI
             int fit = 0;
             foreach (var entry in npcs)
             {
-                int w = MAIN_LOCATION_ICON + MAIN_LOCATION_ICON_GAP
-                    + (entry.Here ? 0 : MAIN_LOCATION_ARROW_W + MAIN_LOCATION_ARROW_GAP);
+                int w = MAIN_LOCATION_ICON + MAIN_LOCATION_ICON_GAP;
                 if (rect.Width - 18 - iconsW - w < 80) break;
 
                 iconsW += w;
@@ -885,21 +894,23 @@ namespace NpcTrackerMod.UI
                 NpcAvatarDraw.TryDraw(b, npc, npc?.Portrait, avatar,
                     preferPortrait: !_config.ShowGameFaces);
 
-                // Стрелка — житель пойдёт в эту локацию, а не стоит в ней сейчас.
-                if (!entry.Here)
-                    DrawArrow(b, new Rectangle(avatar.Right + MAIN_LOCATION_ARROW_GAP,
-                        rect.Y + (rect.Height - 11) / 2, MAIN_LOCATION_ARROW_W, 11), left: false);
+                // Стрелка лежит на самом портрете: у длинного ряда видно, чья она.
+                if (!entry.Here) DrawMainLocationGoArrow(b, avatar);
 
-                x += MAIN_LOCATION_ICON + MAIN_LOCATION_ICON_GAP
-                    + (entry.Here ? 0 : MAIN_LOCATION_ARROW_W + MAIN_LOCATION_ARROW_GAP);
+                x += MAIN_LOCATION_ICON + MAIN_LOCATION_ICON_GAP;
             }
 
             if (rect.Contains(mouse) && (fitLabel != label || fit < npcs.Count))
             {
                 _mainLocationTipValue = location;
-                _mainLocationTipNpcs = npcs.ConvertAll(entry => entry.Name);
+                _mainLocationTipNpcs = npcs;
             }
         }
+
+        // Стрелка «пойдёт сюда» в правом нижнем углу портрета, а не отдельной колонкой.
+        private static void DrawMainLocationGoArrow(SpriteBatch b, Rectangle avatar) =>
+            DrawArrow(b, new Rectangle(avatar.Right - MAIN_LOCATION_ARROW_W,
+                avatar.Bottom - 11, MAIN_LOCATION_ARROW_W, 11), left: false);
 
         // Подсказка строки: полное название и все портреты, если в строке они не поместились.
         private void DrawMainLocationNpcTip(SpriteBatch b)
@@ -919,8 +930,8 @@ namespace NpcTrackerMod.UI
             int panelH = pad * 2 + titleH + rows * icon + (rows - 1) * gap + 6;
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
-            int x = Math.Max(8, Math.Min(mouse.X + 18, Game1.uiViewport.Width - 8 - panelW));
-            int y = Math.Max(8, Math.Min(mouse.Y + 20, Game1.uiViewport.Height - 8 - panelH));
+            int x = Math.Max(8, Math.Min(mouse.X + 32, Game1.uiViewport.Width - 8 - panelW));
+            int y = Math.Max(8, Math.Min(mouse.Y + 26, Game1.uiViewport.Height - 8 - panelH));
             var panel = new Rectangle(x, y, panelW, panelH);
             UiTheme.DrawPanel(b, panel);
 
@@ -934,9 +945,11 @@ namespace NpcTrackerMod.UI
                 int row = i / cols;
                 var rect = new Rectangle(panel.X + pad + col * (icon + gap),
                     panel.Y + pad + titleH + row * (icon + gap), icon, icon);
-                var npc = _registry.FindNpc(_mainLocationTipNpcs[i]);
+                var entry = _mainLocationTipNpcs[i];
+                var npc = _registry.FindNpc(entry.Name);
                 NpcAvatarDraw.TryDraw(b, npc, npc?.Portrait, rect,
                     preferPortrait: !_config.ShowGameFaces);
+                if (!entry.Here) DrawMainLocationGoArrow(b, rect);
             }
         }
 
