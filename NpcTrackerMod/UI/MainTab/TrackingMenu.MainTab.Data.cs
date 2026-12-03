@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using NpcTrackerMod.Core;
 using NpcTrackerMod.Rendering;
+using NpcTrackerMod.Tracking;
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Menus;
@@ -37,7 +38,7 @@ namespace NpcTrackerMod.UI
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var npc in _registry.GameNpcs)
             {
-                if (npc?.Name == null || !seen.Add(npc.Name)) continue;
+                if (!NpcRegistry.IsVillager(npc) || !seen.Add(npc.Name)) continue;
 
                 var spans = TileInspectProvider.BuildSchedule(_registry, _state, npc, npc.Name,
                     preferSelectedVariant: false);
@@ -131,7 +132,7 @@ namespace NpcTrackerMod.UI
             {
                 foreach (var npc in _registry.GameNpcs)
                 {
-                    if (npc?.Name == null || !seen.Add(npc.Name)) continue;
+                    if (!NpcRegistry.IsVillager(npc) || !seen.Add(npc.Name)) continue;
 
                     string location = npc.currentLocation?.Name;
                     if (string.IsNullOrEmpty(location)) continue;

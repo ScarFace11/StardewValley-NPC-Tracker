@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using NpcTrackerMod.Core;
 using NpcTrackerMod.Rendering;
+using NpcTrackerMod.Tracking;
 using StardewValley;
 using StardewValley.Menus;
 
@@ -141,7 +142,7 @@ namespace NpcTrackerMod.UI
             {
                 foreach (var npc in _registry.GameNpcs)
                 {
-                    if (npc?.Name == null || !seen.Add(npc.Name)) continue;
+                    if (!NpcRegistry.IsVillager(npc) || !seen.Add(npc.Name)) continue;
 
                     spans.Add((npc.Name, TileInspectProvider.BuildSchedule(_registry, _state,
                         npc, npc.Name, preferSelectedVariant: false)));
@@ -176,7 +177,7 @@ namespace NpcTrackerMod.UI
             {
                 foreach (var npc in _registry.GameNpcs)
                 {
-                    if (npc?.Name == null || !seen.Add(npc.Name)) continue;
+                    if (!NpcRegistry.IsVillager(npc) || !seen.Add(npc.Name)) continue;
                     if (SameLocation(npc.currentLocation?.Name, location)) names.Add(npc.Name);
                 }
             }
@@ -575,7 +576,10 @@ namespace NpcTrackerMod.UI
             {
                 if (string.IsNullOrEmpty(name) || !seen.Add(name)) continue;
 
-                string display = _registry.FindNpc(name)?.displayName ?? name;
+                var npc = _registry.FindNpc(name);
+                if (npc != null && !NpcRegistry.IsVillager(npc)) continue;
+
+                string display = npc?.displayName ?? name;
                 if (name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
                     || display.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
                     yield return name;

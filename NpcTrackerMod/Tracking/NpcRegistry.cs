@@ -5,6 +5,8 @@ using NpcTrackerMod.Core;
 using NpcTrackerMod.Scheduling;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Characters;
+using StardewValley.Monsters;
 
 namespace NpcTrackerMod.Tracking
 {
@@ -25,6 +27,10 @@ namespace NpcTrackerMod.Tracking
 
         /// <summary>Все NPC игры (обновляется в начале дня).</summary>
         public List<NPC> GameNpcs { get; private set; }
+
+        /// <summary>Житель с расписанием: питомцы, лошади и монстры в списке NPC не участвуют.</summary>
+        public static bool IsVillager(NPC npc) =>
+            npc != null && !(npc is Pet || npc is Horse || npc is Monster);
 
         // Индекс по имени: глобальная очередь не перебирает GameNpcs для каждого NPC.
         private readonly Dictionary<string, NPC> _byName =

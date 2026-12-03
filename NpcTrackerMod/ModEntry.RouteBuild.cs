@@ -224,7 +224,7 @@ namespace NpcTrackerMod
                 if (npc?.Name == null) continue;
 
                 // Монстры и питомцы не имеют расписаний — в списке NPC им не место.
-                if (npc is Monster || npc is Pet || npc is Horse) continue;
+                if (!NpcRegistry.IsVillager(npc)) continue;
 
                 if (!string.IsNullOrWhiteSpace(npc.Name)
                     && _registry.TotalNpcList.Add(npc.Name))

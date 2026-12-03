@@ -10,7 +10,9 @@ using NpcTrackerMod.Rendering;
 using NpcTrackerMod.UI;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Characters;
 using StardewValley.Menus;
+using StardewValley.Monsters;
 
 namespace NpcTrackerMod
 {
@@ -37,6 +39,17 @@ namespace NpcTrackerMod
             Helper.Input.Suppress(button);
         }
 
+        // Питомцы, лошади и монстры не в TotalNpcList: в таблице источников у них своя подпись.
+        private string SourceLabelFor(NPC npc)
+        {
+            if (_registry.NpcModSource.TryGetValue(npc.Name, out string mod)) return mod;
+
+            if (npc is Pet) return Helper.Translation.Get("dev.source.pet").ToString();
+            if (npc is Horse) return Helper.Translation.Get("dev.source.horse").ToString();
+            if (npc is Monster) return Helper.Translation.Get("dev.source.monster").ToString();
+            return "—";
+        }
+
         /// <summary>Полная статистика источников: NPC, годные портреты и буквы-заглушки.</summary>
         private List<(string Source, int Total, int Portraits, int Fallbacks)> BuildSourceStats()
         {
@@ -51,9 +64,7 @@ namespace NpcTrackerMod
                     if (npc == null || string.IsNullOrEmpty(npc.Name) || !seen.Add(npc.Name))
                         continue;
 
-                    string source = _registry.NpcModSource.TryGetValue(npc.Name, out string mod)
-                        ? mod
-                        : "—";
+                    string source = SourceLabelFor(npc);
                     rows.TryGetValue(source, out var stat);
 
                     bool hasPortrait = PortraitDraw.GetFallbackReason(npc.Portrait) == null;
@@ -105,9 +116,7 @@ namespace NpcTrackerMod
             {
                 if (!seen.Add(npc.Name)) continue;
 
-                string source = _registry.NpcModSource.TryGetValue(npc.Name, out string mod)
-                    ? mod
-                    : "—";
+                string source = SourceLabelFor(npc);
                 string reason = PortraitDraw.GetFallbackReason(npc.Portrait) ?? "ok";
                 Monitor.Log($"[PortraitDiag] {npc.Name} | source={source} | {reason}",
                     LogLevel.Info);
