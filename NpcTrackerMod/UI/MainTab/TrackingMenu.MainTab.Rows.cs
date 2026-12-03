@@ -56,7 +56,7 @@ namespace NpcTrackerMod.UI
             var heart = new Rectangle(211, 428, 7, 6);
             var position = new Vector2(rect.X, rect.Y + (rect.Height - MAIN_FAV_H) / 2);
             // Неактивное сердце — та же белая текстура с прозрачностью, как у флажков (`DrawCheckSprite`).
-            Color tint = selected ? Color.White : Color.White * (hover ? 0.6f : 0.35f);
+            Color tint = selected ? Color.White : Color.White * (hover ? 0.7f : 0.5f);
             b.Draw(Game1.mouseCursors, position, heart, tint, 0f, Vector2.Zero,
                 MAIN_FAV_SCALE, SpriteEffects.None, 0.9f);
 
@@ -99,17 +99,17 @@ namespace NpcTrackerMod.UI
             new Rectangle(row.Right - MAIN_ROW_PAD_RIGHT - MainStepButtonSize,
                 row.Y + (row.Height - MainStepButtonSize) / 2,
                 MainStepButtonSize, MainStepButtonSize);
-        // Сердечко избранного стоит перед именем и в масштабе флажков настроек (3.5).
-        private const float MAIN_FAV_SCALE = 3.5f;
-        private const int MAIN_FAV_W = 25;
-        private const int MAIN_FAV_H = 21;
+        // Сердечко избранного стоит перед именем в целом масштабе 4: пиксели не размазываются.
+        private const float MAIN_FAV_SCALE = 4f;
+        private const int MAIN_FAV_W = 28;
+        private const int MAIN_FAV_H = 24;
         private const int MAIN_FAV_GAP = 4;
         private const int MAIN_FAV_TEXT_GAP = 3;
         private Rectangle MainFavRect(Rectangle row)
         {
             int height = Math.Max(MAIN_FAV_H, MainLineH);
             return new Rectangle(row.X + MAIN_ROW_PAD_LEFT + MainAvatar + MAIN_FAV_GAP,
-                row.Y + (row.Height - height) / 2, MAIN_FAV_W, height);
+                MainRowLineY(row) + (MainLineH - height) / 2, MAIN_FAV_W, height);
         }
 
         // Подсказка сердечка: что сделает клик по нему в любом наборе.
