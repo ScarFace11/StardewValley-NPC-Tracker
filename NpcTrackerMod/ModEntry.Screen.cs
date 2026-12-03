@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using NpcTrackerMod.Core;
 using NpcTrackerMod.Multiplayer;
 using NpcTrackerMod.Rendering;
@@ -28,6 +29,13 @@ namespace NpcTrackerMod
         private int _mapLegendEntryCount;
         private int _mapLegendMaxScroll;
         private bool _mapRoutesDrawnBeforeLabels;
+        // Позиция бегунка для перетаскивания: считается при отрисовке, читается в тике.
+        private Rectangle _mapLegendTrack;
+        private int _mapLegendThumbY;
+        private int _mapLegendThumbH;
+        private bool _mapLegendDragging;
+        private bool _mapLegendMouseDown;
+        private int _mapLegendDragOffset;
 
         /// <summary>Рисует маршруты на карте после её текстуры, но до легенды и подсказок.</summary>
         internal void DrawMapRoutesBeforeLabels(MapPage page, SpriteBatch batch)
@@ -205,8 +213,58 @@ namespace NpcTrackerMod
                 int thumbH = UiMath.ThumbHeight(track.Height, entries.Count, visibleRows, 24);
                 int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH,
                     _mapLegendScroll, maxScroll);
+                _mapLegendTrack = track;
+                _mapLegendThumbY = thumbY;
+                _mapLegendThumbH = thumbH;
                 UiTheme.DrawScrollbar(batch, track, thumbY, thumbH);
             }
+            else
+            {
+                _mapLegendTrack = Rectangle.Empty;
+                _mapLegendThumbH = 0;
+            }
+        }
+
+        /// <summary>Тянет бегунок легенды мышью: жёлоб и бегунок живут вне меню, поэтому состояние мыши читаем в тике.</summary>
+        private void UpdateMapLegendDrag()
+        {
+            if (!_config.ShowMapRoutes || !_state.EnableDisplay || GetVisibleMapPage() == null)
+            {
+                _mapLegendDragging = false;
+                _mapLegendMouseDown = false;
+                return;
+            }
+
+            bool down = Game1.input?.GetMouseState().LeftButton == ButtonState.Pressed;
+            bool justPressed = down && !_mapLegendMouseDown;
+            _mapLegendMouseDown = down;
+            if (!down)
+            {
+                _mapLegendDragging = false;
+                return;
+            }
+
+            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
+            if (justPressed && _mapLegendThumbH > 0 && _mapLegendTrack.Contains(mouse))
+            {
+                var thumb = new Rectangle(_mapLegendTrack.X, _mapLegendThumbY,
+                    _mapLegendTrack.Width, _mapLegendThumbH);
+                _mapLegendDragging = true;
+                // Клик по жёлобу ставит бегунок под курсор, а не тянет его с края.
+                _mapLegendDragOffset = thumb.Contains(mouse)
+                    ? mouse.Y - thumb.Y
+                    : _mapLegendThumbH / 2;
+            }
+
+            if (!_mapLegendDragging || _mapLegendMaxScroll <= 0) return;
+
+            int travel = _mapLegendTrack.Height - _mapLegendThumbH;
+            if (travel <= 0) return;
+
+            int thumbTop = Math.Clamp(mouse.Y - _mapLegendDragOffset,
+                _mapLegendTrack.Y, _mapLegendTrack.Y + travel);
+            double ratio = (thumbTop - _mapLegendTrack.Y) / (double)travel;
+            _mapLegendScroll = (int)Math.Round(ratio * _mapLegendMaxScroll);
         }
 
         /// <summary>Колесо над легендой листает её список, не меняя масштаб карты.</summary>
