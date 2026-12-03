@@ -302,7 +302,7 @@ Multiplayer/RouteSyncEnvelope.cs
 | Задача | Файлы |
 | --- | --- |
 | Новая горячая клавиша | `ModConfig.cs`, `ModEntry.OnButtonPressed`, `TrackingMenu.SettingsTab.cs` |
-| Новый режим отображения | `ModState.cs`, `TrackingMenu.MainTab.cs` / `TrackingMenu.RoutesTab.cs`, `RouteRenderer.cs` / `NpcTracker.cs` |
+| Новый режим отображения | `ModState.cs`, `UI/MainTab/TrackingMenu.MainTab.cs` / `TrackingMenu.RoutesTab.cs`, `RouteRenderer.cs` / `NpcTracker.cs` |
 | Новый фильтр NPC | `TrackingMenu.NpcTab.cs`, `NpcRegistry` |
 | Новый способ строить маршрут | `ScheduleProcessor.cs` (+ `NpcPathStore`) |
 | Новый источник расписаний | `CustomScheduleLoader.cs` → `ScheduleProcessor.RegisterCustomSchedule` |

@@ -1,0 +1,194 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using NpcTrackerMod.Core;
+using NpcTrackerMod.Rendering;
+using StardewModdingAPI;
+using StardewValley;
+using StardewValley.Menus;
+
+namespace NpcTrackerMod.UI
+{
+    public partial class TrackingMenu
+    {
+        // ── Обработка кликов ──────────────────────────────────────────────────────────
+
+        // Поле поиска: крестик очищает, клик по полю забирает ввод.
+        private bool ClickMainSearchField(Rectangle search, int x, int y, bool playSound)
+        {
+            if (!search.Contains(x, y)) return false;
+
+            if (!string.IsNullOrEmpty(_state.MainSearch)
+                && MainSearchClearRect(search).Contains(x, y))
+            {
+                ClearMainSearch();
+                ClickSound(playSound);
+                return true;
+            }
+
+            FocusMainSearch();
+            return true;
+        }
+
+        private int MainModeSlotAt(MainFrame frame, int x, int y)
+        {
+            for (int slot = 0; slot < MainModeOrder.Length; slot++)
+                if (MainModeRect(frame, slot).Contains(x, y)) return slot;
+
+            return -1;
+        }
+
+        private bool ClickMainModeSlot(MainFrame frame, int x, int y, bool playSound)
+        {
+            int slot = MainModeSlotAt(frame, x, y);
+            if (slot < 0) return false;
+
+            SetMainViewMode(MainModeOrder[slot]);
+            ClickSound(playSound);
+            return true;
+        }
+
+        // Кроссбар, переключатель «Сейчас/Сегодня» и поле локации: общий код вкладки и панели.
+        private bool ClickMainViewControl(int x, int y, MainFrame frame, bool playSound)
+        {
+            if ((MainNowButtonVisible && MainNowButtonRect().Contains(x, y))
+                || (MainNowLabelRect() is Rectangle nowLabel && nowLabel.Contains(x, y)))
+            {
+                SetMainViewTimeNow();
+                ClickSound(playSound);
+                return true;
+            }
+
+            if (frame.ViewMode == MainViewMode.AtTime && MainTimeSliderHitRect().Contains(x, y))
+            {
+                _mainTimeDragging = true;
+                ApplyMainTimeX(x);
+                return true;
+            }
+
+            if (frame.ViewMode != MainViewMode.Location) return false;
+
+            if (MainLocationModeRect(frame).Contains(x, y))
+            {
+                ToggleMainLocationToday();
+                ClickSound(playSound);
+                return true;
+            }
+
+            if (MainLocationToday && MainLocationHorizonsFit
+                && ClickMainLocationHorizon(frame, x, y, playSound)) return true;
+
+            if (!MainLocationFieldRect(frame).Contains(x, y)) return false;
+
+            ToggleMainLocationDropdown();
+            ClickSound(playSound);
+            return true;
+        }
+
+        private void ClickMain(int x, int y, bool playSound)
+        {
+            var frame = BuildMainFrame();
+
+            // Клик вне панели закрывает её: окно под ней уже не рисуется.
+            if (MainTableOpen && !MainTablePanelRect().Contains(x, y))
+            {
+                ToggleMainTableExpanded();
+                return;
+            }
+
+            if (MainTableOpen && MainTableCollapseRect().Contains(x, y))
+            {
+                ToggleMainTableExpanded();
+                ClickSound(playSound);
+                return;
+            }
+
+            if (MainSearchRect(frame) is Rectangle search
+                && ClickMainSearchField(search, x, y, playSound)) return;
+            if (_mainSearchFocused) _mainSearchFocused = false;
+
+            if (ClickMainLocationDropdown(frame, x, y)) return;
+            if (ClickMainScopeDropdown(frame, x, y)) return;
+
+            if (frame.ShowExpand && MainTableButtonRect(frame).Contains(x, y))
+            {
+                ToggleMainTableExpanded();
+                ClickSound(playSound);
+                return;
+            }
+
+            if (ClickMainModeSlot(frame, x, y, playSound)) return;
+            if (ClickMainViewControl(x, y, frame, playSound)) return;
+
+            if (MainScopeFieldRect(frame).Contains(x, y))
+            {
+                ToggleMainScopeDropdown();
+                ClickSound(playSound);
+                return;
+            }
+
+            if (frame.EmptySelected && MainListHFor(frame) > 0
+                && MainEmptySelectRect(frame).Contains(x, y))
+            {
+                SwitchTab(TabNpc);
+                ClickSound(playSound);
+                return;
+            }
+
+            // Полоса прокрутки списка: перетаскивание бегунка, как в списке NPC.
+            if (frame.MaxScroll > 0 && MainWorldTrackRect(frame).Contains(x, y))
+            {
+                _mainWorldDragging = true;
+                ApplyMainWorldScrollFromY(y);
+                return;
+            }
+
+            // Shift+клик по строке назначает цель HUD, не меняя выбор.
+            if (IsShiftHeld() && ClickMainTargetRow(frame, x, y))
+            {
+                ClickSound(playSound);
+                return;
+            }
+
+            // Клик по строке, включая закреплённую: флажок избранного, кнопка шагов, метка алертов,
+            // иначе — цель HUD.
+            if (MainRowHit(frame, x, y, out var hit, out var hitRect))
+            {
+                if (MainFavRect(hitRect).Contains(x, y))
+                {
+                    ToggleMainSelection(hit.NpcName);
+                    ClickSound(playSound);
+                    return;
+                }
+
+                if (MainStepButtonRect(hitRect).Contains(x, y))
+                {
+                    // Смену вкладки озвучивает сам SwitchTab.
+                    OpenMainSteps(hit.NpcName);
+                    return;
+                }
+
+                if (frame.ViewMode == MainViewMode.Schedule
+                    && MainAlertMarkRect(hitRect, hit) is Rectangle mark
+                    && mark.Contains(x, y))
+                {
+                    ToggleNpcAlerts(hit.NpcName);
+                    ClickSound(playSound);
+                    return;
+                }
+
+                ActivateMainRow(frame, hit.NpcName);
+                ClickSound(playSound);
+            }
+
+        }
+
+        private static void ClickSound(bool playSound)
+        {
+            if (playSound) Game1.playSound("smallSelect");
+        }
+    }
+}

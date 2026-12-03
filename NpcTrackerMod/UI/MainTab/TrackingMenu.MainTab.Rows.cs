@@ -1,0 +1,307 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using NpcTrackerMod.Core;
+using NpcTrackerMod.Rendering;
+using StardewModdingAPI;
+using StardewValley;
+using StardewValley.Menus;
+
+namespace NpcTrackerMod.UI
+{
+    public partial class TrackingMenu
+    {
+        private void DrawMainRowSlot(SpriteBatch b, MainFrame frame, Rectangle rect,
+            MainPresenceRow row, Point mouse, bool hoverEnabled)
+        {
+            bool hover = hoverEnabled && rect.Contains(mouse);
+            bool selected = MainIsSelected(row.NpcName);
+            bool target = string.Equals(row.NpcName, frame.Target, StringComparison.Ordinal);
+            // Сильная плашка — только у избранного и только у цели в самих «избранных».
+            bool strongFill = frame.Scope == MainScope.Selected ? target : selected;
+            // Плашка и рамка остаются внутри таблицы и не касаются её краёв.
+            var fill = new Rectangle(rect.X + MAIN_ROW_FRAME_INSET_X + MAIN_ROW_FRAME,
+                rect.Y + MAIN_ROW_FRAME_INSET_Y + MAIN_ROW_FRAME,
+                Math.Max(1, rect.Width - (MAIN_ROW_FRAME_INSET_X + MAIN_ROW_FRAME) * 2),
+                Math.Max(1, rect.Height - (MAIN_ROW_FRAME_INSET_Y + MAIN_ROW_FRAME) * 2));
+            if (strongFill)
+            {
+                UiTheme.DrawRowFill(b, fill, UiColors.RowSelected);
+                UiTheme.DrawRowFrame(b, MainRowFrameRect(rect), UiColors.RowFrame);
+            }
+            else if (hover)
+            {
+                UiTheme.DrawRowFill(b, fill, UiColors.RowHover);
+                UiTheme.DrawRowFrame(b, MainRowFrameRect(rect), UiColors.RowFrame);
+            }
+            if (hover)
+                _hoverText = MainRowTipKey(frame, row.NpcName);
+            DrawMainRow(b, frame, rect, row, mouse);
+
+            DrawMainFavButton(b, rect, mouse, row.NpcName, hoverEnabled);
+            DrawMainStepButton(b, rect, mouse, hoverEnabled);
+        }
+
+        // Сердечко дружбы уже знакомо по этому моду: цветное — в избранном, блёклое — нет.
+        private void DrawMainFavButton(SpriteBatch b, Rectangle row, Point mouse, string npc,
+            bool hoverEnabled)
+        {
+            var rect = MainFavRect(row);
+            bool selected = MainIsSelected(npc);
+            bool hover = hoverEnabled && rect.Contains(mouse);
+
+            var heart = new Rectangle(211, 428, 7, 6);
+            var position = new Vector2(rect.X, rect.Y + (rect.Height - MAIN_FAV_H) / 2);
+            // Неактивное сердце — та же белая текстура с прозрачностью, как у флажков (`DrawCheckSprite`).
+            Color tint = selected ? Color.White : Color.White * (hover ? 0.6f : 0.35f);
+            b.Draw(Game1.mouseCursors, position, heart, tint, 0f, Vector2.Zero,
+                MAIN_FAV_SCALE, SpriteEffects.None, 0.9f);
+
+            if (hover) _hoverText = MainFavTip(npc);
+        }
+
+        // Маленькая кнопка «Шаги»: открывает пошаговый просмотр этого NPC, как в инспекторе.
+        private void DrawMainStepButton(SpriteBatch b, Rectangle row, Point mouse,
+            bool hoverEnabled)
+        {
+            var rect = MainStepButtonRect(row);
+            bool hover = hoverEnabled && rect.Contains(mouse);
+            UiTheme.DrawButton(b, rect, string.Empty, hover);
+            DrawArrow(b, new Rectangle(rect.X + (rect.Width - 12) / 2,
+                rect.Y + (rect.Height - 11) / 2, 12, 11), left: false);
+            if (hover) _hoverText = T("main.row.steps.tip");
+        }
+
+        // Две строки текста стоят по центру, но не выше двух пикселей от края.
+        private int MainRowLineY(Rectangle row) =>
+            row.Y + Math.Max(2, (row.Height - MainLineH * 2) / 2);
+
+        // Раскладка строки: аватар, имя после сердца и вторая строка под сердцем, а не после него.
+        private (Rectangle Avatar, int TextX, int DetailX, int TextW, int LineY) MainRowLayout(
+            Rectangle row, int columnW)
+        {
+            var avatar = new Rectangle(row.X + MAIN_ROW_PAD_LEFT,
+                row.Y + (row.Height - MainAvatar) / 2, MainAvatar, MainAvatar);
+            int textX = MainFavRect(row).Right + MAIN_FAV_TEXT_GAP;
+            int reservedW = columnW > 0 ? columnW + MAIN_COLUMN_GAP : 0;
+            return (avatar, textX, avatar.Right + MAIN_ROW_TEXT_GAP,
+                Math.Max(1, MainRowAuxRight(row) - reservedW - textX),
+                MainRowLineY(row));
+        }
+
+        // Маленькая кнопка «Шаги» в правом краю строки.
+        private int MainStepButtonSize => Math.Max(18, MainLineH - 4);
+        private const int MAIN_STEP_BUTTON_GAP = 4;
+        private Rectangle MainStepButtonRect(Rectangle row) =>
+            new Rectangle(row.Right - MAIN_ROW_PAD_RIGHT - MainStepButtonSize,
+                row.Y + (row.Height - MainStepButtonSize) / 2,
+                MainStepButtonSize, MainStepButtonSize);
+        // Сердечко избранного стоит перед именем и в масштабе флажков настроек (3.5).
+        private const float MAIN_FAV_SCALE = 3.5f;
+        private const int MAIN_FAV_W = 25;
+        private const int MAIN_FAV_H = 21;
+        private const int MAIN_FAV_GAP = 4;
+        private const int MAIN_FAV_TEXT_GAP = 3;
+        private Rectangle MainFavRect(Rectangle row)
+        {
+            int height = Math.Max(MAIN_FAV_H, MainLineH);
+            return new Rectangle(row.X + MAIN_ROW_PAD_LEFT + MainAvatar + MAIN_FAV_GAP,
+                row.Y + (row.Height - height) / 2, MAIN_FAV_W, height);
+        }
+
+        // Подсказка сердечка: что сделает клик по нему в любом наборе.
+        private string MainFavTip(string npc) =>
+            T(MainIsSelected(npc) ? "main.btn.deselect.tip" : "main.btn.select.tip");
+        // Правый край текста и колонок строки не заходит под кнопку шагов.
+        private int MainRowAuxRight(Rectangle row) =>
+            row.Right - MAIN_ROW_PAD_RIGHT - MainStepButtonSize - MAIN_STEP_BUTTON_GAP;
+
+        private void DrawMainAvatar(SpriteBatch b, Rectangle avatar, string npcName)
+        {
+            var npc = _registry.FindNpc(npcName);
+            NpcAvatarDraw.TryDraw(b, npc, npc?.Portrait, avatar,
+                preferPortrait: !_config.ShowGameFaces);
+        }
+
+        // Единая отрисовка строки списка: режим задаёт только тексты, раскладка и бюджет высоты — здесь.
+        private void DrawMainRow(SpriteBatch b, MainFrame frame, Rectangle row,
+            MainPresenceRow presence, Point mouse)
+        {
+            var mode = frame.ViewMode;
+            // Правая колонка живёт на первой строке, поэтому вторая её не делит.
+            // В «На время» второй колонки нет: остаток заменило абсолютное время в подробности.
+            int columnW = mode == MainViewMode.AtTime ? 0 : MainTimeWidth();
+            var (avatar, textX, detailX, textW, lineY) = MainRowLayout(row, columnW);
+            DrawMainAvatar(b, avatar, presence.NpcName);
+            int auxRight = MainRowAuxRight(row);
+
+            int nameW;
+            int detailW;
+            string origin = null;
+            string right;
+            int rightW;
+            string detail;
+            Rectangle? mark = null;
+
+            switch (mode)
+            {
+                case MainViewMode.AtTime:
+                {
+                    bool unknown = string.IsNullOrEmpty(presence.Location);
+                    // Warp-комнаты — технические телепорты: в колонке места они только дублируют имя.
+                    string location = unknown || LocationEventBuilder.IsWarpLocation(presence.Location)
+                        ? null
+                        : DisplayLocationName(presence.Location);
+                    int locationW = location == null ? 0
+                        : Math.Min(MainLabelW(location) + 2, Math.Max(1, textW / 2));
+                    rightW = locationW;
+                    right = location;
+                    nameW = Math.Min(MainLabelW(presence.NpcName) + 2,
+                        Math.Max(1, textW - locationW - 6));
+                    detailW = Math.Max(1, auxRight - detailX);
+                    detail = unknown
+                        ? T("main.now.unknownLocation")
+                        : presence.LeaveTime > 0
+                            ? T("main.time.stayUntil", new
+                            {
+                                time = DisplayText.Time(presence.LeaveTime),
+                                location = DisplayLocationName(presence.Destination),
+                            })
+                            : T("main.time.staysHere");
+                    break;
+                }
+                case MainViewMode.Location:
+                {
+                    nameW = textW;
+                    rightW = columnW;
+                    right = presence.MinutesLeft is int left
+                        ? T(presence.Kind == MainRowKind.Here
+                                ? "main.time.remaining"
+                                : "main.now.until",
+                            new { time = MainMinutesLabel(left) })
+                        : presence.Kind == MainRowKind.Here
+                            ? T("main.location.timeUnknown")
+                            : "—";
+                    detail = presence.Kind switch
+                    {
+                        MainRowKind.Arrive => string.IsNullOrEmpty(presence.Location)
+                            ? T("main.location.arrives")
+                            : T("main.location.arrivesFrom",
+                                new { location = DisplayLocationName(presence.Location) }),
+                        MainRowKind.Leaves => string.IsNullOrEmpty(presence.Destination)
+                            ? T("main.location.leaves")
+                            : T("main.location.leavesTo",
+                                new { location = DisplayLocationName(presence.Destination) }),
+                        MainRowKind.Here when presence.LeaveTime > 0
+                            && MainNextPlace(presence) != null =>
+                            T("main.location.hereUntilNext", new
+                            {
+                                time = DisplayText.Time(presence.LeaveTime),
+                                location = DisplayLocationName(MainNextPlace(presence)),
+                            }),
+                        MainRowKind.Here when presence.LeaveTime > 0 =>
+                            T("main.location.hereUntil",
+                                new { time = DisplayText.Time(presence.LeaveTime) }),
+                        _ => T("main.location.here"),
+                    };
+                    // Вторая строка занимает всю ширину: колонка времени живёт только на первой.
+                    detailW = Math.Max(1, auxRight - detailX);
+                    break;
+                }
+                default:
+                {
+                    nameW = Math.Min(MainLabelW(presence.NpcName) + 2, textW);
+                    // В смешанном списке видно, откуда житель: иначе «текущая локация» в шапке путает.
+                    if (frame.Scope != MainScope.Here && !string.IsNullOrEmpty(presence.Location))
+                    {
+                        string text = "· " + DisplayLocationName(presence.Location);
+                        if (textW - nameW - 6 > 24) origin = text;
+                    }
+
+                    mark = MainAlertMarkRect(row, presence);
+                    int markW = mark?.Width ?? 0;
+                    string status = presence.Kind switch
+                    {
+                        MainRowKind.UnknownLocation => T("main.now.unknownLocation"),
+                        MainRowKind.Finished => T("inspect.scheduleFinished"),
+                        MainRowKind.Leaves when string.IsNullOrEmpty(presence.Destination) =>
+                            T("main.now.leavesAtTime",
+                                new { time = DisplayText.Time(presence.LeaveTime) }),
+                        MainRowKind.Leaves => T("main.now.leavesAt", new
+                        {
+                            time = DisplayText.Time(presence.LeaveTime),
+                            location = DisplayLocationName(presence.Destination),
+                        }),
+                        MainRowKind.Moves => T("main.now.movesAt",
+                            new { time = DisplayText.Time(presence.LeaveTime) }),
+                        MainRowKind.Scheduled => T("main.now.scheduledAt",
+                            new { time = DisplayText.Time(presence.LeaveTime) }),
+                        // Пустое время во время сборки — ожидание, а не отсутствие расписания.
+                        _ => T(_registry.BuildStatus.IsRunning ? "main.now.building" : "main.now.stays"),
+                    };
+                    // Длинное «· Локация» не обрезается до многоточия: остаётся время ухода.
+                    if (presence.Kind == MainRowKind.Leaves
+                        && UiMeasure.Width(Game1.smallFont, status)
+                            > Math.Max(1, auxRight - detailX - markW))
+                    {
+                        status = T("main.now.leavesAtTime",
+                            new { time = DisplayText.Time(presence.LeaveTime) });
+                    }
+
+                    rightW = columnW;
+                    right = presence.MinutesLeft is int minutes
+                        ? T("main.now.until", new { time = MainMinutesLabel(minutes) })
+                        : "—";
+                    detail = status;
+                    detailW = Math.Max(1, auxRight - detailX - markW);
+                    break;
+                }
+            }
+
+            UiText.Draw(b, Game1.smallFont, presence.NpcName,
+                new Rectangle(textX, lineY, nameW, MainLineH),
+                UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f,
+                full => _hoverText = full);
+
+            if (origin != null)
+                UiText.Draw(b, Game1.smallFont, origin,
+                    new Rectangle(textX + nameW + 6, lineY, textW - nameW - 6, MainLineH),
+                    UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
+                    full => _hoverText = full);
+
+            if (rightW > 0)
+                UiText.Draw(b, Game1.smallFont, right,
+                    new Rectangle(auxRight - rightW, lineY, rightW, MainLineH),
+                    UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f,
+                    full => _hoverText = full);
+
+            var detailRect = new Rectangle(detailX, lineY + MainLineH, detailW, MainLineH);
+            UiText.Draw(b, Game1.smallFont, detail, detailRect,
+                UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
+                full => _hoverText = full);
+            if (mode == MainViewMode.Schedule && detailRect.Contains(mouse))
+            {
+                string eventTip = MainRowEventTip(presence);
+                if (eventTip != null) _hoverText = eventTip;
+            }
+
+            if (mark is Rectangle markRect)
+            {
+                UiText.Draw(b, Game1.smallFont, T("main.now.alertsOff"), markRect,
+                    UiColors.Muted, UiTextAlign.Right, 1f, false, 0.87f,
+                    full => _hoverText = full);
+                if (markRect.Contains(mouse)) _hoverText = T("main.row.alerts.tip");
+            }
+        }
+
+        // Метка алертов на второй строке; null — у этой строки её нет.
+        private Rectangle? MainAlertMarkRect(Rectangle row, MainPresenceRow presence) =>
+            MainAlertsMuted(presence)
+                ? new Rectangle(MainRowAuxRight(row) - MainAlertMarkW,
+                    MainRowLineY(row) + MainLineH, MainAlertMarkW, MainLineH)
+                : (Rectangle?)null;
+    }
+}

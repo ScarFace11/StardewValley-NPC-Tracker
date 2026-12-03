@@ -7,7 +7,7 @@ file: NpcTrackerMod/UI/TrackingMenu.cs (+ DrawHelpers, MainTab, RoutesTab, NpcTa
 aliases:
   - TrackingMenu
   - Главное меню
-updated: 2026-11-29
+updated: 2026-12-03
 status: watch
 ---
 
@@ -19,7 +19,8 @@ status: watch
 | --- | --- |
 | `TrackingMenu.cs` | каркас, вкладки, скролл окна, ввод, геймпад |
 | `TrackingMenu.DrawHelpers.cs` | палитра цветов SDV, `DrawArrow`, `DrawDivider`, `DrawCentered`, `TruncateToWidth`, `DrawKV`, `GetNpcStatus`; подписи клавиш и локаций делегируются в `DisplayText`; обрезанные строки Info дают tooltip с полной парой «подпись: значение» |
-| `TrackingMenu.MainTab.cs` | обзор: список жителей по времени ухода, область «Только здесь / Все уходы», поиск, действия и оповещения |
+| `MainTab/TrackingMenu.MainTab.cs` + `MainTab/TrackingMenu.MainTab.{Layout,Modes,Data,Card,List,Rows,Labels,Actions,Clicks}.cs` | вкладка «Жители», разбитая по темам: каркас и шапка, геометрия, режимы и время, данные и кадр, карточка, список, строки, подписи, действия, клики (общая область «Только здесь / Все уходы», поиск и оповещения) |
+| `MainTab/TrackingMenu.MainTab.Location.cs` | режим «По локации»: выпадающий список локаций, горизонт, события и карточка места |
 | `TrackingMenu.RoutesTab.cs` | локации, дневной/общий маршрут, фильтр времени, навигатор шагов, таймлайн и список вариантов |
 | `TrackingMenu.NpcTab.cs` | поиск, фильтры, список NPC, кнопка фильтров вкладки, сброс выбора |
 | `TrackingMenu.SettingsTab.cs` | клавиши, цвета, палитра, «Маршруты в мире», секция «Карта и клетки» (превью карты, маршруты на карте, цвета, слой клеток), секция уведомлений (5/10/15 минут, тихий режим, отключение для выбранных NPC и список отключённых), сброс |
