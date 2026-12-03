@@ -94,6 +94,23 @@ namespace NpcTrackerMod.UI
             b.DrawString(font, text, anchor, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0.87f);
         }
 
+        // Сетка 10×10 для иконки разворота: две диагональные стрелки ↗↙, без спрайтов.
+        private static readonly (int X, int Y)[] ExpandIconCells =
+        {
+            (5, 1), (6, 1), (7, 1), (8, 1), (8, 2), (8, 3), (8, 4), (7, 2), (6, 3), (5, 4),
+            (1, 8), (2, 8), (3, 8), (4, 8), (1, 7), (1, 6), (1, 5), (2, 7), (3, 6), (4, 5),
+        };
+
+        /// <summary>Пиксельная иконка разворота таблицы: две стрелки ↗↙ блоками 2×2.</summary>
+        private static void DrawExpandIcon(SpriteBatch b, int x, int y, int size, Color color)
+        {
+            int cell = Math.Max(2, size / 10);
+            int offset = (size - cell * 10) / 2;
+            foreach (var (cx, cy) in ExpandIconCells)
+                b.Draw(Game1.staminaRect,
+                    new Rectangle(x + offset + cx * cell, y + offset + cy * cell, cell, cell), color);
+        }
+
         /// <summary>Draw a magnifying glass icon for search.</summary>
         private static void DrawSearchIcon(SpriteBatch b, int x, int y, int size)
         {

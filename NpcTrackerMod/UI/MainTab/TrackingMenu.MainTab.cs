@@ -74,8 +74,8 @@ namespace NpcTrackerMod.UI
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             bool hover = rect.Contains(mouse);
             UiTheme.DrawButton(b, rect, string.Empty, hover);
-            DrawSearchIcon(b, rect.X + (rect.Width - 20) / 2,
-                rect.Y + (rect.Height - 20) / 2, 20);
+            DrawExpandIcon(b, rect.X + (rect.Width - 20) / 2,
+                rect.Y + (rect.Height - 20) / 2, 20, hover ? UiColors.Gold : UiColors.Ink);
             if (hover) _hoverText = T("main.table.expand.tip");
         }
 
