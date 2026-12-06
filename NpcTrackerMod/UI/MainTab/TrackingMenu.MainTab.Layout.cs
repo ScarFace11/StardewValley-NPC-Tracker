@@ -129,6 +129,7 @@ namespace NpcTrackerMod.UI
         private int _mainAllTime = -1;
         private int _mainAllDay = -1;
         private int _mainAllRevision = -1;
+        private int _mainAllVersion = -1;
         private bool _mainScopeDropdownOpen;
         private int _mainScopeDropdownIndex;
         private int _mainScopeDropdownScroll;
@@ -144,14 +145,11 @@ namespace NpcTrackerMod.UI
         private int _mainTimeRowsTime = -1;
         private int _mainTimeRowsDay = -1;
         private int _mainTimeRowsRevision = -1;
+        private int _mainTimeRowsVersion = -1;
 
         // Расписания зависят от дня недели: одного времени суток для кеша мало.
         private static int MainCacheDay => Game1.Date.TotalDays;
-        private const int MAIN_TIME_START_MINUTES = 360;
-        private const int MAIN_TIME_END_MINUTES = 1560;
-        private const int MAIN_TIME_STEP_MINUTES = 10;
-        private const int MAIN_TIME_STEPS =
-            (MAIN_TIME_END_MINUTES - MAIN_TIME_START_MINUTES) / MAIN_TIME_STEP_MINUTES;
+
 
         private static readonly MainViewMode[] MainModeOrder =
             { MainViewMode.Schedule, MainViewMode.AtTime, MainViewMode.Location };

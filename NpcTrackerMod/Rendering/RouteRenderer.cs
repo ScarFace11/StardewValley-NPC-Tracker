@@ -259,7 +259,7 @@ namespace NpcTrackerMod.Rendering
             if (!selection.HasSegments) return;
 
             string targetLocation = _state.SwitchTargetLocations
-                ? (Game1.player.currentLocation?.Name ?? string.Empty)
+                ? (Game1.player?.currentLocation?.Name ?? string.Empty)
                 : (npc.currentLocation?.Name ?? string.Empty);
 
             if (!selection.Segments.TryGetValue(targetLocation, out var tileSet))

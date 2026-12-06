@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace NpcTrackerMod.Core
 {
@@ -56,7 +57,7 @@ namespace NpcTrackerMod.Core
             Dictionary<string, Dictionary<string, HashSet<TilePoint>>> target,
             Dictionary<string, HashSet<TilePoint>> route)
         {
-            if (string.IsNullOrEmpty(npcName)) return;
+            if (string.IsNullOrEmpty(npcName) || target == null || !HasTiles(route)) return;
 
             Revision++;
             if (!target.TryGetValue(npcName, out var npcPaths))
@@ -67,6 +68,9 @@ namespace NpcTrackerMod.Core
 
             foreach (var kvp in route)
             {
+                if (string.IsNullOrEmpty(kvp.Key) || kvp.Value == null || kvp.Value.Count == 0)
+                    continue;
+
                 if (!npcPaths.TryGetValue(kvp.Key, out var existing))
                 {
                     npcPaths[kvp.Key] = new HashSet<TilePoint>(kvp.Value);
@@ -76,6 +80,48 @@ namespace NpcTrackerMod.Core
                     existing.UnionWith(kvp.Value);
                 }
             }
+        }
+
+        /// <summary>Есть ли у NPC непустой дневной или тайминговый маршрут.</summary>
+        public bool HasDayRoute(string npcName) =>
+            !string.IsNullOrEmpty(npcName)
+            && (HasTiles(GetValueOrDefault(DayPaths, npcName))
+                || HasTiles(GetValueOrDefault(TimedDayPaths, npcName)));
+
+        /// <summary>Есть ли у NPC непустой глобальный маршрут.</summary>
+        public bool HasGlobalRoute(string npcName) =>
+            !string.IsNullOrEmpty(npcName)
+            && HasTiles(GetValueOrDefault(GlobalPaths, npcName));
+
+        /// <summary>Есть ли у NPC непустой дневной, тайминговый или глобальный маршрут.</summary>
+        public bool HasRoute(string npcName) => HasDayRoute(npcName) || HasGlobalRoute(npcName);
+
+        private static bool HasTiles(Dictionary<string, HashSet<TilePoint>> route) =>
+            route != null && route.Values.Any(v => v?.Count > 0);
+
+        private static bool HasTiles(Dictionary<int, Dictionary<string, HashSet<TilePoint>>> route) =>
+            route != null && route.Values.Any(HasTiles);
+
+        private static T GetValueOrDefault<T>(Dictionary<string, T> map, string key) =>
+            map != null && map.TryGetValue(key, out var value) ? value : default;
+
+        /// <summary>Удаляет дневные данные одного NPC перед повторной сборкой, сохраняя глобальный маршрут.</summary>
+        public void ClearDayForNpc(string npcName)
+        {
+            if (string.IsNullOrEmpty(npcName)) return;
+
+            DayPaths.Remove(npcName);
+            TimedDayPaths.Remove(npcName);
+            TimedDaySteps.Remove(npcName);
+            ActiveScheduleKeys.Remove(npcName);
+            VariantTimedPaths.Remove(npcName);
+            VariantTimedSteps.Remove(npcName);
+            VariantRawSchedules.Remove(npcName);
+            Breaks.Remove(npcName);
+            _breakKeys.Remove(npcName);
+            _sortedStepKeyCache.Remove(npcName);
+            _variantStepKeyCache.Remove(npcName);
+            Revision++;
         }
 
         /// <summary>Удаляет глобальный маршрут одного NPC: набор расписаний изменился между днями.</summary>
@@ -136,6 +182,9 @@ namespace NpcTrackerMod.Core
         {
             foreach (var kvp in source)
             {
+                if (string.IsNullOrEmpty(kvp.Key) || kvp.Value == null || kvp.Value.Count == 0)
+                    continue;
+
                 if (!target.TryGetValue(kvp.Key, out var pts))
                     target[kvp.Key] = new HashSet<TilePoint>(kvp.Value);
                 else
@@ -212,7 +261,7 @@ namespace NpcTrackerMod.Core
                 return cached;
 
             var keys = new List<int>(timedPath.Keys);
-            keys.Sort();
+            keys.Sort(ScheduleClock.Compare);
             _sortedStepKeyCache[npcName] = keys;
             return keys;
         }
@@ -238,7 +287,7 @@ namespace NpcTrackerMod.Core
                 return cached;
 
             var keys = new List<int>(timedPath.Keys);
-            keys.Sort();
+            keys.Sort(ScheduleClock.Compare);
             npcCache[variantKey] = keys;
             return keys;
         }

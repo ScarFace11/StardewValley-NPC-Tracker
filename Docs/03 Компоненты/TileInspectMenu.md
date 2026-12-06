@@ -3,7 +3,7 @@ tags:
   - npctracker/component
   - npctracker/ui
 type: component
-file: NpcTrackerMod/UI/TileInspectMenu.cs
+file: NpcTrackerMod/UI/TileInspectMenu.cs (+ .Preview, .Cards, .Schedule, .Input)
 aliases:
   - TileInspectMenu
   - Инспектор тайла
@@ -17,7 +17,7 @@ status: watch
 
 ## Открытие
 
-Два входа: правый клик по строке NPC на вкладке NPC (`ModEntry.OpenInspectorForNpc` — тайл равен текущей клетке NPC, а если маршрута на ней нет, карточка собирается из одного имени) и клавиша `SelectNpcKey` (по умолчанию средняя кнопка мыши). Вход из списка NPC помечает `ModEntry._reopenMenuAfterInspector`, и следующий тик после закрытия инспектора открывает `TrackingMenu` заново: `_config.LastActiveTab` уже равен вкладке NPC, поэтому вкладка та же. Флаг снимают `OpenMenu` и кнопка «Меню» на карточке (`OpenInspectorNpcInMenu`), а если в кадре уже есть другое меню — `ReopenMenuAfterInspector` ничего не делает:
+Три входа: правый клик по строке NPC на вкладке NPC и по строке жителя в «Обзоре» (`ModEntry.OpenInspectorForNpc` — тайл равен текущей клетке NPC, а если маршрута на ней нет, карточка собирается из одного имени) и клавиша `SelectNpcKey` (по умолчанию средняя кнопка мыши). Вход из списка помечает `ModEntry._reopenMenuAfterInspector`, и следующий тик после закрытия инспектора открывает `TrackingMenu` заново: `_config.LastActiveTab` хранит вкладку, откуда пришли, поэтому возвращает в NPC или в «Обзор». Флаг снимают `OpenMenu` и кнопка «Меню» на карточке (`OpenInspectorNpcInMenu`), а если в кадре уже есть другое меню — `ReopenMenuAfterInspector` ничего не делает:
 
 ```text
 тайл = (viewport + mouse) / tileSize
@@ -42,10 +42,13 @@ TileInspectMenu(
     string locationName = null,
     Action<string> onOpenInMenu = null,
     Action<string> onOpenSteps = null,
-    Func<Point, List<(string NpcName, string TimeInfo)>> refreshOwners = null)
+    bool showMapPreview = true,
+    bool useGameFaces = true,
+    Func<Point, List<(string NpcName, string TimeInfo)>> refreshOwners = null,
+    string routeColor = null)
 ```
 
-`refreshOwners` читает актуальные `TileRenderer.TileOwners` для тайла. Открытый инспектор сравнивает `NpcPathStore.Revision` при каждой отрисовке: при изменении пересобирает карточки, сохраняет прокрутку и показывает `inspect.updated` на 2.5 секунды, не закрывая меню.
+`showMapPreview` и `useGameFaces` приходят из `ModConfig` и включают превью карты и игровые лица; `routeColor` задаёт цвет маршрута в превью. `refreshOwners` читает актуальные `TileRenderer.TileOwners` для тайла. Открытый инспектор сравнивает `NpcPathStore.Revision` при каждой отрисовке: при изменении пересобирает карточки, сохраняет прокрутку и показывает `inspect.updated` на 2.5 секунды, не закрывая меню.
 
 `onToggleNpc`, `onOpenInMenu` и `onOpenSteps` — callbacks в `ModEntry`. **UI не меняет `NpcRegistry` напрямую**: бизнес-логика выбора живёт в `ModEntry.ToggleNpc`. `onOpenSteps` ведёт в `ModEntry.OpenInspectorNpcInSteps`: NPC при необходимости добавляется в выбранные (иначе `ModState.StepNpc` не удержит его), затем ставятся `StepNpcName`, `RouteStepMode` и `RouteStepSnapToTime`, догружаются маршруты через `RequestRoutesForStepNpc`, и меню открывается на вкладке «Маршруты» (`TrackingMenu.TabRoutes`).
 

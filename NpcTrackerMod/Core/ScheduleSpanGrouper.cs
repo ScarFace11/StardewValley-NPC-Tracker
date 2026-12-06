@@ -16,6 +16,9 @@ namespace NpcTrackerMod.Core
         public int    Start    { get; }
         public int    End      { get; }
         public string Location { get; }
+
+        /// <summary>Последняя запись дня не имеет конца: считается открытой стоянкой.</summary>
+        public bool IsOpenEnded => End <= Start;
     }
 
     /// <summary>Склеивает подряд идущие записи одной локации: иначе один и тот же пункт занимает три строки.</summary>

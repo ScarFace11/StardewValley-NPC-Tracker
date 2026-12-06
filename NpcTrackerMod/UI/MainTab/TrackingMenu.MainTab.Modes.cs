@@ -23,12 +23,10 @@ namespace NpcTrackerMod.UI
             : MainTimeFromIndex(MainTimeIndexFor(Game1.timeOfDay));
 
         private static int MainTimeIndexFor(int time) =>
-            Math.Clamp((ScheduleTime.ToMinutes(time) - MAIN_TIME_START_MINUTES)
-                / MAIN_TIME_STEP_MINUTES, 0, MAIN_TIME_STEPS);
+            MainTabLayout.AtTimeIndexFor(time);
 
         private static int MainTimeFromIndex(int index) =>
-            ScheduleTime.FromMinutesOfDay(MAIN_TIME_START_MINUTES
-                + Math.Clamp(index, 0, MAIN_TIME_STEPS) * MAIN_TIME_STEP_MINUTES);
+            MainTabLayout.AtTimeFromIndex(index);
 
         private void SetMainViewMode(MainViewMode mode)
         {
@@ -184,19 +182,19 @@ namespace NpcTrackerMod.UI
         {
             var track = MainTimeSliderTrackRect();
             return UiMath.SliderThumbCenterX(track.X, track.Width, UiTheme.SliderKnobW,
-                MainTimeIndexFor(MainViewTime), MAIN_TIME_STEPS);
+                MainTimeIndexFor(MainViewTime), MainTabLayout.AtTimeSteps);
         }
 
         private void ApplyMainTimeX(int mouseX)
         {
             var track = MainTimeSliderTrackRect();
             SetMainViewTime(UiMath.SliderIndexAt(mouseX, track.X, track.Width,
-                UiTheme.SliderKnobW, MAIN_TIME_STEPS));
+                UiTheme.SliderKnobW, MainTabLayout.AtTimeSteps));
         }
 
         private void ShiftMainTime(int delta)
         {
-            SetMainViewTime(Math.Clamp(MainTimeIndexFor(MainViewTime) + delta, 0, MAIN_TIME_STEPS));
+            SetMainViewTime(Math.Clamp(MainTimeIndexFor(MainViewTime) + delta, 0, MainTabLayout.AtTimeSteps));
         }
 
         // Возврат к текущему часу с ярлыка «сейчас» в шапке.
@@ -253,6 +251,11 @@ namespace NpcTrackerMod.UI
         private void EnsureMainScopeDropdownVisible(MainFrame frame)
         {
             int rows = MainScopeDropdownRows(frame);
+            if (rows <= 0)
+            {
+                _mainScopeDropdownScroll = 0;
+                return;
+            }
             if (_mainScopeDropdownIndex < _mainScopeDropdownScroll)
                 _mainScopeDropdownScroll = _mainScopeDropdownIndex;
             else if (_mainScopeDropdownIndex >= _mainScopeDropdownScroll + rows)

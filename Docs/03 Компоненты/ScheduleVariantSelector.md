@@ -21,7 +21,7 @@ status: stable
 
 | Метод | Назначение |
 | --- | --- |
-| `GetDayOfWeek(int dayOfMonth)` | трёхбуквенный день недели из дня месяца 1–28 |
+| `GetDayOfWeek(int dayOfMonth)` | трёхбуквенный день недели из дня месяца 1–28; неположительный день нормализуется положительным остатком, без исключения |
 | `CandidateKeys(season, day, dayOfWeek, isMarried, isRaining, hearts, npcGender = null, npcName = null, isGreenRain = false, year = 1, passiveFestivals = null, isRoommate = false)` | кандидаты в порядке убывания приоритета |
 | `FindCandidateKey(availableKeys, …)` | первый кандидат, который есть в наборе; `null`, если совпадений нет |
 | `SelectFallback(availableKeys)` | фолбэк: `SimpleDayKeys` → ключ без `_` → первый ключ |

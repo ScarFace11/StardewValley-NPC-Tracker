@@ -22,6 +22,9 @@ namespace NpcTrackerMod.Tests
         [InlineData(8, "Mon")]
         [InlineData(14, "Sun")]
         [InlineData(28, "Sun")]
+        [InlineData(0, "Sun")]   // нулевой день раньше давал индекс -1
+        [InlineData(-1, "Sat")]
+        [InlineData(-7, "Sun")]
         public void GetDayOfWeek_MapsMonthDays(int day, string expected)
         {
             Assert.Equal(expected, ScheduleVariantSelector.GetDayOfWeek(day));

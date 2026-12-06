@@ -3,11 +3,11 @@ tags:
   - npctracker/component
   - npctracker/tracking
 type: component
-file: NpcTrackerMod/Tracking/NpcRegistry.cs, NpcTrackerMod/Tracking/NpcTracker.cs
+file: NpcTrackerMod/Tracking/NpcRegistry.cs, NpcTrackerMod/Tracking/NpcTracker.cs, NpcTrackerMod/Tracking/VillagerRoster.cs
 aliases:
   - NpcRegistry
   - NpcTracker
-updated: 2026-11-06
+updated: 2026-12-04
 status: stable
 ---
 
@@ -31,6 +31,7 @@ status: stable
 | `BuildStatus` | `RouteBuildStatus` | общий счётчик `N/из M`, последняя ошибка и флаг `Building` по NPC |
 | `ScheduleIssues` | `Dictionary<string, NpcScheduleIssue>` | причины загрузчика: условие, токен, NPC не найден, источник пропущен |
 | `PartialScheduleCount` | `int` | сколько NPC имеет хотя бы одну причину частичной загрузки (для Info) |
+| `Villagers` | `IReadOnlyList<VillagerEntry>` | единый список жителей: одна запись на отображаемое имя или общий спрайт с копией без расписания; кэш пересобирается при смене `TotalNpcListVersion`/`Store.Revision`/`GameNpcs`/количества имён |
 | `Store` | `NpcPathStore` | доступ к маршрутам для UI; `Revision` меняется при записи/очистке |
 
 ### Методы
@@ -45,6 +46,10 @@ status: stable
 | `AddScheduleIssue(name, issue)` | добавляет причину, не теряя уже найденные |
 | `GetIssues(name)` | объединяет причины загрузчика и текущей очереди построения |
 | `SyncFromSnapshot(total, variantKeys, approximatePaths)` | заменяет данные снимка, **сохраняя экранный выбор** |
+| `DisplayNameOf(name)` | видимое имя жителя (`Marlon` вместо `MarlonFay`), по нему печатают строки, карточки и поиск |
+| `CanonicalName(name)` / `SameVillager(a, b)` | внутреннее имя-канон и сравнение жителей без учёта алиасов; используются выбором и избранным |
+
+`Villagers` собирает чистая функция `VillagerRoster.Build` (`Tracking/VillagerRoster.cs`): дедуп по `displayName`, а также склейка записей с одинаковым спрайтом, если у одной из них нет расписания; при равенстве ранга — меньшее ordinal-имя. Ранг выше у записи с построенным маршрутом, затем у записи с данными расписания (`VillagerRank`), ключ спрайта даёт `VillagerSpriteKey` из `FindNpc(name).Sprite.Texture.Name`. Внутреннее `Name` остаётся ключом для маршрутов, выбора и диагностики и печатается только в тултипах.
 
 > [!important] Список текущей локации строит `ModEntry`
 > `ModEntry.RefreshCurrentNpcList(ModState)` пересекает `TotalNpcList` с NPC локации и записывает результат в `ModState` нужного экрана. Он же защищён от `null`: `Game1.currentLocation` может быть `null` на загрузочном экране.

@@ -36,6 +36,15 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void Matches_ByDisplayName_FindsHiddenInternalName()
+        {
+            var row = new NpcRow("MarlonFay", null, null, null, 3, "~", "Marlon");
+
+            Assert.True(NpcListQuery.Matches(row, "marlon"));
+            Assert.False(NpcListQuery.Matches(row, "abigail"));
+        }
+
+        [Fact]
         public void Matches_ByName_IsCaseInsensitive()
         {
             Assert.True(NpcListQuery.Matches(Sample()[0], "abig"));

@@ -29,7 +29,8 @@ namespace NpcTrackerMod.UI
 
         // Поиск ищет имя, текущее место и следующую локацию: правило живёт в MainTabLayout и покрыто тестами.
         private List<MainPresenceRow> MainSearchRows(List<MainPresenceRow> rows) =>
-            MainTabLayout.FilterSearch(rows, _state.MainSearch, DisplayLocationName);
+            MainTabLayout.FilterSearch(rows, _state.MainSearch, DisplayLocationName,
+                _registry.DisplayNameOf);
 
         // Другого поиска в «По локации» нет: клик по полю открывает список локаций.
         private void FocusMainSearch()
@@ -100,14 +101,13 @@ namespace NpcTrackerMod.UI
 
             if (empty && !focused)
             {
-                // Подсказка занимает всю внутренность поля: крестику место нужно только вместе с вводом.
                 int hintW = Math.Max(1, rect.Right - 12 - textX);
                 UiText.DrawFaded(b, font, placeholder, new Vector2(textX, textY), hintW,
                     new Color(122, 104, 82));
             }
             else
             {
-                // В фокусе поле показывает хвост строки и мигающий курсор, а не placeholder.
+                // Как во вкладке NPC: в фокусе виден мигающий курсор, даже если строка пустая.
                 string shown = SearchTextTail(font,
                     text + (focused && cursorOn ? "|" : ""), textW);
                 b.DrawString(font, shown, new Vector2(textX, textY),
@@ -154,6 +154,7 @@ namespace NpcTrackerMod.UI
                 list.X, list.Y, list.Width, list.Height, Color.White, 4f, false);
 
             int rows = MainScopeDropdownRows(frame);
+            if (rows <= 0) return;
             _mainScopeDropdownScroll = UiMath.ClampScroll(_mainScopeDropdownScroll,
                 _mainScopeDropdownValues.Count, rows);
 

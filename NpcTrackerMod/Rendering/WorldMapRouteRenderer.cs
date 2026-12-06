@@ -253,7 +253,7 @@ namespace NpcTrackerMod.Rendering
             if (cache.TryGetValue(name, out var cached)) return cached;
 
             var location = Game1.getLocationFromName(name);
-            if (location == null)
+            if (location == null && Game1.locations != null)
             {
                 location = Game1.locations.FirstOrDefault(l =>
                     string.Equals(l?.Name, name, StringComparison.Ordinal)

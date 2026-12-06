@@ -51,14 +51,26 @@ namespace NpcTrackerMod
         private string RouteModSignature() => string.Join("|",
             _scheduleLoader.NpcModNames
                 .OrderBy(kvp => kvp.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(kvp => kvp.Key + "=" + kvp.Value));
+                .Select(kvp => kvp.Key + "=" + kvp.Value)
+                .Concat(Helper.ModRegistry.GetAll()
+                    .OrderBy(mod => mod.Manifest.UniqueID, StringComparer.OrdinalIgnoreCase)
+                    .Select(mod => mod.Manifest.UniqueID + "@" + mod.Manifest.Version))
+                .Concat(FriendshipSignature()));
+
+        // Дружба меняет расписания внутри дня, поэтому кэш должен знать её состояние.
+        private IEnumerable<string> FriendshipSignature()
+        {
+            if (Game1.player == null || _registry?.GameNpcs == null) yield break;
+
+            foreach (string name in _registry.GameNpcs
+                .Where(npc => !string.IsNullOrEmpty(npc?.Name))
+                .Select(npc => npc.Name)
+                .OrderBy(name => name, StringComparer.Ordinal))
+                yield return name + "=" + Game1.player.getFriendshipHeartLevelForNPC(name);
+        }
 
         /// <summary>Есть ли у NPC хотя бы один построенный маршрут.</summary>
-        private bool HasAnyRoute(string npcName) =>
-            !string.IsNullOrEmpty(npcName)
-            && (_pathStore.DayPaths.ContainsKey(npcName)
-                || _pathStore.TimedDayPaths.ContainsKey(npcName)
-                || _pathStore.GlobalPaths.ContainsKey(npcName));
+        private bool HasAnyRoute(string npcName) => _pathStore.HasRoute(npcName);
 
         /// <summary>Ставит построение маршрутов в очередь: она разбирается по несколько миллисекунд за тик.</summary>
         private void StartRouteBuild(Action onCompleted, bool localFallback = false)
@@ -78,6 +90,7 @@ namespace NpcTrackerMod
             foreach (string changed in _lastTransfer.ChangedNpcs)
             {
                 _pathStore.RemoveGlobalPath(changed);
+                _dayRoutesQueued.Remove(changed);
                 _globalRoutesQueued.Remove(changed);
             }
 
@@ -261,6 +274,9 @@ namespace NpcTrackerMod
                 }
                 catch (Exception ex)
                 {
+                    // Неудачный маршрут должен попробовать снова, а не считаться готовым.
+                    _dayRoutesQueued.Remove(task.NpcName);
+                    _globalRoutesQueued.Remove(task.NpcName);
                     _registry.BuildStatus.Fail(task.NpcName, ex.Message);
                     Monitor.Log($"Ошибка построения маршрута: {ex.Message}", LogLevel.Warn);
                 }
@@ -290,6 +306,8 @@ namespace NpcTrackerMod
         {
             _localFallbackBuild = false;
             _routeBuildQueue.Clear();
+            _dayRoutesQueued.Clear();
+            _globalRoutesQueued.Clear();
             _routeBuildRunning = false;
             _routeBuildOnCompleted = null;
             _routeBuildPauseTicks = 0;
@@ -304,9 +322,6 @@ namespace NpcTrackerMod
             _registry.BuildStatus.Finish();
             PopulateModSources();
 
-            if (!Context.IsMultiplayer && _config.EnableRouteCache && _routeCache != null)
-                _routeCache.Save(ScheduleWhenContext.FromGame(), RouteModSignature(),
-                    RouteSnapshot.Capture(_pathStore, _registry));
             _tileRenderer.Clear();
             _state.SwitchGetNpcPath = true;
             RefreshCurrentNpcList(_state);
@@ -326,6 +341,15 @@ namespace NpcTrackerMod
             {
                 _routeBuildRunning = true;
                 return;
+            }
+
+            // Кэш сохраняется только после дневных и глобальных маршрутов: иначе он неполный.
+            if (!Context.IsMultiplayer && _config.EnableRouteCache && _routeCache != null
+                && !_routeCacheSaved)
+            {
+                _routeCacheSaved = true;
+                _routeCache.Save(ScheduleWhenContext.FromGame(), RouteModSignature(),
+                    RouteSnapshot.Capture(_pathStore, _registry));
             }
 
             // После полной предзагрузки отправляем глобальные пути и метаданные ещё раз.

@@ -2,11 +2,11 @@
 tags:
   - npctracker/component
 type: component
-file: NpcTrackerMod/ModEntry.cs (+ .Events, .Update, .RouteBuild, .Screen)
+file: NpcTrackerMod/ModEntry.cs (+ .Events, .Update, .RouteBuild, .Screen, .Screen.Map, .Screen.WarpGraph)
 aliases:
   - ModEntry.cs
   - Точка входа
-updated: 2026-11-09
+updated: 2026-12-04
 status: stable
 ---
 
@@ -21,10 +21,13 @@ status: stable
 | Файл | Содержимое |
 | --- | --- |
 | `ModEntry.cs` | поля, `ScreenRuntime`, `Runtime`, `_state`/рендереры, `Entry` |
-| `ModEntry.Events.cs` | `OnGameLaunched`, `OnDayStarted`, `OnDayEnding`, `OnSaveLoaded`, `OnModMessageReceived`, `OnPeerConnected`, `OnButtonPressed`, `OnRenderedStep`, `OnRenderedWorld`, `OnPlayerWarped` |
+| `ModEntry.MapPatch.cs` | Harmony-патч `MapPage.drawMap`: маршруты между картой и подсказками локаций |
+| `ModEntry.Events.cs` | `OnGameLaunched`, `OnDayStarted`, `OnDayEnding`, `OnSaveLoaded`, `OnModMessageReceived`, `OnPeerConnected`, `OnMouseWheelScrolled`, `OnButtonPressed`, `OnRenderedStep`, `OnRenderedWorld`, `OnPlayerWarped` |
 | `ModEntry.Update.cs` | `OnUpdateTicked`, `BuildSelectedVariantRoute` |
 | `ModEntry.RouteBuild.cs` | `StartRouteBuild`, `QueueRoutesForNeededNpcs`, `QueueGlobalRoutes`, `SeedTrackedNpcList`, `ProcessRouteBuildQueue`, `CompleteRouteBuild`, `LogPerf` |
-| `ModEntry.Screen.cs` | `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay` |
+| `ModEntry.Screen.cs` | 453 строк: `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay`, выбор на карте |
+| `ModEntry.Screen.Map.cs` | 299 строк: поля легенды, `DrawMapRoutesBeforeLabels`, `OnRenderedActiveMenu`, `MapLegendPanelRect`, `DrawMapRouteLegend`, `UpdateMapLegendDrag`, `TryScrollMapLegend`, `DrawMapRouteTooltip` |
+| `ModEntry.Screen.WarpGraph.cs` | 58 строк: `DrawWarpGraph`, `GetSelectedRouteTiles` |
 
 ## Поля
 
@@ -72,7 +75,9 @@ status: stable
 | `CheckDepartureAlerts` | HUD-сообщение об уходе выбранного NPC из текущей локации; учитывает `DepartureAlertMinutes`, `QuietMode`, `DepartureAlertMutedNpcs` и cooldown |
 | `OpenMenu`, `LogCurrentLocationWarps`, `DrawWarpGraph`, `ClearDay` | утилиты |
 
-`ModEntry.RouteBuild.cs` — 286 строк: очередь, `_dayRoutesQueued`/`_globalRoutesQueued`, бюджет 2 мс и фазы. Это ещё ниже порога 300–400 строк, при котором стоит выделять `RouteBuildScheduler`; пока граница проходит по partial-файлу.
+Dev-сборка дополнительно раскладывает `Dev/DevMenu.cs` (380 строк) на `DevMenu.Diagnostics.cs`, `DevMenu.Tools.cs` и `DevMenu.Draw.cs` — см. [[UI и DevMenu — partial-файлы]].
+
+`ModEntry.RouteBuild.cs` — 361 строка: очередь, `_dayRoutesQueued`/`_globalRoutesQueued`, бюджет 2 мс и фазы. Файл уже в верхней части порога 300–400 строк, при котором стоит выделять `RouteBuildScheduler`; пока граница проходит по partial-файлу.
 
 ## Ветка мультиплеера в `OnDayStarted`
 

@@ -61,6 +61,23 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void ClearDayForNpc_RemovesDayDataAndKeepsGlobalPath()
+        {
+            var store = new NpcPathStore();
+            store.GlobalPaths["Abigail"] = Tiles(new TilePoint(5, 5));
+            store.DayPaths["Abigail"] = Tiles(new TilePoint(1, 1));
+            store.TimedDayPaths["Abigail"] = Timed(900);
+            store.ActiveScheduleKeys["Abigail"] = "spring_Mon";
+
+            store.ClearDayForNpc("Abigail");
+
+            Assert.False(store.HasDayRoute("Abigail"));
+            Assert.True(store.HasGlobalRoute("Abigail"));
+            Assert.False(store.TimedDayPaths.ContainsKey("Abigail"));
+            Assert.False(store.ActiveScheduleKeys.ContainsKey("Abigail"));
+        }
+
+        [Fact]
         public void ClearAll_ClearsGlobalPaths()
         {
             var store = new NpcPathStore();

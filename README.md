@@ -17,6 +17,7 @@
 
 NPC Tracker draws the daily schedule of every villager straight onto the world: the tiles they will walk, where they are standing right now, and where they are heading. Useful when you are hunting down a villager for a gift, planning a route through town, or debugging a schedule on a modded NPC.
 
+- **Overview** — one list of villagers with three modes: today's schedule, an hour-by-hour forecast, or every visitor of a chosen location.
 - **Route overlay** — the tiles an NPC walks today, drawn on the current location.
 - **Live position** — the tile each tracked NPC occupies at this moment.
 - **Step-by-step day** — scrub through the day hour by hour and see where the NPC will be.
@@ -24,6 +25,7 @@ NPC Tracker draws the daily schedule of every villager straight onto the world: 
 - **Tile inspector** — middle-click a route tile to see everyone who walks over it and when.
 - **Per-NPC tracking** — follow one villager, several, or all of them.
 - **Modded NPCs** — schedules shipped by other mods are read from their `Schedules/*.json`.
+- **One villager roster** — duplicate internal names (`Marlon` / `MarlonFay`) collapse to one visible name in both the Overview and the NPC tab; the internal name stays in tooltips and diagnostics.
 - **Multiplayer** — the host builds the routes once and sends them to farmhands.
 - **English and Russian** UI, plus colour settings.
 
@@ -76,9 +78,10 @@ The key-bound actions are rebindable in `config.json` or on the **Settings** tab
 
 | Tab | What is there |
 | --- | --- |
-| **Overview** | Where villagers are now, the nearest departure card, the schedule / time / location modes and the villager list |
-| **NPC** | All vanilla and modded villagers; track them individually |
-| **Settings** | Key bindings, route colour, position colour, reset to defaults |
+| **Overview** | Where villagers are now, the nearest event card, and the schedule / time / location modes over one villager list. Statuses say whether a villager is available right now and what happens next. |
+| **Routes** | Day or global route, time filter, step-by-step navigator, schedule variants |
+| **NPC** | All vanilla and modded villagers, one row per visible name; search, mod/location/issue filters, sort and tracking |
+| **Settings** | Key bindings, route colour, position colour, map overlay, alerts, reset to defaults |
 | **Info** | Details for the location and the tracked NPCs |
 
 ---

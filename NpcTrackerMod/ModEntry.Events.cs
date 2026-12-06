@@ -94,12 +94,47 @@ namespace NpcTrackerMod
                 _registry.BuildStatus.Begin();
                 _registry.BuildStatus.Finish();
                 PopulateModSources();
+                // Неполный кэш достраивается, а не считается готовым на весь день.
+                QueueRoutesForNeededNpcs();
+                QueueAllDayRoutes();
+                QueueAllGlobalRoutes();
+                if (_routeBuildQueue.Count > 0) _routeBuildRunning = true;
                 RefreshAllScreens();
             }
             else
             {
                 StartRouteBuild(() => _routeSync.BroadcastDayRoutes());
             }
+        }
+
+        /// <summary>Выход в главное меню: мир уже выгружен, поэтому дневные данные и очереди не должны пережить его.</summary>
+        private void OnReturnedToTitle(object sender, ReturnedToTitleEventArgs e)
+        {
+            _dayActive = false;
+            _state.NpcCount = 0;
+            _state.NpcRosterHash = 0;
+            _routeBuildQueue.Clear();
+            _dayRoutesQueued.Clear();
+            _globalRoutesQueued.Clear();
+            _localFallbackBuild = false;
+            _routeBuildRunning = false;
+            _routeBuildOnCompleted = null;
+            _routeBuildPauseTicks = 0;
+            _broadcastAfterRoutePreload = false;
+            _routeCacheSaved = false;
+            _lastTransfer = null;
+            _registry.BuildStatus.Clear();
+            _routeSync?.OnDayEnding();
+            _pathStore.ClearAll();
+            _registry.ClearDay();
+            LocationMapPreview.ClearCache();
+            LocationTravel.ClearCache();
+
+            // Мир выгружен: патч карты не должен переживать возврат в меню.
+            var harmony = _harmony;
+            _harmony = null;
+            try { harmony?.UnpatchAll(ModManifest.UniqueID); }
+            catch (Exception ex) { Monitor.Log($"Не удалось снять Harmony-патч карты: {ex.Message}", LogLevel.Warn); }
         }
 
         private void OnDayEnding(object sender, DayEndingEventArgs e)
@@ -132,10 +167,13 @@ namespace NpcTrackerMod
             try
             {
                 snapshot.ApplyTo(_pathStore, _registry);
+                // Отмечаем только то, что реально пришло в снимке: остальное достроится.
                 foreach (string name in _registry.TotalNpcList)
                 {
-                    _dayRoutesQueued.Add(name);
-                    _globalRoutesQueued.Add(name);
+                    if (_pathStore.HasDayRoute(name))
+                        _dayRoutesQueued.Add(name);
+                    if (_pathStore.HasGlobalRoute(name))
+                        _globalRoutesQueued.Add(name);
                 }
 
                 Monitor.Log("Маршруты загружены из кэша.", LogLevel.Trace);
@@ -152,6 +190,7 @@ namespace NpcTrackerMod
         private void OnSaveLoaded(object sender, SaveLoadedEventArgs e)
         {
             _departureAlertsShown.Clear();
+            EnsureMapPatch();
 
             // Кеши тайлов и выбор NPC у каждого экрана свои: сбрасываем их до общей проверки экрана.
             foreach (var pair in _runtimes.GetActiveValues())
@@ -168,6 +207,9 @@ namespace NpcTrackerMod
 
             _dayRoutesQueued.Clear();
             _globalRoutesQueued.Clear();
+            _state.NpcCount = 0;
+            _state.NpcRosterHash = 0;
+            _routeCacheSaved = false;
             _dayActive = false;
             _clockSampleValid = false;
             _observedGameMinuteMs = NpcTravelTime.RealMillisecondsPerGameMinute;
@@ -406,13 +448,16 @@ namespace NpcTrackerMod
 
         private void OnPlayerWarped(object sender, WarpedEventArgs e)
         {
-            var location = Game1.player.currentLocation;
+            if (!Context.IsWorldReady) return;
+
+            var location = Game1.player?.currentLocation;
             if (location == null || location.Name == _state.PreviousLocationName) return;
 
             _tileRenderer.Clear();
             _state.PreviousLocationName = location.Name;
             _state.SwitchGetNpcPath = true;
-            _state.NpcCount = location.characters.Count();
+            _state.NpcCount = location.characters?.Count ?? 0;
+            _state.NpcRosterHash = 0;
             _tracker.InvalidateNpcCache();
             RefreshCurrentNpcList(_state);
 

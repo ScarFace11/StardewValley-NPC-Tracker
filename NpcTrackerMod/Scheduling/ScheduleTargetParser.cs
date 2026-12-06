@@ -24,7 +24,7 @@ namespace NpcTrackerMod.Scheduling
 
                 if (parts.Length == 2 && parts[1] == "bed")
                 {
-                    if (int.TryParse(parts[0], out int bedTime)
+                    if (int.TryParse(parts[0], out int bedTime) && bedTime >= 0
                         && !string.IsNullOrEmpty(bedLocation))
                     {
                         result.Add((bedTime, bedLocation));
@@ -39,7 +39,7 @@ namespace NpcTrackerMod.Scheduling
                     out string time, out string locationName,
                     out _, out _, out _, out _, out _);
 
-                if (!int.TryParse(time, out int timeInt)) continue;
+                if (!int.TryParse(time, out int timeInt) || timeInt < 0) continue;
                 if (IsAnimationLocation(locationName)) continue;
                 if (string.IsNullOrEmpty(locationName)) continue;
 

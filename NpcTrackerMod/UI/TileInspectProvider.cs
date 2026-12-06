@@ -36,6 +36,7 @@ namespace NpcTrackerMod.UI
                 result.Add(new NpcCardData
                 {
                     Name     = npcName,
+                    DisplayName = registry.DisplayNameOf(npcName),
                     TimeInfo = timeInfo,
                     Source   = source ?? "—",
                     Npc      = npc,
@@ -78,6 +79,7 @@ namespace NpcTrackerMod.UI
             return new NpcCardData
             {
                 Name     = npcName,
+                DisplayName = registry.DisplayNameOf(npcName),
                 TimeInfo = timeInfo,
                 Source   = source ?? "—",
                 Npc      = npc,
@@ -130,20 +132,20 @@ namespace NpcTrackerMod.UI
             if (!string.IsNullOrEmpty(variant)
                 && store.VariantTimedPaths.TryGetValue(npcName, out var variants)
                 && variants.TryGetValue(variant, out var variantTimed))
-                return GroupTimed(variantTimed);
+                return GroupTimed(variantTimed, ResolveRouteSteps(store, npcName, variant));
 
             // Активное игровое расписание: targetLocationName, а не все локации пути.
             if (npc?.Schedule != null && npc.Schedule.Count > 0)
             {
                 var raw = new List<(int Time, string Location)>(npc.Schedule.Count);
-                foreach (int t in npc.Schedule.Keys.OrderBy(k => k))
+                foreach (int t in npc.Schedule.Keys.OrderBy(k => ScheduleClock.Normalize(k)).ThenBy(k => k))
                     raw.Add((t, BedToHome(npc, npc.Schedule[t]?.targetLocationName)));
 
                 return GroupSchedule(raw);
             }
 
             if (store.TimedDayPaths.TryGetValue(npcName, out var timed))
-                return GroupTimed(timed);
+                return GroupTimed(timed, ResolveRouteSteps(store, npcName, null));
 
             return new List<ScheduleSpan>();
         }
@@ -156,14 +158,18 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Fallback по тайминговому пути: из всех локаций шага берём последнюю цель.</summary>
         private static List<ScheduleSpan> GroupTimed(
-            Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timed)
+            Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timed,
+            Dictionary<int, Dictionary<string, List<TilePoint>>> steps = null)
         {
             var raw = new List<(int Time, string Location)>();
             if (timed != null)
             {
-                foreach (int t in timed.Keys.OrderBy(k => k))
+                foreach (int t in timed.Keys.OrderBy(k => ScheduleClock.Normalize(k)).ThenBy(k => k))
                 {
-                    string target = timed[t].Keys.LastOrDefault();
+                    // Упорядоченный шаг знает последнюю локацию; набор тайлов — нет.
+                    string target = steps != null && steps.TryGetValue(t, out var ordered)
+                        ? ordered.Keys.LastOrDefault()
+                        : timed[t].Keys.LastOrDefault();
                     if (!string.IsNullOrEmpty(target)) raw.Add((t, target));
                 }
             }
@@ -199,6 +205,10 @@ namespace NpcTrackerMod.UI
     internal sealed class NpcCardData
     {
         public string Name;
+
+        /// <summary>Имя для печати; Name остаётся внутренним ключом.</summary>
+        public string DisplayName;
+
         public string TimeInfo;
         public string Source;
 

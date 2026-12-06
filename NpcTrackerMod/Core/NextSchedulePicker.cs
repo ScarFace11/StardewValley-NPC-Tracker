@@ -13,25 +13,52 @@ namespace NpcTrackerMod.Core
             until = 0;
             if (entries == null || string.IsNullOrWhiteSpace(currentLocation)) return false;
 
-            var future = new List<(int Time, string Location)>();
+            var ordered = new List<(int Time, string Location)>();
             foreach (var entry in entries)
+                if (!string.IsNullOrEmpty(entry.Location)) ordered.Add(entry);
+            if (ordered.Count == 0) return false;
+
+            // Сортировка и сравнения — по сквозному времени, чтобы 100 шло после 2200.
+            int current = ScheduleClock.Normalize(currentTime);
+            ordered.Sort((a, b) => ScheduleClock.Compare(a.Time, b.Time));
+
+            // Уже начавшееся пребывание заканчивается первой будущей сменой локации.
+            int lastPast = -1;
+            for (int i = 0; i < ordered.Count
+                && ScheduleClock.Normalize(ordered[i].Time) <= current; i++)
+                lastPast = i;
+
+            if (lastPast >= 0 && Same(ordered[lastPast].Location, currentLocation))
             {
-                if (entry.Time <= currentTime || string.IsNullOrEmpty(entry.Location)) continue;
-                future.Add(entry);
+                if (lastPast == ordered.Count - 1) return false;
+
+                for (int i = lastPast + 1; i < ordered.Count; i++)
+                {
+                    until = ordered[i].Time;
+                    if (!Same(ordered[i].Location, currentLocation)) return true;
+                }
+
+                until = ordered[ordered.Count - 1].Time;
+                return true;
             }
 
-            if (future.Count == 0) return false;
-            future.Sort((a, b) => a.Time.CompareTo(b.Time));
-
-            // Первая запись уже другая — это переход, а не пребывание.
-            if (!Same(future[0].Location, currentLocation)) return false;
-
-            foreach (var entry in future)
+            int firstFuture = -1;
+            for (int i = 0; i < ordered.Count; i++)
             {
-                until = entry.Time;
-                if (!Same(entry.Location, currentLocation)) break;
+                if (ScheduleClock.Normalize(ordered[i].Time) <= current) continue;
+                if (!Same(ordered[i].Location, currentLocation)) return false;
+                firstFuture = i;
+                break;
+            }
+            if (firstFuture < 0) return false;
+
+            for (int i = firstFuture + 1; i < ordered.Count; i++)
+            {
+                until = ordered[i].Time;
+                if (!Same(ordered[i].Location, currentLocation)) return true;
             }
 
+            until = ordered[ordered.Count - 1].Time;
             return true;
         }
 
@@ -49,6 +76,7 @@ namespace NpcTrackerMod.Core
             if (entries == null) return false;
 
             var all = new List<(int Time, string Location, int X, int Y)>();
+            int current = ScheduleClock.Normalize(currentTime);
             int anchorTime = int.MinValue;
             (int X, int Y)? anchor = null;
 
@@ -57,22 +85,23 @@ namespace NpcTrackerMod.Core
                 if (string.IsNullOrWhiteSpace(entry.Location)) continue;
 
                 all.Add(entry);
-                if (entry.Time > currentTime) continue;
+                int key = ScheduleClock.Normalize(entry.Time);
+                if (key > current) continue;
                 if (!string.IsNullOrWhiteSpace(currentLocation)
                     && !Same(entry.Location, currentLocation)) continue;
-                if (entry.Time < anchorTime) continue;
+                if (key < anchorTime) continue;
 
                 // Последняя прошедшая запись в этой локации — точка, с которой сравниваем.
-                anchorTime = entry.Time;
+                anchorTime = key;
                 anchor = (entry.X, entry.Y);
             }
 
             if (anchor == null) anchor = currentPoint;
-            all.Sort((a, b) => a.Time.CompareTo(b.Time));
+            all.Sort((a, b) => ScheduleClock.Compare(a.Time, b.Time));
 
             foreach (var entry in all)
             {
-                if (entry.Time <= currentTime) continue;
+                if (ScheduleClock.Normalize(entry.Time) <= current) continue;
 
                 if (!string.IsNullOrWhiteSpace(currentLocation)
                     && !Same(entry.Location, currentLocation))
@@ -103,19 +132,24 @@ namespace NpcTrackerMod.Core
 
             if (entries == null) return false;
 
+            int current = ScheduleClock.Normalize(currentTime);
             int best = int.MaxValue;
+            int bestTime = 0;
             foreach (var entry in entries)
             {
-                if (entry.Time <= currentTime || entry.Time >= best) continue;
                 if (string.IsNullOrEmpty(entry.Location)) continue;
 
-                best     = entry.Time;
+                int key = ScheduleClock.Normalize(entry.Time);
+                if (key <= current || key >= best) continue;
+
+                best     = key;
+                bestTime = entry.Time;
                 location = entry.Location;
             }
 
             if (location == null) return false;
 
-            time = best;
+            time = bestTime;
             return true;
         }
     }

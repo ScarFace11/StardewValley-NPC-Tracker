@@ -107,11 +107,15 @@ namespace NpcTrackerMod.Scheduling
             _processor.ClearCustomSchedules();
 
             var knownNames = _registry.GameNpcs != null
-                ? new HashSet<string>(_registry.GameNpcs.Select(n => n.Name), StringComparer.OrdinalIgnoreCase)
+                ? new HashSet<string>(_registry.GameNpcs
+                    .Where(n => n != null && !string.IsNullOrEmpty(n.Name))
+                    .Select(n => n.Name), StringComparer.OrdinalIgnoreCase)
                 : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var npcEntry in _rawPaths)
             {
+                if (npcEntry.Value == null) continue;
+
                 string rawName = npcEntry.Key;
 
                 // Имя в файле мода может отличаться регистром от игрового

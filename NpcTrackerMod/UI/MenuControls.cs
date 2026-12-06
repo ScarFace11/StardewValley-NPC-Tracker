@@ -179,7 +179,7 @@ namespace NpcTrackerMod.UI
             return new Rectangle(x, y, width, height);
         }
 
-        public static int VisibleRows(Rectangle list) => Math.Max(1, (list.Height - 8) / RowH);
+        public static int VisibleRows(Rectangle list) => Math.Max(0, (list.Height - 8) / RowH);
 
         /// <summary>Строка списка останавливается перед полосой прокрутки.</summary>
         public static Rectangle RowRect(Rectangle list, int row) =>

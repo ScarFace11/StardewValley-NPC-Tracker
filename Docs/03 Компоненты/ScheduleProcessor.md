@@ -3,7 +3,7 @@ tags:
   - npctracker/component
   - npctracker/scheduling
 type: component
-file: NpcTrackerMod/Scheduling/ScheduleProcessor.cs, NpcTrackerMod/Scheduling/ScheduleProcessor.TimedRoute.cs
+file: NpcTrackerMod/Scheduling/ScheduleProcessor.cs, NpcTrackerMod/Scheduling/ScheduleProcessor.GlobalRoute.cs, NpcTrackerMod/Scheduling/ScheduleProcessor.TimedRoute.cs
 aliases:
   - ScheduleProcessor
   - Построитель маршрутов
@@ -13,11 +13,12 @@ status: refactor
 
 # ScheduleProcessor
 
-Самый большой и самый ответственный компонент: превращает расписание NPC в тайлы. `partial` из двух файлов:
+Самый большой и самый ответственный компонент: превращает расписание NPC в тайлы. `partial` из трёх файлов:
 
 | Файл | Содержимое |
 | --- | --- |
-| `ScheduleProcessor.cs` | дневные/глобальные/вариантные маршруты, разбор сегментов |
+| `ScheduleProcessor.cs` | дневные и вариантные маршруты, разбор сегментов |
+| `ScheduleProcessor.GlobalRoute.cs` | `BuildGlobalRoute`, `BuildGlobalRouteEntry`, `BuildGlobalRouteCore`, регистрация и очистка кастомных расписаний |
 | `ScheduleProcessor.TimedRoute.cs` | `BuildTimedRoute` и общий `WalkScheduleSlots` — один обход слотов для дневного, глобального и вариантного маршрутов |
 
 ## Зависимости

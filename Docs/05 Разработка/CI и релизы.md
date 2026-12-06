@@ -21,6 +21,7 @@ updated: 2026-11-06
 | `actions/setup-python@v5` | Python для проверки i18n |
 | Validate JSON | `node -e` парсит `manifest.json`, `i18n/default.json`, `i18n/ru.json` — падает на невалидном JSON |
 | Validate i18n | `python tools/check_i18n.py`: одинаковый набор ключей, отсутствующие/лишние ключи, `{{tokens}}`, все ключи-литералы первого аргумента `T(...)`, включая тернарники и вложенные вызовы, и известные динамические префиксы |
+| Check Docs sync | `python tools/check_docs_sync.py`: partial-файлы в таблицах, их количество и фактические числа строк, а также итоговые размеры компонентов в архитектурном обзоре |
 | Build & run tests | `dotnet test NpcTrackerMod.Tests/...` |
 | Compile mod (optional) | только если задана переменная репозитория `GAME_PATH` |
 
@@ -77,6 +78,9 @@ python -c "import json;[json.load(open(f,encoding='utf-8')) for f in ['NpcTracke
 # Ключи, токены, статические T() и псевдо-длины
 python tools/check_i18n.py
 python tools/check_i18n.py --pseudo
+
+# Списки partial-файлов и числа строк в Docs
+python tools/check_docs_sync.py
 
 # Тесты
 dotnet test NpcTrackerMod.Tests/NpcTrackerMod.Tests.csproj -v minimal

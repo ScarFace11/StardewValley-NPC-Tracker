@@ -90,4 +90,4 @@ _filteredNpcs = rows.Select(r => r.Name).ToList();
 
 ## Что не изменилось
 
-`EnsureNpcCaches` и построение `_npcInfoCache`/`_portraitCache` остались в меню: они зависят от `Game1`, `NPC` и текстур.
+Сборка кешей переехала в `NpcTableModel`: `BuildNpcInfoCache()` и `BuildPortraitCache()` по-прежнему зависят от `Game1`, `NPC` и текстур, но вызываются из `Rebuild()`, а не из UI-класса.

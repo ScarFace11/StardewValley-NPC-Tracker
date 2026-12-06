@@ -108,6 +108,7 @@ namespace NpcTrackerMod
         private bool   _broadcastAfterRoutePreload;
         // Фарм-хэнд строит локально только в fallback; после снапшота хоста фоновые достройки запрещены.
         private bool   _localFallbackBuild;
+        private bool   _routeCacheSaved;
 
         // Построенные сегодня маршруты: считаем только для нужных локаций, остальное — по требованию.
         private readonly HashSet<string> _dayRoutesQueued = new HashSet<string>(StringComparer.Ordinal);
@@ -131,6 +132,24 @@ namespace NpcTrackerMod
         private double _perfBuildMaxItemMs;
 #endif
 
+        /// <summary>Ставит Harmony-патч карты; повторный вызов после выхода в меню безопасен.</summary>
+        private void EnsureMapPatch()
+        {
+            if (_harmony != null) return;
+
+            _harmony = new Harmony(ModManifest.UniqueID);
+            try
+            {
+                _harmony.PatchAll(typeof(ModEntry).Assembly);
+            }
+            catch (Exception ex)
+            {
+                try { _harmony.UnpatchAll(ModManifest.UniqueID); } catch { }
+                _harmony = null;
+                Monitor.Log($"Не удалось применить Harmony-патч карты: {ex.Message}", LogLevel.Error);
+            }
+        }
+
         // ── Entry ─────────────────────────────────────────────────────────────────
 
         public override void Entry(IModHelper helper)
@@ -147,15 +166,7 @@ namespace NpcTrackerMod
                 : _config.DepartureAlertMinutes >= 15 ? 15 : 10;
 
             // Порядок карты: маршруты вставляются после текстуры и до подсказок локаций.
-            _harmony = new Harmony(ModManifest.UniqueID);
-            try
-            {
-                _harmony.PatchAll(typeof(ModEntry).Assembly);
-            }
-            catch (Exception ex)
-            {
-                Monitor.Log($"Не удалось применить Harmony-патч карты: {ex.Message}", LogLevel.Error);
-            }
+            EnsureMapPatch();
 
             // Core
             _pathStore = new NpcPathStore();
@@ -175,6 +186,7 @@ namespace NpcTrackerMod
             helper.Events.GameLoop.DayEnding += OnDayEnding;
             helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
             helper.Events.GameLoop.SaveLoaded += OnSaveLoaded;
+            helper.Events.GameLoop.ReturnedToTitle += OnReturnedToTitle;
 
             // Загружаем JSON-расписания модов заранее, чтобы они были готовы к DayStarted
             _scheduleLoader.LoadAll();

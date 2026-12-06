@@ -10,6 +10,98 @@ namespace NpcTrackerMod.UI
         /// <summary>Окно сводки «ближайший час» и строка о перемещениях используют одно значение.</summary>
         public const int SummaryWindowMinutes = 60;
 
+        /// <summary>Диапазон кроссбара «По времени»: 06:00–02:00 следующего дня.</summary>
+        public const int AtTimeStartMinutes = 360;
+        public const int AtTimeEndMinutes = 1560;
+        public const int AtTimeStepMinutes = 10;
+        public const int AtTimeSteps =
+            (AtTimeEndMinutes - AtTimeStartMinutes) / AtTimeStepMinutes;
+
+        /// <summary>Индекс шага кроссбара; время до 06:00 относится к следующему дню.</summary>
+        public static int AtTimeIndexFor(int time)
+        {
+            int minutes = ScheduleTime.ToMinutes(time);
+            if (minutes < AtTimeStartMinutes) minutes += 1440;
+            return Math.Clamp((minutes - AtTimeStartMinutes) / AtTimeStepMinutes,
+                0, AtTimeSteps);
+        }
+
+        /// <summary>Время шага кроссбара без сворачивания после полуночи: 25:00, 26:00.</summary>
+        public static int AtTimeFromIndex(int index) =>
+            ScheduleTime.FromMinutesOfDay(AtTimeStartMinutes
+                + Math.Clamp(index, 0, AtTimeSteps) * AtTimeStepMinutes);
+
+        /// <summary>Выбранный шаг совпадает с текущей десятиминутной ступенью.</summary>
+        public static bool AtTimeIsNow(int time, int now) =>
+            time == AtTimeFromIndex(AtTimeIndexFor(now));
+
+        /// <summary>Правая колонка прогноза: место, warp-статус или «сейчас» только на текущем шаге.</summary>
+        public static string AtTimePlaceLabel(string location, int time, int now,
+            Func<string, string> displayLocation, Func<int, string> clock,
+            Func<string, object, string> translate)
+        {
+            if (translate == null) throw new ArgumentNullException(nameof(translate));
+            if (string.IsNullOrEmpty(location)) return null;
+            if (LocationEventBuilder.IsWarpLocation(location))
+                return translate("main.now.inTransit", null);
+
+            string current = displayLocation?.Invoke(location);
+            if (string.IsNullOrEmpty(current))
+                return translate("main.now.unknownLocation", null);
+
+            return AtTimeIsNow(time, now)
+                ? translate("main.now.current", new { location = current })
+                : translate("main.now.atTime", new { time = clock(time), location = current });
+        }
+
+        /// <summary>Сводка «По времени»: «сейчас» только на текущей ступени, иначе выбранный час.</summary>
+        public static string AtTimeSummary(int time, int now, Func<int, string> clock,
+            Func<string, object, string> translate)
+        {
+            if (translate == null) throw new ArgumentNullException(nameof(translate));
+
+            string value = clock(time);
+            return AtTimeIsNow(time, now)
+                ? translate("main.time.now", new { time = value })
+                : translate("main.time.selected", new { time = value });
+        }
+
+        /// <summary>Строка/карточка прогноза без технических warp-комнат.</summary>
+        public static string AtTimeDetail(MainPresenceRow row, bool withCurrentLocation,
+            Func<string, string> displayLocation, Func<int, string> clock,
+            Func<string, object, string> translate, string scheduleIssue)
+        {
+            if (translate == null) throw new ArgumentNullException(nameof(translate));
+            if (row.ScheduleMissing) return scheduleIssue;
+            if (row.LocationUnknown) return translate("main.now.unknownLocation", null);
+            if (row.LeaveTime <= 0) return translate("main.time.staysHere", null);
+
+            string time = clock(row.LeaveTime);
+            string next = string.IsNullOrEmpty(row.Destination)
+                || LocationEventBuilder.IsWarpLocation(row.Destination)
+                ? null
+                : displayLocation?.Invoke(row.Destination);
+            string current = withCurrentLocation && !string.IsNullOrEmpty(row.Location)
+                ? LocationEventBuilder.IsWarpLocation(row.Location)
+                    ? translate("main.now.inTransit", null)
+                    : displayLocation?.Invoke(row.Location)
+                : null;
+
+            if (next == null)
+                return string.IsNullOrEmpty(current)
+                    ? translate("main.location.hereUntil", new { time })
+                    : translate("main.location.cardHereUntil", new { location = current, time });
+            if (string.IsNullOrEmpty(current))
+                return translate("main.time.stayUntil", new { time, location = next });
+
+            return translate("main.location.cardHereUntilNext", new
+            {
+                location = current,
+                time,
+                next,
+            });
+        }
+
         /// <summary>Ключ сортировки ленты: NPC без времени ухода уходит в конец.</summary>
         public static int StaySortKey(int? minutes) => minutes ?? int.MaxValue;
 
@@ -106,6 +198,9 @@ namespace NpcTrackerMod.UI
             {
                 foreach (var row in rows)
                 {
+                    // Без расписания нет события: такая строка не может стать карточкой.
+                    if (row.ScheduleMissing) continue;
+
                     if (!hasFinished && row.ScheduleFinished)
                     {
                         finished = row;
@@ -182,15 +277,16 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Строка проходит поиск «Главного»: имя, текущее место или следующая локация, без учёта регистра.</summary>
         public static bool MatchesSearch(MainPresenceRow row, string query,
-            Func<string, string> displayLocation)
+            Func<string, string> displayLocation, Func<string, string> displayNpc = null)
         {
             string needle = query?.Trim();
-            return string.IsNullOrEmpty(needle) || MatchesRow(row, needle, displayLocation);
+            return string.IsNullOrEmpty(needle)
+                || MatchesRow(row, needle, displayLocation, displayNpc);
         }
 
         /// <summary>Готовый отфильтрованный список: пустой запрос отдаёт тот же набор, иначе — прежний порядок без лишних строк.</summary>
         public static List<MainPresenceRow> FilterSearch(IEnumerable<MainPresenceRow> rows, string query,
-            Func<string, string> displayLocation)
+            Func<string, string> displayLocation, Func<string, string> displayNpc = null)
         {
             if (rows == null) return new List<MainPresenceRow>();
 
@@ -201,15 +297,16 @@ namespace NpcTrackerMod.UI
 
             var matches = new List<MainPresenceRow>();
             foreach (var row in rows)
-                if (MatchesRow(row, needle, displayLocation)) matches.Add(row);
+                if (MatchesRow(row, needle, displayLocation, displayNpc)) matches.Add(row);
 
             return matches;
         }
 
         // Строка против уже обрезанного запроса: без повторного Trim на каждой строке.
         private static bool MatchesRow(MainPresenceRow row, string needle,
-            Func<string, string> displayLocation) =>
+            Func<string, string> displayLocation, Func<string, string> displayNpc) =>
             ContainsText(row.NpcName, needle)
+            || ContainsText(displayNpc?.Invoke(row.NpcName), needle)
             || MatchesPlace(row.Location, needle, displayLocation)
             || MatchesPlace(row.Destination, needle, displayLocation);
 

@@ -79,7 +79,7 @@ status: stable
 12. default / Default
 ```
 
-`GetDayOfWeek(dayOfMonth)` = `names[(day - 1) % 7]`, где `names = Mon..Sun`. Игровой месяц — 4 недели по 7 дней.
+`GetDayOfWeek(dayOfMonth)` = `names[((day - 1) % 7 + 7) % 7]`, где `names = Mon..Sun`. Игровой месяц — 4 недели по 7 дней. Положительный остаток нужен для неположительного дня: иначе индекс уходит в минус и метод падает (`IndexOutOfRangeException`).
 
 ## Fallback
 

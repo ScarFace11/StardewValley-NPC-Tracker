@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Newtonsoft.Json;
 using NpcTrackerMod.Core;
 
 namespace NpcTrackerMod.Scheduling
@@ -8,6 +9,7 @@ namespace NpcTrackerMod.Scheduling
     {
         public const int CurrentVersion = 1;
 
+        [JsonRequired]
         public int Version { get; set; } = CurrentVersion;
         public string SaveId { get; set; }
         public int Date { get; set; }

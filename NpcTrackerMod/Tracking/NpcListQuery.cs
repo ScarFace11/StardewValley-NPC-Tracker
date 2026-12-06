@@ -12,7 +12,8 @@ namespace NpcTrackerMod.Tracking
             string rawLocation,
             string displayLocation,
             int statusRank,
-            string sortLocation)
+            string sortLocation,
+            string displayName = null)
         {
             Name            = name;
             ModSource       = modSource;
@@ -20,9 +21,13 @@ namespace NpcTrackerMod.Tracking
             DisplayLocation = displayLocation;
             StatusRank      = statusRank;
             SortLocation    = sortLocation;
+            DisplayName     = string.IsNullOrWhiteSpace(displayName) ? name : displayName;
         }
 
         public string Name { get; }
+
+        /// <summary>Имя в интерфейсе: по нему ищет игрок, внутреннее Name остаётся ключом.</summary>
+        public string DisplayName { get; }
 
         /// <summary>Название мода-источника или «Жители деревни»; null — источника нет.</summary>
         public string ModSource { get; }
@@ -54,6 +59,7 @@ namespace NpcTrackerMod.Tracking
                 StringSplitOptions.RemoveEmptyEntries))
             {
                 if (!Contains(row.Name, token)
+                    && !Contains(row.DisplayName, token)
                     && !Contains(row.ModSource, token)
                     && !Contains(row.RawLocation, token)
                     && !Contains(row.DisplayLocation, token))

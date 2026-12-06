@@ -39,7 +39,7 @@ namespace NpcTrackerMod.Core
 
             var entries = new List<(int Time, string Location)>(npc.Schedule.Count);
             foreach (var entry in npc.Schedule)
-                entries.Add((entry.Key, entry.Value?.targetLocationName));
+                entries.Add((entry.Key, BedToHome(npc, entry.Value?.targetLocationName)));
 
             return NextSchedulePicker.TryGetStayUntil(entries, Game1.timeOfDay,
                 currentLocation, out time);
@@ -79,16 +79,15 @@ namespace NpcTrackerMod.Core
         {
             if (npc?.Schedule == null || npc.Schedule.Count == 0) return false;
 
-            bool hasLocation = false;
+            var times = new List<int>(npc.Schedule.Count);
             foreach (var entry in npc.Schedule)
             {
-                string location = entry.Value?.targetLocationName;
-                if (!string.IsNullOrWhiteSpace(location)) hasLocation = true;
-                if (!string.IsNullOrEmpty(location) && entry.Key > currentTime) return false;
+                if (string.IsNullOrWhiteSpace(entry.Value?.targetLocationName)) continue;
+                times.Add(entry.Key);
             }
 
             // Пустое расписание — это отсутствие данных, а не завершённый день.
-            return hasLocation;
+            return times.Count > 0 && !ScheduleClock.HasUpcoming(times, currentTime);
         }
 
         /// <summary>`bed` в игровом расписании означает дом NPC, а не отдельную локацию.</summary>

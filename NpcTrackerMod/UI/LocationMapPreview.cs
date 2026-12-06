@@ -70,14 +70,18 @@ namespace NpcTrackerMod.UI
             int pixelW = Math.Min(MaxTextureSize, columns * TilePixels);
             int pixelH = Math.Min(MaxTextureSize, rows * TilePixels);
 
+            RenderTarget2D target = null;
+            RenderTargetBinding[] previous = null;
+            bool bound = false;
             try
             {
                 var device = Game1.graphics.GraphicsDevice;
-                var target = new RenderTarget2D(device, pixelW, pixelH, false,
+                target = new RenderTarget2D(device, pixelW, pixelH, false,
                     SurfaceFormat.Color, DepthFormat.None);
 
-                var previous = device.GetRenderTargets();
+                previous = device.GetRenderTargets();
                 device.SetRenderTarget(target);
+                bound = true;
                 device.Clear(new Color(24, 18, 12));
 
                 using (var batch = new SpriteBatch(device))
@@ -87,12 +91,9 @@ namespace NpcTrackerMod.UI
                     batch.End();
                 }
 
-                device.SetRenderTarget(previous.Length > 0
-                    ? previous[0].RenderTarget as RenderTarget2D
-                    : null);
-
                 _target?.Dispose();
                 _target        = target;
+                target         = null;
                 _key           = key;
                 BuiltLocation  = locationName;
                 _width  = pixelW;
@@ -101,6 +102,21 @@ namespace NpcTrackerMod.UI
             catch
             {
                 // Превью необязательно: при ошибке остаётся прежняя карта или пустое окно.
+            }
+            finally
+            {
+                try
+                {
+                    if (bound && Game1.graphics != null)
+                        Game1.graphics.GraphicsDevice.SetRenderTarget(previous != null && previous.Length > 0
+                            ? previous[0].RenderTarget as RenderTarget2D
+                            : null);
+                }
+                catch
+                {
+                    // Восстановление цели не должно скрывать исходную ошибку построения.
+                }
+                target?.Dispose();
             }
         }
 

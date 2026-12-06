@@ -5,7 +5,7 @@ type: refactoring
 file: NpcTrackerMod/ModEntry.cs, .Events, .Update, .RouteBuild, .Screen
 aliases:
   - ModEntry partial
-updated: 2026-11-09
+updated: 2026-12-04
 ---
 
 # ModEntry — partial-файлы
@@ -23,11 +23,11 @@ updated: 2026-11-09
 
 | Файл | Строк | Методы |
 | --- | --- | --- |
-| `ModEntry.cs` | 134 | поля, `ScreenRuntime`, `Runtime`, `_state`/`_tileRenderer`/`_routeRenderer`/`_tooltipRenderer`/`_tracker`, `Entry` |
-| `ModEntry.Events.cs` | 233 | `OnGameLaunched`, `OnDayStarted`, `OnDayEnding`, `OnSaveLoaded`, `OnModMessageReceived`, `OnPeerConnected`, `OnButtonPressed`, `OnRenderedWorld`, `OnPlayerWarped` |
-| `ModEntry.Update.cs` | 125 | `OnUpdateTicked`, `BuildSelectedVariantRoute` |
-| `ModEntry.RouteBuild.cs` | 286 | `StartRouteBuild`, `QueueRoutesForNeededNpcs`, `QueueGlobalRoutes`, `SeedTrackedNpcList`, `ProcessRouteBuildQueue`, `CompleteRouteBuild`, `LogPerf` |
-| `ModEntry.Screen.cs` | 191 | `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay` |
+| `ModEntry.cs` | 216 | поля, `ScreenRuntime`, `Runtime`, `_state`/`_tileRenderer`/`_routeRenderer`/`_tooltipRenderer`/`_tracker`, `Entry` |
+| `ModEntry.Events.cs` | 424 | `OnGameLaunched`, `OnDayStarted`, `OnDayEnding`, `OnSaveLoaded`, `OnModMessageReceived`, `OnPeerConnected`, `OnMouseWheelScrolled`, `OnButtonPressed`, `OnRenderedStep`, `OnRenderedWorld`, `OnPlayerWarped` |
+| `ModEntry.Update.cs` | 243 | `OnUpdateTicked`, `BuildSelectedVariantRoute` |
+| `ModEntry.RouteBuild.cs` | 361 | `StartRouteBuild`, `QueueRoutesForNeededNpcs`, `QueueGlobalRoutes`, `SeedTrackedNpcList`, `ProcessRouteBuildQueue`, `CompleteRouteBuild`, `LogPerf` |
+| `ModEntry.Screen.cs` | 191 → 765 → 439 | `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay`; карта и граф варпов позже вынесены в отдельные файлы |
 
 У каждого файла собственный `/// <summary>` над классом: по нему видно, за что он отвечает. Полный набор `using` продублирован осознанно — лишние директивы не ломают сборку и не дают предупреждений, зато перенос метода между файлами не требует правки заголовка.
 
@@ -37,6 +37,16 @@ updated: 2026-11-09
 - `partial` не делает файлы независимыми: это по-прежнему один класс с общим состоянием, поэтому правило «`ModEntry` координирует, а не выполняет работу» остаётся в силе.
 - `Runtime` и `ScreenRuntime` остались в главном файле: их читают все остальные partial-файлы.
 
+## Последующие разбиения
+
+`ModEntry.Screen.cs` позже разделён по смыслу (см. [[UI и DevMenu — partial-файлы]]):
+
+| Файл | Строк | Содержимое |
+| --- | --- | --- |
+| `ModEntry.Screen.cs` | 439 | выбор на карте, меню, refresh/reset, инспектор, источники, `ClearDay` |
+| `ModEntry.Screen.Map.cs` | 299 | оверлей мировой карты, легенда, drag/scroll, тултип |
+| `ModEntry.Screen.WarpGraph.cs` | 58 | debug-граф варпов и тайлы выбранного маршрута |
+
 ## Проверка
 
-Компиляция `Release` — 0 ошибок, 0 предупреждений. Тесты проекта — 296/296: разбиение не могло повлиять на чистую логику, но прогон подтверждает, что тестовый проект и мод собираются вместе. В игре не проверялось — поведение не менялось.
+Компиляция `Release` — 0 ошибок, 0 предупреждений. Актуальный прогон проекта — 717/717: разбиение не могло повлиять на чистую логику, но прогон подтверждает, что тестовый проект и мод собираются вместе. В игре не проверялось — поведение не менялось.

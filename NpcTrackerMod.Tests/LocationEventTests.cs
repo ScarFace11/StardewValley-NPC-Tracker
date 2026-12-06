@@ -266,6 +266,17 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void LocationNames_addsCurrentLocationsWithoutDuplicates()
+        {
+            var npcs = Npcs(("Abigail", new List<ScheduleSpan> { Span(600, 900, "Town") }));
+
+            var names = LocationEventBuilder.LocationNames(npcs,
+                new[] { "Farm", "Town", "Brock Warp Room", null });
+
+            Assert.Equal(new[] { "Farm", "Town" }, names);
+        }
+
+        [Fact]
         public void Build_homeSpanBeforeFirstEntry_ShowsVisitorHomeAndArrival()
         {
             var spans = ScheduleSpanGrouper.WithHomeStart(

@@ -25,7 +25,8 @@ namespace NpcTrackerMod.Core
         Leaves,
         Finished,
         UnknownLocation,
-        Arrive
+        Arrive,
+        NoSchedule
     }
 
     /// <summary>Строка главного экрана: NPC и ближайшая запись расписания или смена точки.</summary>
@@ -59,5 +60,8 @@ namespace NpcTrackerMod.Core
 
         /// <summary>Локация NPC сейчас неизвестна: строка остаётся видимой без времени.</summary>
         public bool LocationUnknown => Kind == MainRowKind.UnknownLocation;
+
+        /// <summary>У жителя нет данных расписания: показывать «здесь» было бы неправдой.</summary>
+        public bool ScheduleMissing => Kind == MainRowKind.NoSchedule;
     }
 }

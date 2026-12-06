@@ -65,7 +65,7 @@ namespace NpcTrackerMod.Core
             for (int i = spans.Count - 1; i >= 0; i--)
             {
                 var span = spans[i];
-                if (span.Start <= currentTime && currentTime <= span.End)
+                if (Contains(span, currentTime))
                 {
                     currentIndex = i;
                     break;
@@ -110,7 +110,7 @@ namespace NpcTrackerMod.Core
             for (int i = 0; i < spans.Count; i++)
             {
                 var span = spans[i];
-                if (span.Start <= currentTime) continue;
+                if (!ScheduleClock.IsFuture(span.Start, currentTime)) continue;
                 if (!string.IsNullOrEmpty(currentLocation)
                     && Same(span.Location, currentLocation)) continue;
 
@@ -134,7 +134,8 @@ namespace NpcTrackerMod.Core
                 currentIndex = spans.Count - 1;
                 var span = spans[currentIndex];
                 current = new ScheduleStop(span.Start, span.End, span.Location,
-                    untilOnly: false, nowOnly: false, isCurrent: false, isPast: true);
+                    untilOnly: false, nowOnly: false, isCurrent: span.IsOpenEnded,
+                    isPast: !span.IsOpenEnded);
             }
 
             ScheduleStop? next = nextIndex >= 0
@@ -155,7 +156,7 @@ namespace NpcTrackerMod.Core
         private static int FirstFutureIndex(IReadOnlyList<ScheduleSpan> spans, int currentTime)
         {
             for (int i = 0; i < spans.Count; i++)
-                if (spans[i].Start > currentTime) return i;
+                if (ScheduleClock.IsFuture(spans[i].Start, currentTime)) return i;
             return -1;
         }
 
@@ -164,11 +165,20 @@ namespace NpcTrackerMod.Core
         {
             for (int i = spans.Count - 1; i >= 0; i--)
             {
-                if (spans[i].End <= currentTime
+                if (!ScheduleClock.IsFuture(spans[i].Start, currentTime)
+                    && (!ScheduleClock.IsFuture(spans[i].End, currentTime)
+                        || spans[i].IsOpenEnded)
                     && Same(spans[i].Location, currentLocation))
                     return i;
             }
             return -1;
+        }
+
+        private static bool Contains(ScheduleSpan span, int time)
+        {
+            int normalized = ScheduleClock.Normalize(time);
+            return ScheduleClock.Normalize(span.Start) <= normalized
+                && (normalized <= ScheduleClock.Normalize(span.End) || span.IsOpenEnded);
         }
 
         private static bool Same(string a, string b) =>

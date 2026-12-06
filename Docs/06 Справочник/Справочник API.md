@@ -39,9 +39,11 @@ updated: 2026-11-12
 
 | Тип | Ключевые члены |
 | --- | --- |
-| `NpcRegistry` | `TotalNpcList`, `GameNpcs`, `NpcModSource`, `NpcModIds`, `NpcVariantKeys`, `Store`, `HasScheduleData`, `RefreshGameNpcs`, `ClearDay`, `SyncFromSnapshot` |
+| `NpcRegistry` | `TotalNpcList`, `TotalNpcListVersion`, `Villagers`, `DisplayNameOf`, `CanonicalName`, `SameVillager`, `GameNpcs`, `NpcModSource`, `NpcModIds`, `NpcVariantKeys`, `Store`, `HasScheduleData`, `RefreshGameNpcs`, `ClearDay`, `SyncFromSnapshot` |
+| `VillagerRoster` | `Build(names, displayNameOf, rankOf, out canonicalByName)` — дедуп жителей по отображаемому имени без XNA/SMAPI |
+| `VillagerEntry` | `Name` (внутреннее имя), `DisplayName` |
 | `NpcTracker` | `DrawPaths`, `InvalidateNpcCache` |
-| `NpcRow` | `Name`, `ModSource`, `RawLocation`, `DisplayLocation`, `StatusRank`, `SortLocation` |
+| `NpcRow` | `Name`, `DisplayName`, `ModSource`, `RawLocation`, `DisplayLocation`, `StatusRank`, `SortLocation` |
 | `NpcListQuery` | `Matches(row, query)`, `FilterAndSort(rows, query, modFilter, availableLocation, sortMode)` |
 | `NpcTableModel` (internal, файл в `UI/`) | `Rebuild`, `Search`, `ModFilter`, `AvailableOnly`, `HideNoRoute`, `SortMode`, `FilteredNpcs`, `HasRoute`, `Info`, `Portraits` |
 
@@ -73,7 +75,8 @@ updated: 2026-11-12
 
 | Тип | Ключевые члены |
 | --- | --- |
-| `TrackingMenu` | `IsSearchFocused`, `draw`, `receiveLeftClick`, `receiveKeyPress`, `receiveScrollWheelAction`, `receiveGamePadButton` |
+| `TrackingMenu` | `IsSearchFocused`, `draw`, `receiveLeftClick`, `receiveKeyPress`, `receiveScrollWheelAction`, `receiveGamePadButton`; partial-файлы по вкладкам |
+| `MainTabLayout` | `NearestHereRow`, `FilterSearch`, `OrderRows`, `OrderTimeRows`, `MinutesLabel`, `NavRows` — чистая раскладка «Обзора» |
 | `TileInspectMenu` | конструктор с callbacks, `draw`, `receiveLeftClick`, `receiveKeyPress`, `receiveGamePadButton`; использует `ScheduleView`, `ScheduleDisplayHelper`, а через `TileInspectProvider` — `ScheduleTargetParser` и `ScheduleSpanGrouper` |
 | `TileInspectProvider` (internal) | `Build(registry, state, owners, gameNpcs)` — карточки без отрисовки |
 | `ClickableCheckbox` (internal) | `Bounds`, `IsChecked`, `Toggle`, `Draw` |

@@ -51,6 +51,10 @@ namespace NpcTrackerMod.Scheduling
 
             foreach (var location in Game1.locations)
             {
+                if (location == null || string.IsNullOrEmpty(location.Name)
+                    || location.warps == null || location.doors == null)
+                    continue;
+
                 var list = new List<(Point, string)>();
 
                 list.AddRange(
@@ -90,6 +94,8 @@ namespace NpcTrackerMod.Scheduling
                 {
                     if (location == null || string.IsNullOrEmpty(location.Name)) continue;
                     hash = hash * 31 + location.Name.GetHashCode();
+
+                    if (location.warps == null || location.doors == null) continue;
 
                     foreach (var warp in location.warps)
                     {

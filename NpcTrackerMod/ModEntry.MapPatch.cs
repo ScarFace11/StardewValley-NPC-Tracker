@@ -1,5 +1,7 @@
+using System;
 using HarmonyLib;
 using Microsoft.Xna.Framework.Graphics;
+using StardewModdingAPI;
 using StardewValley.Menus;
 
 namespace NpcTrackerMod
@@ -10,7 +12,15 @@ namespace NpcTrackerMod
     {
         private static void Postfix(MapPage __instance, SpriteBatch b)
         {
-            ModEntry.Instance?.DrawMapRoutesBeforeLabels(__instance, b);
+            try
+            {
+                ModEntry.Instance?.DrawMapRoutesBeforeLabels(__instance, b);
+            }
+            catch (Exception ex)
+            {
+                ModEntry.Instance?.Monitor.Log(
+                    $"Ошибка Harmony-патча карты: {ex.Message}", LogLevel.Error);
+            }
         }
     }
 }

@@ -11,9 +11,10 @@ namespace NpcTrackerMod.Core
             if (keys == null || keys.Count == 0) return 0;
 
             int index = 0;
+            int now = ScheduleClock.Normalize(timeOfDay);
             for (int i = 0; i < keys.Count; i++)
             {
-                if (keys[i] > timeOfDay) break;
+                if (ScheduleClock.Normalize(keys[i]) > now) break;
                 index = i;
             }
 

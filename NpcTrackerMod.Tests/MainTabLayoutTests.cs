@@ -110,6 +110,21 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void NearestHereRow_ignoresRowsWithoutSchedule()
+        {
+            var rows = new List<MainPresenceRow>
+            {
+                new MainPresenceRow("NoPlan", 5, 1000, null, MainRowKind.NoSchedule),
+                Presence(10, false),
+            };
+
+            var nearest = MainTabLayout.NearestHereRow(rows);
+
+            Assert.Equal("NPC", nearest.NpcName);
+            Assert.False(nearest.ScheduleMissing);
+        }
+
+        [Fact]
         public void NearestHereRow_fallsBackToFinishedSchedule()
         {
             var rows = new List<MainPresenceRow>
@@ -548,6 +563,21 @@ namespace NpcTrackerMod.Tests
             var filtered = MainTabLayout.FilterSearch(rows, "салун", DisplayPlace);
 
             Assert.Equal(new[] { "Sam", "Pam" }, filtered.Select(row => row.NpcName));
+        }
+
+        [Fact]
+        public void FilterSearch_matches_display_name()
+        {
+            var rows = new List<MainPresenceRow>
+            {
+                new MainPresenceRow("MarlonFay", null, 0, null, MainRowKind.Here),
+            };
+
+            var filtered = MainTabLayout.FilterSearch(rows, "marlon", DisplayPlace,
+                name => name == "MarlonFay" ? "Marlon" : name);
+
+            Assert.Single(filtered);
+            Assert.Equal("MarlonFay", filtered[0].NpcName);
         }
 
         [Fact]

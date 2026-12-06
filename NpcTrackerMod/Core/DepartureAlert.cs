@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace NpcTrackerMod.Core
 {
@@ -56,13 +55,17 @@ namespace NpcTrackerMod.Core
                 return false;
 
             var times = new List<int>(timedPath.Keys);
-            times.Sort();
+            times.Sort(ScheduleClock.Compare);
 
-            // Сначала проверяем, не находится ли NPC в этой локации уже сейчас.
+            // Сначала проверяем, не находится ли NPC в этой локации уже сейчас: слот заканчивается здесь.
             int active = -1;
-            for (int i = 0; i < times.Count && times[i] <= currentTime; i++)
-                if (ContainsLocation(timedPath[times[i]], currentLocation))
-                    active = i;
+            for (int i = 0; i < times.Count
+                && !ScheduleClock.IsFuture(times[i], currentTime); i++)
+            {
+                string destination = LastSegmentLocation(timedPath[times[i]]);
+                if (string.IsNullOrEmpty(destination)) continue;
+                active = SameLocation(destination, currentLocation) ? i : -1;
+            }
 
             if (active >= 0)
             {
@@ -81,11 +84,13 @@ namespace NpcTrackerMod.Core
                 return true;
             }
 
-            // NPC ещё не пришёл: берём первый будущий слот с этой локацией.
+            // NPC ещё не пришёл: берём первый будущий слот, который заканчивается в этой локации.
             for (int i = 0; i < times.Count; i++)
             {
-                if (times[i] <= currentTime || !ContainsLocation(timedPath[times[i]], currentLocation))
-                    continue;
+                if (!ScheduleClock.IsFuture(times[i], currentTime)) continue;
+
+                string arrival = LastSegmentLocation(timedPath[times[i]]);
+                if (!SameLocation(arrival, currentLocation)) continue;
 
                 TryFindNextChange(timedPath, times, i + 1, currentLocation,
                     out _, out string direction);
@@ -97,17 +102,20 @@ namespace NpcTrackerMod.Core
             return false;
         }
 
-        // Первый слот после start, где NPC уже не в currentLocation: время и следующая локация.
+        // Первый слот после start, который заканчивается не в currentLocation: время и конечная точка.
         private static bool TryFindNextChange(
             Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timedPath, List<int> times,
             int start, string currentLocation, out int time, out string direction)
         {
             for (int i = start; i < times.Count; i++)
             {
-                if (ContainsLocation(timedPath[times[i]], currentLocation)) continue;
+                string destination = LastSegmentLocation(timedPath[times[i]]);
+                if (string.IsNullOrEmpty(destination)
+                    || SameLocation(destination, currentLocation))
+                    continue;
 
                 time = times[i];
-                direction = FindDifferentLocation(timedPath[times[i]], currentLocation);
+                direction = destination;
                 return true;
             }
 
@@ -132,14 +140,14 @@ namespace NpcTrackerMod.Core
 
             // Сортировка даёт один и тот же ответ при равном остатке: иначе выбор зависел от порядка словаря.
             var times = new List<int>(timedPath.Keys);
-            times.Sort();
+            times.Sort(ScheduleClock.Compare);
 
             foreach (int time in times)
             {
                 var segments = timedPath[time];
                 if (segments == null || segments.Count == 0) continue;
 
-                string location = FindDifferentLocation(segments, currentLocation);
+                string location = TransitionDestination(segments, currentLocation);
                 if (string.IsNullOrEmpty(location)) continue;
 
                 int left = ScheduleTime.MinutesUntil(currentTime, time);
@@ -156,27 +164,34 @@ namespace NpcTrackerMod.Core
             return true;
         }
 
-        /// <summary>Первая локация слота, отличная от текущей.</summary>
-        private static string FindDifferentLocation(
+        /// <summary>Цель перехода — последний сегмент маршрута; маршрут с возвратом в currentLocation цели не имеет.</summary>
+        private static string TransitionDestination(
             IReadOnlyDictionary<string, HashSet<TilePoint>> segments, string currentLocation)
         {
-            foreach (string location in segments.Keys)
-            {
-                if (string.IsNullOrEmpty(location)) continue;
-                if (!string.IsNullOrEmpty(currentLocation)
-                    && string.Equals(location.Trim(), currentLocation.Trim(),
-                        StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                return location;
-            }
-
-            return null;
+            string destination = LastSegmentLocation(segments);
+            if (string.IsNullOrEmpty(destination)) return null;
+            if (SameLocation(destination, currentLocation)) return null;
+            return destination;
         }
 
-        private static bool ContainsLocation(
-            IReadOnlyDictionary<string, HashSet<TilePoint>> segments, string location) =>
-            segments != null && segments.Keys.Any(key => string.Equals(
-                key?.Trim(), location?.Trim(), StringComparison.OrdinalIgnoreCase));
+        /// <summary>Локация последнего сегмента маршрута — куда NPC приходит этим слотом.</summary>
+        private static string LastSegmentLocation(
+            IReadOnlyDictionary<string, HashSet<TilePoint>> segments)
+        {
+            if (segments == null) return null;
+
+            string last = null;
+            foreach (string location in segments.Keys)
+            {
+                if (!string.IsNullOrEmpty(location))
+                    last = location;
+            }
+
+            return last;
+        }
+
+        private static bool SameLocation(string left, string right) =>
+            !string.IsNullOrEmpty(left) && !string.IsNullOrEmpty(right)
+            && string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 }

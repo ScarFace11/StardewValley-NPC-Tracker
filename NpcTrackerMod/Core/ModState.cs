@@ -77,6 +77,9 @@ namespace NpcTrackerMod.Core
         /// <summary>Количество NPC в текущей локации (для отслеживания изменений).</summary>
         public int NpcCount { get; set; }
 
+        /// <summary>Хеш имён NPC в текущей локации: замена жителя при том же количестве тоже требует обновления.</summary>
+        public int NpcRosterHash { get; set; }
+
         /// <summary>Индекс выбранного NPC в CurrentNpcList.</summary>
         public int NpcSelected { get; set; }
 

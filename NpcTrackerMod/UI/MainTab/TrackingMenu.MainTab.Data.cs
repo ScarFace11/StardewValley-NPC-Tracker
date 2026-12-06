@@ -29,16 +29,31 @@ namespace NpcTrackerMod.UI
         {
             int revision = _registry.Store.Revision;
             if (_mainTimeRows != null && _mainTimeRowsTime == time
-                && _mainTimeRowsDay == MainCacheDay && _mainTimeRowsRevision == revision)
+                && _mainTimeRowsDay == MainCacheDay && _mainTimeRowsRevision == revision
+                && _mainTimeRowsVersion == _registry.TotalNpcListVersion)
                 return _mainTimeRows;
 
             var rows = new List<MainPresenceRow>();
             if (_registry.GameNpcs == null) return rows;
 
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var npc in _registry.GameNpcs)
+            foreach (var villager in _registry.Villagers)
             {
-                if (!NpcRegistry.IsVillager(npc) || !seen.Add(npc.Name)) continue;
+                var npc = _registry.FindNpc(villager.Name);
+                if (npc == null)
+                {
+                    // Имя есть в списке, но NPC нет в мире: строка остаётся с тем же статусом.
+                    rows.Add(new MainPresenceRow(villager.Name, null, 0, null,
+                        MainRowKind.UnknownLocation));
+                    continue;
+                }
+
+                // Та же правда, что в таблице NPC: без расписания и маршрута — отдельный статус.
+                if (!_registry.HasScheduleData(npc.Name) && !_registry.HasRoute(npc.Name))
+                {
+                    rows.Add(new MainPresenceRow(npc.Name, null, 0, null,
+                        MainRowKind.NoSchedule));
+                    continue;
+                }
 
                 var spans = TileInspectProvider.BuildSchedule(_registry, _state, npc, npc.Name,
                     preferSelectedVariant: false);
@@ -59,6 +74,7 @@ namespace NpcTrackerMod.UI
             _mainTimeRowsTime = time;
             _mainTimeRowsDay = MainCacheDay;
             _mainTimeRowsRevision = revision;
+            _mainTimeRowsVersion = _registry.TotalNpcListVersion;
             return _mainTimeRows;
         }
 
@@ -81,8 +97,15 @@ namespace NpcTrackerMod.UI
             MainTabLayout.OrderTimeRows(rows, time, null);
 
         // Карточка режима времени — житель, который сменит место раньше всех: порядок задаёт OrderTimeRows.
-        private static MainPresenceRow MainTimeCardRow(List<MainPresenceRow> rows) =>
-            rows.Count > 0 ? rows[0] : default(MainPresenceRow);
+        // Житель без расписания не событие: карточка ищет первого, у кого оно есть.
+        private static MainPresenceRow MainTimeCardRow(List<MainPresenceRow> rows)
+        {
+            foreach (var row in rows)
+                if (row.Kind != MainRowKind.NoSchedule
+                    && row.Kind != MainRowKind.UnknownLocation) return row;
+
+            return default(MainPresenceRow);
+        }
 
         // Порядок строгий, по ближайшей смене точки: клик по строке больше не переставляет её вверх.
         private List<MainPresenceRow> OrderMainRows(List<MainPresenceRow> rows)
@@ -123,39 +146,37 @@ namespace NpcTrackerMod.UI
         {
             int revision = _registry.Store.Revision;
             if (_mainAllRows != null && _mainAllTime == Game1.timeOfDay
-                && _mainAllDay == MainCacheDay && _mainAllRevision == revision)
+                && _mainAllDay == MainCacheDay && _mainAllRevision == revision
+                && _mainAllVersion == _registry.TotalNpcListVersion)
                 return _mainAllRows;
 
-            var rows = new List<MainPresenceRow>();
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            if (_registry.GameNpcs != null)
-            {
-                foreach (var npc in _registry.GameNpcs)
-                {
-                    if (!NpcRegistry.IsVillager(npc) || !seen.Add(npc.Name)) continue;
-
-                    string location = npc.currentLocation?.Name;
-                    if (string.IsNullOrEmpty(location)) continue;
-
-                    rows.Add(BuildMainPresenceRow(npc.Name, location));
-                }
-            }
+            // Те же жители, что и во вкладке NPC: без локации строка показывает «неизвестно».
+            var rows = new List<MainPresenceRow>(_registry.Villagers.Count);
+            foreach (var villager in _registry.Villagers)
+                rows.Add(BuildMainPresenceRow(villager.Name,
+                    _registry.FindNpc(villager.Name)?.currentLocation?.Name));
 
             _mainAllRows = rows;
             _mainAllTime = Game1.timeOfDay;
             _mainAllDay = MainCacheDay;
             _mainAllRevision = revision;
+            _mainAllVersion = _registry.TotalNpcListVersion;
             return _mainAllRows;
         }
 
         private List<MainPresenceRow> MainSelectedRows()
         {
             var rows = new List<MainPresenceRow>();
+            if (!HasSelection) return rows;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (string name in _state.SelectedNpcNames)
             {
+                string canonical = _registry.CanonicalName(name);
+                if (!seen.Add(canonical)) continue;
+
                 // Без локации житель остаётся в списке: иначе выбор выглядит пустым.
-                string location = _registry.FindNpc(name)?.currentLocation?.Name;
-                rows.Add(BuildMainPresenceRow(name, location));
+                string location = _registry.FindNpc(canonical)?.currentLocation?.Name;
+                rows.Add(BuildMainPresenceRow(canonical, location));
             }
 
             return rows;
@@ -168,6 +189,10 @@ namespace NpcTrackerMod.UI
                 return new MainPresenceRow(name, null, 0, null, MainRowKind.UnknownLocation);
 
             var npc = _registry.FindNpc(name);
+            if (!_registry.HasScheduleData(name) && !_registry.HasRoute(name))
+                return new MainPresenceRow(name, null, 0, null,
+                    MainRowKind.NoSchedule, npcLocation);
+
             bool hasStop = ScheduleDisplayHelper.TryGetNextStop(npc, out int stopTime,
                 out string stopLocation);
             List<ScheduleSpan> spans = null;
@@ -207,9 +232,12 @@ namespace NpcTrackerMod.UI
                     meeting.Direction, MainRowKind.Leaves, npcLocation);
 
             bool finished = ScheduleDisplayHelper.IsScheduleFinished(npc, Game1.timeOfDay);
-            if (!finished && spans != null && spans.Count > 0
-                && spans[spans.Count - 1].Start <= Game1.timeOfDay)
-                finished = true;
+            if (!finished && spans != null && spans.Count > 0)
+            {
+                var lastSpan = spans[spans.Count - 1];
+                if (lastSpan.Start <= Game1.timeOfDay && !lastSpan.IsOpenEnded)
+                    finished = true;
+            }
 
             return new MainPresenceRow(name, null, 0, null,
                 finished ? MainRowKind.Finished : MainRowKind.Here, npcLocation);
@@ -228,9 +256,16 @@ namespace NpcTrackerMod.UI
         private List<string> CurrentLocationNpcNames()
         {
             var names = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             if (_state.CurrentNpcList.Count > 0)
             {
-                names.AddRange(_state.CurrentNpcList);
+                // Один житель — одна строка, даже если у него два внутренних имени.
+                foreach (string name in _state.CurrentNpcList)
+                {
+                    string canonical = _registry.CanonicalName(name);
+                    if (seen.Add(canonical)) names.Add(canonical);
+                }
+                names.Sort(StringComparer.Ordinal);
                 return names;
             }
 
@@ -240,12 +275,12 @@ namespace NpcTrackerMod.UI
             var present = new HashSet<string>(StringComparer.Ordinal);
             foreach (var npc in characters)
             {
-                if (npc?.Name != null) present.Add(npc.Name);
+                if (npc?.Name != null) present.Add(_registry.CanonicalName(npc.Name));
             }
 
-            foreach (string name in _registry.TotalNpcList)
+            foreach (var villager in _registry.Villagers)
             {
-                if (present.Contains(name)) names.Add(name);
+                if (present.Contains(villager.Name)) names.Add(villager.Name);
             }
             names.Sort(StringComparer.Ordinal);
             return names;
@@ -316,7 +351,7 @@ namespace NpcTrackerMod.UI
             }
 
             bool emptySelected = viewMode != MainViewMode.Location
-                && scope == MainScope.Selected && _state.SelectedNpcNames.Count == 0;
+                && scope == MainScope.Selected && !HasSelection;
             bool showExpand = !MainTableOpen && allRows.Count >= 3;
             int rowH = MainRowH;
             int listBottom = MainListBottomFor(viewMode);

@@ -61,6 +61,7 @@ namespace NpcTrackerMod.UI
             }
 
             var (avatar, textX, textW, lineY) = MainCardLayout(card);
+            string displayName = _registry.DisplayNameOf(row.NpcName);
             DrawMainAvatar(b, avatar, row.NpcName);
 
             // В «На время» заголовок — имя, а абсолютное время стоит в подробности: «до 18:20 · …».
@@ -72,10 +73,10 @@ namespace NpcTrackerMod.UI
                 && !(locationMode ? row.Kind == MainRowKind.Here : row.ScheduleFinished)
                 ? T("main.next.title", new
                 {
-                    npc = row.NpcName,
+                    npc = displayName,
                     time = T("main.now.until", new { time = MainMinutesLabel(minutes) }),
                 })
-                : row.NpcName;
+                : displayName;
 
             string detail = null;
             string travel = null;
@@ -136,19 +137,8 @@ namespace NpcTrackerMod.UI
             }
             else if (atTime)
             {
-                // Карточка описывает жителя так же, как его строка: конец стоянки и следующая локация.
-                detail = row.LocationUnknown
-                    ? T("main.now.unknownLocation")
-                    : row.LeaveTime > 0
-                        ? string.IsNullOrEmpty(row.Destination)
-                            ? T("main.location.hereUntil",
-                                new { time = DisplayText.Time(row.LeaveTime) })
-                            : T("main.time.stayUntil", new
-                            {
-                                time = DisplayText.Time(row.LeaveTime),
-                                location = DisplayLocationName(row.Destination),
-                            })
-                        : T("main.time.staysHere");
+                // Карточка описывает жителя так же, как его строка: сейчас, конец стоянки и следующая локация.
+                detail = MainAtTimeDetail(row, withCurrentLocation: true);
             }
             else
             {

@@ -27,6 +27,8 @@ namespace NpcTrackerMod.UI
 
         private void AddMainFavourite(string npc)
         {
+            // Вариант с тем же отображаемым именем уже выбран — второй записи не нужно.
+            if (_state.SelectedNpcNames.Any(name => _registry.SameVillager(name, npc))) return;
             if (!_state.SelectedNpcNames.Add(npc)) return;
 
             _state.NotifySelectedNpcNamesChanged();
@@ -38,7 +40,11 @@ namespace NpcTrackerMod.UI
 
         private void RemoveMainFavourite(string npc)
         {
-            if (!_state.SelectedNpcNames.Remove(npc)) return;
+            var aliases = _state.SelectedNpcNames
+                .Where(name => _registry.SameVillager(name, npc)).ToList();
+            if (aliases.Count == 0) return;
+            foreach (string alias in aliases)
+                _state.SelectedNpcNames.Remove(alias);
 
             _state.NotifySelectedNpcNamesChanged();
             if (_state.SelectedNpcNames.Count == 0)
@@ -83,7 +89,12 @@ namespace NpcTrackerMod.UI
         {
             if (string.IsNullOrEmpty(npc)) return;
 
-            if (_state.SelectedNpcNames.Add(npc))
+            // Второе имя того же жителя не должно стать отдельной целью.
+            string existing = _state.SelectedNpcNames.FirstOrDefault(
+                name => _registry.SameVillager(name, npc));
+            if (existing != null)
+                npc = existing;
+            else if (_state.SelectedNpcNames.Add(npc))
                 _state.NotifySelectedNpcNamesChanged();
             _state.CurrentNpcName = npc;
             _state.SwitchTargetNPC = true;
@@ -137,7 +148,7 @@ namespace NpcTrackerMod.UI
             RebuildInteractive();
         }
 
-        /// <summary>Клик по строке в «избранных»: только цель HUD, без снятия выбора.</summary>
+        /// <summary>Цель HUD из быстрых действий, без снятия выбора.</summary>
         private void SetMainTarget(string npc)
         {
             if (string.IsNullOrEmpty(npc)) return;
@@ -230,7 +241,8 @@ namespace NpcTrackerMod.UI
                     T("main.table.expand.tip")));
 
             // Карточка кликается как строка списка: житель из неё становится целью.
-            if (!frame.EmptySelected && !string.IsNullOrEmpty(frame.Nearest.NpcName)
+            if (frame.Scope != MainScope.Selected && !frame.EmptySelected
+                && !string.IsNullOrEmpty(frame.Nearest.NpcName)
                 && MainCardRect(frame) is Rectangle cardRect)
             {
                 string cardNpc = frame.Nearest.NpcName;
@@ -283,16 +295,17 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        // Клик по строке меняет избранное, а в самих «избранных» только ведёт цель HUD.
-        private void ActivateMainRow(MainFrame frame, string npc)
+        // Клик по строке меняет избранное; в самих «избранных» строка не выбирается.
+        private bool ActivateMainRow(MainFrame frame, string npc)
         {
-            if (frame.Scope == MainScope.Selected) SetMainTarget(npc);
-            else ToggleMainFavourite(npc);
+            if (frame.Scope == MainScope.Selected) return false;
+            ToggleMainFavourite(npc);
+            return true;
         }
 
-        // Подсказка строки: в избранном клик задаёт цель, иначе — выбрать или снять.
+        // Подсказка строки: вне избранного — добавить или снять, в избранном её нет.
         private string MainRowTipKey(MainFrame frame, string npc) =>
-            frame.Scope == MainScope.Selected ? T("main.now.target.tip") : MainFavTip(npc);
+            frame.Scope == MainScope.Selected ? null : MainFavTip(npc);
 
         // Строка под курсором: закреплённая первая или одна из прокручиваемых.
         private bool MainRowHit(MainFrame frame, int x, int y, out MainPresenceRow row,
@@ -315,9 +328,10 @@ namespace NpcTrackerMod.UI
             return false;
         }
 
-        // Shift+клик и правый клик по строке: цель HUD в любом режиме.
+        // Shift+клик по строке вне «избранных»: цель HUD без смены выбора.
         private bool ClickMainTargetRow(MainFrame frame, int x, int y)
         {
+            if (frame.Scope == MainScope.Selected) return false;
             if (!MainRowHit(frame, x, y, out var row, out _)) return false;
 
             if (MainIsSelected(row.NpcName)) SetMainTarget(row.NpcName);
@@ -348,8 +362,8 @@ namespace NpcTrackerMod.UI
 
             int index = nav.FindIndex(row => string.Equals(row.NpcName,
                 _state.CurrentNpcName, StringComparison.Ordinal));
-            // Цели нет в списке — обход начинается с первой строки, а не с середины.
-            if (index < 0) index = 0;
+            // Цели нет в списке — Down открывает первую строку, а не вторую.
+            if (index < 0) index = delta < 0 ? 0 : -1;
             int next = Math.Max(0, Math.Min(nav.Count - 1, index + delta));
             if (next == index) return;
 

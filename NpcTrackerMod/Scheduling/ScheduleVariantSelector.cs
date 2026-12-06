@@ -30,7 +30,8 @@ namespace NpcTrackerMod.Scheduling
         public static string GetDayOfWeek(int dayOfMonth)
         {
             string[] names = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
-            return names[(dayOfMonth - 1) % 7];
+            // Положительный остаток: нулевой и отрицательный день не должны давать отрицательный индекс.
+            return names[((dayOfMonth - 1) % 7 + 7) % 7];
         }
 
         /// <summary>Генерирует ключи-кандидаты в порядке убывания приоритета.</summary>

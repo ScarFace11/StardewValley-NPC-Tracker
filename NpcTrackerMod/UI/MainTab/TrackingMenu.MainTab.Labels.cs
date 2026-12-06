@@ -26,9 +26,10 @@ namespace NpcTrackerMod.UI
             if (frame.EmptySelected) return string.Empty;
             if (frame.ViewMode == MainViewMode.Location)
                 return MainLocationSummary(frame);
-            // Верхняя строка показывает текущее время, выбранное — на кроссбаре внизу.
+            // В «По времени» сводка называет тот час, на который построен список.
             if (frame.ViewMode == MainViewMode.AtTime)
-                return T("main.time.now", new { time = DisplayText.Time(Game1.timeOfDay) });
+                return MainTabLayout.AtTimeSummary(frame.Time, Game1.timeOfDay,
+                    DisplayText.Time, T);
 
             switch (frame.Scope)
             {
@@ -41,7 +42,7 @@ namespace NpcTrackerMod.UI
                     return T("main.place.summarySelected", new
                     {
                         count = frame.AllRows.Count,
-                        npc = frame.Nearest.NpcName,
+                        npc = _registry.DisplayNameOf(frame.Nearest.NpcName),
                         time = T("main.now.until", new { time = MainMinutesLabel(Math.Max(0, first)) }),
                     });
                 default:
@@ -83,8 +84,13 @@ namespace NpcTrackerMod.UI
             });
         }
 
+        // Один предикат выбора для «Обзора» и вкладки NPC: флаг маршрутов и непустой набор.
+        private bool HasSelection =>
+            _state.SwitchTargetNPC && _state.SelectedNpcNames.Count > 0;
+
         private bool MainIsSelected(string npc) =>
-            !string.IsNullOrEmpty(npc) && _state.SelectedNpcNames.Contains(npc);
+            HasSelection && !string.IsNullOrEmpty(npc)
+            && _state.SelectedNpcNames.Any(name => _registry.SameVillager(name, npc));
 
         private bool IsDepartureAlertMuted(string npc) =>
             !string.IsNullOrEmpty(npc)

@@ -19,9 +19,8 @@ namespace NpcTrackerMod.UI
         {
             bool hover = hoverEnabled && rect.Contains(mouse);
             bool selected = MainIsSelected(row.NpcName);
-            bool target = string.Equals(row.NpcName, frame.Target, StringComparison.Ordinal);
-            // Сильная плашка — только у избранного и только у цели в самих «избранных».
-            bool strongFill = frame.Scope == MainScope.Selected ? target : selected;
+            // Сильная плашка — только у избранного; в самих «избранных» строки не выделяются.
+            bool strongFill = frame.Scope != MainScope.Selected && selected;
             // Плашка и рамка остаются внутри таблицы и не касаются её краёв.
             var fill = new Rectangle(rect.X + MAIN_ROW_FRAME_INSET_X + MAIN_ROW_FRAME,
                 rect.Y + MAIN_ROW_FRAME_INSET_Y + MAIN_ROW_FRAME,
@@ -152,6 +151,8 @@ namespace NpcTrackerMod.UI
             DrawMainAvatar(b, avatar, presence.NpcName);
             int auxRight = MainRowAuxRight(row);
 
+            // Печатаем отображаемое имя, а ключ строки остаётся внутренним.
+            string name = _registry.DisplayNameOf(presence.NpcName);
             int nameW;
             int detailW;
             string origin = null;
@@ -164,27 +165,16 @@ namespace NpcTrackerMod.UI
             {
                 case MainViewMode.AtTime:
                 {
-                    bool unknown = string.IsNullOrEmpty(presence.Location);
-                    // Warp-комнаты — технические телепорты: в колонке места они только дублируют имя.
-                    string location = unknown || LocationEventBuilder.IsWarpLocation(presence.Location)
-                        ? null
-                        : DisplayLocationName(presence.Location);
-                    int locationW = location == null ? 0
-                        : Math.Min(MainLabelW(location) + 2, Math.Max(1, textW / 2));
+                    right = MainTabLayout.AtTimePlaceLabel(presence.Location,
+                        frame.Time, Game1.timeOfDay, DisplayLocationName,
+                        DisplayText.Time, T);
+                    int locationW = right == null ? 0
+                        : Math.Min(MainLabelW(right) + 2, Math.Max(1, textW / 2));
                     rightW = locationW;
-                    right = location;
-                    nameW = Math.Min(MainLabelW(presence.NpcName) + 2,
+                    nameW = Math.Min(MainLabelW(name) + 2,
                         Math.Max(1, textW - locationW - 6));
                     detailW = Math.Max(1, auxRight - detailX);
-                    detail = unknown
-                        ? T("main.now.unknownLocation")
-                        : presence.LeaveTime > 0
-                            ? T("main.time.stayUntil", new
-                            {
-                                time = DisplayText.Time(presence.LeaveTime),
-                                location = DisplayLocationName(presence.Destination),
-                            })
-                            : T("main.time.staysHere");
+                    detail = MainAtTimeDetail(presence);
                     break;
                 }
                 case MainViewMode.Location:
@@ -219,6 +209,7 @@ namespace NpcTrackerMod.UI
                         MainRowKind.Here when presence.LeaveTime > 0 =>
                             T("main.location.hereUntil",
                                 new { time = DisplayText.Time(presence.LeaveTime) }),
+                        MainRowKind.NoSchedule => MainScheduleIssueText(presence.NpcName),
                         _ => T("main.location.here"),
                     };
                     // Вторая строка занимает всю ширину: колонка времени живёт только на первой.
@@ -227,7 +218,7 @@ namespace NpcTrackerMod.UI
                 }
                 default:
                 {
-                    nameW = Math.Min(MainLabelW(presence.NpcName) + 2, textW);
+                    nameW = Math.Min(MainLabelW(name) + 2, textW);
                     // В смешанном списке видно, откуда житель: иначе «текущая локация» в шапке путает.
                     if (frame.Scope != MainScope.Here && !string.IsNullOrEmpty(presence.Location))
                     {
@@ -240,6 +231,7 @@ namespace NpcTrackerMod.UI
                     string status = presence.Kind switch
                     {
                         MainRowKind.UnknownLocation => T("main.now.unknownLocation"),
+                        MainRowKind.NoSchedule => MainScheduleIssueText(presence.NpcName),
                         MainRowKind.Finished => T("inspect.scheduleFinished"),
                         MainRowKind.Leaves when string.IsNullOrEmpty(presence.Destination) =>
                             T("main.now.leavesAtTime",
@@ -275,7 +267,7 @@ namespace NpcTrackerMod.UI
                 }
             }
 
-            UiText.Draw(b, Game1.smallFont, presence.NpcName,
+            UiText.Draw(b, Game1.smallFont, name,
                 new Rectangle(textX, lineY, nameW, MainLineH),
                 UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f,
                 full => _hoverText = full);
@@ -310,6 +302,16 @@ namespace NpcTrackerMod.UI
                 if (markRect.Contains(mouse)) _hoverText = T("main.row.alerts.tip");
             }
         }
+
+        // Тот же текст причины, что печатает строка вкладки NPC.
+        private string MainScheduleIssueText(string npc) =>
+            T(_registry.HasScheduleData(npc) ? "npc.issue.routePending" : "npc.issue.noSchedule");
+
+        // «По времени»: текущая стоянка, её конец и следующая локация.
+        private string MainAtTimeDetail(MainPresenceRow row, bool withCurrentLocation = false) =>
+            MainTabLayout.AtTimeDetail(row, withCurrentLocation, DisplayLocationName,
+                DisplayText.Time, T,
+                row.ScheduleMissing ? MainScheduleIssueText(row.NpcName) : null);
 
         // Метка алертов на второй строке; null — у этой строки её нет.
         private Rectangle? MainAlertMarkRect(Rectangle row, MainPresenceRow presence) =>

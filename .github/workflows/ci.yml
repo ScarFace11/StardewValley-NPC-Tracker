@@ -42,6 +42,9 @@ jobs:
       - name: Validate i18n keys, tokens and static T() calls
         run: python tools/check_i18n.py
 
+      - name: Check Docs partial file lists and line counts
+        run: python tools/check_docs_sync.py
+
       - name: Build & run tests
         run: dotnet test NpcTrackerMod.Tests/NpcTrackerMod.Tests.csproj -v minimal
 

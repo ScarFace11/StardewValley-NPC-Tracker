@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using Newtonsoft.Json;
 using NpcTrackerMod.Core;
 using StardewModdingAPI;
 using StardewValley;
@@ -59,18 +61,22 @@ namespace NpcTrackerMod.Scheduling
 
             try
             {
-                _helper.Data.WriteJsonFile(FileName, new RouteCacheFile
+                var file = new RouteCacheFile
                 {
                     SaveId = CurrentSaveId(),
                     Date = Game1.Date.TotalDays,
                     WhenSignature = WhenSignature(today),
                     ModSignature = modSignature,
-                    ActiveConditions = snapshot.ActiveScheduleKeys
+                    ActiveConditions = (snapshot.ActiveScheduleKeys
+                            ?? new Dictionary<string, string>())
                         .OrderBy(kvp => kvp.Key, StringComparer.OrdinalIgnoreCase)
                         .Select(kvp => kvp.Key + "=" + kvp.Value)
                         .ToList(),
                     Snapshot = snapshot
-                });
+                };
+
+                AtomicFile.WriteAllText(Path.Combine(_helper.DirectoryPath, FileName),
+                    JsonConvert.SerializeObject(file, Formatting.Indented));
             }
             catch (Exception ex)
             {

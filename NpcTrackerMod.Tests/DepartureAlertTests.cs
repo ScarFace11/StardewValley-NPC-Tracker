@@ -233,5 +233,45 @@ namespace NpcTrackerMod.Tests
             Assert.Equal("Town", notice.Location);
             Assert.Equal(30, notice.MinutesLeft);
         }
+
+        // Маршрут из нескольких сегментов: цель — конечная точка перехода, а не промежуточная локация.
+        [Fact]
+        public void TryGet_MultiSegmentTransition_ReportsFinalDestination()
+        {
+            var store = Store((1000, new[] { "Farm", "BusStop", "Town" }));
+
+            Assert.True(DepartureAlert.TryGet(store, "Abigail", "Farm", 950, 10,
+                out var notice));
+            Assert.Equal("Town", notice.Location);
+        }
+
+        // Слот ухода начинается в текущей локации: пребывание кончается им, а не следующим слотом.
+        [Fact]
+        public void TryGetMeeting_DepartureSlotStartingHereEndsStay()
+        {
+            var store = Store(
+                (900, new[] { "Farm" }),
+                (1000, new[] { "Farm", "BusStop", "Town" }),
+                (1200, new[] { "Town" }));
+
+            Assert.True(DepartureAlert.TryGetMeeting(store, "Abigail", "Farm", 950,
+                out var notice));
+            Assert.True(notice.HereNow);
+            Assert.Equal(1000, notice.Time);
+            Assert.Equal("Town", notice.Direction);
+            Assert.Equal(10, notice.MinutesLeft);
+        }
+
+        // После слота ухода NPC уже не здесь, даже если маршрут начинался в этой локации.
+        [Fact]
+        public void TryGetMeeting_AfterDepartureIsNotHereNow()
+        {
+            var store = Store(
+                (900, new[] { "Farm" }),
+                (1000, new[] { "Farm", "Town" }),
+                (1200, new[] { "Town" }));
+
+            Assert.False(DepartureAlert.TryGetMeeting(store, "Abigail", "Farm", 1100, out _));
+        }
     }
 }

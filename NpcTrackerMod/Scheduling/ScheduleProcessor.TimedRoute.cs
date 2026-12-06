@@ -147,7 +147,7 @@ namespace NpcTrackerMod.Scheduling
                                 lastLocation, pathDesc.route, ref lastLocationName,
                                 breakNpcName, out var split);
                             int time = int.TryParse(parts[0], out int bedTime) ? bedTime : -1;
-                            onPath?.Invoke(time, segments, split);
+                            if (time >= 0) onPath?.Invoke(time, segments, split);
                         }
                     }
                     catch (Exception ex)
@@ -173,7 +173,7 @@ namespace NpcTrackerMod.Scheduling
                     out int facingDir, out string endBehavior, out string endMessage);
 
                 if (IsAnimationLocation(locationName)) continue;
-                if (!int.TryParse(timeText, out int timeInt)) continue;
+                if (!int.TryParse(timeText, out int timeInt) || timeInt < 0) continue;
 
                 if (!_mapper.CanReach(lastLocation, locationName))
                 {

@@ -102,11 +102,7 @@ namespace NpcTrackerMod.Tracking
             .Count(issue => (issue & NpcScheduleIssue.NpcNotFound) != 0);
 
         /// <summary>Есть ли у NPC построенный дневной или глобальный маршрут.</summary>
-        public bool HasRoute(string npcName) =>
-            !string.IsNullOrEmpty(npcName)
-            && (_store.DayPaths.ContainsKey(npcName)
-                || _store.TimedDayPaths.ContainsKey(npcName)
-                || _store.GlobalPaths.ContainsKey(npcName));
+        public bool HasRoute(string npcName) => _store.HasRoute(npcName);
 
         /// <summary>NPC требует внимания: ошибка, неразрешённое условие, токен или отсутствующий маршрут.</summary>
         public bool IsProblem(string npcName)
@@ -231,6 +227,81 @@ namespace NpcTrackerMod.Tracking
                 ? npc
                 : null;
 
+        // ── Общий список жителей ──────────────────────────────────────────────────
+
+        private List<VillagerEntry> _villagers;
+        private List<NPC> _villagersSource;
+        private int _villagersVersion = -1;
+        private int _villagersRevision = -1;
+        private int _villagersCount = -1;
+        private readonly Dictionary<string, string> _canonicalByName =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Единый список жителей для «Обзора» и вкладки NPC: один на отображаемое имя.</summary>
+        public IReadOnlyList<VillagerEntry> Villagers
+        {
+            get
+            {
+                EnsureVillagers();
+                return _villagers;
+            }
+        }
+
+        /// <summary>Имя, которое видит игрок; без displayName остаётся внутреннее.</summary>
+        public string DisplayNameOf(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return name;
+
+            string display = FindNpc(name)?.displayName;
+            return string.IsNullOrWhiteSpace(display) ? name : display;
+        }
+
+        /// <summary>Один ли это житель: варианты с общим отображаемым именем считаются одним.</summary>
+        public bool SameVillager(string left, string right) =>
+            string.Equals(CanonicalName(left), CanonicalName(right), StringComparison.Ordinal);
+
+        /// <summary>Имя записи, которая представляет отображаемое имя: дубли сводятся к одной.</summary>
+        public string CanonicalName(string name)
+        {
+            EnsureVillagers();
+            return !string.IsNullOrEmpty(name)
+                && _canonicalByName.TryGetValue(name, out string canonical)
+                    ? canonical
+                    : name;
+        }
+
+        private int VillagerRank(string name) =>
+            HasRoute(name) ? 2 : HasScheduleData(name) ? 1 : 0;
+
+        // Один спрайт — один персонаж, даже если у копий разные внутренние имена.
+        private string VillagerSpriteKey(string name)
+        {
+            string sprite = FindNpc(name)?.Sprite?.Texture?.Name;
+            return string.IsNullOrEmpty(sprite) ? null : sprite;
+        }
+
+        private void EnsureVillagers()
+        {
+            int count = TotalNpcList.Count;
+            int revision = _store.Revision;
+            if (_villagers != null && _villagersVersion == TotalNpcListVersion
+                && _villagersRevision == revision
+                && ReferenceEquals(_villagersSource, GameNpcs) && _villagersCount == count)
+                return;
+
+            _villagersVersion = TotalNpcListVersion;
+            _villagersRevision = revision;
+            _villagersSource = GameNpcs;
+            _villagersCount = count;
+
+            _villagers = VillagerRoster.Build(TotalNpcList, DisplayNameOf, VillagerRank,
+                out var canonicalByName, VillagerSpriteKey);
+
+            _canonicalByName.Clear();
+            foreach (var pair in canonicalByName)
+                _canonicalByName[pair.Key] = pair.Value;
+        }
+
         // ── Сброс ────────────────────────────────────────────────────────────────
 
         /// <summary>Очищает дневное состояние (вызывается в начале каждого дня).</summary>
@@ -239,6 +310,10 @@ namespace NpcTrackerMod.Tracking
             TotalNpcList.Clear();
             TotalNpcListVersion++;
             GameNpcs = null;
+            _villagers = null;
+            _villagersVersion = -1;
+            _villagersRevision = -1;
+            _canonicalByName.Clear();
             _byName.Clear();
             NpcVariantKeys.Clear();
             ApproximatePaths.Clear();
@@ -278,9 +353,9 @@ namespace NpcTrackerMod.Tracking
                 }
             }
 
+            ApproximatePaths.Clear();
             if (approximatePaths != null)
             {
-                ApproximatePaths.Clear();
                 foreach (string name in approximatePaths)
                 {
                     if (!string.IsNullOrEmpty(name))

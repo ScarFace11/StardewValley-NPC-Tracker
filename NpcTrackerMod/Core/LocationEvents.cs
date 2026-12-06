@@ -76,7 +76,7 @@ namespace NpcTrackerMod.Core
                     // Переход внутри той же локации приходом или уходом не считается.
                     if (inTarget == wasInTarget) continue;
                     // Прошедшие и текущие переходы уже описаны строкой «здесь».
-                    if (span.Start <= now) continue;
+                    if (!ScheduleClock.IsFuture(span.Start, now)) continue;
 
                     var kind = inTarget ? LocationEventKind.Arrive : LocationEventKind.Leave;
                     string from = inTarget ? previous : location;
@@ -98,22 +98,36 @@ namespace NpcTrackerMod.Core
 
         /// <summary>Все локации из расписаний, по алфавиту: из них собирается список выбора.</summary>
         public static List<string> LocationNames(
-            IEnumerable<(string Npc, IReadOnlyList<ScheduleSpan> Spans)> npcs)
+            IEnumerable<(string Npc, IReadOnlyList<ScheduleSpan> Spans)> npcs,
+            IEnumerable<string> currentLocations = null)
         {
             var names = new List<string>();
-            if (npcs == null) return names;
-
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (_, spans) in npcs)
-            {
-                if (spans == null) continue;
 
-                foreach (var span in spans)
+            if (npcs != null)
+            {
+                foreach (var (_, spans) in npcs)
                 {
-                    // Warp-комнаты — технические телепорты, в выборе локаций они не нужны.
-                    if (string.IsNullOrWhiteSpace(span.Location) || IsWarpLocation(span.Location)
-                        || !seen.Add(span.Location)) continue;
-                    names.Add(span.Location);
+                    if (spans == null) continue;
+
+                    foreach (var span in spans)
+                    {
+                        // Warp-комнаты — технические телепорты, в выборе локаций они не нужны.
+                        if (string.IsNullOrWhiteSpace(span.Location) || IsWarpLocation(span.Location)
+                            || !seen.Add(span.Location)) continue;
+                        names.Add(span.Location);
+                    }
+                }
+            }
+
+            // Места, где жители стоят сейчас: без расписания их бы не было в списке.
+            if (currentLocations != null)
+            {
+                foreach (string location in currentLocations)
+                {
+                    if (string.IsNullOrWhiteSpace(location) || IsWarpLocation(location)
+                        || !seen.Add(location)) continue;
+                    names.Add(location);
                 }
             }
 

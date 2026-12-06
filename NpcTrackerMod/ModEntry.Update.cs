@@ -28,6 +28,7 @@ namespace NpcTrackerMod
             ReopenMenuAfterInspector();
             UpdateMapLegendDrag();
 
+            if (!Context.IsWorldReady) return;
             if (!_dayActive) return;
 
             UpdateGameClockRate();
@@ -82,12 +83,22 @@ namespace NpcTrackerMod
 
             if (!_state.EnableDisplay || _state.SwitchGlobalNpcPath || _state.SwitchTargetLocations) return;
 
-            int npcCount = Game1.player.currentLocation.characters.Count();
-            if (npcCount == _state.NpcCount) return;
+            var characters = Game1.player?.currentLocation?.characters;
+            if (characters == null) return;
+
+            int npcCount = characters.Count;
+            int rosterHash = 17;
+            foreach (NPC npc in characters)
+            {
+                if (!string.IsNullOrEmpty(npc?.Name))
+                    rosterHash = unchecked(rosterHash * 31 + StringComparer.Ordinal.GetHashCode(npc.Name));
+            }
+            if (npcCount == _state.NpcCount && rosterHash == _state.NpcRosterHash) return;
 
             _tileRenderer.Clear();
             _state.SwitchGetNpcPath = true;
             _state.NpcCount = npcCount;
+            _state.NpcRosterHash = rosterHash;
             _tracker.InvalidateNpcCache();
 
             RefreshCurrentNpcList(_state);

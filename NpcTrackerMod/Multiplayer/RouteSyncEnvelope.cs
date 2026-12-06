@@ -2,6 +2,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using NpcTrackerMod.Core;
 
 namespace NpcTrackerMod.Multiplayer
@@ -9,6 +10,9 @@ namespace NpcTrackerMod.Multiplayer
     /// <summary>Сетевая обёртка снапшота маршрутов: версия формата + gzip-сжатый JSON.</summary>
     public class RouteSyncEnvelope
     {
+        // Сжатый и распакованный снимок не должны раздувать память при злом сообщении.
+        private const int MaxJsonBytes = 64 * 1024 * 1024;
+
         /// <summary>Версия формата сообщения.</summary>
         public int Version { get; set; }
 
@@ -46,15 +50,33 @@ namespace NpcTrackerMod.Multiplayer
                 return false;
             }
 
+            if (envelope.Data.Length > RouteSyncProtocol.MaxSnapshotBytes)
+                return false;
+
             try
             {
+                string json;
                 using (var input = new MemoryStream(envelope.Data))
                 using (var gzip = new GZipStream(input, CompressionMode.Decompress))
-                using (var reader = new StreamReader(gzip))
+                using (var output = new MemoryStream())
                 {
-                    string json = reader.ReadToEnd();
-                    snapshot = JsonConvert.DeserializeObject<RouteSnapshot>(json);
+                    var buffer = new byte[8192];
+                    int read;
+                    while ((read = gzip.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        if (output.Length + read > MaxJsonBytes) return false;
+                        output.Write(buffer, 0, read);
+                    }
+
+                    json = Encoding.UTF8.GetString(output.GetBuffer(), 0, (int)output.Length);
                 }
+
+                // Отсутствующая Version раньше подменялась значением по умолчанию.
+                var root = JObject.Parse(json);
+                if (root["Version"] == null || root["Version"].Type == JTokenType.Null)
+                    return false;
+
+                snapshot = root.ToObject<RouteSnapshot>();
                 return snapshot != null && snapshot.Version == RouteSnapshot.CurrentVersion;
             }
             catch

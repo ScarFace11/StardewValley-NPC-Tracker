@@ -88,6 +88,16 @@ namespace NpcTrackerMod.UI
             return true;
         }
 
+        // ПКМ по строке «Обзора» открывает инспектор тайла, как во вкладке NPC.
+        private void ClickMainRight(int x, int y)
+        {
+            var frame = BuildMainFrame();
+            if (!MainRowHit(frame, x, y, out var row, out _)) return;
+
+            exitThisMenu();
+            _openInspector?.Invoke(row.NpcName);
+        }
+
         private void ClickMain(int x, int y, bool playSound)
         {
             var frame = BuildMainFrame();
@@ -180,8 +190,7 @@ namespace NpcTrackerMod.UI
                     return;
                 }
 
-                ActivateMainRow(frame, hit.NpcName);
-                ClickSound(playSound);
+                if (ActivateMainRow(frame, hit.NpcName)) ClickSound(playSound);
             }
 
         }

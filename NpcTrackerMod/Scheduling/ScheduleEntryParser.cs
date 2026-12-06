@@ -5,7 +5,7 @@ namespace NpcTrackerMod.Scheduling
     /// <summary>Парсер одной строки расписания NPC. Чистый статический класс — без зависимостей на игровые объекты. Вынесен отдельно для юнит-тестирования.</summary>
     public static class ScheduleEntryParser
     {
-        private static readonly Regex _digitRx = new Regex(@"\d+", RegexOptions.Compiled);
+        private static readonly Regex _digitRx = new Regex(@"^-?\d+", RegexOptions.Compiled);
 
         /// <summary>Разбирает строку-часть расписания (один слот, без /).</summary>
         public static void Parse(
@@ -25,13 +25,20 @@ namespace NpcTrackerMod.Scheduling
             endBehavior = null;
             endMessage = null;
 
+            // null-массив разбирать нечего: дефолты уже заданы, направление — как у пустого слота.
+            if (parts == null)
+            {
+                facingDirection = 2;
+                return;
+            }
+
             int i = 0;
 
             // Слот 1: число → время, иначе → локация
             if (i < parts.Length)
             {
                 var m = _digitRx.Match(parts[i]);
-                if (m.Success && m.Index == 0) // строго начало строки — это время
+                if (m.Success) // строго начало строки — это время
                 {
                     time = m.Value;
                     i++;
@@ -100,7 +107,8 @@ namespace NpcTrackerMod.Scheduling
 
         /// <summary>Возвращает true, если строка-слот расписания должна быть пропущена.</summary>
         public static bool ShouldSkip(string entry)
-            => entry.Contains("MAIL") || entry.Contains("friendship") ||
-               entry.Contains("GOTO") || entry.Contains("NO_SCHEDULE");
+            => entry != null
+               && (entry.Contains("MAIL") || entry.Contains("friendship")
+                   || entry.Contains("GOTO") || entry.Contains("NO_SCHEDULE"));
     }
 }

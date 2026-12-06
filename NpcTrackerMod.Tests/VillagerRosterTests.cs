@@ -1,0 +1,106 @@
+using System.Collections.Generic;
+using NpcTrackerMod.Tracking;
+using Xunit;
+
+namespace NpcTrackerMod.Tests
+{
+    public class VillagerRosterTests
+    {
+        private static string Display(string name) =>
+            name == "MarlonFay" ? "Marlon" : name;
+
+        // Дубли одного персонажа (Marlon и MarlonFay) печатаются одним именем и одной строкой.
+        [Fact]
+        public void Build_DedupesByDisplayName_PrefersRoutedEntry()
+        {
+            var names = new List<string> { "Marlon", "MarlonFay", "Abigail" };
+
+            var villagers = VillagerRoster.Build(
+                names, Display,
+                name => name == "MarlonFay" ? 2 : 0,
+                out var canonical);
+
+            Assert.Equal(new[] { "Abigail", "MarlonFay" }, Names(villagers));
+            Assert.Equal("Marlon", villagers.Find(v => v.Name == "MarlonFay").DisplayName);
+            Assert.Equal("MarlonFay", canonical["Marlon"]);
+            Assert.Equal("MarlonFay", canonical["MarlonFay"]);
+        }
+
+        // При равном ранге побеждает ordinal-меньшее имя, чтобы список не зависел от порядка входа.
+        [Fact]
+        public void Build_EqualRank_PicksOrdinalName()
+        {
+            var names = new List<string> { "MarlonFay", "Marlon" };
+
+            var villagers = VillagerRoster.Build(names, Display, _ => 0, out var canonical);
+
+            Assert.Single(villagers);
+            Assert.Equal("Marlon", villagers[0].Name);
+            Assert.Equal("Marlon", canonical["MarlonFay"]);
+        }
+
+        // Пустые имена не попадают в список и не создают пустую строку.
+        [Fact]
+        public void Build_SkipsEmptyNames()
+        {
+            var names = new List<string> { "", "  ", null, "Abigail" };
+
+            var villagers = VillagerRoster.Build(names, Display, _ => 0, out var canonical);
+
+            Assert.Single(villagers);
+            Assert.Equal("Abigail", villagers[0].DisplayName);
+            Assert.False(canonical.ContainsKey(""));
+        }
+
+        private static string Sprite(string name) =>
+            name == "Gunther" || name == "GuntherSilvian" ? "Characters/Gunther" : null;
+
+        // SVE-Гюнтер и ванильный Gunther делят спрайт: запись без расписания — дубль.
+        [Fact]
+        public void Build_SameSprite_DropsEntryWithoutSchedule()
+        {
+            var names = new List<string> { "Gunther", "GuntherSilvian", "Abigail" };
+
+            var villagers = VillagerRoster.Build(
+                names,
+                name => name == "GuntherSilvian" ? "Гюнтер" : name,
+                name => name == "GuntherSilvian" ? 2 : 0,
+                out var canonical,
+                Sprite);
+
+            Assert.Equal(new[] { "Abigail", "GuntherSilvian" }, Names(villagers));
+            Assert.Equal("Гюнтер", villagers.Find(v => v.Name == "GuntherSilvian").DisplayName);
+            Assert.Equal("GuntherSilvian", canonical["Gunther"]);
+            Assert.Equal("GuntherSilvian", canonical["GuntherSilvian"]);
+        }
+
+        // Если расписание есть у обеих записей, это могут быть разные жители: не склеиваем.
+        [Fact]
+        public void Build_SameSprite_BothScheduled_KeepBoth()
+        {
+            var names = new List<string> { "Gunther", "GuntherSilvian" };
+
+            var villagers = VillagerRoster.Build(
+                names, name => name, _ => 1, out var canonical, Sprite);
+
+            Assert.Equal(2, villagers.Count);
+            Assert.Equal("Gunther", canonical["Gunther"]);
+            Assert.Equal("GuntherSilvian", canonical["GuntherSilvian"]);
+        }
+
+        // Без расписания у обеих записей нет признака, какая из них настоящая: оставляем обе.
+        [Fact]
+        public void Build_SameSprite_BothWithoutSchedule_KeepBoth()
+        {
+            var names = new List<string> { "Gunther", "GuntherSilvian" };
+
+            var villagers = VillagerRoster.Build(
+                names, name => name, _ => 0, out _, Sprite);
+
+            Assert.Equal(2, villagers.Count);
+        }
+
+        private static string[] Names(List<VillagerEntry> villagers) =>
+            villagers.ConvertAll(v => v.Name).ToArray();
+    }
+}

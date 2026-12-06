@@ -127,13 +127,19 @@ namespace NpcTrackerMod.Core
 
             bool hasSelectedTime = false;
             int lastTime = -1;
+            int lastClock = int.MinValue;
 
             foreach (var pair in timedPath)
             {
-                if (pair.Key > timeFilter) continue;
+                if (ScheduleClock.IsFuture(pair.Key, timeFilter)) continue;
 
                 hasSelectedTime = true;
-                if (pair.Key > lastTime) lastTime = pair.Key;
+                int clock = ScheduleClock.Normalize(pair.Key);
+                if (clock > lastClock)
+                {
+                    lastClock = clock;
+                    lastTime = pair.Key;
+                }
                 if (pair.Value == null) continue;
 
                 foreach (var location in pair.Value)

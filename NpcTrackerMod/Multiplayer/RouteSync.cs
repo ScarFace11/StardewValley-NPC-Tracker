@@ -362,7 +362,9 @@ namespace NpcTrackerMod.Multiplayer
                 || chunk.Index < 0 || chunk.Index >= chunk.Count
                 || chunk.TotalBytes <= 0
                 || chunk.TotalBytes > RouteSyncProtocol.MaxSnapshotBytes
-                || chunk.Data == null)
+                || chunk.Data == null
+                || chunk.Data.Length == 0
+                || chunk.Data.Length > RouteSyncProtocol.ChunkBytes)
             {
                 FailIncoming(chunk.TotalBytes > RouteSyncProtocol.MaxSnapshotBytes
                     ? "too-large" : "version");

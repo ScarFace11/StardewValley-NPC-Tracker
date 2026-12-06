@@ -166,9 +166,12 @@ namespace NpcTrackerMod.Rendering
             if (locName != _cachedGridLocation)
             {
                 _cachedGridLocation = locName;
-                if (Game1.currentLocation != null)
+                var layers = Game1.currentLocation?.Map?.Layers;
+                int layerIndex = layers == null
+                    ? -1 : GridLayerSelection.FirstLayerIndex(layers.Count);
+                if (layerIndex >= 0)
                 {
-                    var map = Game1.currentLocation.Map.Layers[0];
+                    var map = layers[layerIndex];
                     _cachedGridWidth  = map.LayerWidth;
                     _cachedGridHeight = map.LayerHeight;
                 }

@@ -37,8 +37,12 @@
              Link="Scheduling/ScheduleGotoResolver.cs" />
     <Compile Include="../NpcTrackerMod/Scheduling/RouteSegmenter.cs"
              Link="Scheduling/RouteSegmenter.cs" />
+    <Compile Include="../NpcTrackerMod/Scheduling/AtomicFile.cs"
+             Link="Scheduling/AtomicFile.cs" />
     <Compile Include="../NpcTrackerMod/Tracking/NpcListQuery.cs"
              Link="Tracking/NpcListQuery.cs" />
+    <Compile Include="../NpcTrackerMod/Tracking/VillagerRoster.cs"
+             Link="Tracking/VillagerRoster.cs" />
     <Compile Include="../NpcTrackerMod/Core/TilePoint.cs"
              Link="Core/TilePoint.cs" />
     <Compile Include="../NpcTrackerMod/Core/NpcPathStore.cs"
@@ -49,6 +53,8 @@
              Link="Core/RouteSnapshot.cs" />
     <Compile Include="../NpcTrackerMod/Multiplayer/RouteSyncEnvelope.cs"
              Link="Multiplayer/RouteSyncEnvelope.cs" />
+    <Compile Include="../NpcTrackerMod/Multiplayer/RouteSyncProtocol.cs"
+             Link="Multiplayer/RouteSyncProtocol.cs" />
     <Compile Include="../NpcTrackerMod/UI/UiMath.cs"
              Link="UI/UiMath.cs" />
     <Compile Include="../NpcTrackerMod/UI/MainTabLayout.cs"
@@ -65,6 +71,8 @@
              Link="Core/ScheduleView.cs" />
     <Compile Include="../NpcTrackerMod/Core/ScheduleTime.cs"
              Link="Core/ScheduleTime.cs" />
+    <Compile Include="../NpcTrackerMod/Core/ScheduleClock.cs"
+             Link="Core/ScheduleClock.cs" />
     <Compile Include="../NpcTrackerMod/Core/NpcTravelTime.cs"
              Link="Core/NpcTravelTime.cs" />
     <Compile Include="../NpcTrackerMod/Core/TooltipPaging.cs"
@@ -87,6 +95,8 @@
              Link="Rendering/WorldMapProjection.cs" />
     <Compile Include="../NpcTrackerMod/Rendering/MapRoutePalette.cs"
              Link="Rendering/MapRoutePalette.cs" />
+    <Compile Include="../NpcTrackerMod/Rendering/GridLayerSelection.cs"
+             Link="Rendering/GridLayerSelection.cs" />
   </ItemGroup>
 
 </Project>

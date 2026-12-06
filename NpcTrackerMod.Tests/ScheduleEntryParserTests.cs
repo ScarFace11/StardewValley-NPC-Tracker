@@ -26,6 +26,13 @@ namespace NpcTrackerMod.Tests
         public void ShouldSkip_SpecialKeywords(string entry, bool expected)
             => Assert.Equal(expected, ScheduleEntryParser.ShouldSkip(entry));
 
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        public void ShouldSkip_NullOrWhitespace_IsNotSkipped(string entry)
+            => Assert.False(ScheduleEntryParser.ShouldSkip(entry));
+
         // ── Parse: базовые случаи ─────────────────────────────────────────────────
 
         [Fact]
@@ -96,6 +103,23 @@ namespace NpcTrackerMod.Tests
         }
 
         // ── Parse: граничные случаи ───────────────────────────────────────────────
+
+        [Fact]
+        public void Parse_NullParts_ReturnsDefaults()
+        {
+            ScheduleEntryParser.Parse(
+                null, null,
+                out var time, out var loc, out var x, out var y,
+                out var facing, out var behavior, out var message);
+
+            Assert.Equal("0",          time);
+            Assert.Equal(string.Empty, loc);
+            Assert.Equal(0,            x);
+            Assert.Equal(0,            y);
+            Assert.Equal(2,            facing);
+            Assert.Null(behavior);
+            Assert.Null(message);
+        }
 
         [Fact]
         public void Parse_EmptyParts_ReturnsDefaults()

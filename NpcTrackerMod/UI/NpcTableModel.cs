@@ -114,10 +114,7 @@ namespace NpcTrackerMod.UI
             RefreshModGroups();
         }
 
-        public bool HasRoute(string name) =>
-            _registry.Store.DayPaths.ContainsKey(name)
-            || _registry.Store.TimedDayPaths.ContainsKey(name)
-            || _registry.Store.GlobalPaths.ContainsKey(name);
+        public bool HasRoute(string name) => _registry.Store.HasRoute(name);
 
         public bool IsApproximate(string name) => _registry.ApproximatePaths.Contains(name);
 
@@ -213,44 +210,25 @@ namespace NpcTrackerMod.UI
 
         private List<NpcRow> BuildRows()
         {
-            // Один персонаж бывает и ванильным, и модовым (Marlon / MarlonFay): в списке он должен быть один.
-            var byDisplay = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string name in _registry.TotalNpcList)
+            // Список жителей общий с «Обзором»: дедуп по отображаемому имени уже сделан в реестре.
+            var rows = new List<NpcRow>(_registry.Villagers.Count);
+            foreach (var villager in _registry.Villagers)
             {
+                string name = villager.Name;
                 if (HideNoRoute && !_state.SelectedNpcNames.Contains(name) && !HasRoute(name))
                     continue;
 
-                string display = DisplayNpcName(name);
-                if (!byDisplay.TryGetValue(display, out string kept))
-                {
-                    byDisplay[display] = name;
-                    continue;
-                }
-
-                // Оставляем запись с построенным маршрутом, иначе — ту, что попалась первой.
-                if (HasRoute(name) && !HasRoute(kept))
-                    byDisplay[display] = name;
-            }
-
-            var rows = new List<NpcRow>(byDisplay.Count);
-            foreach (string name in byDisplay.Values)
-            {
                 _registry.NpcModSource.TryGetValue(name, out string mod);
                 Info.TryGetValue(name, out var info);
 
                 string raw = info.Location ?? string.Empty;
                 string display = string.IsNullOrEmpty(raw) ? "—" : DisplayLocationName(raw);
 
-                rows.Add(new NpcRow(name, mod, raw, display, RankOfStatus(info.Status), display));
+                rows.Add(new NpcRow(name, mod, raw, display, RankOfStatus(info.Status), display,
+                    villager.DisplayName));
             }
 
             return rows;
-        }
-
-        private string DisplayNpcName(string name)
-        {
-            string display = FindNpc(name)?.displayName;
-            return string.IsNullOrWhiteSpace(display) ? name : display;
         }
 
         private static int RankOfStatus(NpcStatus status) =>
@@ -290,8 +268,13 @@ namespace NpcTrackerMod.UI
                     label = DisplayLocationName(loc);
                     if (time >= 0) label += "  " + FormatTime(time);
                 }
+                else if (FindNpc(name) == null)
+                {
+                    // Имя есть в списке, но NPC нет в мире: тот же текст, что в «Обзоре».
+                    label = T("main.now.unknownLocation");
+                }
 
-                cache[name] = (loc, time, GetNpcStatus(name, time), label);
+                cache[name] = (loc, time, GetNpcStatus(name, Game1.timeOfDay), label);
             }
             return cache;
         }
