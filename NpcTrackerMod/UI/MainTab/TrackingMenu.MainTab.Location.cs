@@ -258,7 +258,7 @@ namespace NpcTrackerMod.UI
         private MainPresenceRow MainLocationHereRow(string npc, string location,
             HashSet<string> present)
         {
-            if (!_registry.HasScheduleOrRoute(npc))
+            if (_registry.HidesVillager(npc, null))
                 return new MainPresenceRow(npc, null, 0, null,
                     MainRowKind.NoSchedule, location);
 

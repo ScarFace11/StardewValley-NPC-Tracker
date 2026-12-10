@@ -25,8 +25,8 @@ status: stable
 | `ModEntry.Events.cs` | `OnGameLaunched`, `OnDayStarted`, `OnDayEnding`, `OnSaveLoaded`, `OnModMessageReceived`, `OnPeerConnected`, `OnMouseWheelScrolled`, `OnButtonPressed`, `OnRenderedStep`, `OnRenderedWorld`, `OnPlayerWarped` |
 | `ModEntry.Update.cs` | `OnUpdateTicked`, `BuildSelectedVariantRoute` |
 | `ModEntry.RouteBuild.cs` | `StartRouteBuild`, `QueueRoutesForNeededNpcs`, `QueueGlobalRoutes`, `SeedTrackedNpcList`, `ProcessRouteBuildQueue`, `CompleteRouteBuild`, `LogPerf` |
-| `ModEntry.Screen.cs` | 469 строк: `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay`, выбор на карте |
-| `ModEntry.Screen.Map.cs` | 654 строки: поля панели, `DrawMapRoutesBeforeLabels`, `OnRenderedActiveMenu`, `MapPanelRect`, `MapPanelList`, `DrawMapNpcPanel`, `DrawMapFavorites`, `DrawMapAvatar`, `ThumbDrag`, `TryScrollMapPanel`, `DrawMapRouteTooltip`, `OnMapTextInput`, `HandleMapPanelClick` |
+| `ModEntry.Screen.cs` | 476 строк: `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `ResetNpcSelection`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay`, выбор на карте |
+| `ModEntry.Screen.Map.cs` | 625 строки: поля панели, `DrawMapRoutesBeforeLabels`, `OnRenderedActiveMenu`, `MapPanelRect`, `MapPanelList`, `DrawMapNpcPanel`, `DrawMapFavorites`, `DrawMapAvatar`, `ThumbDrag`, `TryScrollMapPanel`, `DrawMapRouteTooltip`, `OnMapTextInput`, `HandleMapPanelClick` |
 | `ModEntry.Screen.WarpGraph.cs` | 58 строк: `DrawWarpGraph`, `GetSelectedRouteTiles` |
 
 ## Поля

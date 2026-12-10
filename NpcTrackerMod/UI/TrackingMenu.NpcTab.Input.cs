@@ -230,16 +230,7 @@ namespace NpcTrackerMod.UI
 
         private void ResetNpcSelection()
         {
-            _state.ClearSelectedNpcs();
-            _state.NotifySelectedNpcNamesChanged();
-            _state.CurrentNpcName = null;
-            _state.StepNpcName = null;
-            _state.SwitchTargetNPC = false;
-            _state.SelectedVariantKey = null;
-            _state.SwitchBuildVariant = false;
-            _tiles.Clear();
-            _state.CurrentNpcList.Clear();
-            _state.SwitchGetNpcPath = true;
+            _resetSelection();
             // Сброс меняет подписи строк и порядок «сначала выбранные»: список и фокус пересобираются.
             RebuildNpcFilter();
         }

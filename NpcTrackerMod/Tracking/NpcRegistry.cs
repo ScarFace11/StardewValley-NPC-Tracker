@@ -11,7 +11,7 @@ using StardewValley.Monsters;
 namespace NpcTrackerMod.Tracking
 {
     /// <summary>Хранит общие для всех экранов списки NPC и источники. Не содержит данных о путях и выборе игрока.</summary>
-    public class NpcRegistry
+    public class NpcRegistry : IVillagerData
     {
         private readonly IMonitor _monitor;
         private readonly NpcPathStore _store;
@@ -107,6 +107,10 @@ namespace NpcTrackerMod.Tracking
         /// <summary>Есть ли что показать: расписание или маршрут. Житель без обоих скрывается в «Обзоре» и во вкладке NPC.</summary>
         public bool HasScheduleOrRoute(string npcName) =>
             HasScheduleData(npcName) || HasRoute(npcName);
+
+        /// <summary>Скрыта ли строка жителя: правило одно для «Обзора» и вкладки NPC.</summary>
+        public bool HidesVillager(string npcName, ICollection<string> selected) =>
+            NpcVisibility.HidesVillager(this, npcName, selected);
 
         /// <summary>NPC требует внимания: ошибка, неразрешённое условие, токен или отсутствующий маршрут.</summary>
         public bool IsProblem(string npcName)

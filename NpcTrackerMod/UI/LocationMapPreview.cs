@@ -3,16 +3,20 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
+using StardewValley.Buildings;
 using xTile.Layers;
 using xTile.Tiles;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>Собирает превью локации из её карты: слои Back/Buildings/Front рисуются в текстуру один раз.</summary>
+    /// <summary>Собирает превью локации: слои карты и постройки рисуются в текстуру один раз.</summary>
     internal static class LocationMapPreview
     {
         private const int TilePixels      = 16;
         private const int MaxTextureSize  = 2048;
+
+        // Текстура здания нарисована в 4 раза крупнее тайла карты: 64 px на клетку.
+        private const int BuildingPixelZoom = 4;
 
         private static readonly Dictionary<string, Texture2D> SheetCache
             = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
@@ -53,7 +57,8 @@ namespace NpcTrackerMod.UI
         /// <summary>Строит превью при первом наведении; вызывается из update, пока SpriteBatch не активен.</summary>
         public static void Ensure(string locationName)
         {
-            var map = Game1.getLocationFromName(locationName)?.map;
+            var location = Game1.getLocationFromName(locationName);
+            var map = location?.map;
             if (map == null) return;
 
             string key = locationName + "|" + map.GetHashCode();
@@ -87,7 +92,7 @@ namespace NpcTrackerMod.UI
                 using (var batch = new SpriteBatch(device))
                 {
                     batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-                    DrawLayers(batch, map);
+                    DrawLayers(batch, location);
                     batch.End();
                 }
 
@@ -120,51 +125,94 @@ namespace NpcTrackerMod.UI
             }
         }
 
-        private static void DrawLayers(SpriteBatch batch, xTile.Map map)
+        private static void DrawLayers(SpriteBatch batch, GameLocation location)
         {
-            foreach (Layer layer in map.Layers)
+            foreach (Layer layer in location.map.Layers)
             {
                 if (!WorldLayers.Contains(layer.Id)) continue;
 
                 for (int x = 0; x < layer.LayerWidth; x++)
                 {
                     for (int y = 0; y < layer.LayerHeight; y++)
-                    {
-                        if (!(layer.Tiles[x, y] is StaticTile tile)) continue;
-
-                        var sheet = tile.TileSheet;
-                        if (sheet == null) continue;
-
-                        var texture = GetSheetTexture(sheet);
-                        if (texture == null) continue;
-
-                        int index = tile.TileIndex;
-                        if (index < 0) continue;
-
-                        int sheetWidth = Math.Max(1, sheet.SheetWidth);
-                        int tileW = Math.Max(1, sheet.TileSize.Width);
-                        int tileH = Math.Max(1, sheet.TileSize.Height);
-
-                        // Промежутки и поля листа учитываются так же, как в самом xTile: без них тайлы съезжают по листу.
-                        int spacingX = Math.Max(0, sheet.Spacing.Width);
-                        int spacingY = Math.Max(0, sheet.Spacing.Height);
-                        int marginX  = Math.Max(0, sheet.Margin.Width);
-                        int marginY  = Math.Max(0, sheet.Margin.Height);
-
-                        int sourceX = marginX + index % sheetWidth * (tileW + spacingX);
-                        int sourceY = marginY + index / sheetWidth * (tileH + spacingY);
-                        var source = new Rectangle(sourceX, sourceY, tileW, tileH);
-                        // Тайл за пределами текстуры — верный признак, что лист не совпал с её описанием.
-                        if (source.X < 0 || source.Y < 0
-                            || source.Right > texture.Width || source.Bottom > texture.Height)
-                            continue;
-
-                        // Карта рисуется по одному тайл-пикселю сетки, как в игре.
-                        batch.Draw(texture,
-                            new Rectangle(x * TilePixels, y * TilePixels, tileW, tileH),
-                            source, Color.White);
-                    }
+                        DrawTile(batch, layer.Tiles[x, y], x, y);
                 }
+            }
+
+            // Постройки лежат вне слоёв карты: без них в городе видны только дороги.
+            DrawBuildings(batch, location);
+        }
+
+        /// <summary>Рисует тайл карты; у анимированного берётся первый кадр, иначе клетка пропадала.</summary>
+        private static void DrawTile(SpriteBatch batch, Tile tile, int x, int y)
+        {
+            if (tile is AnimatedTile animated)
+            {
+                StaticTile[] frames = animated.TileFrames;
+                if (frames == null || frames.Length == 0) return;
+                tile = frames[0];
+            }
+
+            if (!(tile is StaticTile staticTile)) return;
+
+            var sheet = staticTile.TileSheet;
+            if (sheet == null) return;
+
+            var texture = GetSheetTexture(sheet);
+            if (texture == null) return;
+
+            int index = staticTile.TileIndex;
+            if (index < 0) return;
+
+            int sheetWidth = Math.Max(1, sheet.SheetWidth);
+            int tileW = Math.Max(1, sheet.TileSize.Width);
+            int tileH = Math.Max(1, sheet.TileSize.Height);
+
+            // Промежутки и поля листа учитываются так же, как в самом xTile: без них тайлы съезжают по листу.
+            int spacingX = Math.Max(0, sheet.Spacing.Width);
+            int spacingY = Math.Max(0, sheet.Spacing.Height);
+            int marginX  = Math.Max(0, sheet.Margin.Width);
+            int marginY  = Math.Max(0, sheet.Margin.Height);
+
+            int sourceX = marginX + index % sheetWidth * (tileW + spacingX);
+            int sourceY = marginY + index / sheetWidth * (tileH + spacingY);
+            var source = new Rectangle(sourceX, sourceY, tileW, tileH);
+            // Тайл за пределами текстуры — верный признак, что лист не совпал с её описанием.
+            if (source.X < 0 || source.Y < 0
+                || source.Right > texture.Width || source.Bottom > texture.Height)
+                return;
+
+            // Карта рисуется по одному тайл-пикселю сетки, как в игре.
+            batch.Draw(texture,
+                new Rectangle(x * TilePixels, y * TilePixels, tileW, tileH),
+                source, Color.White);
+        }
+
+        /// <summary>Дома и постройки локации: низ текстуры прижат к низу их клеток, как в мире.</summary>
+        private static void DrawBuildings(SpriteBatch batch, GameLocation location)
+        {
+            if (location.buildings == null) return;
+
+            foreach (Building building in location.buildings)
+            {
+                Texture2D texture = building?.texture?.Value;
+                if (texture == null) continue;
+
+                Rectangle source = building.getSourceRect();
+                if (source.Width <= 0 || source.Height <= 0
+                    || source.X < 0 || source.Y < 0
+                    || source.Right > texture.Width || source.Bottom > texture.Height)
+                    continue;
+
+                Rectangle bounds = building.GetBoundingBox();
+                if (bounds.Width <= 0 || bounds.Height <= 0) continue;
+
+                int width = Math.Max(1, source.Width / BuildingPixelZoom);
+                int height = Math.Max(1, source.Height / BuildingPixelZoom);
+                int bottom = (bounds.Y + bounds.Height) * TilePixels;
+
+                batch.Draw(texture,
+                    new Rectangle(bounds.X * TilePixels, bottom - height, width, height),
+                    source, Color.White);
             }
         }
 

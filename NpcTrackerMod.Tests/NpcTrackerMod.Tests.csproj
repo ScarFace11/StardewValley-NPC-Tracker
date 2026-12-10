@@ -97,6 +97,8 @@
              Link="Core/RouteBuildStatus.cs" />
     <Compile Include="../NpcTrackerMod/Core/NpcSelection.cs"
              Link="Core/NpcSelection.cs" />
+    <Compile Include="../NpcTrackerMod/Core/NpcVisibility.cs"
+             Link="Core/NpcVisibility.cs" />
     <Compile Include="../NpcTrackerMod/Core/AlertScope.cs"
              Link="Core/AlertScope.cs" />
     <Compile Include="../NpcTrackerMod/Rendering/WorldMapProjection.cs"

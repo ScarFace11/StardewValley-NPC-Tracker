@@ -20,11 +20,11 @@ namespace NpcTrackerMod
         private int _mapPanelScroll;
         private int _mapPanelMaxScroll;
         private bool _mapRoutesDrawnBeforeLabels;
-        // Позиция бегунка для перетаскивания: считается при отрисовке, читается в тике.
-        private Rectangle _mapPanelTrack;
-        private int _mapPanelThumbY;
-        private int _mapPanelThumbH;
         private readonly ThumbDrag _mapPanelDrag = new ThumbDrag();
+
+        // Жёлоб прокрутки у обоих списков карты один: ширина и зазор до строк.
+        private const int MapScrollW = 16;
+        private const int MapScrollGap = 6;
 
         // Строки панели за последний кадр: клик ищет NPC по ним.
         private readonly List<(Rectangle Rect, string Name)> _mapPanelRows
@@ -37,9 +37,6 @@ namespace NpcTrackerMod
             = new List<(Rectangle, string)>();
         private Rectangle _mapFavResetRect;
         private Rectangle _mapFavArea;
-        private Rectangle _mapFavTrack;
-        private int _mapFavThumbY;
-        private int _mapFavThumbH;
         private readonly ThumbDrag _mapFavDrag = new ThumbDrag();
         private int _mapFavScroll;
         private int _mapFavMaxScroll;
@@ -166,9 +163,6 @@ namespace NpcTrackerMod
             const int avatar = 30;
             const int swatch = 12;
             const int swatchFrame = 22;
-            const int scrollW = 16;
-            const int scrollGap = 6;
-
             int mapW = page.mapBounds.Width * WorldMapProjection.MapPixelZoom;
             int mapH = page.mapBounds.Height * WorldMapProjection.MapPixelZoom;
 
@@ -203,7 +197,7 @@ namespace NpcTrackerMod
             // Стрелка на правом краю говорит, что плашка раскрывает список.
             const int chevronW = 24;
             DrawMapChevron(batch, new Rectangle(
-                _mapFavHeaderRect.Right - chevronW - 6, _mapFavHeaderRect.Y,
+                _mapFavHeaderRect.Right - chevronW - 8, _mapFavHeaderRect.Y,
                 chevronW, _mapFavHeaderRect.Height), UiColors.Ink, _mapFavOpen);
 
             int labelW = Math.Max(1, _mapFavHeaderRect.Width - chevronW - 30);
@@ -221,11 +215,10 @@ namespace NpcTrackerMod
             _mapPanelScroll = Math.Clamp(_mapPanelScroll, 0, maxScroll);
 
             bool scrollable = maxScroll > 0;
-            int contentRight = panel.Right - pad - (scrollable ? scrollW + scrollGap : 0);
+            int contentRight = panel.Right - pad - (scrollable ? MapScrollW + MapScrollGap : 0);
             int end = Math.Min(_mapPanelScroll + visibleRows, entries.Count);
 
             _mapPanelRows.Clear();
-            string hoverTip = null;
 
             if (entries.Count == 0)
             {
@@ -258,11 +251,8 @@ namespace NpcTrackerMod
                 // Цвет маршрута стоит перед именем: он объясняет точки на карте.
                 if (_worldMapRouteRenderer.TryGetColor(villager.Name, out Color routeColor))
                 {
-                    int swatchY = rowY + (rowH - swatchFrame) / 2;
-                    UiTheme.DrawWoodTrack(batch,
-                        new Rectangle(nameX, swatchY, swatchFrame, swatchFrame), Color.White);
-                    batch.Draw(Game1.staminaRect,
-                        new Rectangle(nameX + 5, swatchY + 5, swatch, swatch), routeColor);
+                    DrawMapSwatch(batch, nameX, rowY + (rowH - swatchFrame) / 2,
+                        routeColor, swatchFrame, swatch);
                     nameX += swatchFrame + 8;
                 }
 
@@ -270,59 +260,40 @@ namespace NpcTrackerMod
                     ? villager.Name : villager.DisplayName;
                 int nameW = Math.Max(40, contentRight - nameX);
                 string shown = UiText.Fit(small, fullName, nameW);
-                var nameRect = new Rectangle(nameX, rowY, nameW, rowH);
                 // Имя всегда одного цвета: выбор показывает рамка, а не цвет текста.
-                UiText.Draw(batch, small, shown, nameRect, UiColors.Ink,
-                    UiTextAlign.Left, 1f, true, 0.88f, null);
-
-                if (shown != fullName && nameRect.Contains(mouse))
-                    hoverTip = fullName;
-                else if (rowRect.Contains(mouse))
-                    hoverTip = LocalizationHelper.Get(Helper.Translation, "map.panel.selectHint");
+                UiText.Draw(batch, small, shown, new Rectangle(nameX, rowY, nameW, rowH),
+                    UiColors.Ink, UiTextAlign.Left, 1f, true, 0.88f, null);
 
                 _mapPanelRows.Add((rowRect, villager.Name));
             }
 
+            var track = new Rectangle(contentRight + MapScrollGap, listTop, MapScrollW, listH);
+            int thumbY = 0;
+            int thumbH = 0;
             if (scrollable)
             {
-                var track = new Rectangle(contentRight + scrollGap, listTop, scrollW, listH);
-                int thumbH = UiMath.ThumbHeight(track.Height, entries.Count, visibleRows, 24);
-                int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH,
-                    _mapPanelScroll, maxScroll);
-                _mapPanelTrack = track;
-                _mapPanelThumbY = thumbY;
-                _mapPanelThumbH = thumbH;
+                thumbH = UiMath.ThumbHeight(track.Height, entries.Count, visibleRows, 24);
+                thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH, _mapPanelScroll, maxScroll);
                 UiTheme.DrawScrollbar(batch, track, thumbY, thumbH);
             }
-            else
-            {
-                _mapPanelTrack = Rectangle.Empty;
-                _mapPanelThumbH = 0;
-            }
 
-            if (_mapPanelDrag.TryUpdate(_mapPanelTrack, _mapPanelThumbY, _mapPanelThumbH,
+            if (_mapPanelDrag.TryUpdate(track, thumbY, thumbH,
                     _mapPanelMaxScroll, mouse, out int panelScroll))
                 _mapPanelScroll = panelScroll;
 
-            DrawMapFavorites(batch, panel, small, rowH);
-
-            if (hoverTip != null)
-                IClickableMenu.drawHoverText(batch, hoverTip, small);
+            DrawMapFavorites(batch, panel, small, rowH, mouse);
         }
 
         /// <summary>Выпадающее избранное: портрет, цвет маршрута, имя и сброс всего выбора.</summary>
-        private void DrawMapFavorites(SpriteBatch batch, Rectangle panel, SpriteFont small, int rowH)
+        private void DrawMapFavorites(SpriteBatch batch, Rectangle panel, SpriteFont small, int rowH,
+            Point mouse)
         {
             _mapFavRows.Clear();
             _mapFavResetRect = Rectangle.Empty;
             _mapFavArea = Rectangle.Empty;
-            _mapFavTrack = Rectangle.Empty;
-            _mapFavThumbH = 0;
             var names = _state.SelectedNpcOrder;
             if (!_mapFavOpen || names.Count == 0) return;
 
-            const int scrollW = 16;
-            const int scrollGap = 6;
             // Последняя строка — кнопка сброса, поэтому имён влезает на две строки меньше.
             int capacity = Math.Max(1, (panel.Bottom - 8 - _mapFavHeaderRect.Bottom) / rowH - 2);
             int rows = Math.Min(names.Count, capacity);
@@ -336,9 +307,8 @@ namespace NpcTrackerMod
             _mapFavMaxScroll = maxScroll;
             _mapFavScroll = Math.Clamp(_mapFavScroll, 0, maxScroll);
             bool scrollable = maxScroll > 0;
-            int contentRight = area.Right - 8 - (scrollable ? scrollW + scrollGap : 0);
+            int contentRight = area.Right - 8 - (scrollable ? MapScrollW + MapScrollGap : 0);
 
-            var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             const int avatar = 26;
             const int swatch = 10;
             const int swatchFrame = 18;
@@ -349,57 +319,65 @@ namespace NpcTrackerMod
                 string name = names[i];
                 var row = new Rectangle(area.X + 8, area.Y + 4 + (i - _mapFavScroll) * rowH,
                     Math.Max(1, contentRight - (area.X + 8)), rowH);
+
+                // Наведение — та же рамка, что у строк других таблиц: заливка на пергаменте сливалась с фоном.
                 if (row.Contains(mouse))
-                    UiTheme.DrawRowFill(batch, row, UiColors.RowHover);
+                    UiTheme.DrawRowFrame(batch, row, UiColors.RowFrame);
 
                 var npc = _registry.FindNpc(name);
+                string fullName = string.IsNullOrEmpty(npc?.displayName) ? name : npc.displayName;
                 var avatarRect = new Rectangle(row.X + 4, row.Y + (rowH - avatar) / 2,
                     avatar, avatar);
-                DrawMapAvatar(batch, small, name, npc?.displayName, avatarRect);
+                DrawMapAvatar(batch, small, name, fullName, avatarRect);
 
                 int nameX = avatarRect.Right + 6;
                 // Цвет маршрута в деревянной рамке — тот же образец, что в общем списке.
                 if (_worldMapRouteRenderer.TryGetColor(name, out Color routeColor))
                 {
-                    int frameY = row.Y + (rowH - swatchFrame) / 2;
-                    UiTheme.DrawWoodTrack(batch,
-                        new Rectangle(nameX, frameY, swatchFrame, swatchFrame), Color.White);
-                    batch.Draw(Game1.staminaRect,
-                        new Rectangle(nameX + 4, frameY + 4, swatch, swatch), routeColor);
+                    DrawMapSwatch(batch, nameX, row.Y + (rowH - swatchFrame) / 2,
+                        routeColor, swatchFrame, swatch);
                     nameX += swatchFrame + 6;
                 }
 
-                string shown = string.IsNullOrEmpty(npc?.displayName) ? name : npc.displayName;
                 int textW = Math.Max(1, row.Right - 6 - nameX);
-                UiText.Draw(batch, small, UiText.Fit(small, shown, textW),
+                UiText.Draw(batch, small, UiText.Fit(small, fullName, textW),
                     new Rectangle(nameX, row.Y, textW, rowH),
                     UiColors.Ink, UiTextAlign.Left, 1f, true, 0.88f, null);
 
                 _mapFavRows.Add((row, name));
             }
 
+            var track = new Rectangle(contentRight + MapScrollGap, area.Y + 4, MapScrollW, rows * rowH);
+            int thumbY = 0;
+            int thumbH = 0;
             if (scrollable)
             {
-                var track = new Rectangle(contentRight + scrollGap, area.Y + 4, scrollW, rows * rowH);
-                int thumbH = UiMath.ThumbHeight(track.Height, names.Count, rows, 24);
-                int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH, _mapFavScroll, maxScroll);
-                _mapFavTrack = track;
-                _mapFavThumbY = thumbY;
-                _mapFavThumbH = thumbH;
+                thumbH = UiMath.ThumbHeight(track.Height, names.Count, rows, 24);
+                thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH, _mapFavScroll, maxScroll);
                 UiTheme.DrawScrollbar(batch, track, thumbY, thumbH);
             }
 
-            if (_mapFavDrag.TryUpdate(_mapFavTrack, _mapFavThumbY, _mapFavThumbH,
+            if (_mapFavDrag.TryUpdate(track, thumbY, thumbH,
                     _mapFavMaxScroll, mouse, out int favScroll))
                 _mapFavScroll = favScroll;
 
-            // Сброс всего избранного: кнопка внизу списка, рядом с именами.
-            var reset = new Rectangle(area.X + 8, area.Y + 4 + rows * rowH,
-                area.Width - 16, rowH);
-            bool resetHover = reset.Contains(mouse);
+            // Сброс всего избранного: кнопка с отступом от края окна, чтобы не слипаться с рамкой панели.
+            var reset = new Rectangle(area.X + 10, area.Y + 10 + rows * rowH,
+                area.Width - 20, rowH - 4);
             UiTheme.DrawButton(batch, reset,
-                LocalizationHelper.Get(Helper.Translation, "map.panel.favorites.reset"), resetHover);
+                LocalizationHelper.Get(Helper.Translation, "map.panel.favorites.reset"),
+                reset.Contains(mouse), null, null, UiTheme.ButtonStyle.Danger);
             _mapFavResetRect = reset;
+        }
+
+        /// <summary>Образец цвета маршрута в деревянной рамке: одинаковый в обоих списках карты.</summary>
+        private static void DrawMapSwatch(SpriteBatch batch, int x, int y, Color color,
+            int frame, int swatch)
+        {
+            UiTheme.DrawWoodTrack(batch, new Rectangle(x, y, frame, frame), Color.White);
+            int inset = (frame - swatch) / 2;
+            batch.Draw(Game1.staminaRect,
+                new Rectangle(x + inset, y + inset, swatch, swatch), color);
         }
 
         /// <summary>Аватар строки: портрет или лицо NPC, а без них — первая буква имени.</summary>
@@ -420,17 +398,10 @@ namespace NpcTrackerMod
                             rect.Y + (rect.Height - size.Y) / 2f), UiColors.InkSoft);
         }
 
-        /// <summary>Сброс избранного с карты: тот же набор выбора, что у остального интерфейса.</summary>
+        /// <summary>Сброс избранного с карты: общее правило ModEntry плюс прокрутка своей панели.</summary>
         private void ClearMapFavorites()
         {
-            _state.ClearSelectedNpcs();
-            _state.NotifySelectedNpcNamesChanged();
-            _state.SwitchTargetNPC = false;
-            _state.CurrentNpcName = null;
-            _state.StepNpcName = null;
-            _tileRenderer.Clear();
-            _state.CurrentNpcList.Clear();
-            _state.SwitchGetNpcPath = true;
+            ResetNpcSelection();
             _mapPanelScroll = 0;
         }
 

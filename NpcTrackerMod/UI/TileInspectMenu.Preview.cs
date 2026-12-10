@@ -17,6 +17,9 @@ namespace NpcTrackerMod.UI
     public partial class TileInspectMenu : IClickableMenu
     {
 
+        // Полоса подписи превью: та же бумага, что у ванильных табличек.
+        private static readonly Color StripPaper = new Color(246, 233, 200);
+
         /// <summary>Превью показывает живую позицию NPC с наведённого портрета, а не локацию игрока.</summary>
         private void UpdatePreviewTarget(NpcCardData card)
         {
@@ -112,38 +115,36 @@ namespace NpcTrackerMod.UI
 
             // Подпись локации NPC в нижней полосе, как на ванильных табличках.
             var strip = new Rectangle(inner.X, inner.Bottom + 2, inner.Width, 28);
-            b.Draw(Game1.staminaRect, strip, new Color(246, 233, 200));
+            b.Draw(Game1.staminaRect, strip, StripPaper);
 
-            // Знак колеса стоит у правого края, поэтому имя локации получает всю остальную ширину полосы.
+            // Знак колеса стоит у правого края, поэтому имя локации занимает всё остальное место.
             var hint = new Rectangle(strip.Right - 24, strip.Y + 5, 18, 18);
-            UiText.Draw(b, Game1.smallFont,
-                DisplayLocation(_previewLocation),
-                new Rectangle(strip.X + 5, strip.Y, strip.Width - 10 - hint.Width - 6, strip.Height),
-                UiColors.Ink, UiTextAlign.Center, 1f, true, 0f,
-                full => _lineTip = full);
+            var label = new Rectangle(strip.X + 5, strip.Y,
+                Math.Max(1, hint.X - strip.X - 11), strip.Height);
+            UiText.Draw(b, Game1.smallFont, DisplayLocation(_previewLocation), label,
+                UiColors.Ink, UiTextAlign.Center, 1f, true, 0f, full => _lineTip = full);
 
-            DrawWheelHintIcon(b, hint, UiColors.Ink, new Color(246, 233, 200));
+            DrawWheelHintIcon(b, hint);
         }
 
         /// <summary>Знак «колесо мыши»: корпус с колесом и стрелки вверх-вниз справа.</summary>
-        private static void DrawWheelHintIcon(SpriteBatch b, Rectangle area, Color ink, Color paper)
+        private static void DrawWheelHintIcon(SpriteBatch b, Rectangle area)
         {
             int x = area.X;
             int y = area.Y;
 
             // Корпус мыши 10×14 со скруглёнными углами.
-            b.Draw(Game1.staminaRect, new Rectangle(x + 2, y + 2, 8, 14), ink);
-            b.Draw(Game1.staminaRect, new Rectangle(x + 1, y + 3, 10, 12), ink);
-            b.Draw(Game1.staminaRect, new Rectangle(x + 2, y + 1, 8, 16), ink);
+            b.Draw(Game1.staminaRect, new Rectangle(x + 2, y + 1, 8, 16), UiColors.Ink);
+            b.Draw(Game1.staminaRect, new Rectangle(x + 1, y + 3, 10, 12), UiColors.Ink);
 
             // Колесо — прорезь цветом полосы, чтобы знак читался без подписи.
-            b.Draw(Game1.staminaRect, new Rectangle(x + 5, y + 4, 2, 5), paper);
+            b.Draw(Game1.staminaRect, new Rectangle(x + 5, y + 4, 2, 5), StripPaper);
 
             // Стрелки прокрутки справа от корпуса.
-            b.Draw(Game1.staminaRect, new Rectangle(x + 15, y + 4, 2, 1), ink);
-            b.Draw(Game1.staminaRect, new Rectangle(x + 14, y + 5, 4, 3), ink);
-            b.Draw(Game1.staminaRect, new Rectangle(x + 14, y + 10, 4, 3), ink);
-            b.Draw(Game1.staminaRect, new Rectangle(x + 15, y + 13, 2, 1), ink);
+            b.Draw(Game1.staminaRect, new Rectangle(x + 15, y + 4, 2, 1), UiColors.Ink);
+            b.Draw(Game1.staminaRect, new Rectangle(x + 14, y + 5, 4, 3), UiColors.Ink);
+            b.Draw(Game1.staminaRect, new Rectangle(x + 14, y + 10, 4, 3), UiColors.Ink);
+            b.Draw(Game1.staminaRect, new Rectangle(x + 15, y + 13, 2, 1), UiColors.Ink);
         }
 
         /// <summary>Рисует тайлы всех маршрутов, которые сейчас видны в мире, тем же цветом.</summary>

@@ -52,7 +52,7 @@ namespace NpcTrackerMod.Tests
             Assert.False(canonical.ContainsKey(""));
         }
 
-        // Ванильный «Гюнтер» и модовый «Gunther» — один житель: их имена делят признак «gunther».
+        // Ванильный «Гюнтер» и модовый «Gunther» — один житель: их имена делят признак «gunther» и спрайт.
         [Fact]
         public void Build_SharedIdentityToken_MergesTranslatedAndModCopy()
         {
@@ -62,7 +62,8 @@ namespace NpcTrackerMod.Tests
                 names,
                 name => name == "Gunther" ? "Гюнтер" : "Gunther",
                 name => name == "GuntherSilvian" ? 2 : 0,
-                out var canonical);
+                out var canonical,
+                Sprite);
 
             Assert.Single(villagers);
             Assert.Equal("GuntherSilvian", villagers[0].Name);
@@ -79,7 +80,8 @@ namespace NpcTrackerMod.Tests
                 names,
                 name => name == "Gunther" ? "Гюнтер" : "Gunther",
                 _ => 0,
-                out var canonical);
+                out var canonical,
+                Sprite);
 
             Assert.Single(villagers);
             Assert.Equal("Gunther", villagers[0].Name);
@@ -100,6 +102,57 @@ namespace NpcTrackerMod.Tests
 
         private static string Sprite(string name) =>
             name == "Gunther" || name == "GuntherSilvian" ? "Characters/Gunther" : null;
+
+        // Модовая копия с маршрутом остаётся каноном, но строка показывает переведённое имя ванильной копии.
+        [Fact]
+        public void Build_MergedDuplicate_KeepsTranslatedDisplayName()
+        {
+            var names = new List<string> { "Gunther", "GuntherSilvian" };
+
+            var villagers = VillagerRoster.Build(
+                names,
+                name => name == "Gunther" ? "Гюнтер" : "Gunther",
+                name => name == "GuntherSilvian" ? 2 : 0,
+                out _, Sprite);
+
+            Assert.Single(villagers);
+            Assert.Equal("GuntherSilvian", villagers[0].Name);
+            Assert.Equal("Гюнтер", villagers[0].DisplayName);
+        }
+
+        // Отображаемое имя одного жителя совпало с внутренним именем другого: разные спрайты не склеиваются.
+        [Fact]
+        public void Build_DisplayNameMatchesOtherInternalName_KeepsBoth()
+        {
+            var names = new List<string> { "Abigail", "Caroline" };
+
+            var villagers = VillagerRoster.Build(
+                names,
+                name => name == "Abigail" ? "Caroline" : "Кэролайн",
+                _ => 2,
+                out var canonical,
+                name => "Characters/" + name);
+
+            Assert.Equal(2, villagers.Count);
+            Assert.Equal("Caroline", villagers.Find(v => v.Name == "Abigail").DisplayName);
+            Assert.Equal("Abigail", canonical["Abigail"]);
+            Assert.Equal("Caroline", canonical["Caroline"]);
+        }
+
+        // Без спрайта подтверждения нет: совпадение отображаемого имени с чужим внутренним не склеивает.
+        [Fact]
+        public void Build_CrossToken_WithoutSprites_KeepsBoth()
+        {
+            var names = new List<string> { "Gunther", "GuntherSilvian" };
+
+            var villagers = VillagerRoster.Build(
+                names,
+                name => name == "Gunther" ? "Гюнтер" : "Gunther",
+                _ => 0,
+                out _);
+
+            Assert.Equal(2, villagers.Count);
+        }
 
         // SVE-Гюнтер и ванильный Gunther делят спрайт: запись без расписания — дубль.
         [Fact]

@@ -114,6 +114,7 @@ namespace NpcTrackerMod
             Game1.activeClickableMenu = new TrackingMenu(
                 Monitor, _state, _registry, _tileRenderer, _config,
                 () => Helper.WriteConfig(_config),
+                ResetNpcSelection,
                 Helper.Translation,
                 () => _routeSync?.State ?? RouteSyncState.Singleplayer,
                 npcName => OpenInspectorForNpc(npcName),
@@ -187,6 +188,21 @@ namespace NpcTrackerMod
             state.RouteStepSnapToTime = false;
             state.LocationSet = false;
             state.RealMillisecondsPerGameMinute = NpcTravelTime.RealMillisecondsPerGameMinute;
+        }
+
+        /// <summary>Общий сброс выбора NPC: меню и панель карты меняют выбор только через него.</summary>
+        private void ResetNpcSelection()
+        {
+            _state.ClearSelectedNpcs();
+            _state.NotifySelectedNpcNamesChanged();
+            _state.CurrentNpcName = null;
+            _state.StepNpcName = null;
+            _state.SwitchTargetNPC = false;
+            _state.SelectedVariantKey = null;
+            _state.SwitchBuildVariant = false;
+            _tileRenderer.Clear();
+            _state.CurrentNpcList.Clear();
+            _state.SwitchGetNpcPath = true;
         }
 
         /// <summary>Сбрасывает кеши всех экранов после общего изменения маршрутов.</summary>
@@ -276,16 +292,7 @@ namespace NpcTrackerMod
 
             if (names.SetEquals(_state.SelectedNpcNames))
             {
-                _state.ClearSelectedNpcs();
-                _state.NotifySelectedNpcNamesChanged();
-                _state.CurrentNpcName = null;
-                _state.StepNpcName = null;
-                _state.SwitchTargetNPC = false;
-                _state.SelectedVariantKey = null;
-                _state.SwitchBuildVariant = false;
-                _tileRenderer.Clear();
-                _state.CurrentNpcList.Clear();
-                _state.SwitchGetNpcPath = true;
+                ResetNpcSelection();
                 return;
             }
 

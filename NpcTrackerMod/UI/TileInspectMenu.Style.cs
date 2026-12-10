@@ -57,13 +57,15 @@ namespace NpcTrackerMod.UI
             return Math.Max(card.X + CARD_INSET, StyleBtnRect(index).X - Math.Max(8, UiMetrics.Gap));
         }
 
-        /// <summary>Кнопка в правом верхнем углу карточки: образец цвета и стрелка вниз.</summary>
+        /// <summary>Кнопка в правом верхнем углу карточки, по уровню портрета: образец цвета и стрелка вниз.</summary>
         private Rectangle StyleBtnRect(int index)
         {
             var card = CardRect(index);
-            int height = Math.Max(40, Math.Min(CardHeadH - 10, 48));
+            var portrait = PortraitRect(index);
+            int height = Math.Max(40, Math.Min(portrait.Height, 48));
 
-            return new Rectangle(card.Right - 14 - STYLE_W, card.Y + 8, STYLE_W, height);
+            return new Rectangle(card.Right - 14 - STYLE_W,
+                portrait.Y + (portrait.Height - height) / 2, STYLE_W, height);
         }
 
         private string StyleTip(RouteStyleMode mode) => mode switch
@@ -110,10 +112,10 @@ namespace NpcTrackerMod.UI
             int width = Math.Max(46, STYLE_ICON + 30);
             int height = STYLE_ROW_H * StyleModes.Length + 8;
             int x = Math.Min(Math.Max(BX + PAD, button.X - 15), BX + BoxW - PAD - width);
-            int y = button.Bottom + 18;
+            int y = button.Bottom + 2;
 
-            if (y + height > BY + BoxH - 8) y = button.Y - 18 - height;
-            if (y < BY + HEADER_H) y = button.Bottom + 18;
+            if (y + height > BY + BoxH - 8) y = button.Y - 2 - height;
+            if (y < BY + HEADER_H) y = button.Bottom + 2;
 
             return new Rectangle(x, y, width, height);
         }

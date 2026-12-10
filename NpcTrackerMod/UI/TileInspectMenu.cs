@@ -98,6 +98,10 @@ namespace NpcTrackerMod.UI
         private readonly List<NpcCardData> _npcData;
         private readonly List<(string NpcName, string TimeInfo)> _owners;
 
+        // Жители тайла на момент открытия: выбор NPC не должен убирать с карточки остальных.
+        private readonly List<(string NpcName, string TimeInfo)> _tileOwners
+            = new List<(string, string)>();
+
         /// <summary>NPC, через которого открыли инспектор: его карточка не исчезает при снятии выбора.</summary>
         private readonly string _pinnedNpc;
         private readonly Func<Point, List<(string NpcName, string TimeInfo)>> _refreshOwners;
@@ -233,6 +237,7 @@ namespace NpcTrackerMod.UI
             _refreshOwners = refreshOwners;
             _pinnedNpc = pinnedNpc;
             _owners = owners ?? new List<(string NpcName, string TimeInfo)>();
+            _tileOwners.AddRange(_owners);
             _dataRevision = _registry.Store.Revision;
             _selectionSignature = SelectionSignature();
 
@@ -407,7 +412,7 @@ namespace NpcTrackerMod.UI
 
             _dataRevision = revision;
             _selectionSignature = selection;
-            var owners = _refreshOwners?.Invoke(_tile) ?? _owners;
+            var owners = OwnersWithTile(_refreshOwners?.Invoke(_tile) ?? _owners);
 
             _npcData.Clear();
             _npcData.AddRange(TileInspectProvider.Build(
@@ -418,6 +423,24 @@ namespace NpcTrackerMod.UI
             if (_styleOpen >= _npcData.Count || !HasStyleButton(_styleOpen)) _styleOpen = -1;
             RebuildInteractive();
             ClampScrollState();
+        }
+
+        /// <summary>Свежие владельцы тайла плюс жители, которые были на нём при открытии: список не сужается.</summary>
+        private List<(string NpcName, string TimeInfo)> OwnersWithTile(
+            IEnumerable<(string NpcName, string TimeInfo)> fresh)
+        {
+            var result = new List<(string NpcName, string TimeInfo)>(_tileOwners);
+            if (fresh == null) return result;
+
+            foreach (var owner in fresh)
+            {
+                if (string.IsNullOrEmpty(owner.NpcName)) continue;
+                if (result.Any(o => string.Equals(o.NpcName, owner.NpcName,
+                        StringComparison.OrdinalIgnoreCase))) continue;
+                result.Add(owner);
+            }
+
+            return result;
         }
 
         private string SelectionSignature() =>

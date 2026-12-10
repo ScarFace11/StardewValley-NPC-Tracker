@@ -215,8 +215,7 @@ namespace NpcTrackerMod.UI
             foreach (var villager in _registry.Villagers)
             {
                 string name = villager.Name;
-                if (HideNoRoute && !_state.SelectedNpcNames.Contains(name)
-                    && !_registry.HasScheduleOrRoute(name))
+                if (HideNoRoute && _registry.HidesVillager(name, _state.SelectedNpcNames))
                     continue;
 
                 _registry.NpcModSource.TryGetValue(name, out string mod);

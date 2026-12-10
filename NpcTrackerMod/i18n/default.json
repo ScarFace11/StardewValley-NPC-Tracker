@@ -287,7 +287,6 @@
   "map.panel.favorites": "Favorites ({{count}})",
   "map.panel.search": "Search NPC",
   "map.panel.empty": "No NPC found",
-  "map.panel.selectHint": "LMB — select this NPC",
   "main.now.title": "Here now",
   "main.now.hours": "{{hours}}h",
   "main.now.hoursMinutes": "{{hours}}h{{minutes}}",

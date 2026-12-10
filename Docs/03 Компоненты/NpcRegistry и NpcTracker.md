@@ -41,7 +41,8 @@ status: stable
 | `RefreshGameNpcs()` | собирает `GameNpcs` из `Game1.locations.SelectMany(characters)`; вызывается в `DayStarted` |
 | `FindNpc(name)` | O(1) по индексу имён без учёта регистра; глобальная очередь не перебирает `GameNpcs` |
 | `HasScheduleData(name)` | есть ли у NPC игровое или модовое расписание, даже если маршрут ещё не готов |
-| `HasScheduleOrRoute(name)` | есть ли что показать: `HasScheduleData` или `HasRoute`; одно правило скрытия для «Обзора» и вкладки NPC |
+| `HasScheduleOrRoute(name)` | есть ли что показать: `HasScheduleData` или `HasRoute` |
+| `HidesVillager(name, selected)` | правило скрытия строки: `NpcVisibility.HidesVillager` в `Core/`, вызывают «Обзор» и вкладка NPC; выбранный вручную житель остаётся в таблице |
 | `ClearDay()` | очищает `TotalNpcList`, `GameNpcs`, индекс `_byName`, `NpcVariantKeys`, `ScheduleIssues` и `BuildStatus`; выбор игрока не трогает |
 | `NotifyTotalNpcListChanged()` | увеличивает `TotalNpcListVersion` после изменения состава |
 | `AddScheduleIssue(name, issue)` | добавляет причину, не теряя уже найденные |

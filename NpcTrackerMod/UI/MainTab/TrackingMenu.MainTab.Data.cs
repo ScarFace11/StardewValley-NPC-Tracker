@@ -47,7 +47,7 @@ namespace NpcTrackerMod.UI
                 }
 
                 // Та же правда, что в таблице NPC: без расписания и маршрута — отдельный статус.
-                if (!_registry.HasScheduleOrRoute(npc.Name))
+                if (_registry.HidesVillager(npc.Name, null))
                 {
                     rows.Add(new MainPresenceRow(npc.Name, null, 0, null,
                         MainRowKind.NoSchedule));
@@ -203,7 +203,7 @@ namespace NpcTrackerMod.UI
                 return new MainPresenceRow(name, null, 0, null, MainRowKind.UnknownLocation);
 
             var npc = _registry.FindNpc(name);
-            if (!_registry.HasScheduleOrRoute(name))
+            if (_registry.HidesVillager(name, null))
                 return new MainPresenceRow(name, null, 0, null,
                     MainRowKind.NoSchedule, npcLocation);
 

@@ -287,7 +287,6 @@
   "map.panel.favorites": "Избранное ({{count}})",
   "map.panel.search": "Поиск NPC",
   "map.panel.empty": "Никого не найдено",
-  "map.panel.selectHint": "ЛКМ — выбрать NPC",
   "main.now.title": "Сейчас здесь",
   "main.now.hours": "{{hours}}ч",
   "main.now.hoursMinutes": "{{hours}}ч{{minutes}}",

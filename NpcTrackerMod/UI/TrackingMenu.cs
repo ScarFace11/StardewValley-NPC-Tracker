@@ -43,6 +43,9 @@ namespace NpcTrackerMod.UI
         // Правый клик по строке NPC: открыть инспектор тайла (реализация в ModEntry).
         private readonly Action<string> _openInspector;
 
+        // Сброс выбора живёт в ModEntry, чтобы карта и меню сбрасывали одно и то же.
+        private readonly Action _resetSelection;
+
         // Запрос догрузки дневных маршрутов после выбора NPC в списке шагов.
         private readonly Action _requestNpcRoutes;
 
@@ -149,6 +152,7 @@ namespace NpcTrackerMod.UI
             TileRenderer        tiles,
             ModConfig           config,
             Action              saveConfig,
+            Action              resetSelection,
             ITranslationHelper  i18n = null,
             Func<RouteSyncState> syncState = null,
             Action<string>      openInspector = null,
@@ -162,6 +166,7 @@ namespace NpcTrackerMod.UI
             _config     = config     ?? throw new ArgumentNullException(nameof(config));
             _openInspector = openInspector;
             _requestNpcRoutes = requestNpcRoutes;
+            _resetSelection = resetSelection ?? throw new ArgumentNullException(nameof(resetSelection));
             _saveConfig = saveConfig ?? throw new ArgumentNullException(nameof(saveConfig));
             _i18n       = i18n;
             _syncState  = syncState;
