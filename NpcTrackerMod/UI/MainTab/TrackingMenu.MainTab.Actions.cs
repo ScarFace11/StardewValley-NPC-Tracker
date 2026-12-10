@@ -29,7 +29,7 @@ namespace NpcTrackerMod.UI
         {
             // Вариант с тем же отображаемым именем уже выбран — второй записи не нужно.
             if (_state.SelectedNpcNames.Any(name => _registry.SameVillager(name, npc))) return;
-            if (!_state.SelectedNpcNames.Add(npc)) return;
+            if (!_state.AddSelectedNpc(npc)) return;
 
             _state.NotifySelectedNpcNamesChanged();
             _state.SwitchTargetNPC = true;
@@ -44,7 +44,7 @@ namespace NpcTrackerMod.UI
                 .Where(name => _registry.SameVillager(name, npc)).ToList();
             if (aliases.Count == 0) return;
             foreach (string alias in aliases)
-                _state.SelectedNpcNames.Remove(alias);
+                _state.RemoveSelectedNpc(alias);
 
             _state.NotifySelectedNpcNamesChanged();
             if (_state.SelectedNpcNames.Count == 0)
@@ -94,7 +94,7 @@ namespace NpcTrackerMod.UI
                 name => _registry.SameVillager(name, npc));
             if (existing != null)
                 npc = existing;
-            else if (_state.SelectedNpcNames.Add(npc))
+            else if (_state.AddSelectedNpc(npc))
                 _state.NotifySelectedNpcNamesChanged();
             _state.CurrentNpcName = npc;
             _state.SwitchTargetNPC = true;
@@ -218,17 +218,8 @@ namespace NpcTrackerMod.UI
 
             if (frame.ViewMode != MainViewMode.Location) return;
 
-            _interactive.Add((MainLocationModeRect(frame), ToggleMainLocationToday,
-                T("main.location.mode.tip")));
-            if (MainLocationToday && MainLocationHorizonsFit)
-            {
-                for (int slot = 0; slot < MainLocationHorizonOrder.Length; slot++)
-                {
-                    var horizon = MainLocationHorizonOrder[slot];
-                    _interactive.Add((MainLocationHorizonRect(frame, slot),
-                        () => SetMainLocationHorizon(horizon), T("main.location.horizon.tip")));
-                }
-            }
+            _interactive.Add((MainLocationGroupRect(frame), CycleMainLocationFilter,
+                MainLocationGroupTip(MainLocationGroup)));
             _interactive.Add((MainLocationFieldRect(frame), ToggleMainLocationDropdown,
                 T("main.location.tip")));
             AddMainLocationDropdownInteractive(frame);
@@ -248,6 +239,16 @@ namespace NpcTrackerMod.UI
                 string cardNpc = frame.Nearest.NpcName;
                 _interactive.Add((cardRect, () => ActivateMainRow(frame, cardNpc),
                     MainRowTipKey(frame, cardNpc)));
+            }
+
+            if (MainSelectionResetRect is Rectangle reset)
+                _interactive.Add((reset, ResetNpcSelection, T("npc.reset.tip")));
+
+            if (MainCardFavRect(frame) is Rectangle cardFav)
+            {
+                string cardNpc = frame.Nearest.NpcName;
+                _interactive.Add((cardFav, () => ToggleMainFavourite(cardNpc),
+                    MainFavTip(cardNpc)));
             }
 
             if (frame.EmptySelected && MainListHFor(frame) > 0)

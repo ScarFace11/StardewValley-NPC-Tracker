@@ -39,9 +39,6 @@ namespace NpcTrackerMod
             Helper.Input.Suppress(button);
         }
 
-        // Питомцы, лошади и монстры не в TotalNpcList: в таблице источников у них своя подпись.
-        }
-
 
         /// <summary>Компактное dev-меню: обзор, маршруты, источники и инструменты.</summary>
         private sealed partial class DevMenu : IClickableMenu
@@ -124,11 +121,8 @@ namespace NpcTrackerMod
 
                 if (_tab == 0)
                 {
-                    AddAction(L("Rebuild routes", "Пересобрать маршруты"), () =>
-                    {
-                        _owner._state.EnableDisplay = true;
-                        _owner.StartRouteBuild(null);
-                    }, BX + Pad, _toolbarTop, actionW);
+                    AddAction(L("Rebuild routes", "Пересобрать маршруты"),
+                        _owner.RebuildAllRoutes, BX + Pad, _toolbarTop, actionW);
                     AddAction(L("Close", "Закрыть"), Close,
                         BX + Pad + actionW + gap, _toolbarTop, actionW);
                     return;
@@ -179,11 +173,8 @@ namespace NpcTrackerMod
 #endif
 
                     int actionTop = actionY + ButtonH + 8;
-                    AddAction(L("Rebuild", "Пересобрать"), () =>
-                    {
-                        _owner._state.EnableDisplay = true;
-                        _owner.StartRouteBuild(null);
-                    }, BX + Pad, actionTop, actionW);
+                    AddAction(L("Rebuild", "Пересобрать"), _owner.RebuildAllRoutes,
+                        BX + Pad, actionTop, actionW);
                     AddAction(L("Log route", "Лог маршрута"), _owner.LogDevRoute,
                         BX + Pad + actionW + gap, actionTop, actionW);
                     AddAction(L("Dump snapshot", "Дамп снимка"), _owner.LogDevSnapshot,

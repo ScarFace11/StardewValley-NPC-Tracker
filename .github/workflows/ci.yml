@@ -26,18 +26,10 @@ jobs:
       - name: Validate JSON (manifest + i18n)
         shell: bash
         run: |
-          node -e "
-          const fs = require('fs');
-          const files = [
-            'NpcTrackerMod/manifest.json',
-            'NpcTrackerMod/i18n/default.json',
-            'NpcTrackerMod/i18n/ru.json'
-          ];
-          for (const f of files) {
-            JSON.parse(fs.readFileSync(f, 'utf8'));
-            console.log('OK ' + f);
-          }
-          "
+          node -e "JSON.parse(require('fs').readFileSync('NpcTrackerMod/manifest.json', 'utf8')); console.log('OK manifest.json')"
+          for f in NpcTrackerMod/i18n/*.json; do
+            node -e "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')); console.log('OK ' + process.argv[1])" "$f"
+          done
 
       - name: Validate i18n keys, tokens and static T() calls
         run: python tools/check_i18n.py

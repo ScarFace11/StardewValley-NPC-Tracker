@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using NpcTrackerMod.Core;
+using NpcTrackerMod.Rendering;
+using NpcTrackerMod.UI;
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Characters;
@@ -12,6 +14,7 @@ namespace NpcTrackerMod
 {
     public partial class ModEntry
     {
+        // Питомцы, лошади и монстры не в TotalNpcList: в таблице источников у них своя подпись.
         private string SourceLabelFor(NPC npc)
         {
             if (_registry.NpcModSource.TryGetValue(npc.Name, out string mod)) return mod;
@@ -180,5 +183,6 @@ namespace NpcTrackerMod
                 $"daySteps={snapshot.TimedDaySteps.Count} variantPaths={snapshot.VariantTimedPaths.Count} " +
                 $"variantSteps={snapshot.VariantTimedSteps.Count}",
                 LogLevel.Info);
+        }
     }
 }

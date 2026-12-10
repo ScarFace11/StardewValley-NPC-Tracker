@@ -26,7 +26,7 @@ namespace NpcTrackerMod
         {
             // Возврат из инспектора работает и тогда, когда день ещё не активен.
             ReopenMenuAfterInspector();
-            UpdateMapLegendDrag();
+            UpdateMapSearchFocus();
 
             if (!Context.IsWorldReady) return;
             if (!_dayActive) return;

@@ -69,6 +69,20 @@ namespace NpcTrackerMod.Tracking
             return true;
         }
 
+        /// <summary>Поиск по имени NPC без всей строки списка: панель карты показывает только имя.</summary>
+        public static bool MatchesName(string name, string displayName, string query)
+        {
+            if (string.IsNullOrEmpty(query)) return true;
+
+            foreach (string token in query.Split(QuerySeparators,
+                StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!Contains(name, token) && !Contains(displayName, token)) return false;
+            }
+
+            return true;
+        }
+
         /// <summary>Фильтрует строки и раскладывает их в порядке выбранного режима сортировки.</summary>
         public static List<NpcRow> FilterAndSort(
             IEnumerable<NpcRow> rows,

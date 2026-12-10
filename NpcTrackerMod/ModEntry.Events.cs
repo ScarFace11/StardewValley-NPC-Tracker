@@ -41,6 +41,7 @@ namespace NpcTrackerMod
             Helper.Events.Input.MouseWheelScrolled += OnMouseWheelScrolled;
             Helper.Events.Display.RenderedStep += OnRenderedStep;
             Helper.Events.Display.RenderedWorld += OnRenderedWorld;
+            Helper.Events.Display.RenderedHud += OnRenderedHud;
             Helper.Events.Display.RenderedActiveMenu += OnRenderedActiveMenu;
             Helper.Events.Player.Warped += OnPlayerWarped;
             Helper.Events.Multiplayer.ModMessageReceived += OnModMessageReceived;
@@ -199,7 +200,6 @@ namespace NpcTrackerMod
                 if (runtime == null) continue;
 
                 runtime.Tiles.Clear();
-                runtime.Tiles.NpcPositionColors.Clear();
                 ResetScreenStateForSave(runtime.State);
             }
 
@@ -248,15 +248,36 @@ namespace NpcTrackerMod
         private void OnMouseWheelScrolled(object sender, MouseWheelScrolledEventArgs e)
         {
             if (!Context.IsWorldReady) return;
-            if (TryScrollMapLegend(e)) return;
+            if (TryScrollMapPanel(e)) return;
             if (Game1.activeClickableMenu != null) return;
 
             _tooltipRenderer.HandleWheel((int)e.Position.ScreenPixels.X, (int)e.Position.ScreenPixels.Y, e.Delta);
         }
 
+        /// <summary>Клики остаются карте: ими игрок убирает фокус с поиска или выбирает NPC.</summary>
+        private static bool IsMouseButton(SButton button) =>
+            button == SButton.MouseLeft || button == SButton.MouseRight
+            || button == SButton.MouseMiddle || button == SButton.MouseX1
+            || button == SButton.MouseX2;
+
         private void OnButtonPressed(object sender, ButtonPressedEventArgs e)
         {
             if (!Context.IsWorldReady) return;
+
+            // Первый Escape снимает фокус с поиска на карте, а не закрывает GameMenu.
+            if (e.Button == SButton.Escape && _mapPanelSearchFocused)
+            {
+                _mapPanelSearchFocused = false;
+                Helper.Input.Suppress(e.Button);
+                return;
+            }
+
+            // Пока поиск на карте в фокусе, буквы не должны открывать меню, инвентарь и dev-меню.
+            if (_mapPanelSearchFocused && GetVisibleMapPage() != null && !IsMouseButton(e.Button))
+            {
+                Helper.Input.Suppress(e.Button);
+                return;
+            }
 
             // Dev-меню не зависит от состояния трекера и открытого меню.
             HandleDevKey(e.Button);
@@ -343,7 +364,16 @@ namespace NpcTrackerMod
                         showMapPreview: _config.ShowMapPreview,
                         useGameFaces: _config.ShowGameFaces,
                         refreshOwners: GetTileOwners,
-                        routeColor: _config.RouteColor);
+                        routeColor: _config.RouteColor,
+                        pinnedNpc: PinOwnerFor(owners),
+                        config: _config,
+                        saveConfig: () => Helper.WriteConfig(_config),
+                        onRouteStyleChanged: () =>
+                        {
+                            // Цвет и скрытие видны сразу: старые клетки без очистки не перекрасятся.
+                            _tileRenderer.Clear();
+                            _state.SwitchGetNpcPath = true;
+                        });
 
                     Helper.Input.Suppress(e.Button);
                     Game1.playSound("smallSelect");
@@ -363,6 +393,19 @@ namespace NpcTrackerMod
                     Game1.playSound("smallSelect");
                 }
             }
+        }
+
+        // Клик по тайлу: карточка жителя, по чьему маршруту открыли инспектор, не исчезает после снятия выбора.
+        private string PinOwnerFor(List<(string NpcName, string TimeInfo)> owners)
+        {
+            if (owners == null || owners.Count == 0) return null;
+
+            if (_state.RouteStepMode && !string.IsNullOrEmpty(_state.StepNpcName)
+                && owners.Exists(o => o.NpcName == _state.StepNpcName))
+                return _state.StepNpcName;
+
+            // На клетке один житель: его карточка тоже не должна зависеть от выбора.
+            return owners.Count == 1 ? owners[0].NpcName : null;
         }
 
         // Курсор в мировых координатах против рамки NPC; нужен модулю раньше тайла.
@@ -396,6 +439,21 @@ namespace NpcTrackerMod
             catch (Exception ex)
             {
                 Monitor.Log($"Ошибка отрисовки маршрутов под миром: {ex.Message}\n{ex.StackTrace}", LogLevel.Error);
+            }
+        }
+
+        private void OnRenderedHud(object sender, RenderedHudEventArgs e)
+        {
+            if (!Context.IsWorldReady || !Context.IsPlayerFree) return;
+            if (Game1.activeClickableMenu != null || Game1.CurrentEvent != null) return;
+
+            try
+            {
+                _npcCompass.Draw(e.SpriteBatch);
+            }
+            catch (Exception ex)
+            {
+                Monitor.Log($"Ошибка отрисовки компаса NPC: {ex.Message}", LogLevel.Error);
             }
         }
 

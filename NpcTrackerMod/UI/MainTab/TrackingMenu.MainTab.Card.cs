@@ -23,12 +23,24 @@ namespace NpcTrackerMod.UI
                 card.Y + Math.Max(MAIN_CARD_PAD_Y, (card.Height - MainLineH * 2) / 2));
         }
 
-        private void DrawMainNext(SpriteBatch b, MainFrame frame)
+        private void DrawMainNext(SpriteBatch b, MainFrame frame, Point mouse)
         {
             if (!(MainCardRect(frame) is Rectangle card)) return;
 
             UiTheme.DrawRowBox(b, card, Color.White);
-            DrawMainCard(b, frame, card);
+            DrawMainCard(b, frame, card, mouse);
+        }
+
+        // Сердечко на карточке и добавляет жителя в избранное, и снимает его оттуда.
+        private Rectangle? MainCardFavRect(MainFrame frame)
+        {
+            if (!(MainCardRect(frame) is Rectangle card)
+                || frame.EmptySelected
+                || string.IsNullOrEmpty(frame.Nearest.NpcName)) return null;
+
+            int lineY = MainCardLayout(card).LineY;
+            return new Rectangle(card.Right - 10 - MAIN_FAV_W,
+                lineY + (MainLineH - MAIN_FAV_H) / 2, MAIN_FAV_W, MAIN_FAV_H);
         }
 
         // Прямоугольник карточки; null — когда карточки нет или она не влезла.
@@ -42,7 +54,7 @@ namespace NpcTrackerMod.UI
         }
 
         // Карточка над таблицей: режим задаёт только тексты, раскладка и подсказки общие.
-        private void DrawMainCard(SpriteBatch b, MainFrame frame, Rectangle card)
+        private void DrawMainCard(SpriteBatch b, MainFrame frame, Rectangle card, Point mouse)
         {
             bool locationMode = frame.ViewMode == MainViewMode.Location;
             if (frame.EmptySelected)
@@ -54,8 +66,12 @@ namespace NpcTrackerMod.UI
             var row = frame.Nearest;
             if (string.IsNullOrEmpty(row.NpcName))
             {
+                bool anyLocationRow = frame.LocationCounts.Here + frame.LocationCounts.Arrive
+                    + frame.LocationCounts.Leave > 0;
                 DrawMainNextEmpty(b, card,
-                    locationMode ? "main.location.emptyNow" : "main.next.noNpcTitle",
+                    locationMode
+                        ? anyLocationRow ? "main.location.emptyGroup" : "main.location.emptyNow"
+                        : "main.next.noNpcTitle",
                     locationMode ? null : "main.next.noNpcDetail");
                 return;
             }
@@ -63,6 +79,13 @@ namespace NpcTrackerMod.UI
             var (avatar, textX, textW, lineY) = MainCardLayout(card);
             string displayName = _registry.DisplayNameOf(row.NpcName);
             DrawMainAvatar(b, avatar, row.NpcName);
+            // Заголовок не заезжает под сердечко, подробности по-прежнему во всю ширину.
+            int titleW = textW;
+            if (MainCardFavRect(frame) is Rectangle fav)
+            {
+                titleW = Math.Max(1, textW - MAIN_FAV_W - MAIN_FAV_GAP);
+                DrawMainFavIcon(b, fav, row.NpcName, mouse, true);
+            }
 
             // В «На время» заголовок — имя, а абсолютное время стоит в подробности: «до 18:20 · …».
             bool atTime = frame.ViewMode == MainViewMode.AtTime;
@@ -102,7 +125,13 @@ namespace NpcTrackerMod.UI
                                 location,
                                 time = DisplayText.Time(row.LeaveTime),
                             })
-                        : T("main.location.cardHereNoTime", new { location });
+                        : row.ScheduleElsewhere != null
+                            ? T("main.location.cardHereElsewhere", new
+                            {
+                                location,
+                                schedule = DisplayLocationName(row.ScheduleElsewhere),
+                            })
+                            : T("main.location.cardHereNoTime", new { location });
                 }
                 else if (arrive && string.IsNullOrEmpty(row.Location))
                 {
@@ -129,7 +158,8 @@ namespace NpcTrackerMod.UI
                 if (!here)
                 {
                     string kicker = T(arrive ? "main.location.arrives" : "main.location.leaves");
-                    detail = kicker + " · " + detail;
+                    // Одна фраза без знака: «придёт из Магазина Пьера в 18:00».
+                    detail = kicker + " " + detail;
                 }
 
                 // Справа — сколько идти до этой локации: видно, успеваешь ли к событию.
@@ -179,7 +209,7 @@ namespace NpcTrackerMod.UI
             }
 
             UiText.Draw(b, Game1.smallFont, title,
-                new Rectangle(textX, lineY, textW, MainLineH),
+                new Rectangle(textX, lineY, titleW, MainLineH),
                 UiColors.Wood, UiTextAlign.Left, 1f, true, 0.87f,
                 full => _hoverText = full);
 

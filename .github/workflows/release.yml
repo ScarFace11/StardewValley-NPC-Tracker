@@ -66,9 +66,9 @@ jobs:
             +login "$STEAM_USERNAME" "$STEAM_PASSWORD" \
             +app_update 413150 +quit
 
+      # Сборка обязательна: без zip релиз не публикуется.
       - name: Build mod + release zip
         if: env.STEAM_USERNAME != '' && env.STEAM_PASSWORD != ''
-        continue-on-error: true
         run: |
           dotnet build NpcTrackerMod/NpcTrackerMod.csproj -c Release \
             -p:GamePath="$GITHUB_WORKSPACE/game" \
@@ -76,13 +76,26 @@ jobs:
             -v minimal
           ls -la NpcTrackerMod/bin/Release/net6.0/*.zip
 
+      # Без zip создаётся только черновик, чтобы человек приложил файл и опубликовал сам.
       - name: Publish release
         run: |
-          gh release create "$GITHUB_REF_NAME" --generate-notes || true
-          if ls NpcTrackerMod/bin/Release/net6.0/*.zip >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" NpcTrackerMod/bin/Release/net6.0/*.zip --clobber
+          zip=$(ls NpcTrackerMod/bin/Release/net6.0/*.zip 2>/dev/null | head -n 1)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            :
+          elif [ -n "$zip" ]; then
+            gh release create "$GITHUB_REF_NAME" --generate-notes
           else
-            echo "::warning::No release zip was built. Set the STEAM_USERNAME/STEAM_PASSWORD secrets to enable automatic builds, or attach the zip built locally (NpcTrackerMod/bin/Release/net6.0)."
+            gh release create "$GITHUB_REF_NAME" --draft --generate-notes \
+              --notes "Автосборка недоступна: секреты STEAM_USERNAME/STEAM_PASSWORD не заданы. Приложите zip из NpcTrackerMod/bin/Release/net6.0 и опубликуйте черновик."
+          fi
+          if [ -n "$zip" ]; then
+            gh release upload "$GITHUB_REF_NAME" "$zip" --clobber
+            if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft -q .isDraft)" = "true" ]; then
+              gh release edit "$GITHUB_REF_NAME" --draft=false
+            fi
+          else
+            echo "::error::Release $GITHUB_REF_NAME is a draft without a zip. Attach the locally built zip and publish it."
+            exit 1
           fi
         env:
           GH_TOKEN: ${{ github.token }}

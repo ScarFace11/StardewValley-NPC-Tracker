@@ -77,7 +77,9 @@ namespace NpcTrackerMod.UI
                     case TabRoutes:   ClickRoutes(x, y, playSound);   break;
                     case TabNpc:      ClickNpc(x, y, playSound);      break;
                     case TabSettings: ClickSettings(x, y, playSound); break;
+#if DEBUG
                     case TabInfo:     ClickInfo(x, y);                break;
+#endif
                 }
             }
             catch (Exception ex)
@@ -90,8 +92,10 @@ namespace NpcTrackerMod.UI
         {
             if (_draggingMenuScroll) ApplyMenuScrollFromY(y);
             if (_npcPane.Dragging) ApplyNpcScrollFromY(y);
+#if DEBUG
             if (_activeTab == TabInfo && _infoPane.Dragging)
                 _infoPane.ApplyFromY(y, Frame);
+#endif
             if (_activeTab == TabSettings && _settingsPane.Dragging)
                 ApplySettingsScrollFromY(y);
             if (_activeTab == TabRoutes && _stepNpcDropdownScrollbarDragging)
@@ -116,7 +120,9 @@ namespace NpcTrackerMod.UI
             _draggingSlider        = false;
             _draggingTimeline      = false;
             _npcPane.Dragging       = false;
+#if DEBUG
             _infoPane.Dragging = false;
+#endif
             _settingsPane.Dragging = false;
             _stepNpcDropdownScrollbarDragging = false;
             _stepNpcPickDragging = false;
@@ -194,11 +200,11 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            // Цифры 1–5 переключают вкладки; модальные выборы цвета и уведомления их не перехватывают.
+            // Цифры 1–4 (1–5 в Debug-сборке) переключают вкладки; модальные выборы их не перехватывают.
             if (_pickingColor == null)
             {
                 int hotkeyTab = HotkeyTabSlot(key);
-                if (hotkeyTab >= 0)
+                if (hotkeyTab >= 0 && hotkeyTab < TabOrder.Length)
                 {
                     SwitchTab(TabOrder[hotkeyTab]);
                     return;
@@ -361,12 +367,14 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
+#if DEBUG
             // Инфо: колёсико листает содержимое, если оно не помещается.
             if (_activeTab == TabInfo && MaxInfoScroll > 0)
             {
                 ScrollInfo(ScrollPane.WheelDelta(direction));
                 return;
             }
+#endif
 
             // Настройки: сначала прокручиваем собственный контент вкладки.
             if (_activeTab == TabSettings && SettingsScrollable)

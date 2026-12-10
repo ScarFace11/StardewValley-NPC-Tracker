@@ -277,8 +277,8 @@ namespace NpcTrackerMod.UI
             }
 
             // Повторный клик по полю только закрывает список; переключатели обрабатываются дальше.
-            bool continuesToControls = MainLocationModeRect(frame).Contains(x, y)
-                || MainModeSlotAt(frame, x, y) >= 0;
+            bool continuesToControls = MainModeSlotAt(frame, x, y) >= 0
+                || MainLocationGroupRect(frame).Contains(x, y);
             CloseMainLocationDropdown();
             return !continuesToControls;
         }
@@ -310,6 +310,7 @@ namespace NpcTrackerMod.UI
         // Жители строки: в поиске по имени — сам житель, иначе — кто стоит в локации сейчас.
         private List<(string Name, bool Here)> MainLocationRowNpcs(string location)
         {
+            location = MainLocationKey(location);
             var result = new List<(string, bool)>();
             string query = _state.MainLocationSearch?.Trim();
             var matched = string.IsNullOrEmpty(query)
@@ -341,6 +342,10 @@ namespace NpcTrackerMod.UI
 
             return false;
         }
+
+        // Пустое значение списка — текущая локация игрока: её жители показываются так же, как у остальных.
+        private static string MainLocationKey(string location) =>
+            string.IsNullOrEmpty(location) ? Game1.currentLocation?.Name : location;
 
         private const int MAIN_LOCATION_ICON = 26;
         private const int MAIN_LOCATION_ICON_GAP = 4;
@@ -463,17 +468,25 @@ namespace NpcTrackerMod.UI
             string label = MainLocationLabelFor(location);
             var npcs = MainLocationRowNpcs(location);
 
-            // Считаем иконки от правого края: тексту остаётся не меньше 80 px.
-            int iconsW = 0;
-            int fit = 0;
-            foreach (var entry in npcs)
+            // Не больше двух портретов: остальные показывает «+N», а полный список — в подсказке.
+            const int maxIcons = 2;
+            const int minTextW = 80;
+            int iconUnit = MAIN_LOCATION_ICON + MAIN_LOCATION_ICON_GAP;
+            int fit = Math.Min(maxIcons, npcs.Count);
+            int overflowW = 0;
+            int iconsW = fit * iconUnit;
+            while (fit > 0)
             {
-                int w = MAIN_LOCATION_ICON + MAIN_LOCATION_ICON_GAP;
-                if (rect.Width - 18 - iconsW - w < 80) break;
+                overflowW = npcs.Count > fit
+                    ? Math.Max(MAIN_LOCATION_ICON,
+                        MainLabelW("+" + (npcs.Count - fit)) + 12)
+                    : 0;
+                iconsW = fit * iconUnit + overflowW;
+                if (rect.Width - 18 - iconsW >= minTextW) break;
 
-                iconsW += w;
-                fit++;
+                fit--;
             }
+            if (fit == 0) iconsW = 0;
 
             int textW = Math.Max(1, rect.Width - 18 - iconsW);
             string fitLabel = UiText.Fit(Game1.smallFont, label, textW);
@@ -495,12 +508,22 @@ namespace NpcTrackerMod.UI
                 // Стрелка лежит на самом портрете: у длинного ряда видно, чья она.
                 if (!entry.Here) DrawMainLocationGoArrow(b, avatar);
 
-                x += MAIN_LOCATION_ICON + MAIN_LOCATION_ICON_GAP;
+                x += iconUnit;
+            }
+
+            if (fit > 0 && npcs.Count > fit)
+            {
+                // Счётчик — маленькая деревянная плашка из текстуры меню, а не голый текст.
+                var badge = new Rectangle(x, rect.Y + (rect.Height - MAIN_LOCATION_ICON) / 2,
+                    Math.Min(overflowW, Math.Max(1, rect.Right - 8 - x)), MAIN_LOCATION_ICON);
+                UiTheme.DrawRowBox(b, badge, Color.White);
+                UiText.Draw(b, Game1.smallFont, "+" + (npcs.Count - fit), badge,
+                    UiColors.Ink, UiTextAlign.Center, 1f, false, 0.88f, null);
             }
 
             if (rect.Contains(mouse) && (fitLabel != label || fit < npcs.Count))
             {
-                _mainLocationTipValue = location;
+                _mainLocationTipValue = MainLocationKey(location);
                 _mainLocationTipNpcs = npcs;
             }
         }

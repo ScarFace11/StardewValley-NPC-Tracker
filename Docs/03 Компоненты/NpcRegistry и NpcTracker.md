@@ -28,7 +28,7 @@ status: stable
 | `NpcModIds` | `Dictionary<string,string>` | `UniqueID` мода для алиаса `source.<mod_id>` и диагностического режима |
 | `NpcVariantKeys` | `Dictionary<string, List<string>>` | все ключи вариантов расписания |
 | `ApproximatePaths` | `HashSet<string>` | NPC, чей маршрут выбран по `When` с непроверяемым условием |
-| `BuildStatus` | `RouteBuildStatus` | общий счётчик `N/из M`, последняя ошибка и флаг `Building` по NPC |
+| `BuildStatus` | `RouteBuildStatus` | общий счётчик `N/из M`, последняя ошибка и флаг `Building` по NPC; `Issues` и `WasQueued` живут до конца дня и переживают пересборку, сбрасывает их только `Clear` |
 | `ScheduleIssues` | `Dictionary<string, NpcScheduleIssue>` | причины загрузчика: условие, токен, NPC не найден, источник пропущен |
 | `PartialScheduleCount` | `int` | сколько NPC имеет хотя бы одну причину частичной загрузки (для Info) |
 | `Villagers` | `IReadOnlyList<VillagerEntry>` | единый список жителей: одна запись на отображаемое имя или общий спрайт с копией без расписания; кэш пересобирается при смене `TotalNpcListVersion`/`Store.Revision`/`GameNpcs`/количества имён |
@@ -41,6 +41,7 @@ status: stable
 | `RefreshGameNpcs()` | собирает `GameNpcs` из `Game1.locations.SelectMany(characters)`; вызывается в `DayStarted` |
 | `FindNpc(name)` | O(1) по индексу имён без учёта регистра; глобальная очередь не перебирает `GameNpcs` |
 | `HasScheduleData(name)` | есть ли у NPC игровое или модовое расписание, даже если маршрут ещё не готов |
+| `HasScheduleOrRoute(name)` | есть ли что показать: `HasScheduleData` или `HasRoute`; одно правило скрытия для «Обзора» и вкладки NPC |
 | `ClearDay()` | очищает `TotalNpcList`, `GameNpcs`, индекс `_byName`, `NpcVariantKeys`, `ScheduleIssues` и `BuildStatus`; выбор игрока не трогает |
 | `NotifyTotalNpcListChanged()` | увеличивает `TotalNpcListVersion` после изменения состава |
 | `AddScheduleIssue(name, issue)` | добавляет причину, не теряя уже найденные |
@@ -49,7 +50,7 @@ status: stable
 | `DisplayNameOf(name)` | видимое имя жителя (`Marlon` вместо `MarlonFay`), по нему печатают строки, карточки и поиск |
 | `CanonicalName(name)` / `SameVillager(a, b)` | внутреннее имя-канон и сравнение жителей без учёта алиасов; используются выбором и избранным |
 
-`Villagers` собирает чистая функция `VillagerRoster.Build` (`Tracking/VillagerRoster.cs`): дедуп по `displayName`, а также склейка записей с одинаковым спрайтом, если у одной из них нет расписания; при равенстве ранга — меньшее ordinal-имя. Ранг выше у записи с построенным маршрутом, затем у записи с данными расписания (`VillagerRank`), ключ спрайта даёт `VillagerSpriteKey` из `FindNpc(name).Sprite.Texture.Name`. Внутреннее `Name` остаётся ключом для маршрутов, выбора и диагностики и печатается только в тултипах.
+`Villagers` собирает чистая функция `VillagerRoster.Build` (`Tracking/VillagerRoster.cs`): дедуп по `displayName`, склейка записей по общему признаку имени (внутреннее или отображаемое, без регистра) и склейка записей с одинаковым спрайтом, если у одной из них нет расписания; при равенстве ранга — меньшее ordinal-имя. Ранг выше у записи с построенным маршрутом, затем у записи с данными расписания (`VillagerRank`), ключ спрайта даёт `VillagerSpriteKey` из `FindNpc(name).Sprite.Texture.Name`. Внутреннее `Name` остаётся ключом для маршрутов, выбора и диагностики и печатается только в тултипах.
 
 > [!important] Список текущей локации строит `ModEntry`
 > `ModEntry.RefreshCurrentNpcList(ModState)` пересекает `TotalNpcList` с NPC локации и записывает результат в `ModState` нужного экрана. Он же защищён от `null`: `Game1.currentLocation` может быть `null` на загрузочном экране.

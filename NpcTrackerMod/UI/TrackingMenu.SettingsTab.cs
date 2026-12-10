@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
 using NpcTrackerMod.Core;
+using NpcTrackerMod.Multiplayer;
 using NpcTrackerMod.Rendering;
 using StardewValley.Menus;
 
@@ -85,6 +86,8 @@ namespace NpcTrackerMod.UI
             public Rectangle[] KeybindBtn = new Rectangle[KeybindRows];
             public int NpcHeaderY;
             public Rectangle GameFace;
+            public Rectangle Compass;
+            public Rectangle CompassSelected;
             public int RouteHeaderY;
             public int RouteColorY;
             public int PosColorY;
@@ -106,6 +109,8 @@ namespace NpcTrackerMod.UI
             public int NotifyThresholdY;
             public int NotifyMutedHeaderY;
             public int NotifyListTop;
+            public int NetworkHeaderY;
+            public Rectangle NetworkRow;
             public Rectangle Reset;
         }
 
@@ -182,6 +187,12 @@ namespace NpcTrackerMod.UI
         private Rectangle GameFaceCheckRect() =>
             _settingsLayout?.GameFace ?? Rectangle.Empty;
 
+        private Rectangle CompassCheckRect() =>
+            _settingsLayout?.Compass ?? Rectangle.Empty;
+
+        private Rectangle CompassSelectedCheckRect() =>
+            _settingsLayout?.CompassSelected ?? Rectangle.Empty;
+
         private Rectangle MapCheckRect() =>
             _settingsLayout?.Map ?? Rectangle.Empty;
 
@@ -212,6 +223,8 @@ namespace NpcTrackerMod.UI
         private static readonly int[] DepartureAlertSteps = { 5, 10, 15 };
 
         private ClickableCheckbox _gameFaceCheck;
+        private ClickableCheckbox _compassCheck;
+        private ClickableCheckbox _compassSelectedCheck;
         private ClickableCheckbox _mapCheck;
         private ClickableCheckbox _layerCheck;
         private ClickableCheckbox _worldRoutesCheck;
@@ -308,6 +321,25 @@ namespace NpcTrackerMod.UI
                 ? "settings.notifications.unmuteSelected"
                 : "settings.notifications.muteSelectedCount", new { count });
         }
+
+        // ── Сеть ───────────────────────────────────────────────────────────────
+
+        /// <summary>Состояние синхронизации маршрутов берётся из того же делегата, что передал ModEntry.</summary>
+        private RouteSyncState CurrentSyncState() =>
+            _syncState?.Invoke() ?? RouteSyncState.Singleplayer;
+
+        private string SyncStateLabel(RouteSyncState state) =>
+            state switch
+            {
+                RouteSyncState.WaitingForHost    => T("settings.network.waiting"),
+                RouteSyncState.Synced            => T(StardewModdingAPI.Context.IsMainPlayer
+                    ? "settings.network.hostSynced" : "settings.network.synced"),
+                RouteSyncState.Fallback          => T("settings.network.fallback"),
+                RouteSyncState.VersionMismatch   => T("settings.network.versionMismatch"),
+                RouteSyncState.SnapshotTooLarge  => T("settings.network.snapshotTooLarge"),
+                RouteSyncState.SendFailed        => T("settings.network.sendFailed"),
+                _                                => T("settings.network.waiting")
+            };
 
     }
 }

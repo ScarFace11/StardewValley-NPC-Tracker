@@ -67,7 +67,7 @@ namespace NpcTrackerMod.UI
 
             int px = CardInnerLeft(card);
             int py = card.Y + CardTopInset;
-            int contentRight = CardInnerRight(card);
+            int contentRight = CardTextRight(index);
 
             // ── Строка 1: портрет, имя, чип источника ──
             int avatar = AvatarSize;
@@ -108,7 +108,7 @@ namespace NpcTrackerMod.UI
 
             // Время прохода по тайлу раньше стояло в строке статуса; метка нужна, а строки больше нет.
             if (!string.IsNullOrEmpty(data.TimeInfo))
-                routeLine += " · " + data.TimeInfo;
+                routeLine += ", " + data.TimeInfo;
 
             string routeShown = UiText.Fit(Game1.smallFont, routeLine, contentRight - nameX);
             int routeY = py + CardRouteY;
@@ -120,7 +120,7 @@ namespace NpcTrackerMod.UI
                 && new Rectangle(nameX, routeY, contentRight - nameX, UiMetrics.SmallLineH)
                     .Contains(Game1.getMouseX(), Game1.getMouseY()))
             {
-                _lineTip = string.IsNullOrEmpty(issue) ? routeLine : routeLine + " · " + issue;
+                _lineTip = string.IsNullOrEmpty(issue) ? routeLine : routeLine + ", " + issue;
             }
 
             // ── Расписание: свёрнуто — одна строка «сейчас → далее», раскрыто — все строки ──
@@ -154,7 +154,7 @@ namespace NpcTrackerMod.UI
                 DrawQuickSchedule(b, view, card, index);
             }
 
-            if (HasHiddenRows(index))
+            if (ShowMoreLink(index))
             {
                 var link = MoreLinkRect(index);
                 bool linkHover = link.Contains(mouse);
@@ -184,6 +184,7 @@ namespace NpcTrackerMod.UI
             UiTheme.DrawButton(b, selectBtn, SelectLabel(selected), selectHover,
                 selected ? UiColors.Wood : UiColors.Ink);
 
+            if (HasStyleButton(index)) DrawStyleButton(b, index);
         }
 
         private string DescribeIssue(NpcCardData data)
@@ -201,7 +202,7 @@ namespace NpcTrackerMod.UI
             if ((issue & NpcScheduleIssue.NoSchedule) != 0)
                 labels.Add(T(data.ScheduleLoaded
                     ? "npc.issue.routePending" : "npc.issue.noSchedule"));
-            return labels.Count > 0 ? string.Join(" · ", labels) : null;
+            return labels.Count > 0 ? string.Join(", ", labels) : null;
     }
     }
 }

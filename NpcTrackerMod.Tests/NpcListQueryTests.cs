@@ -51,6 +51,27 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void MatchesName_UsesNameAndDisplayName()
+        {
+            Assert.True(NpcListQuery.MatchesName("MarlonFay", "Marlon", "marlon"));
+            Assert.True(NpcListQuery.MatchesName("MarlonFay", "Marlon", "fay"));
+            Assert.False(NpcListQuery.MatchesName("Abigail", "Абигейл", "магазин"));
+        }
+
+        [Fact]
+        public void MatchesName_AllWordsMustMatch()
+        {
+            Assert.True(NpcListQuery.MatchesName("Marnie", "Марни", "мар ни"));
+            Assert.False(NpcListQuery.MatchesName("Marnie", "Марни", "мар ган"));
+        }
+
+        [Fact]
+        public void MatchesName_EmptyQueryKeepsRow()
+        {
+            Assert.True(NpcListQuery.MatchesName("Abigail", null, null));
+        }
+
+        [Fact]
         public void Matches_ByModName()
         {
             var result = NpcListQuery.FilterAndSort(Sample(), "sve", null, null, 0);

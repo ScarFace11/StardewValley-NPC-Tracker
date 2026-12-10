@@ -36,6 +36,13 @@ namespace NpcTrackerMod.Rendering
         private int    _cachedGridHeight;
         private string _tileLocation;
 
+        // Вёдра тайлов: кадр обходит только вёдра вьюпорта, а не всю карту.
+        private readonly Dictionary<long, List<Point>> _tileBuckets = new Dictionary<long, List<Point>>();
+        private readonly Dictionary<long, List<Point>> _npcBuckets = new Dictionary<long, List<Point>>();
+        private readonly Dictionary<long, List<Point>> _arrowBuckets = new Dictionary<long, List<Point>>();
+        // Общий буфер кадра: тайлы одного слоя, собранные из видимых вёдер.
+        private readonly List<Point> _visibleTiles = new List<Point>();
+
         public TileRenderer(GraphicsDevice graphicsDevice)
         {
             _lineTexture = new Texture2D(graphicsDevice, 1, 1);
@@ -48,14 +55,18 @@ namespace NpcTrackerMod.Rendering
         public void MarkTile(Point tile, Color color, int priority)
         {
             EnsureLocation();
-            if (!TileStates.TryGetValue(tile, out var cur) || cur.Priority < priority)
-                TileStates[tile] = (cur.Original, color, priority);
+            bool added = !TileStates.TryGetValue(tile, out var cur);
+            if (!added && cur.Priority >= priority) return;
+
+            TileStates[tile] = (cur.Original, color, priority);
+            if (added) AddTile(_tileBuckets, tile);
         }
 
         /// <summary>Помечает стрелку направления на тайле текущего шага.</summary>
         public void MarkStepArrow(Point tile, int direction)
         {
             EnsureLocation();
+            if (!StepArrows.ContainsKey(tile)) AddTile(_arrowBuckets, tile);
             StepArrows[tile] = direction;
         }
 
@@ -63,6 +74,7 @@ namespace NpcTrackerMod.Rendering
         public void MarkNpcPosition(Point tile, Color color)
         {
             EnsureLocation();
+            if (!NpcPositionColors.ContainsKey(tile)) AddTile(_npcBuckets, tile);
             NpcPositionColors[tile] = color;
         }
 
@@ -83,7 +95,7 @@ namespace NpcTrackerMod.Rendering
         /// <summary>Убирает временный цвет NPC с тайла (при движении персонажа).</summary>
         public void RestorePosition(Point tile)
         {
-            NpcPositionColors.Remove(tile);
+            if (NpcPositionColors.Remove(tile)) RemoveTile(_npcBuckets, tile);
         }
 
         // ── Отрисовка ────────────────────────────────────────────────────────────
@@ -98,14 +110,15 @@ namespace NpcTrackerMod.Rendering
             int vpRight  = (int)((cameraOffset.X + Game1.viewport.Width)  / TileSize) + 1;
             int vpBottom = (int)((cameraOffset.Y + Game1.viewport.Height) / TileSize) + 1;
 
-            foreach (var kvp in TileStates)
+            CollectVisible(_tileBuckets, vpLeft, vpTop, vpRight, vpBottom);
+            for (int i = 0; i < _visibleTiles.Count; i++)
             {
-                int tx = kvp.Key.X;
-                int ty = kvp.Key.Y;
-                if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
+                Point tile = _visibleTiles[i];
+                if (!TileStates.TryGetValue(tile, out var state)) continue;
+                if (!InViewport(tile, vpLeft, vpTop, vpRight, vpBottom)) continue;
 
-                var pos = new Vector2(tx * TileSize, ty * TileSize) - cameraOffset;
-                DrawFilledTile(batch, pos, kvp.Value.Current);
+                var pos = new Vector2(tile.X * TileSize, tile.Y * TileSize) - cameraOffset;
+                DrawFilledTile(batch, pos, state.Current);
             }
 
             DrawNpcPositions(batch, cameraOffset, vpLeft, vpTop, vpRight, vpBottom);
@@ -116,14 +129,15 @@ namespace NpcTrackerMod.Rendering
         private void DrawNpcPositions(SpriteBatch batch, Vector2 cameraOffset,
             int vpLeft, int vpTop, int vpRight, int vpBottom)
         {
-            foreach (var kvp in NpcPositionColors)
+            CollectVisible(_npcBuckets, vpLeft, vpTop, vpRight, vpBottom);
+            for (int i = 0; i < _visibleTiles.Count; i++)
             {
-                int tx = kvp.Key.X;
-                int ty = kvp.Key.Y;
-                if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
+                Point tile = _visibleTiles[i];
+                if (!NpcPositionColors.TryGetValue(tile, out var color)) continue;
+                if (!InViewport(tile, vpLeft, vpTop, vpRight, vpBottom)) continue;
 
-                var pos = new Vector2(tx * TileSize, ty * TileSize) - cameraOffset;
-                DrawFilledTile(batch, pos, kvp.Value);
+                var pos = new Vector2(tile.X * TileSize, tile.Y * TileSize) - cameraOffset;
+                DrawFilledTile(batch, pos, color);
             }
         }
 
@@ -140,17 +154,18 @@ namespace NpcTrackerMod.Rendering
                                       TileSize / (float)source.Height);
             var tint    = new Color(120, 82, 32, 235);
 
-            foreach (var kvp in StepArrows)
+            CollectVisible(_arrowBuckets, vpLeft, vpTop, vpRight, vpBottom);
+            for (int i = 0; i < _visibleTiles.Count; i++)
             {
-                int tx = kvp.Key.X;
-                int ty = kvp.Key.Y;
-                if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
+                Point tile = _visibleTiles[i];
+                if (!StepArrows.TryGetValue(tile, out int arrow)) continue;
+                if (!InViewport(tile, vpLeft, vpTop, vpRight, vpBottom)) continue;
 
-                var center = new Vector2(tx * TileSize + TileSize / 2f,
-                    ty * TileSize + TileSize / 2f) - cameraOffset;
-                float rotation = kvp.Value == 0 ? -MathHelper.PiOver2
-                    : kvp.Value == 1 ? 0f
-                    : kvp.Value == 2 ? MathHelper.PiOver2
+                var center = new Vector2(tile.X * TileSize + TileSize / 2f,
+                    tile.Y * TileSize + TileSize / 2f) - cameraOffset;
+                float rotation = arrow == 0 ? -MathHelper.PiOver2
+                    : arrow == 1 ? 0f
+                    : arrow == 2 ? MathHelper.PiOver2
                     : MathHelper.Pi;
 
                 batch.Draw(texture, center, source, tint, rotation, origin,
@@ -216,11 +231,7 @@ namespace NpcTrackerMod.Rendering
         /// <summary>Очищает состояние тайлов, владельцев и кеш сетки (смена локации / начало дня).</summary>
         public void Clear()
         {
-            TileStates.Clear();
-            TileOwners.Clear();
-            StepArrows.Clear();
-            NpcPositionColors.Clear();
-            _cachedGridLocation = null;
+            ClearState();
             _tileLocation = null;
         }
 
@@ -231,11 +242,62 @@ namespace NpcTrackerMod.Rendering
             if (string.Equals(location, _tileLocation, StringComparison.Ordinal)) return;
 
             _tileLocation = location;
+            ClearState();
+        }
+
+        private void ClearState()
+        {
             TileStates.Clear();
             TileOwners.Clear();
             StepArrows.Clear();
             NpcPositionColors.Clear();
+            _tileBuckets.Clear();
+            _npcBuckets.Clear();
+            _arrowBuckets.Clear();
+            _visibleTiles.Clear();
             _cachedGridLocation = null;
+        }
+
+        // Собирает тайлы только из вёдер, пересекающих вьюпорт.
+        private void CollectVisible(Dictionary<long, List<Point>> buckets,
+            int tileLeft, int tileTop, int tileRight, int tileBottom)
+        {
+            _visibleTiles.Clear();
+            int leftBucket   = TileBuckets.Bucket(tileLeft);
+            int rightBucket  = TileBuckets.Bucket(tileRight);
+            int topBucket    = TileBuckets.Bucket(tileTop);
+            int bottomBucket = TileBuckets.Bucket(tileBottom);
+
+            for (int by = topBucket; by <= bottomBucket; by++)
+            {
+                for (int bx = leftBucket; bx <= rightBucket; bx++)
+                {
+                    if (!buckets.TryGetValue(TileBuckets.Key(bx, by), out var tiles)) continue;
+                    for (int i = 0; i < tiles.Count; i++) _visibleTiles.Add(tiles[i]);
+                }
+            }
+        }
+
+        // Ведро может торчать за вьюпорт до 7 тайлов: лишние не рисуем, как и раньше.
+        private static bool InViewport(Point tile, int left, int top, int right, int bottom) =>
+            tile.X >= left && tile.X <= right && tile.Y >= top && tile.Y <= bottom;
+
+        private static void AddTile(Dictionary<long, List<Point>> buckets, Point tile)
+        {
+            long key = TileBuckets.KeyOfTile(tile.X, tile.Y);
+            if (!buckets.TryGetValue(key, out var tiles))
+                buckets[key] = tiles = new List<Point>();
+            // Повторная пометка того же тайла не должна дублировать его в ведре.
+            if (!tiles.Contains(tile)) tiles.Add(tile);
+        }
+
+        private static void RemoveTile(Dictionary<long, List<Point>> buckets, Point tile)
+        {
+            long key = TileBuckets.KeyOfTile(tile.X, tile.Y);
+            if (!buckets.TryGetValue(key, out var tiles)) return;
+
+            tiles.Remove(tile);
+            if (tiles.Count == 0) buckets.Remove(key);
         }
 
         // ── Приватные хелперы ─────────────────────────────────────────────────────

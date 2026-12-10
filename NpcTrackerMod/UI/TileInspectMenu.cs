@@ -97,10 +97,12 @@ namespace NpcTrackerMod.UI
 
         private readonly List<NpcCardData> _npcData;
         private readonly List<(string NpcName, string TimeInfo)> _owners;
+
+        /// <summary>NPC, через которого открыли инспектор: его карточка не исчезает при снятии выбора.</summary>
+        private readonly string _pinnedNpc;
         private readonly Func<Point, List<(string NpcName, string TimeInfo)>> _refreshOwners;
         private int _dataRevision;
         private string _selectionSignature;
-        private double _updatedAtMs = -10000;
 
         // ── Скролл ────────────────────────────────────────────────────────────────
         private float _scrollPixels;
@@ -163,6 +165,11 @@ namespace NpcTrackerMod.UI
         // Цвет маршрута берётся из той же настройки, что и в мире.
         private readonly Color _routeColor;
 
+        // Оформление маршрута пишется в конфиг; сохранение и перерисовку делает ModEntry.
+        private readonly ModConfig _config;
+        private readonly Action _saveConfig;
+        private readonly Action _onRouteStyleChanged;
+
         // Буфер time filter для превью: не аллоцируем наборы на каждый кадр.
         private readonly Dictionary<string, HashSet<TilePoint>> _previewRouteBuffer
             = new Dictionary<string, HashSet<TilePoint>>(StringComparer.Ordinal);
@@ -201,7 +208,11 @@ namespace NpcTrackerMod.UI
             bool showMapPreview = true,
             bool useGameFaces = true,
             Func<Point, List<(string NpcName, string TimeInfo)>> refreshOwners = null,
-            string routeColor = null)
+            string routeColor = null,
+            string pinnedNpc = null,
+            ModConfig config = null,
+            Action saveConfig = null,
+            Action onRouteStyleChanged = null)
             : base(0, 0, BOX_W_MAX, 0)
         {
             _monitor     = monitor  ?? throw new ArgumentNullException(nameof(monitor));
@@ -216,13 +227,17 @@ namespace NpcTrackerMod.UI
             _showMapPreview = showMapPreview;
             _useGameFaces = useGameFaces;
             _routeColor = ModConfig.ParseColor(routeColor, Color.Green);
+            _config = config;
+            _saveConfig = saveConfig;
+            _onRouteStyleChanged = onRouteStyleChanged;
             _refreshOwners = refreshOwners;
+            _pinnedNpc = pinnedNpc;
             _owners = owners ?? new List<(string NpcName, string TimeInfo)>();
             _dataRevision = _registry.Store.Revision;
             _selectionSignature = SelectionSignature();
 
             _npcData = TileInspectProvider.Build(
-                _registry, _state, _owners, gameNpcs, _state.SelectedNpcNames);
+                _registry, _state, _owners, gameNpcs, _state.SelectedNpcNames, _pinnedNpc);
 
             InitPosition();
         }
@@ -305,16 +320,6 @@ namespace NpcTrackerMod.UI
                     UiColors.InkSoft, UiTextAlign.Center, 1f, false, 0f,
                     full => _lineTip = full);
 
-                if (Game1.currentGameTime != null
-                    && Game1.currentGameTime.TotalGameTime.TotalMilliseconds - _updatedAtMs < 2500)
-                {
-                    string updated = T("inspect.updated");
-                    var updatedSz = Game1.smallFont.MeasureString(updated);
-                    UiTheme.DrawText(b, updated, Game1.smallFont,
-                        new Vector2(BX + (BoxW - updatedSz.X) / 2f,
-                            coordsY + Math.Max(20, lineH - 6)), UiColors.Muted);
-                }
-
                 if (_npcData.Count == 0)
                 {
                     DrawCentered(b, T("inspect.empty"),
@@ -325,6 +330,8 @@ namespace NpcTrackerMod.UI
                     DrawCardList(b);
                     DrawCounterPlate(b, h);
                 }
+                DrawStyleList(b);
+                DrawStyleButtonTip(b);
                 DrawSnapFocus(b);
                 _closeBtn.draw(b);
 
@@ -404,11 +411,11 @@ namespace NpcTrackerMod.UI
 
             _npcData.Clear();
             _npcData.AddRange(TileInspectProvider.Build(
-                _registry, _state, owners, _registry.GameNpcs, _state.SelectedNpcNames));
+                _registry, _state, owners, _registry.GameNpcs, _state.SelectedNpcNames, _pinnedNpc));
 
             if (_expandedCard >= _npcData.Count) _expandedCard = -1;
             if (_detailCard >= _npcData.Count) ClearDetail();
-            _updatedAtMs = Game1.currentGameTime?.TotalGameTime.TotalMilliseconds ?? 0;
+            if (_styleOpen >= _npcData.Count || !HasStyleButton(_styleOpen)) _styleOpen = -1;
             RebuildInteractive();
             ClampScrollState();
         }
@@ -493,6 +500,11 @@ namespace NpcTrackerMod.UI
             switch (key)
             {
                 case Keys.Escape:
+                    if (_styleOpen >= 0)
+                    {
+                        _styleOpen = -1;
+                        break;
+                    }
                     if (_detailCard >= 0)
                     {
                         ClearDetail();
@@ -670,18 +682,23 @@ namespace NpcTrackerMod.UI
                 index = LastVisibleCard + 1,
                 total = _npcData.Count
             });
-            var sz = Game1.smallFont.MeasureString(counter);
 
-            int w = (int)sz.X + 28;
-            int h = (int)sz.Y + 10;
+            // Ширина по шаблону с максимальными цифрами: при прокрутке плашка не меняет размер.
+            string digits = new string('9', _npcData.Count.ToString().Length);
+            var sz = Game1.smallFont.MeasureString(
+                T("inspect.counter", new { index = digits, total = digits }));
+
+            int w = (int)Math.Ceiling(sz.X) + 28;
+            int h = (int)Math.Ceiling(sz.Y) + 10;
             int x = BX + (BoxW - w) / 2;
             int y = BY + boxH - h / 2 - 2;
 
             IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
                 x, y, w, h, Color.White, 1f, false);
 
+            var textSize = Game1.smallFont.MeasureString(counter);
             b.DrawString(Game1.smallFont, counter,
-                new Vector2(x + 14, y + 5), UiColors.Ink);
+                new Vector2(x + (w - textSize.X) / 2f, y + (h - textSize.Y) / 2f), UiColors.Ink);
         }
 
     }

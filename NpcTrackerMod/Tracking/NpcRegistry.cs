@@ -104,6 +104,10 @@ namespace NpcTrackerMod.Tracking
         /// <summary>Есть ли у NPC построенный дневной или глобальный маршрут.</summary>
         public bool HasRoute(string npcName) => _store.HasRoute(npcName);
 
+        /// <summary>Есть ли что показать: расписание или маршрут. Житель без обоих скрывается в «Обзоре» и во вкладке NPC.</summary>
+        public bool HasScheduleOrRoute(string npcName) =>
+            HasScheduleData(npcName) || HasRoute(npcName);
+
         /// <summary>NPC требует внимания: ошибка, неразрешённое условие, токен или отсутствующий маршрут.</summary>
         public bool IsProblem(string npcName)
         {
@@ -117,8 +121,19 @@ namespace NpcTrackerMod.Tracking
                 | NpcScheduleIssue.NpcNotFound)) != 0)
                 return true;
 
-            // Строящийся маршрут не проблема, но он не должен скрывать ошибку.
-            return (issue & NpcScheduleIssue.Building) == 0 && !HasRoute(npcName);
+            return HasMissingRoute(npcName);
+        }
+
+        /// <summary>Маршрут заказывали, он не строится и готового нет — это и есть «не построен».</summary>
+        public bool HasMissingRoute(string npcName)
+        {
+            if (string.IsNullOrEmpty(npcName) || HasRoute(npcName)) return false;
+
+            var issue = GetIssues(npcName);
+            // Сборка и ошибка — свои причины: отсутствие пути они уже объясняют.
+            if ((issue & (NpcScheduleIssue.Building | NpcScheduleIssue.BuildError)) != 0) return false;
+
+            return (issue & NpcScheduleIssue.NoSchedule) != 0 || BuildStatus.WasQueued(npcName);
         }
 
         /// <summary>Сколько NPC имеют точный маршрут без известных предупреждений.</summary>

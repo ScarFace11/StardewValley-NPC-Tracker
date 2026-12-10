@@ -43,19 +43,18 @@ namespace NpcTrackerMod.UI
                     if (_npcSettingsOpen && _npcHideNoRouteCheck != null)
                         _interactive.Add((NpcHideNoRouteCheckRect(), () => _npcHideNoRouteCheck.Toggle(),
                             T("npc.filter.hideNoRoute.tip")));
+#if DEBUG
                     if (_npcSettingsOpen && _npcOnlyIssuesCheck != null)
                         _interactive.Add((NpcOnlyIssuesCheckRect(), () => _npcOnlyIssuesCheck.Toggle(),
                             T("npc.filter.onlyIssues.tip")));
-                    if (_npcSettingsOpen && _npcSelectedFirstCheck != null)
-                        _interactive.Add((NpcSelectedFirstCheckRect(), () => _npcSelectedFirstCheck.Toggle(),
-                            T("npc.filter.selectedFirst.tip")));
+#endif
                     _interactive.Add((NpcSearchRect(), FocusNpcSearch, T("npc.search.tip")));
                     _interactive.Add((NpcModBtnRect(), () => ToggleNpcDropdown(NpcDropdownKind.Mod), null));
                     _interactive.Add((NpcSortBtnRect(), () => ToggleNpcDropdown(NpcDropdownKind.Sort),
                         T("npc.sort.tip", new { mode = NpcSortLabel })));
                     if (HasSelection)
                         _interactive.Add((NpcResetBtnRect(), ResetNpcSelection,
-                            T("npc.reset.tip")));
+                            NpcSelectionButtonTip));
                     AddNpcDropdownInteractive();
 
                     // Действие строки зависит от её состояния: выбрать или снять выбор.
@@ -106,6 +105,13 @@ namespace NpcTrackerMod.UI
                     if (_gameFaceCheck != null)
                         _interactive.Add((_gameFaceCheck.Bounds, () => _gameFaceCheck.Toggle(),
                             T("settings.gameFaces.tip")));
+                    if (_compassCheck != null)
+                        _interactive.Add((_compassCheck.Bounds, () => _compassCheck.Toggle(),
+                            T("settings.compass.tip")));
+                    if (_compassSelectedCheck != null)
+                        _interactive.Add((_compassSelectedCheck.Bounds,
+                            () => _compassSelectedCheck.Toggle(),
+                            T("settings.compass.selectedOnly.tip")));
 
                     // «Карта и клетки» — обычная секция: строки видны всегда и все в фокусе.
                     if (_layerCheck != null)
@@ -150,6 +156,7 @@ namespace NpcTrackerMod.UI
                         T("settings.reset.tip")));
                     break;
 
+#if DEBUG
                 case TabInfo:
                     // Info — режим чтения: фокус ходит по заголовкам секций, а полосы у скроллбара листают текст.
                     if (_infoRows.Count == 0) UpdateInfoContent();
@@ -170,6 +177,7 @@ namespace NpcTrackerMod.UI
                             () => ScrollInfo(-ScrollPane.Step), T("info.scroll.up")));
                     }
                     break;
+#endif
             }
 
             // Обход идёт сверху вниз и слева направо, как элементы стоят на экране.
@@ -188,12 +196,14 @@ namespace NpcTrackerMod.UI
             bool up   = key == Microsoft.Xna.Framework.Input.Keys.Up;
             bool down = key == Microsoft.Xna.Framework.Input.Keys.Down;
 
+#if DEBUG
             // Info — только текст: ↑/↓ сразу листают страницу, не требуя наводить фокус.
             if (_activeTab == TabInfo && (up || down) && MaxInfoScroll > 0)
             {
                 ScrollInfo(up ? -ScrollPane.Step : ScrollPane.Step);
                 return true;
             }
+#endif
 
             // На вкладке NPC ↑/↓ листают строки списка: там фокус ходит только по Tab.
             bool move = key == Microsoft.Xna.Framework.Input.Keys.Tab
@@ -237,7 +247,9 @@ namespace NpcTrackerMod.UI
             if (_interactive.Count == 0) return;
             _snapIndex = UiMath.WrapIndex(_snapIndex, delta, _interactive.Count);
             EnsureSettingsSnapVisible();
+#if DEBUG
             EnsureInfoSnapVisible();
+#endif
             EnsureFocusVisible();
             Game1.playSound("smallSelect");
         }
@@ -280,8 +292,10 @@ namespace NpcTrackerMod.UI
         /// <summary>Контент Info и Settings меряется здесь, а не в draw: отрисовка читает готовое.</summary>
         private void UpdateActiveTabContent()
         {
+#if DEBUG
             if (_activeTab == TabInfo) UpdateInfoContent();
-            else if (_activeTab == TabSettings) UpdateSettingsContent();
+#endif
+            if (_activeTab == TabSettings) UpdateSettingsContent();
         }
 
         private void ActivateSnapped()

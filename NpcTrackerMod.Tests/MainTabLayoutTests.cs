@@ -155,20 +155,43 @@ namespace NpcTrackerMod.Tests
         public void NearestHereRow_emptyIsDefault() =>
             Assert.Null(MainTabLayout.NearestHereRow(null).NpcName);
 
-        [Fact]
-        public void MovesWithin_countsOnlyMovesInsideWindow()
+        private static List<MainPresenceRow> LocationRows() => new List<MainPresenceRow>
         {
-            var rows = new List<MainPresenceRow>
-            {
-                Presence(20, false),
-                Presence(60, false),
-                Presence(61, false),
-                Presence(30, true),
-                Presence(null, false),
-            };
+            new MainPresenceRow("Here", 30, 1800, null, MainRowKind.Here, "Town"),
+            new MainPresenceRow("Mismatch", null, 0, null, MainRowKind.Here, "Town", "Beach"),
+            new MainPresenceRow("NoPlan", null, 0, null, MainRowKind.NoSchedule, "Town"),
+            new MainPresenceRow("Arrive", 10, 1300, "Town", MainRowKind.Arrive, "Farm"),
+            new MainPresenceRow("Leave", 20, 1400, "Beach", MainRowKind.Leaves, "Town"),
+        };
 
-            Assert.Equal(2, MainTabLayout.MovesWithin(rows, 60));
-            Assert.Equal(0, MainTabLayout.MovesWithin(null, 60));
+        [Fact]
+        public void CountLocationGroups_counts_here_including_no_schedule_and_mismatch()
+        {
+            var counts = MainTabLayout.CountLocationGroups(LocationRows());
+
+            Assert.Equal(3, counts.Here);
+            Assert.Equal(1, counts.Arrive);
+            Assert.Equal(1, counts.Leave);
+        }
+
+        [Fact]
+        public void FilterLocationRows_here_keeps_no_schedule_rows()
+        {
+            var filtered = MainTabLayout.FilterLocationRows(LocationRows(),
+                MainLocationFilter.Here);
+
+            Assert.Equal(new[] { "Here", "Mismatch", "NoPlan" },
+                filtered.Select(row => row.NpcName));
+        }
+
+        [Fact]
+        public void FilterLocationRows_all_keeps_source_order()
+        {
+            var filtered = MainTabLayout.FilterLocationRows(LocationRows(),
+                MainLocationFilter.All);
+
+            Assert.Equal(new[] { "Here", "Mismatch", "NoPlan", "Arrive", "Leave" },
+                filtered.Select(row => row.NpcName));
         }
 
         [Fact]
@@ -405,11 +428,11 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
-        public void CardRowIndex_keeps_a_sole_row()
+        public void CardRowIndex_removes_a_sole_row()
         {
             var rows = new List<MainPresenceRow> { Row("Abigail", 30, 600, MainRowKind.Leaves) };
 
-            Assert.Equal(-1, MainTabLayout.CardRowIndex(rows, rows[0]));
+            Assert.Equal(0, MainTabLayout.CardRowIndex(rows, rows[0]));
         }
 
         [Fact]

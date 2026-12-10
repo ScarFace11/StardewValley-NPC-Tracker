@@ -64,6 +64,9 @@ namespace NpcTrackerMod.Tracking
             foreach (string name in all)
                 keptNames.Add(canonicalByName[name]);
 
+            // Внутреннее имя английское, а отображаемое может быть переведённым: общий признак — один житель.
+            MergeByIdentity(all, canonicalByName, keptNames, displayNameOf, rankOf);
+
             if (spriteKeyOf != null)
             {
                 // Один спрайт и отсутствие расписания у копии — дубль; оставляем запись с маршрутом.
@@ -123,6 +126,89 @@ namespace NpcTrackerMod.Tracking
             villagers.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
             return villagers;
         }
+
+        /// <summary>Склеивает записи с общим признаком имени: внутренним или отображаемым, без регистра и пробелов.</summary>
+        private static void MergeByIdentity(List<string> all,
+            Dictionary<string, string> canonicalByName, HashSet<string> keptNames,
+            Func<string, string> displayNameOf, Func<string, int> rankOf)
+        {
+            var kept = new List<string>(keptNames);
+            if (kept.Count < 2) return;
+
+            var parent = new int[kept.Count];
+            for (int i = 0; i < parent.Length; i++) parent[i] = i;
+
+            int Find(int i)
+            {
+                while (parent[i] != i)
+                {
+                    parent[i] = parent[parent[i]];
+                    i = parent[i];
+                }
+
+                return i;
+            }
+
+            void Union(int left, int right)
+            {
+                int a = Find(left), b = Find(right);
+                if (a != b) parent[b] = a;
+            }
+
+            // Один признак может встретиться у двух записей: «Gunther» и «Гюнтер» делят английское имя.
+            var byToken = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < kept.Count; i++)
+            {
+                foreach (string token in IdentityTokens(kept[i], DisplayOf(displayNameOf, kept[i])))
+                {
+                    if (!byToken.TryGetValue(token, out int first))
+                    {
+                        byToken[token] = i;
+                        continue;
+                    }
+
+                    Union(first, i);
+                }
+            }
+
+            var keepers = new Dictionary<int, string>();
+            for (int i = 0; i < kept.Count; i++)
+            {
+                int root = Find(i);
+                string candidate = kept[i];
+                if (!keepers.TryGetValue(root, out string keeper)
+                    || RankOf(rankOf, candidate) > RankOf(rankOf, keeper)
+                    || (RankOf(rankOf, candidate) == RankOf(rankOf, keeper)
+                        && string.CompareOrdinal(candidate, keeper) < 0))
+                    keepers[root] = candidate;
+            }
+
+            if (keepers.Count == kept.Count) return;
+
+            var mergedTo = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (int i = 0; i < kept.Count; i++)
+                mergedTo[kept[i]] = keepers[Find(i)];
+
+            foreach (string name in all)
+                if (mergedTo.TryGetValue(canonicalByName[name], out string keeper))
+                    canonicalByName[name] = keeper;
+
+            keptNames.Clear();
+            foreach (string keeper in mergedTo.Values) keptNames.Add(keeper);
+        }
+
+        // Признаки жителя: внутреннее имя и отображаемое, без регистра и пробелов по краям.
+        private static IEnumerable<string> IdentityTokens(string name, string display)
+        {
+            string internalName = NameToken(name);
+            if (internalName.Length > 0) yield return internalName;
+
+            string shown = NameToken(display);
+            if (shown.Length > 0 && shown != internalName) yield return shown;
+        }
+
+        private static string NameToken(string value) =>
+            (value ?? string.Empty).Trim().ToLowerInvariant();
 
         private static string DisplayOf(Func<string, string> displayNameOf, string name)
         {

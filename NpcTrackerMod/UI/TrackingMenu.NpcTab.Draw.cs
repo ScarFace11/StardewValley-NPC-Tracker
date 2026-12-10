@@ -18,7 +18,7 @@ namespace NpcTrackerMod.UI
         private void DrawNpcTab(SpriteBatch b)
         {
             DrawSearchBox(b);
-            DrawResetButton(b);
+            DrawNpcSelectionButton(b);
             DrawNpcCount(b);
             DrawSortButton(b);
             DrawNpcList(b);
@@ -33,57 +33,13 @@ namespace NpcTrackerMod.UI
         private void DrawSearchBox(SpriteBatch b)
         {
             var rect = NpcSearchRect();
-
-            // Поле поиска — светлая плашка меню, текст — нативный smallFont, как у полей ввода игры.
-            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
-                rect.X, rect.Y, rect.Width, rect.Height,
-                _searchFocused ? Color.White : new Color(244, 236, 220), 0.72f, false);
-
-            bool empty = string.IsNullOrEmpty(_npcTable.Search);
-            // Курсор мигает раз в полсекунды — как в текстовых полях самой игры.
-            bool cursorOn = (int)(Game1.currentGameTime.TotalGameTime.TotalMilliseconds / 500) % 2 == 0;
-
-            // Справа поле уступает крестику очистки; слева текст начинается без значка.
-            int textX = rect.X + 12;
-            int textW = Math.Max(1, rect.Right - 44 - textX);
-            var font  = Game1.smallFont;
-            int textY = rect.Y + (int)((rect.Height - font.MeasureString("A").Y) / 2f);
-
-            if (empty && !_searchFocused)
-            {
-                b.DrawString(font, T("npc.search.placeholder"), new Vector2(textX, textY),
-                    new Color(122, 104, 82), 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.88f);
-            }
-            else
-            {
-                // Поле показывает хвост строки: введённое остаётся у курсора, а не тонет в многоточии.
-                string shown = SearchTextTail(font,
-                    _npcTable.Search + (_searchFocused && cursorOn ? "|" : ""), textW);
-                b.DrawString(font, shown, new Vector2(textX, textY),
-                    new Color(64, 46, 26), 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.88f);
-            }
-
-            if (!empty)
-                b.Draw(Game1.mouseCursors, NpcSearchClearRect(),
-                    new Rectangle(337, 494, 12, 12), Color.White);
+            UiSearchField.Draw(b, rect, _npcTable.Search, T("npc.search.placeholder"),
+                _searchFocused);
 
             // Подсказка по полю: что именно ищется.
             if (_hoverText == null && !_searchFocused
                 && rect.Contains(Game1.getMouseX(), Game1.getMouseY()))
                 _hoverText = T("npc.search.tip");
-        }
-
-        /// <summary>Хвост строки, который влезает в поле: старое уезжает влево без многоточия.</summary>
-        private static string SearchTextTail(SpriteFont font, string text, float maxWidth)
-        {
-            if (string.IsNullOrEmpty(text) || maxWidth <= 0f) return text;
-            if (font.MeasureString(text).X <= maxWidth) return text;
-
-            int start = text.Length - 1;
-            while (start > 0 && font.MeasureString(text.Substring(start - 1)).X <= maxWidth)
-                start--;
-
-            return text.Substring(start);
         }
 
         /// <summary>Поле фильтра модов: то же раскрывающееся поле, что у списка NPC на маршрутах.</summary>
@@ -121,8 +77,9 @@ namespace NpcTrackerMod.UI
             EnsureNpcSettingsChecks();
             _npcAvailableCheck?.Draw(b);
             _npcHideNoRouteCheck?.Draw(b);
+#if DEBUG
             _npcOnlyIssuesCheck?.Draw(b);
-            _npcSelectedFirstCheck?.Draw(b);
+#endif
 
             if (_npcAvailableCheck != null
                 && _npcAvailableCheck.ContainsPoint(mouse.X, mouse.Y))
@@ -130,12 +87,11 @@ namespace NpcTrackerMod.UI
             if (_npcHideNoRouteCheck != null
                 && _npcHideNoRouteCheck.ContainsPoint(mouse.X, mouse.Y))
                 _hoverText = T("npc.filter.hideNoRoute.tip");
+#if DEBUG
             if (_npcOnlyIssuesCheck != null
                 && _npcOnlyIssuesCheck.ContainsPoint(mouse.X, mouse.Y))
                 _hoverText = T("npc.filter.onlyIssues.tip");
-            if (_npcSelectedFirstCheck != null
-                && _npcSelectedFirstCheck.ContainsPoint(mouse.X, mouse.Y))
-                _hoverText = T("npc.filter.selectedFirst.tip");
+#endif
         }
 
         private void DrawNpcCount(SpriteBatch b)
@@ -341,9 +297,10 @@ namespace NpcTrackerMod.UI
                 if (strip.Y >= NpcListY)
                 {
                     bool selected = HasSelection;
+                    // Кнопка есть только при выборе: без неё подсказка занимает всю полосу.
                     int hintW = selected
                         ? Math.Max(1, NpcResetBtnRect().X - 12 - strip.X)
-                        : strip.Width;
+                        : Math.Max(1, strip.Width);
                     UiText.Draw(b, Game1.smallFont,
                         selected
                             ? T("npc.selectedHint", new { count = _state.SelectedNpcNames.Count })
@@ -357,28 +314,31 @@ namespace NpcTrackerMod.UI
 
         private void DrawScrollbar(SpriteBatch b) => _npcPane.Draw(b, NpcScrollArea);
 
-        private void DrawResetButton(SpriteBatch b)
+        private void DrawNpcSelectionButton(SpriteBatch b)
         {
-            // Нет выбора — нет кнопки: полоса остаётся под подсказку.
+            // Кнопка живёт только рядом с выбранными NPC.
             if (!HasSelection) return;
 
             var rect = NpcResetBtnRect();
             bool hover = rect.Contains(Game1.getMouseX(), Game1.getMouseY());
 
-            // Нейтральная деревянная кнопка: сброс выбора — не ошибка и не удаление.
-            UiTheme.DrawButton(b, rect, T("npc.reset"), hover);
+            // Нейтральная деревянная кнопка: выбор и сброс — не ошибка и не удаление.
+            UiTheme.DrawButton(b, rect, NpcSelectionButtonLabel, hover);
 
-            if (hover) _hoverText = T("npc.reset.tip");
+            if (hover) _hoverText = NpcSelectionButtonTip;
         }
 
         /// <summary>Подсказка строки NPC в едином формате: имя, текущая локация, источник, следующая остановка, пометки.</summary>
         private string BuildNpcRowTip(string displayName, string internalName, string location,
             string source, string next, bool approx, bool noRoute, string issue, string error)
         {
-            var lines = new List<string>(8) { displayName };
-            // Внутреннее имя — только здесь: по нему ищутся файлы расписаний и диагностика.
-            if (!string.Equals(displayName, internalName, StringComparison.Ordinal))
-                lines.Add("(" + internalName + ")");
+            // Внутреннее имя стоит рядом с отображаемым: по нему ищутся файлы расписаний и диагностика.
+            var lines = new List<string>(8)
+            {
+                string.Equals(displayName, internalName, StringComparison.Ordinal)
+                    ? displayName
+                    : $"{displayName} ({internalName})",
+            };
 
             if (!string.IsNullOrEmpty(location))
                 lines.Add(T("npc.row.tip.current", new { location }));

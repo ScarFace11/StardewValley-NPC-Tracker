@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using NpcTrackerMod.Core;
-using NpcTrackerMod.Multiplayer;
 using NpcTrackerMod.Rendering;
 using StardewModdingAPI;
 using StardewValley;
@@ -33,7 +31,8 @@ namespace NpcTrackerMod.UI
 
         private int StepCardPad => Math.Max(8, UiMetrics.Gap);
         private int StepBarH => Math.Max(10, RoutesLineGap + 4);
-        private int StepCardH => StepCardPad * 2 + StepNavH + RoutesLineGap + StepBarH;
+        private int StepTimesH => Math.Max(14, UiMetrics.SmallLineH - 4);
+        private int StepCardH => StepCardPad * 2 + StepNavH + RoutesLineGap + StepBarH + StepTimesH;
         private int StepFieldH => UiMetrics.ControlH;
 
         private int RoutesStepBlockH => UiMetrics.ButtonRowH + RoutesStepGap + StepCardH
@@ -44,20 +43,23 @@ namespace NpcTrackerMod.UI
         private int RoutesFixedH => UiMetrics.ButtonRowH + UiMetrics.Gap + RoutesModeBtnH
             + TimeFilterLabelH + RoutesLineGap + RoutesSliderH + RoutesStepBlockH;
 
-        // Прежний ритм, пока остаток высоты его вмещает; иначе два отступа делят остаток.
-        private int RoutesGroupOffset => UiMath.GroupOffset(
-            Frame.Height - RoutesFixedH,
-            RoutesGroupOffsetPref, RoutesGroupOffsetMin);
-
-        // Крайний масштаб: панель растёт, чтобы даже минимальный отступ групп остался внутри.
-        private int RoutesRequiredHeight => Frame.OffsetY + RoutesFixedH
-            + RoutesGroupOffsetMin * 2 + PAD;
+        // Прежний ритм, пока остаток высоты его вмещает; иначе два отступа делят остаток и могут уйти ниже минимума.
+        private int RoutesGroupOffset
+        {
+            get
+            {
+                int space = Frame.Height - RoutesFixedH;
+                int min = Math.Min(RoutesGroupOffsetMin, Math.Max(0, space / 2));
+                return UiMath.GroupOffset(space, RoutesGroupOffsetPref, min);
+            }
+        }
 
         // ── Позиции навигатора шагов ──────────────────────────────────────────────────
         private int StepNavH => Math.Max(26, UiMetrics.SmallH + 6);
         // Стрелки обжимают подпись с двух сторон: назад — слева, вперёд — справа.
         private int StepCardX => Frame.Left;
         private int StepCardW => Math.Max(1, Frame.Right - Frame.Left);
+
         private int StepCardY => _mainStep == null
             ? Frame.Top
             : _mainStep.Bounds.Bottom + RoutesStepGap;
@@ -108,6 +110,90 @@ namespace NpcTrackerMod.UI
             }
 
             return best;
+        }
+
+        /// <summary>Подсказка сегмента шкалы: время и место шага, то есть фрагмент расписания.</summary>
+        private string StepSegmentTip(int navY, int mouseX)
+        {
+            string npcName = _state.StepNpc;
+            int total = _state.RouteStepTotal;
+            if (string.IsNullOrEmpty(npcName) || total <= 0) return null;
+
+            var bar = TimelineRect(navY);
+            int index = StepSegmentWidth(bar, total) < 6
+                ? UiMath.SliderIndex(mouseX, bar.X, bar.Width, total - 1)
+                : StepSegmentAt(mouseX, bar, total);
+
+            bool useVariant = RouteStepInfo.UseVariant(_registry.Store, _state, npcName);
+            var keys = RouteStepInfo.GetKeys(_registry.Store, _state, npcName, useVariant);
+            if (index < 0 || index >= keys.Count) return null;
+
+            int timeKey = keys[index];
+            return T("main.stepSegment.tip", new
+            {
+                index = index + 1,
+                total = keys.Count,
+                time  = DisplayText.Time(timeKey),
+                place = StepLocationName(useVariant, npcName, timeKey) ?? "—"
+            });
+        }
+
+        /// <summary>Читаемое место шага; null — тайминговых данных нет.</summary>
+        private string StepLocationName(bool useVariant, string npcName, int timeKey)
+        {
+            var store = _registry.Store;
+            Dictionary<string, HashSet<TilePoint>> step = null;
+
+            if (useVariant)
+            {
+                if (store.VariantTimedPaths.TryGetValue(npcName, out var variants)
+                    && variants.TryGetValue(_state.SelectedVariantKey, out var timed))
+                    timed.TryGetValue(timeKey, out step);
+            }
+            else if (store.TimedDayPaths.TryGetValue(npcName, out var timed))
+            {
+                timed.TryGetValue(timeKey, out step);
+            }
+
+            if (step == null || step.Count == 0) return null;
+
+            var names = new List<string>();
+            foreach (string name in step.Keys)
+            {
+                if (!string.IsNullOrEmpty(name)) names.Add(DisplayText.Location(name, _i18n));
+            }
+
+            if (names.Count == 0) return null;
+            // Все места шага через запятую: число «+2» игрок не читает как фрагмент расписания.
+            return string.Join(", ", names);
+        }
+
+        /// <summary>Место текущего шага; null — тайминговых данных нет.</summary>
+        private string StepCurrentPlace()
+        {
+            string npcName = _state.StepNpc;
+            if (string.IsNullOrEmpty(npcName)) return null;
+
+            bool useVariant = RouteStepInfo.UseVariant(_registry.Store, _state, npcName);
+            return StepLocationName(useVariant, npcName, _state.RouteStepTime);
+        }
+
+        // Шаги есть, но фильтр времени их скрыл: подсказка говорит причину, а не «нет данных».
+        private bool StepsHiddenByFilter()
+        {
+            string npcName = _state.StepNpc;
+            if (_state.TimeFilter < 0 || string.IsNullOrEmpty(npcName)) return false;
+
+            var store = _registry.Store;
+            bool useVariant = RouteStepInfo.UseVariant(store, _state, npcName);
+            return RouteStepInfo.GetAllKeys(store, _state, npcName, useVariant).Count > 0;
+        }
+
+        /// <summary>Строка под шкалой для времён первого и последнего шага.</summary>
+        private Rectangle StepTimesRect(int navY)
+        {
+            var bar = TimelineRect(navY);
+            return new Rectangle(bar.X, bar.Bottom + 1, bar.Width, StepTimesH);
         }
 
         // Полоса низкая, поэтому клики и фокус берут зону на 8 px выше и ниже, но не выше ряда стрелок и не ниже карточки.
@@ -191,8 +277,7 @@ namespace NpcTrackerMod.UI
                     RebuildInteractive();
                 });
 
-            _mainStepArrows = new ClickableCheckbox(StepArrowsRect(y),
-                T("main.stepArrows"),
+            _mainStepArrows = new ClickableCheckbox(StepArrowsRect(y), StepArrowsLabel,
                 () => _state.ShowStepArrows,
                 v =>
                 {
@@ -215,7 +300,7 @@ namespace NpcTrackerMod.UI
             _state.CurrentNpcList.Clear();
         }
 
-        /// <summary>«День»/«Все варианты»: включение вариантов выключает пошаговый просмотр.</summary>
+        /// <summary>«Сегодня»/«Все варианты»: включение вариантов выключает пошаговый просмотр.</summary>
         private void SetRouteMode(bool all)
         {
             if (_state.SwitchGlobalNpcPath == all) return;
@@ -235,12 +320,20 @@ namespace NpcTrackerMod.UI
             _state.SwitchGetNpcPath = true;
         }
 
-        /// <summary>Флажок стрелок стоит справа от шагов: своей ширины хватает на всю подпись.</summary>
+        private int StepArrowsFullW =>
+            (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, T("main.stepArrows"))) + 56;
+
+        // Тесная строка: подпись короче, но флажок остаётся в том же ряду и окно не растёт.
+        private bool StepArrowsShort => StepModeW + StepArrowsFullW > Frame.Width;
+        private string StepArrowsLabel =>
+            StepArrowsShort ? T("main.stepArrowsShort") : T("main.stepArrows");
+        private int StepArrowsW =>
+            (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, StepArrowsLabel)) + 56;
+
+        /// <summary>Флажок стрелок стоит справа от шагов в том же ряду.</summary>
         private Rectangle StepArrowsRect(int rowY)
         {
-            int w = (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, T("main.stepArrows"))) + 56;
-            w = Math.Min(w, Math.Max(0, Frame.Right - (Frame.Left + StepModeW)));
-
+            int w = Math.Min(StepArrowsW, Math.Max(0, Frame.Right - (Frame.Left + StepModeW)));
             return new Rectangle(Math.Max(Frame.Left + StepModeW, Frame.Right - w), rowY,
                 w, UiMetrics.ButtonRowH);
         }
@@ -259,21 +352,27 @@ namespace NpcTrackerMod.UI
         {
             if (_mainStep == null) return;
 
-            // Поле варианта идёт первым: раскрытый список NPC лежит поверх него и иначе съедал бы клик.
-            if (_stepNpcPickOpen && StepNpcDropdownVisible()
-                && StepNpcDropdownRect().Contains(x, y))
+            // Раскрытый список перехватывает клик раньше соседних полей: его строки лежат поверх них.
+            if (_stepNpcDropdownOpen)
             {
-                CloseStepNpcPick();
-                RebuildInteractive();
+                ClickStepNpcDropdown(x, y);
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+            if (_stepNpcPickOpen)
+            {
+                ClickStepNpcPick(x, y);
+                if (playSound) Game1.playSound("smallSelect");
+                return;
             }
 
-            // Открытые списки шагов перехватывают клики, как фильтр модов на вкладке NPC.
-            if (ClickStepNpcPick(x, y))
+            // Закрытые списки открываются только по своему полю; строки одного не открывают другой.
+            if (ClickStepNpcDropdown(x, y))
             {
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }
-            if (ClickStepNpcDropdown(x, y))
+            if (ClickStepNpcPick(x, y))
             {
                 if (playSound) Game1.playSound("smallSelect");
                 return;
@@ -314,6 +413,14 @@ namespace NpcTrackerMod.UI
             {
                 _mainStepArrows.Toggle();
                 if (playSound) Game1.playSound("drumkit6");
+                return;
+            }
+
+            // Слово «Сброс» над жёлобом возвращает «Всё время».
+            if (TimeFilterResetRect().Contains(x, y))
+            {
+                ResetTimeFilter();
+                if (playSound) Game1.playSound("smallSelect");
                 return;
             }
 
@@ -372,6 +479,9 @@ namespace NpcTrackerMod.UI
                     T("main.stepArrows.tip")));
             _interactive.Add((TimeSliderHitRect(), () => CycleTimeFilter(),
                 T("settings.timeFilter.tip")));
+            if (_state.TimeFilter >= 0)
+                _interactive.Add((TimeFilterResetRect(), ResetTimeFilter,
+                    T("settings.timeFilter.reset.tip")));
 
             if (StepNavVisible())
             {
@@ -427,12 +537,7 @@ namespace NpcTrackerMod.UI
 
             UiTheme.DrawSlider(b, track, TimeSliderThumbX(), hover);
 
-            string value = _state.TimeFilter < 0
-                ? T("settings.timeFilter.all")
-                : T("settings.timeFilter.until", new
-                {
-                    time = DisplayText.Time(_state.TimeFilter)
-                });
+            string value = TimeFilterValueText();
             var valueSz = Game1.smallFont.MeasureString(value);
             b.DrawString(Game1.smallFont, value,
                 new Vector2(Frame.Right - valueSz.X,
@@ -440,29 +545,67 @@ namespace NpcTrackerMod.UI
                 UiColors.Time, 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
             if (hover) _hoverText = T("settings.timeFilter.tip");
+
+            // Слово перед значением снимает фильтр: без него «Всё время» возвращалось только бегунком.
+            var reset = TimeFilterResetRect();
+            if (reset.IsEmpty) return;
+
+            bool resetHover = reset.Contains(Game1.getMouseX(), Game1.getMouseY());
+            UiText.Draw(b, Game1.smallFont, T("settings.timeFilter.reset"), reset,
+                resetHover ? UiColors.Time : UiColors.Muted, UiTextAlign.Right, 1f, true, 0.87f,
+                null);
+            if (resetHover) _hoverText = T("settings.timeFilter.reset.tip");
         }
+
+        private string TimeFilterValueText() => _state.TimeFilter < 0
+            ? T("settings.timeFilter.all")
+            : T("settings.timeFilter.until", new
+            {
+                time = DisplayText.Time(_state.TimeFilter)
+            });
+
+        // Место слова «Сброс» — между подписью группы и значением фильтра.
+        private Rectangle TimeFilterResetRect()
+        {
+            if (_state.TimeFilter < 0) return Rectangle.Empty;
+
+            int valueW = (int)Math.Ceiling(Game1.smallFont.MeasureString(TimeFilterValueText()).X);
+            int w = (int)Math.Ceiling(
+                UiMeasure.Width(Game1.smallFont, T("settings.timeFilter.reset")));
+            if (w <= 0) return Rectangle.Empty;
+
+            var track = TimeSliderTrackRect();
+            return new Rectangle(Frame.Right - valueW - 10 - w, TimeFilterLineY(track), w,
+                TimeFilterLabelH);
+        }
+
+        /// <summary>Ставит фильтр по индексу значений и просит мир перерисовать маршруты.</summary>
+        private void SetTimeFilter(int index)
+        {
+            index = Math.Clamp(index, 0, TimeSteps.Values.Length - 1);
+            if (index == _timeFilterIndex) return;
+
+            _timeFilterIndex        = index;
+            _state.TimeFilter       = TimeSteps.Values[index];
+            _tiles.Clear();
+            _state.SwitchGetNpcPath = true;
+        }
+
+        /// <summary>Снимает фильтр времени: снова весь день.</summary>
+        private void ResetTimeFilter() => SetTimeFilter(0);
 
         /// <summary>Ставит фильтр по позиции мыши на треке.</summary>
         private void ApplyTimeSliderX(int mouseX)
         {
-            var track  = TimeSliderTrackRect();
-            int newIdx = UiMath.SliderIndex(mouseX, track.X, track.Width, TimeSteps.Values.Length - 1);
-            if (newIdx == _timeFilterIndex) return;
-
-            _timeFilterIndex        = newIdx;
-            _state.TimeFilter       = TimeSteps.Values[_timeFilterIndex];
-            _tiles.Clear();
-            _state.SwitchGetNpcPath = true;
+            var track = TimeSliderTrackRect();
+            SetTimeFilter(UiMath.SliderIndex(mouseX, track.X, track.Width, TimeSteps.Values.Length - 1));
         }
 
         /// <summary>Геймпад: следующее значение фильтра по кругу.</summary>
         private void CycleTimeFilter()
         {
             int next = _timeFilterIndex + 1;
-            _timeFilterIndex        = next >= TimeSteps.Values.Length ? 0 : next;
-            _state.TimeFilter       = TimeSteps.Values[_timeFilterIndex];
-            _tiles.Clear();
-            _state.SwitchGetNpcPath = true;
+            SetTimeFilter(next >= TimeSteps.Values.Length ? 0 : next);
         }
 
         // ── Утилиты ───────────────────────────────────────────────────────────────────
@@ -479,21 +622,18 @@ namespace NpcTrackerMod.UI
             UiMath.TimelineX(track.X, track.Width, stepIndex, _state.RouteStepTotal);
 
         /// <summary>Переключает шаг маршрута и инициирует перерисовку тайлов.</summary>
-        private void ChangeStep(int delta)
-        {
-            if (_state.RouteStepTotal <= 0) return;
-            _state.RouteStepIndex = MathHelper.Clamp(
-                _state.RouteStepIndex + delta, 0, _state.RouteStepTotal - 1);
-            _tiles.Clear();
-            _state.SwitchGetNpcPath = true;
-        }
+        private void ChangeStep(int delta) => ChangeStepTo(_state.RouteStepIndex + delta);
 
         /// <summary>Переход к конкретному шагу (клик по таймлайну, геймпад).</summary>
         private void ChangeStepTo(int index)
         {
             if (_state.RouteStepTotal <= 0) return;
-            _state.RouteStepIndex = MathHelper.Clamp(
-                index, 0, _state.RouteStepTotal - 1);
+
+            int next = MathHelper.Clamp(index, 0, _state.RouteStepTotal - 1);
+            // Шаг не сменился — тайлы не пересобираются: перетаскивание шкалы шло бы с лишней работой.
+            if (next == _state.RouteStepIndex) return;
+
+            _state.RouteStepIndex = next;
             _tiles.Clear();
             _state.SwitchGetNpcPath = true;
         }

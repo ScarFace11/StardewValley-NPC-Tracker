@@ -24,7 +24,7 @@ updated: 2026-12-04
 | Файл | Строк | Методы |
 | --- | --- | --- |
 | `ModEntry.cs` | 216 | поля, `ScreenRuntime`, `Runtime`, `_state`/`_tileRenderer`/`_routeRenderer`/`_tooltipRenderer`/`_tracker`, `Entry` |
-| `ModEntry.Events.cs` | 424 | `OnGameLaunched`, `OnDayStarted`, `OnDayEnding`, `OnSaveLoaded`, `OnModMessageReceived`, `OnPeerConnected`, `OnMouseWheelScrolled`, `OnButtonPressed`, `OnRenderedStep`, `OnRenderedWorld`, `OnPlayerWarped` |
+| `ModEntry.Events.cs` | 534 | `OnGameLaunched`, `OnDayStarted`, `OnDayEnding`, `OnSaveLoaded`, `OnModMessageReceived`, `OnPeerConnected`, `OnMouseWheelScrolled`, `OnButtonPressed`, `OnRenderedStep`, `OnRenderedWorld`, `OnPlayerWarped` |
 | `ModEntry.Update.cs` | 243 | `OnUpdateTicked`, `BuildSelectedVariantRoute` |
 | `ModEntry.RouteBuild.cs` | 361 | `StartRouteBuild`, `QueueRoutesForNeededNpcs`, `QueueGlobalRoutes`, `SeedTrackedNpcList`, `ProcessRouteBuildQueue`, `CompleteRouteBuild`, `LogPerf` |
 | `ModEntry.Screen.cs` | 191 → 765 → 439 | `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay`; карта и граф варпов позже вынесены в отдельные файлы |
@@ -44,7 +44,7 @@ updated: 2026-12-04
 | Файл | Строк | Содержимое |
 | --- | --- | --- |
 | `ModEntry.Screen.cs` | 439 | выбор на карте, меню, refresh/reset, инспектор, источники, `ClearDay` |
-| `ModEntry.Screen.Map.cs` | 299 | оверлей мировой карты, легенда, drag/scroll, тултип |
+| `ModEntry.Screen.Map.cs` | 654 | оверлей мировой карты, панель выбора, drag/scroll, тултип |
 | `ModEntry.Screen.WarpGraph.cs` | 58 | debug-граф варпов и тайлы выбранного маршрута |
 
 ## Проверка

@@ -49,8 +49,12 @@
              Link="Core/NpcPathStore.cs" />
     <Compile Include="../NpcTrackerMod/Core/RouteStepIndex.cs"
              Link="Core/RouteStepIndex.cs" />
+    <Compile Include="../NpcTrackerMod/Core/RouteTimeFilter.cs"
+             Link="Core/RouteTimeFilter.cs" />
     <Compile Include="../NpcTrackerMod/Core/RouteSnapshot.cs"
              Link="Core/RouteSnapshot.cs" />
+    <Compile Include="../NpcTrackerMod/Core/RouteRebuildPlan.cs"
+             Link="Core/RouteRebuildPlan.cs" />
     <Compile Include="../NpcTrackerMod/Multiplayer/RouteSyncEnvelope.cs"
              Link="Multiplayer/RouteSyncEnvelope.cs" />
     <Compile Include="../NpcTrackerMod/Multiplayer/RouteSyncProtocol.cs"
@@ -75,10 +79,14 @@
              Link="Core/ScheduleClock.cs" />
     <Compile Include="../NpcTrackerMod/Core/NpcTravelTime.cs"
              Link="Core/NpcTravelTime.cs" />
+    <Compile Include="../NpcTrackerMod/Core/ArrivalForecast.cs"
+             Link="Core/ArrivalForecast.cs" />
     <Compile Include="../NpcTrackerMod/Core/TooltipPaging.cs"
              Link="Core/TooltipPaging.cs" />
     <Compile Include="../NpcTrackerMod/Core/LocationPath.cs"
              Link="Core/LocationPath.cs" />
+    <Compile Include="../NpcTrackerMod/Core/CompassRoute.cs"
+             Link="Core/CompassRoute.cs" />
     <Compile Include="../NpcTrackerMod/Core/NextStopStatus.cs"
              Link="Core/NextStopStatus.cs" />
     <Compile Include="../NpcTrackerMod/Core/NextSchedulePicker.cs"
@@ -97,6 +105,8 @@
              Link="Rendering/MapRoutePalette.cs" />
     <Compile Include="../NpcTrackerMod/Rendering/GridLayerSelection.cs"
              Link="Rendering/GridLayerSelection.cs" />
+    <Compile Include="../NpcTrackerMod/Rendering/TileBuckets.cs"
+             Link="Rendering/TileBuckets.cs" />
   </ItemGroup>
 
 </Project>

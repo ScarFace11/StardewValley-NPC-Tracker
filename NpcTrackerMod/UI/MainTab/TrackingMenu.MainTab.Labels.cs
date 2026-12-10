@@ -24,11 +24,11 @@ namespace NpcTrackerMod.UI
         {
             // Пустые «избранные» уже названы карточкой — сводка не повторяет её.
             if (frame.EmptySelected) return string.Empty;
-            if (frame.ViewMode == MainViewMode.Location)
-                return MainLocationSummary(frame);
-            // В «По времени» сводка называет тот час, на который построен список.
+            // В «По локации» сводку заменили кнопки групп со счётчиками.
+            if (frame.ViewMode == MainViewMode.Location) return string.Empty;
+            // В «По времени» сводка называет режим и час: ползунок может быть далеко внизу.
             if (frame.ViewMode == MainViewMode.AtTime)
-                return MainTabLayout.AtTimeSummary(frame.Time, Game1.timeOfDay,
+                return MainTabLayout.AtTimeSummary(_mainTimeFollowNow, MainViewTime,
                     DisplayText.Time, T);
 
             switch (frame.Scope)
@@ -37,27 +37,10 @@ namespace NpcTrackerMod.UI
                     return T("main.place.summaryAll", new { count = frame.AllRows.Count });
                 case MainScope.Selected:
                     if (frame.AllRows.Count == 0) return T("main.place.summarySelectedEmpty");
-                    if (!(frame.Nearest.MinutesLeft is int first))
-                        return T("main.place.summarySelectedIdle", new { count = frame.AllRows.Count });
-                    return T("main.place.summarySelected", new
-                    {
-                        count = frame.AllRows.Count,
-                        npc = _registry.DisplayNameOf(frame.Nearest.NpcName),
-                        time = T("main.now.until", new { time = MainMinutesLabel(Math.Max(0, first)) }),
-                    });
+                    return T("main.place.summarySelectedCount", new { count = frame.AllRows.Count });
                 default:
                     if (frame.Summary.Count == 0) return T("main.now.empty");
-                    if (frame.Summary.Leaving == 0)
-                    {
-                        if (MainTabLayout.MovesWithin(frame.AllRows, MainTabLayout.SummaryWindowMinutes) > 0)
-                            return T("main.place.summaryMoves", new { count = frame.Summary.Count });
-                        return T("main.place.summaryHereNone", new { count = frame.Summary.Count });
-                    }
-                    return T("main.place.summary", new
-                    {
-                        count = frame.Summary.Count,
-                        leaving = frame.Summary.Leaving,
-                    });
+                    return T("main.place.summaryCount", new { count = frame.Summary.Count });
             }
         }
 

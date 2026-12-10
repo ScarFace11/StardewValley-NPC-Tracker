@@ -13,14 +13,14 @@ using StardewValley.Menus;
 
 namespace NpcTrackerMod.UI
 {
-    /// <summary>Главное меню мода. Пять боковых вкладок: Жители, Маршруты, NPC, Настройки, Инфо.</summary>
+    /// <summary>Главное меню мода: Обзор, Маршруты, NPC и Настройки; «Инфо» есть только в Debug-сборке.</summary>
     public partial class TrackingMenu : IClickableMenu
     {
         // ── Размеры ──────────────────────────────────────────────────────────────────
         private const int BOX_W = 580;
         internal const int BOX_H = 660;
         // Размер полосы вкладок считается по подписям: длинное имя вкладки не должно резаться.
-        private int[] _tabWidths = new int[5];
+        private int[] _tabWidths = new int[TabOrder.Length];
         private int   _tabW = 150;
         private int TAB_H   => UiMetrics.TabH;
         private int TAB_GAP => UiMetrics.TabGap;
@@ -54,10 +54,17 @@ namespace NpcTrackerMod.UI
         private const int TabMain     = 0;
         private const int TabNpc      = 1;
         private const int TabSettings = 2;
+#if DEBUG
         private const int TabInfo     = 3;
+#endif
         public const int TabRoutes   = 4;
+        // «Инфо» — вкладка диагностики: в релизе её нет, и старый LastActiveTab = 3 падает на «Обзор».
         private static readonly int[] TabOrder =
+#if DEBUG
             { TabMain, TabRoutes, TabNpc, TabSettings, TabInfo };
+#else
+            { TabMain, TabRoutes, TabNpc, TabSettings };
+#endif
 
         // Маршруты
         private ClickableCheckbox    _mainStep;
@@ -160,13 +167,24 @@ namespace NpcTrackerMod.UI
             _syncState  = syncState;
             _npcTable   = new NpcTableModel(_registry, _state, _i18n);
 
+            // Фильтры списка NPC приходят из config.json: игрок не выставляет их заново после запуска.
+            _state.NpcAvailableOnly = _config.NpcAvailableOnly;
+            _state.NpcHideNoRoute = _config.NpcHideNoRoute;
+#if DEBUG
+            _state.NpcOnlyIssues = _config.NpcOnlyIssues;
+#endif
+            _state.NpcSortMode = MathHelper.Clamp(_config.NpcSortMode, 0,
+                NpcTableModel.SortKeys.Length - 1);
+
             _tabLabels = new[]
             {
                 T("tab.main"),
                 T("tab.routes"),
                 T("tab.npc"),
                 T("tab.settings"),
-                T("tab.info")
+#if DEBUG
+                T("tab.info"),
+#endif
             };
             MeasureTabs();
 
@@ -273,13 +291,8 @@ namespace NpcTrackerMod.UI
             // Полоса вкладок слева не должна отнимать у панели больше, чем позволяет вьюпорт.
             width = Math.Min(Game1.uiViewport.Width - 12,
                 Math.Max(240, UiMath.PanelWidth(Game1.uiViewport.Width, _tabW, BOX_W, 20)));
-            int baseHeight = BOX_H;
-            // Main прокручивает тело и держит общую высоту, запас по высоте остаётся только у Routes.
-            int requiredHeight = _activeTab == TabRoutes ? RoutesRequiredHeight : 0;
-            height = Math.Max(baseHeight, requiredHeight);
-            // На низком экране базовая высота не больше вьюпорта: остаток отдаётся общему скроллу.
-            height = Math.Max(Math.Min(height, Math.Max(320, Game1.uiViewport.Height - 16)),
-                requiredHeight);
+            // Одна высота у всех вкладок: Routes сжимает свои просветы, а не растягивает окно.
+            height = Math.Min(BOX_H, Math.Max(320, Game1.uiViewport.Height - 16));
 
             // Вкладки живут слева от панели: leftX — минимальный отступ для них.
             int leftX   = _tabW + 16;
@@ -407,7 +420,9 @@ namespace NpcTrackerMod.UI
             CloseStepNpcPick();
             _draggingSlider = false;
             _draggingTimeline = false;
+#if DEBUG
             _infoPane.Dragging = false;
+#endif
             _settingsPane.Dragging = false;
             ResetTabScroll();
             // Новая вкладка открывается сверху: иначе старый скролл оставит первый элемент за экраном.
@@ -426,7 +441,9 @@ namespace NpcTrackerMod.UI
         /// <summary>Вкладка открывается сверху: позиция не запоминается ни одной вкладкой.</summary>
         private void ResetTabScroll()
         {
+#if DEBUG
             _infoPane.Reset();
+#endif
             _settingsPane.Reset();
             _npcPane.Reset();
             // Сброс вкладки снимает и зажатый бегунок: иначе список поедет без клика.
@@ -498,7 +515,9 @@ namespace NpcTrackerMod.UI
                     case TabRoutes:   DrawRoutesTab(b);   break;
                     case TabNpc:      DrawNpcTab(b);      break;
                     case TabSettings: DrawSettingsTab(b); break;
+#if DEBUG
                     case TabInfo:     DrawInfoTab(b);     break;
+#endif
                 }
 
                 DrawSnapFocus(b);

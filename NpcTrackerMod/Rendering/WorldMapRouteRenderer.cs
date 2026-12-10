@@ -31,9 +31,9 @@ namespace NpcTrackerMod.Rendering
         private readonly HashSet<Point> _seen = new HashSet<Point>();
         private readonly Dictionary<Point, HashSet<string>> _pointOwners
             = new Dictionary<Point, HashSet<string>>();
-        private readonly Dictionary<string, Color> _npcColors
+        // Цвет каждого NPC из общего списка: он не зависит от текущего выбора.
+        private readonly Dictionary<string, Color> _routeColors
             = new Dictionary<string, Color>(StringComparer.Ordinal);
-        private readonly List<LegendEntry> _legend = new List<LegendEntry>();
         private readonly List<Point> _dashPoints = new List<Point>();
 
         private string _cacheKey;
@@ -48,24 +48,31 @@ namespace NpcTrackerMod.Rendering
             _config = config ?? throw new ArgumentNullException(nameof(config));
         }
 
-        /// <summary>Строка компактной легенды: NPC и его цвет на карте.</summary>
-        public readonly struct LegendEntry
+        /// <summary>true, если дневной или общий маршрут NPC даёт хоть одну точку на этой карте.</summary>
+        public bool HasPointOnMap(MapPage page, string npcName)
         {
-            public LegendEntry(string npcName, Color color)
+            if (page?.mapRegion == null || string.IsNullOrEmpty(npcName)) return false;
+
+            if (!_store.DayPaths.TryGetValue(npcName, out var segments) || segments == null)
             {
-                NpcName = npcName;
-                Color = color;
+                if (!_store.GlobalPaths.TryGetValue(npcName, out segments) || segments == null)
+                    return false;
             }
 
-            public string NpcName { get; }
-            public Color Color { get; }
+            var locations = new Dictionary<string, GameLocation>(StringComparer.Ordinal);
+            foreach (var pair in segments)
+            {
+                if (pair.Value == null) continue;
+
+                foreach (var tile in pair.Value)
+                    if (TryGetMapPoint(page, pair.Key, tile, locations, out _)) return true;
+            }
+
+            return false;
         }
 
-        /// <summary>Видимые NPC с маршрутами на текущей карте.</summary>
-        public IReadOnlyList<LegendEntry> Legend => _legend;
-
         /// <summary>Границы нарисованной легенды; клики по ней не выбирают скрытый маршрут.</summary>
-        public Rectangle LegendBounds { get; set; } = Rectangle.Empty;
+        public Rectangle PanelBounds { get; set; } = Rectangle.Empty;
 
         /// <summary>Рисует точки маршрута на карте с учётом текущего кэша.</summary>
         /// <returns>true, если поверх карты нарисована хотя бы одна точка.</returns>
@@ -82,15 +89,32 @@ namespace NpcTrackerMod.Rendering
                 BuildOverlay(page, batch.GraphicsDevice);
             }
 
+            // Пока есть избранные, карта темнеет: цветные точки видны лучше, даже когда их нет на этой странице.
+            Rectangle mapRect = MapRect(page);
+            if (_state.SelectedNpcNames.Count > 0 && mapRect.Width > 0 && mapRect.Height > 0)
+                batch.Draw(Game1.staminaRect, mapRect, new Color(0, 0, 0, 64));
+
             if (_points.Count == 0 || _overlay == null)
             {
-                LegendBounds = Rectangle.Empty;
+                PanelBounds = Rectangle.Empty;
                 return false;
             }
 
             // Точки запечены в одну текстуру: один Draw вместо тысяч прямоугольников в кадре.
             batch.Draw(_overlay, new Vector2(page.mapBounds.X, page.mapBounds.Y), Color.White);
             return true;
+        }
+
+        /// <summary>Прямоугольник нарисованной карты: базовая текстура в масштабе 4, иначе границы региона.</summary>
+        private static Rectangle MapRect(MapPage page)
+        {
+            MapAreaTexture baseTexture = page.mapRegion.GetBaseTexture();
+            if (baseTexture != null)
+                return baseTexture.GetOffsetMapPixelArea(page.mapBounds.X, page.mapBounds.Y);
+
+            return new Rectangle(page.mapBounds.X, page.mapBounds.Y,
+                page.mapBounds.Width * WorldMapProjection.MapPixelZoom,
+                page.mapBounds.Height * WorldMapProjection.MapPixelZoom);
         }
 
         private bool StepOnlyCurrent =>
@@ -113,7 +137,9 @@ namespace NpcTrackerMod.Rendering
                 _state.TimeFilter,
                 _state.SelectedVariantKey ?? string.Empty,
                 _config.MapRoutesSingleColor,
-                _config.RouteColor);
+                _config.RouteColor,
+                _config.NpcRouteStylesVersion,
+                _registry.TotalNpcListVersion);
         }
 
         /// <summary>Короткий ключ набора NPC: версия меняется только при изменении состава.</summary>
@@ -150,6 +176,43 @@ namespace NpcTrackerMod.Rendering
             }
         }
 
+        /// <summary>Назначает цвет каждому NPC из общего списка: палитра не зависит от выбора.</summary>
+        private void BuildRouteColors()
+        {
+            _routeColors.Clear();
+
+            Color shared = ModConfig.ParseColor(_config.RouteColor, Color.Green);
+            var palette = _config.MapRoutesSingleColor
+                ? null
+                : MapRoutePalette.Assign(_registry.TotalNpcList);
+
+            foreach (string name in _registry.TotalNpcList)
+            {
+                if (string.IsNullOrEmpty(name)) continue;
+
+                Color color = shared;
+                if (palette != null && palette.TryGetValue(name, out int slot))
+                {
+                    MapRouteColor mapped = MapRoutePalette.ColorAt(slot);
+                    color = new Color(mapped.R, mapped.G, mapped.B);
+                }
+
+                _routeColors[name] = RouteStyle.ColorFor(_config, name,
+                    _state.SelectedNpcNames.Contains(name), color);
+            }
+        }
+
+        /// <summary>Цвет маршрута NPC для панели; false — маршрута нет или он скрыт.</summary>
+        public bool TryGetColor(string npcName, out Color color)
+        {
+            color = default;
+            if (string.IsNullOrEmpty(npcName)
+                || RouteStyle.IsHidden(_config, npcName, _state.SelectedNpcNames.Contains(npcName)))
+                return false;
+
+            return _store.HasRoute(npcName) && _routeColors.TryGetValue(npcName, out color);
+        }
+
         /// <summary>Возвращает NPC, чьи маршруты попадают под экранную точку.</summary>
         public bool TryGetOwnersAt(int screenX, int screenY, out List<string> names)
         {
@@ -178,31 +241,20 @@ namespace NpcTrackerMod.Rendering
             _seen.Clear();
             _pointOwners.Clear();
             _dashPoints.Clear();
-            _npcColors.Clear();
-            _legend.Clear();
-            LegendBounds = Rectangle.Empty;
+            PanelBounds = Rectangle.Empty;
 
             var names = DisplayedNpcNames().ToList();
-            if (_config.MapRoutesSingleColor)
-            {
-                Color shared = ModConfig.ParseColor(_config.RouteColor, Color.Green);
-                foreach (string name in names)
-                    _npcColors[name] = shared;
-            }
-            else
-            {
-                foreach (var pair in MapRoutePalette.Assign(names))
-                {
-                    MapRouteColor color = MapRoutePalette.ColorAt(pair.Value);
-                    _npcColors[pair.Key] = new Color(color.R, color.G, color.B);
-                }
-            }
+            BuildRouteColors();
 
             var locations = new Dictionary<string, GameLocation>(StringComparer.Ordinal);
             var timeFilterBuffer = new Dictionary<string, HashSet<TilePoint>>(StringComparer.Ordinal);
 
             foreach (string npcName in names)
             {
+                // Скрытый маршрут не попадает на карту; скрытие действует только в избранном.
+                if (RouteStyle.IsHidden(_config, npcName, _state.SelectedNpcNames.Contains(npcName)))
+                    continue;
+
                 RouteTileSelection selection = RouteTileSelector.Select(
                     _store, _state, npcName, timeFilterBuffer);
                 if (!selection.HasSegments) continue;
@@ -211,22 +263,6 @@ namespace NpcTrackerMod.Rendering
 
                 // Правило одно для всех режимов: линия только между двумя показанными концами варпа.
                 AddWarpLinks(page, npcName, selection.Segments, locations);
-            }
-
-            BuildLegend();
-        }
-
-        /// <summary>Собирает легенду только из NPC, у которых есть точки на карте.</summary>
-        private void BuildLegend()
-        {
-            var owners = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var pointOwners in _pointOwners.Values)
-                owners.UnionWith(pointOwners);
-
-            foreach (string npcName in owners.OrderBy(name => name, StringComparer.Ordinal))
-            {
-                if (_npcColors.TryGetValue(npcName, out Color color))
-                    _legend.Add(new LegendEntry(npcName, color));
             }
         }
 
@@ -464,7 +500,7 @@ namespace NpcTrackerMod.Rendering
             else
                 npcName = owners.OrderBy(name => name, StringComparer.Ordinal).FirstOrDefault();
 
-            return npcName != null && _npcColors.TryGetValue(npcName, out Color color)
+            return npcName != null && _routeColors.TryGetValue(npcName, out Color color)
                 ? color
                 : Color.White;
         }

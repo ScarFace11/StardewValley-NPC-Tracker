@@ -53,16 +53,16 @@ namespace NpcTrackerMod.UI
         private int MainAvatar => Math.Max(28, UiMetrics.SmallH + 4);
         private int MainCardAvatar => Math.Max(52, UiMetrics.SmallH + 18);
         // Запас по высоте нужен рамке выделения, но в тесном окне лишние 8 px съедают целую строку.
-        private int MainRowH => MainLineH * 2 + 10;
+        private int MainRowH => MainLineH * 2 + 22;
         // Отступы держат рамку выделения внутри таблицы, не наезжая на её деревянный край.
-        private const int MAIN_ROW_PAD_LEFT = 14;
-        private const int MAIN_ROW_PAD_RIGHT = 14;
+        private const int MAIN_ROW_PAD_LEFT = 24;
+        private const int MAIN_ROW_PAD_RIGHT = 24;
         // Отступ текста от аватара (вторая строка) и зазор до правой колонки времени.
         private const int MAIN_ROW_TEXT_GAP = 10;
         private const int MAIN_COLUMN_GAP = 8;
         private const int MAIN_ROW_FRAME = 3;
-        private const int MAIN_ROW_FRAME_INSET_X = 10;
-        private const int MAIN_ROW_FRAME_INSET_Y = 4;
+        private const int MAIN_ROW_FRAME_INSET_X = 14;
+        private const int MAIN_ROW_FRAME_INSET_Y = 6;
         // Две строки вместо трёх: карточка и две строки списка должны помещаться вместе.
         // Вертикальный отступ держит текст внутри карточки, а не приклеивает его к кромке.
         private const int MAIN_CARD_PAD_Y = 10;
@@ -82,8 +82,8 @@ namespace NpcTrackerMod.UI
         private const int MAIN_TABLE_BUTTON = 32;
         private const int MAIN_TABLE_MAX_ROWS = 30;
 
-        // Заголовок остаётся только в «По локации» и в развёрнутой панели, где на нём стоит «Свернуть».
-        private bool MainTitleVisible => MainTableOpen || MainMode == MainViewMode.Location;
+        // Заголовок остаётся только в развёрнутой панели: в «По локации» место называет поле списка.
+        private bool MainTitleVisible => MainTableOpen;
 
         // На вкладке первым идёт карточка ближайшего события: она и играет роль заголовка.
         private int MainPlaceTitleTop => MainContentTop;
@@ -99,7 +99,19 @@ namespace NpcTrackerMod.UI
         private int MainSummaryTop => MainTitleVisible
             ? MainCardTop + MainCardH + MainGap
             : MainModeTop + MainModeH + MainGap;
-        private int MainListHeaderTop => MainSummaryTop + MainLineH + MainGap;
+        // Сброс избранных занимает строку сводки: слева кнопка, справа счётчик набора.
+        private bool MainResetVisible => MainMode != MainViewMode.Location
+            && MainScopeNow == MainScope.Selected && HasSelection;
+        // В «По локации» строка сводки — кнопки групп, а в «избранных» — кнопка сброса.
+        private int MainSummaryH => MainMode == MainViewMode.Location || MainResetVisible
+            ? MainScopeFieldH : MainLineH;
+        // Ширина по подписи (18 px снимает рамка кнопки, ещё 22 — запас), но не больше половины строки.
+        private int MainResetBtnW => Math.Min(MainWidth / 2, MainLabelW(T("npc.reset")) + 40);
+
+        private Rectangle? MainSelectionResetRect => MainResetVisible
+            ? new Rectangle(MainLeft, MainSummaryTop, MainResetBtnW, MainSummaryH)
+            : (Rectangle?)null;
+        private int MainListHeaderTop => MainSummaryTop + MainSummaryH + MainGap;
         private int MainListHeaderH => Math.Max(MainLineH, MainScopeFieldH);
 
         // Поле режима не меняет ширину при смене подписи: меряется по всем вариантам.
@@ -156,9 +168,6 @@ namespace NpcTrackerMod.UI
 
         private int MainWorldCount => BuildMainFrame().Rows.Count;
 
-        // Таблица во всю строку поиска и лупы: полоса прокрутки сужает только строки.
-        private int MainListWidthFor(MainFrame frame) => frame.ListWidth;
-        private int MainListOffsetFor(MainFrame frame) => 0;
 
         // Отступ от нижней полосы со «Сейчас»: список не липнет к ней.
         private int MainListBottomFor(MainViewMode mode) =>
@@ -167,12 +176,12 @@ namespace NpcTrackerMod.UI
 
         private int MainListHFor(MainFrame frame) => Math.Max(0, frame.ListBottom - frame.ListTop);
 
+        // Строки всегда уже плашки на место полосы: её появление не растягивает таблицу.
         private int MainRowWidthFor(MainFrame frame) =>
-            Math.Max(1, MainListWidthFor(frame) - (frame.MaxScroll > 0 ? MAIN_ROW_SCROLL_GAP : 0));
+            Math.Max(1, frame.ListWidth - MAIN_ROW_SCROLL_GAP);
 
         private Rectangle MainWorldRowRect(MainFrame frame, int shown) =>
-            new Rectangle(frame.ListLeft + MainListOffsetFor(frame),
-                frame.ListTop + shown * MainRowH,
+            new Rectangle(frame.ListLeft, frame.ListTop + shown * MainRowH,
                 MainRowWidthFor(frame), MainRowH - MAIN_ROW_GAP);
 
         // Рамка выделения вписана в строку с отступом от её краёв.
@@ -181,14 +190,14 @@ namespace NpcTrackerMod.UI
                 Math.Max(1, row.Width - MAIN_ROW_FRAME_INSET_X * 2),
                 Math.Max(1, row.Height - MAIN_ROW_FRAME_INSET_Y * 2));
 
+        // Полоса идёт от верхнего края плашки и вплотную к правому краю списка.
         private Rectangle MainWorldTrackRect(MainFrame frame)
         {
-            int height = Math.Min(MainListHFor(frame),
-                frame.Shown * MainRowH - MAIN_ROW_GAP);
-            int x = frame.ListLeft + MainListOffsetFor(frame)
-                + MainListWidthFor(frame) - MAIN_SCROLLBAR_W - MAIN_ROW_GAP;
-            return new Rectangle(x, frame.ListTop + MAIN_ROW_GAP, MAIN_SCROLLBAR_W,
-                Math.Max(1, height - MAIN_ROW_GAP * 2));
+            int height = Math.Min(frame.ListBottom - frame.TableTop,
+                MAIN_TABLE_TOP_PAD + frame.Shown * MainRowH - MAIN_ROW_GAP);
+            int x = frame.ListLeft + frame.ListWidth - MAIN_SCROLLBAR_W;
+            return new Rectangle(x, frame.TableTop, MAIN_SCROLLBAR_W,
+                Math.Max(1, height));
         }
 
         private int MainWorldThumbH(MainFrame frame) =>

@@ -49,7 +49,10 @@ updated: 2026-11-08
 - `Version` двигать на каждый релиз — от неё работают проверки обновлений. Можно писать `%ProjectVersion%`, чтобы брать версию из `.csproj`.
 - `MinimumApiVersion` / `MinimumGameVersion` дают игроку понятное сообщение вместо непонятного краша.
 - `Dependencies` — обязательные и опциональные (`"IsRequired": false`).
-- `UpdateKeys` — откуда SMAPI берёт новые версии: `GitHub:user/repo` (нужен хотя бы один релиз с semver-тегом), `Nexus:2400`, `ModDrop:...`. Несколько ключей проверяются все.
+- `UpdateKeys` — где SMAPI ищет новые версии. Если ключей несколько, SMAPI проверяет все. Форматы: `GitHub:user/repo` (нужен релиз с semver-тегом), `Nexus:<mod id>`, `ModDrop:<mod id>`, `CurseForge:<project id>`; `Chucklefish` устарел. ID — число из URL страницы мода: `nexusmods.com/stardewvalley/mods/50217` → `Nexus:50217`, `moddrop.com/stardew-valley/mods/706059-custom-tracker` → `ModDrop:706059`.
+- Версия на странице должна быть semver и совпадать с манифестом: Nexus берёт `main`/`optional` files, ModDrop — файлы из `Main Versions`, CurseForge — версию в конце имени файла, GitHub — тег последнего релиза.
+- Несколько модов на одной странице различаются подписью после `@`: `Nexus:2400@GeodeCrusher` — SMAPI учтёт только те файлы, где встречается `@GeodeCrusher`.
+- У этого мода сейчас только GitHub-ключ; `Nexus`/`ModDrop`/`CurseForge` добавляются, когда есть числовые ID страниц.
 - Monorepo не поддерживается для GitHub-ключей: тег один на репозиторий.
 
 ## 4. Жизненный цикл и `Entry`

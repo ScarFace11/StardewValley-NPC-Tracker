@@ -21,13 +21,14 @@ namespace NpcTrackerMod.UI
         private int _mainLocationRevision = -1;
         private int _mainLocationTime = -1;
         private int _mainLocationDay = -1;
-        private bool _mainLocationRowsToday;
-        // false — только посетители сейчас, true — все приходы и уходы дня; выбор переживает закрытие меню.
-        private bool MainLocationToday
+        private int _mainLocationVersion = -1;
+        // Группа и фильтр переживают закрытие меню: вкладка открывается в том же виде.
+        private MainLocationFilter MainLocationGroup
         {
-            get => _state.MainLocationToday;
-            set => _state.MainLocationToday = value;
+            get => _state.MainLocationFilter;
+            set => _state.MainLocationFilter = value;
         }
+
         private List<(string Npc, IReadOnlyList<ScheduleSpan> Spans)> _mainSpans;
         private int _mainSpansDay = -1;
         private int _mainSpansRevision = -1;
@@ -37,16 +38,6 @@ namespace NpcTrackerMod.UI
         private int _mainLocationChoicesRevision = -1;
         private int _mainLocationChoicesTime = -1;
         private int _mainLocationChoicesVersion = -1;
-        // Горизонт списка «Сегодня»: сколько событий вперёд показывать.
-        private enum MainLocationHorizon { TwoHours, SixHours, Day }
-
-        private static readonly MainLocationHorizon[] MainLocationHorizonOrder =
-        {
-            MainLocationHorizon.TwoHours, MainLocationHorizon.SixHours, MainLocationHorizon.Day
-        };
-
-        private MainLocationHorizon _mainLocationHorizon = MainLocationHorizon.Day;
-        private MainLocationHorizon _mainLocationRowsHorizon = MainLocationHorizon.Day;
         private int _mainTravelMinutes = -1;
         private string _mainTravelFrom;
         private string _mainTravelTo;
@@ -89,10 +80,11 @@ namespace NpcTrackerMod.UI
             if (string.IsNullOrEmpty(from) || string.IsNullOrEmpty(to)) return null;
             if (SameLocation(from, to)) return 0;
 
-            if (_mainTravelMinutes >= 0 && _mainTravelDay == MainCacheDay
+            // «Пути нет» кешируется тоже: иначе FindPath считается каждый кадр.
+            if (_mainTravelDay == MainCacheDay
                 && string.Equals(_mainTravelFrom, from, StringComparison.Ordinal)
                 && string.Equals(_mainTravelTo, to, StringComparison.Ordinal))
-                return _mainTravelMinutes;
+                return _mainTravelMinutes >= 0 ? _mainTravelMinutes : (int?)null;
 
             var path = LocationTravel.FindPath(from, to);
             int? minutes = path.Count > 1
@@ -215,24 +207,92 @@ namespace NpcTrackerMod.UI
             return null;
         }
 
-        // Конец стоянки берётся только из отрезков: утро до первой записи уже покрыто домом.
-        private MainPresenceRow MainLocationHereRow(string npc, string location)
+        // Скорость жителя для оценок пути: та же, что в подробностях инспектора.
+        private double MainSpeed(string npc)
         {
-            if (!_registry.HasScheduleData(npc) && !_registry.HasRoute(npc))
+            var character = _registry.FindNpc(npc);
+            return character == null
+                ? NpcTravelTime.DefaultSpeed
+                : Math.Max(1.0, character.Speed + character.addedSpeed);
+        }
+
+        // Время прихода туда, куда расписание уже поставило жителя: тот же расчёт, что в инспекторе.
+        private int? MainArrivalTime(string npc, IReadOnlyList<ScheduleSpan> spans, string location)
+        {
+            int now = Game1.timeOfDay;
+            foreach (var span in spans)
+            {
+                if (!SameLocation(span.Location, location)) continue;
+
+                bool current = now >= ScheduleClock.Normalize(span.Start)
+                    && (span.IsOpenEnded || now <= ScheduleClock.Normalize(span.End));
+                if (!current) continue;
+
+                if (_registry.Store.TimedDaySteps.TryGetValue(npc, out var steps)
+                    && steps.TryGetValue(span.Start, out var segments)
+                    && segments != null && segments.Count > 0)
+                {
+                    return NpcTravelTime.Estimate(span.Start, segments, MainSpeed(npc),
+                        _state.RealMillisecondsPerGameMinute).DestinationTime;
+                }
+
+                return span.Start;
+            }
+
+            return null;
+        }
+
+        // Остаток пути от фактической локации жителя: нужен, когда оценка расписания уже прошла.
+        private int MainRemainingArrivalMinutes(string npc, string from, string location)
+        {
+            if (string.IsNullOrEmpty(from) || SameLocation(from, location)) return 0;
+
+            var path = LocationTravel.FindPath(from, location);
+            if (path == null || path.Count <= 1) return 0;
+
+            return NpcTravelTime.PlayerMinutes(path.Count - 1, MainSpeed(npc),
+                _state.RealMillisecondsPerGameMinute);
+        }
+
+        // Конец стоянки берётся только из отрезков: утро до первой записи уже покрыто домом.
+        private MainPresenceRow MainLocationHereRow(string npc, string location,
+            HashSet<string> present)
+        {
+            if (!_registry.HasScheduleOrRoute(npc))
                 return new MainPresenceRow(npc, null, 0, null,
                     MainRowKind.NoSchedule, location);
 
             var spans = MainSpansFor(npc);
             if (spans != null && ScheduleSpanPicker.TryGetStay(spans, Game1.timeOfDay,
-                    out string current, out int endTime, out string destination)
-                && SameLocation(current, location))
+                    out string current, out int endTime, out string destination))
             {
-                // Открытая последняя запись длится до конца игрового дня (02:00).
-                const int dayEnd = 2600;
-                int leaveTime = endTime > 0 ? endTime : dayEnd;
-                return new MainPresenceRow(npc,
-                    ScheduleTime.MinutesUntil(Game1.timeOfDay, leaveTime), leaveTime, destination,
-                    MainRowKind.Here, location);
+                if (SameLocation(current, location))
+                {
+                    if (present.Contains(npc))
+                    {
+                        // Открытая последняя запись длится до конца игрового дня (02:00).
+                        const int dayEnd = 2600;
+                        int leaveTime = endTime > 0 ? endTime : dayEnd;
+                        return new MainPresenceRow(npc,
+                            ScheduleTime.MinutesUntil(Game1.timeOfDay, leaveTime), leaveTime,
+                            destination, MainRowKind.Here, location);
+                    }
+
+                    // По расписанию уже здесь, но физически ещё в пути: показываем оценку прихода.
+                    int now = Game1.timeOfDay;
+                    string from = _registry.FindNpc(npc)?.currentLocation?.Name;
+                    int arrival = MainArrivalTime(npc, spans, location) ?? now;
+                    // Прошедшую оценку заменяет «сейчас плюс остаток пути», а не сутки вперёд.
+                    arrival = ArrivalForecast.ArrivalAt(now, arrival,
+                        MainRemainingArrivalMinutes(npc, from, location));
+                    int left = ArrivalForecast.MinutesLeft(now, arrival);
+                    return new MainPresenceRow(npc, left > 0 ? left : (int?)null, arrival,
+                        location, MainRowKind.Arrive, from);
+                }
+
+                // Фактическая локация не совпала с расписанием: причина важнее пустого времени.
+                return new MainPresenceRow(npc, null, 0, null, MainRowKind.Here, location,
+                    scheduleElsewhere: string.IsNullOrEmpty(current) ? null : current);
             }
 
             // Утро до первой записи уже покрыто домом, поэтому время стоянки здесь не угадывается.
@@ -247,22 +307,21 @@ namespace NpcTrackerMod.UI
 
             int revision = _registry.Store.Revision;
             if (_mainLocationRows != null && _mainLocationRevision == revision
+                && _mainLocationVersion == _registry.TotalNpcListVersion
                 && _mainLocationTime == Game1.timeOfDay && _mainLocationDay == MainCacheDay
-                && _mainLocationRowsToday == MainLocationToday
-                && _mainLocationRowsHorizon == MainLocationHorizonActive
                 && string.Equals(_mainLocationRowsName, location, StringComparison.Ordinal))
                 return _mainLocationRows;
 
             var rows = new List<MainPresenceRow>();
+            var presentList = MainLocationPresent(location);
+            var present = new HashSet<string>(presentList, StringComparer.Ordinal);
             foreach (var item in LocationEventBuilder.Build(location, Game1.timeOfDay,
-                MainScheduleSpans(), MainLocationPresent(location)))
+                MainScheduleSpans(), presentList))
             {
-                if (!MainLocationToday && item.Kind != LocationEventKind.Here) continue;
-
                 switch (item.Kind)
                 {
                     case LocationEventKind.Here:
-                        rows.Add(MainLocationHereRow(item.NpcName, location));
+                        rows.Add(MainLocationHereRow(item.NpcName, location, present));
                         break;
                     case LocationEventKind.Arrive:
                         rows.Add(new MainPresenceRow(item.NpcName, item.MinutesLeft, item.Time,
@@ -275,46 +334,99 @@ namespace NpcTrackerMod.UI
                 }
             }
 
-            // Готовые строки дешево режутся по горизонту; те, кто уже здесь, остаются всегда.
-            int horizonMinutes = MainLocationHorizonMinutes(MainLocationHorizonActive);
-            if (horizonMinutes > 0)
-            {
-                rows.RemoveAll(row => row.Kind != MainRowKind.Here
-                    && row.Kind != MainRowKind.NoSchedule
-                    && !(row.MinutesLeft is int left && left <= horizonMinutes));
-            }
+            // Житель без расписания не событие: в обзоре остаются только те, у кого есть маршрут.
+            rows.RemoveAll(row => row.Kind == MainRowKind.NoSchedule);
 
             _mainLocationRows = rows;
             _mainLocationRowsName = location;
-            _mainLocationRowsToday = MainLocationToday;
-            _mainLocationRowsHorizon = MainLocationHorizonActive;
             _mainLocationRevision = revision;
+            _mainLocationVersion = _registry.TotalNpcListVersion;
             _mainLocationTime = Game1.timeOfDay;
             _mainLocationDay = MainCacheDay;
             return _mainLocationRows;
         }
 
-        private string MainLocationSummary(MainFrame frame)
+        // Группы считаются до фильтра: счётчики остаются на виду, даже когда выбрана одна.
+        private (int Here, int Arrive, int Leave) MainLocationCounts(
+            List<MainPresenceRow> rows) => MainTabLayout.CountLocationGroups(rows);
+
+        // «Все» показывает весь набор, остальные группы — только свои строки.
+        private List<MainPresenceRow> MainLocationFilteredRows(List<MainPresenceRow> rows) =>
+            MainTabLayout.FilterLocationRows(rows, MainLocationGroup);
+
+        private static readonly MainLocationFilter[] MainLocationFilterOrder =
         {
-            if (frame.AllRows.Count == 0)
-                return T(MainLocationToday ? "main.location.empty" : "main.location.emptyNow");
+            MainLocationFilter.All, MainLocationFilter.Here,
+            MainLocationFilter.Arrive, MainLocationFilter.Leave,
+        };
 
-            int here = 0;
-            int arrive = 0;
-            int leave = 0;
-            foreach (var row in frame.AllRows)
+        // Счётчиков в подписях нет: кнопка одна, а число сбивало с толку.
+        private string MainLocationGroupLabel(MainLocationFilter filter) =>
+            filter switch
             {
-                switch (row.Kind)
-                {
-                    case MainRowKind.Here: here++; break;
-                    case MainRowKind.Arrive: arrive++; break;
-                    case MainRowKind.Leaves: leave++; break;
-                }
-            }
+                MainLocationFilter.All => T("main.location.group.all"),
+                MainLocationFilter.Here => T("main.location.group.here"),
+                MainLocationFilter.Arrive => T("main.location.group.arrive"),
+                _ => T("main.location.group.leave"),
+            };
 
-            if (!MainLocationToday) return T("main.location.summaryNow", new { here });
+        private string MainLocationGroupTip(MainLocationFilter filter) => filter switch
+        {
+            MainLocationFilter.All => T("main.location.group.all.tip"),
+            MainLocationFilter.Here => T("main.location.group.here.tip"),
+            MainLocationFilter.Arrive => T("main.location.group.arrive.tip"),
+            _ => T("main.location.group.leave.tip"),
+        };
 
-            return T("main.location.summary", new { here, arrive, leave });
+        // Одна кнопка на все группы: подпись подбирается по самой длинной, чтобы она не прыгала.
+        private int MainLocationGroupW()
+        {
+            float widest = 0f;
+            foreach (var filter in MainLocationFilterOrder)
+                widest = Math.Max(widest, UiMeasure.Width(Game1.smallFont, MainLocationGroupLabel(filter)));
+
+            return Math.Min(MainWidth, (int)Math.Ceiling(widest) + 56);
+        }
+
+        private Rectangle MainLocationGroupRect(MainFrame frame) =>
+            new Rectangle(MainLeft, MainSummaryTop, MainLocationGroupW(), MainSummaryH);
+
+        private void DrawMainLocationSummary(SpriteBatch b, MainFrame frame, Point mouse)
+        {
+            var rect = MainLocationGroupRect(frame);
+            if (!MainRowVisible(rect)) return;
+
+            bool hover = rect.Contains(mouse);
+            UiTheme.DrawStateButton(b, rect, MainLocationGroupLabel(MainLocationGroup), true, hover);
+            if (hover) _hoverText = MainLocationGroupTip(MainLocationGroup);
+        }
+
+        // Клик по единственной кнопке листает группы по кругу: значение и текст меняются вместе.
+        private void CycleMainLocationFilter()
+        {
+            int index = Array.IndexOf(MainLocationFilterOrder, MainLocationGroup);
+            if (index < 0) index = 0;
+
+            SetMainLocationFilter(MainLocationFilterOrder[
+                (index + 1) % MainLocationFilterOrder.Length]);
+        }
+
+        private void SetMainLocationFilter(MainLocationFilter filter)
+        {
+            if (MainLocationGroup == filter) return;
+
+            MainLocationGroup = filter;
+            _mainWorldScroll = 0;
+            RebuildInteractive();
+        }
+
+        private bool ClickMainLocationFilter(int x, int y, bool playSound)
+        {
+            if (!MainLocationGroupRect(BuildMainFrame()).Contains(x, y)) return false;
+
+            CycleMainLocationFilter();
+            ClickSound(playSound);
+            return true;
         }
 
         // Карточка локации: ближайшее событие, иначе выбранный или первый посетитель.
@@ -335,136 +447,16 @@ namespace NpcTrackerMod.UI
             return default(MainPresenceRow);
         }
 
-        // Три горизонта «Сегодня»: 2 часа, 6 часов, весь день.
-        private bool ClickMainLocationHorizon(MainFrame frame, int x, int y, bool playSound)
-        {
-            for (int slot = 0; slot < MainLocationHorizonOrder.Length; slot++)
-            {
-                if (!MainLocationHorizonRect(frame, slot).Contains(x, y)) continue;
-
-                SetMainLocationHorizon(MainLocationHorizonOrder[slot]);
-                ClickSound(playSound);
-                return true;
-            }
-
-            return false;
-        }
-
-        private void SetMainLocationHorizon(MainLocationHorizon horizon)
-        {
-            if (_mainLocationHorizon == horizon) return;
-
-            _mainLocationHorizon = horizon;
-            _mainWorldScroll = 0;
-            RebuildInteractive();
-        }
-
-        private void ToggleMainLocationToday()
-        {
-            MainLocationToday = !MainLocationToday;
-            _mainWorldScroll = 0;
-            RebuildInteractive();
-        }
-
-        private int MainLocationModeW
-        {
-            get
-            {
-                float widest = Math.Max(
-                    UiMeasure.Width(Game1.smallFont, T("main.location.mode.now")),
-                    UiMeasure.Width(Game1.smallFont, T("main.location.mode.today")));
-                return (int)Math.Ceiling(widest) + 24;
-            }
-        }
-
-        private Rectangle MainLocationModeRect(MainFrame frame) =>
-            new Rectangle(MainLeft,
-                frame.ListHeaderTop + (MainListHeaderH - MainScopeFieldH) / 2,
-                MainLocationModeW, MainScopeFieldH);
-
-        private string MainLocationHorizonLabel(MainLocationHorizon horizon) => horizon switch
-        {
-            MainLocationHorizon.TwoHours => T("main.location.horizon.h2"),
-            MainLocationHorizon.SixHours => T("main.location.horizon.h6"),
-            _ => T("main.location.horizon.day"),
-        };
-
-        // -1 — весь день, иначе минуты горизонта.
-        private static int MainLocationHorizonMinutes(MainLocationHorizon horizon) => horizon switch
-        {
-            MainLocationHorizon.TwoHours => 120,
-            MainLocationHorizon.SixHours => 360,
-            _ => -1,
-        };
-
-        // Кнопки горизонта одной ширины: поле локации не дёргается при смене фильтра.
-        private int MainLocationHorizonW
-        {
-            get
-            {
-                float widest = 0f;
-                foreach (var horizon in MainLocationHorizonOrder)
-                    widest = Math.Max(widest,
-                        UiMeasure.Width(Game1.smallFont, MainLocationHorizonLabel(horizon)));
-                return (int)Math.Ceiling(widest) + 20;
-            }
-        }
-
-        private int MainLocationHorizonBlockW =>
-            MainLocationHorizonOrder.Length * (MainLocationHorizonW + MainGap);
-
-        // В узком окне горизонт уступает место названию локации.
-        private bool MainLocationHorizonsFit =>
-            MainWidth - (MainLocationModeW + MainGap * 2 + MainLocationHorizonBlockW)
-                - (MAIN_TABLE_BUTTON + MainGap) >= 120;
-
-        // Фильтр включается только когда кнопки видны: скрытый фильтр не должен резать список.
-        private MainLocationHorizon MainLocationHorizonActive =>
-            MainLocationToday && MainLocationHorizonsFit
-                ? _mainLocationHorizon
-                : MainLocationHorizon.Day;
-
-        private Rectangle MainLocationHorizonRect(MainFrame frame, int slot)
-        {
-            var mode = MainLocationModeRect(frame);
-            return new Rectangle(mode.Right + MainGap + slot * (MainLocationHorizonW + MainGap),
-                mode.Y, MainLocationHorizonW, MainScopeFieldH);
-        }
-
         // Поле занимает всю оставшуюся строку: длинные названия локаций больше не режутся.
         private Rectangle MainLocationFieldRect(MainFrame frame)
         {
-            var mode = MainLocationModeRect(frame);
-            int left = mode.Right;
-            // В «Сегодня» перед полем стоят три горизонта.
-            if (MainLocationToday && MainLocationHorizonsFit)
-                left = MainLocationHorizonRect(frame, MainLocationHorizonOrder.Length - 1).Right;
-            return new Rectangle(left + MainGap, mode.Y,
-                Math.Max(1, MainListFieldRight(frame) - left - MainGap), MainScopeFieldH);
+            int y = frame.ListHeaderTop + (MainListHeaderH - MainScopeFieldH) / 2;
+            return new Rectangle(MainLeft, y,
+                Math.Max(1, MainListFieldRight(frame) - MainLeft), MainScopeFieldH);
         }
 
         private void DrawMainLocationHeader(SpriteBatch b, MainFrame frame, Point mouse)
         {
-            var mode = MainLocationModeRect(frame);
-            bool modeHover = mode.Contains(mouse);
-            UiTheme.DrawStateButton(b, mode,
-                T(MainLocationToday ? "main.location.mode.today" : "main.location.mode.now"),
-                MainLocationToday, modeHover);
-            if (modeHover) _hoverText = T("main.location.mode.tip");
-
-            if (MainLocationToday && MainLocationHorizonsFit)
-            {
-                for (int slot = 0; slot < MainLocationHorizonOrder.Length; slot++)
-                {
-                    var horizon = MainLocationHorizonOrder[slot];
-                    var horizonRect = MainLocationHorizonRect(frame, slot);
-                    bool horizonHover = horizonRect.Contains(mouse);
-                    UiTheme.DrawStateButton(b, horizonRect, MainLocationHorizonLabel(horizon),
-                        _mainLocationHorizon == horizon, horizonHover);
-                    if (horizonHover) _hoverText = T("main.location.horizon.tip");
-                }
-            }
-
             var field = MainLocationFieldRect(frame);
             DropdownLayout.DrawField(b, field, MainLocationLabelFor(MainLocationNow));
             if (field.Contains(mouse)) _hoverText = T("main.location.tip");

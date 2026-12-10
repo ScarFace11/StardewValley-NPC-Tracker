@@ -18,9 +18,14 @@ namespace NpcTrackerMod.UI
 
         private MainScope MainScopeNow => _state.MainListScope;
 
-        private int MainViewTime => _state.MainViewTime > 0
-            ? _state.MainViewTime
-            : MainTimeFromIndex(MainTimeIndexFor(Game1.timeOfDay));
+        // Пока игрок не двигал ползунок, выбранное время идёт за игровыми часами.
+        private bool _mainTimeFollowNow = true;
+
+        private int MainNowViewTime => MainTimeFromIndex(MainTimeIndexFor(Game1.timeOfDay));
+
+        private int MainViewTime => _mainTimeFollowNow
+            ? MainNowViewTime
+            : _state.MainViewTime > 0 ? _state.MainViewTime : MainNowViewTime;
 
         private static int MainTimeIndexFor(int time) =>
             MainTabLayout.AtTimeIndexFor(time);
@@ -39,18 +44,12 @@ namespace NpcTrackerMod.UI
             RebuildInteractive();
         }
 
+        // Движение ползунка — осознанный выбор времени: автоподстройка выключается.
         private void SetMainViewTime(int index)
         {
+            _mainTimeFollowNow = false;
             _state.MainViewTime = MainTimeFromIndex(index);
-            bool modeChanged = MainMode != MainViewMode.AtTime;
-            MainMode = MainViewMode.AtTime;
-            _mainWorldScroll = 0;
-            if (modeChanged)
-            {
-                CloseMainScopeDropdown(false);
-                CloseMainLocationDropdown(false);
-                RebuildInteractive();
-            }
+            SetMainViewMode(MainViewMode.AtTime);
         }
 
         private string MainScopeLabelFor(MainScope scope) => scope switch
@@ -88,8 +87,6 @@ namespace NpcTrackerMod.UI
 
         private Rectangle MainScopeFieldRect(MainFrame frame) =>
             MainListFieldRect(MainScopeFieldW, frame);
-
-        private int MainTimeLabelW => Math.Max(44, MainLabelW("00:00") + 8);
 
         // Каждая кнопка режима получает ширину своей подписи: равные трети резали «Расписание».
         private int MainModeWidthFor(MainViewMode mode) =>
@@ -133,6 +130,7 @@ namespace NpcTrackerMod.UI
 
         // Текущее время есть и кнопкой в полосе, и кликабельным ярлыком в шапке.
         private int MainNowButtonW => MainLabelW(T("main.time.now.button")) + 20;
+        private int MainTimeLabelW => Math.Max(44, MainLabelW("00:00") + 8);
 
         private bool MainNowButtonVisible =>
             MainWidth - MainTimeLabelW - MainGap - MainNowButtonW - MainGap >= 120;
@@ -144,8 +142,9 @@ namespace NpcTrackerMod.UI
                 MainNowButtonW, MainScopeFieldH);
         }
 
+        // Ширина по шаблону часов: ярлык не дёргается, когда минута меняется.
         private int MainNowLabelW => MainLabelW(T("main.time.now",
-            new { time = DisplayText.Time(Game1.timeOfDay) })) + 2;
+            new { time = "00:00" })) + 2;
 
         // В развёрнутой таблице ярлык сидит в строке названия, перед кнопкой возврата.
         private Rectangle? MainNowLabelRect()
@@ -197,9 +196,12 @@ namespace NpcTrackerMod.UI
             SetMainViewTime(Math.Clamp(MainTimeIndexFor(MainViewTime) + delta, 0, MainTabLayout.AtTimeSteps));
         }
 
-        // Возврат к текущему часу с ярлыка «сейчас» в шапке.
-        private void SetMainViewTimeNow() =>
+        // Возврат к текущему часу включает автоподстройку: дальше таблица идёт сама.
+        private void SetMainViewTimeNow()
+        {
             SetMainViewTime(MainTimeIndexFor(Game1.timeOfDay));
+            _mainTimeFollowNow = true;
+        }
 
         private Rectangle MainScopeDropdownRect(MainFrame frame) =>
             DropdownLayout.ListRect(MainScopeFieldRect(frame), _mainScopeDropdownValues.Count, Frame);

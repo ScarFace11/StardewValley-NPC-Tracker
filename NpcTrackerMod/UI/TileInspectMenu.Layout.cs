@@ -188,7 +188,7 @@ namespace NpcTrackerMod.UI
             int scheduleH = expanded
                 ? ShownRows(index) * ROW_H
                 : QuickScheduleRows(index) * ROW_H;
-            int linkH = HasHiddenRows(index) ? MORE_H : 0;
+            int linkH = ShowMoreLink(index) ? MORE_H : 0;
             int detailH = expanded ? DetailBlockHeight(index) : 0;
 
             int content = CardRowsTop(index) + scheduleH + detailH
@@ -220,7 +220,8 @@ namespace NpcTrackerMod.UI
         // ── Скроллбар ─────────────────────────────────────────────────────────────
 
         private int ScrollTrackTop => ContentTop + 4;
-        private int ScrollTrackH   => ContentHeight;
+        // Полоса не выходит за область контента: низ не срезается ножницами карточек.
+        private int ScrollTrackH   => Math.Max(1, ContentHeight - 8);
 
         private Rectangle ScrollTrackRect() =>
             new Rectangle(BX + BoxW - PAD - 20, ScrollTrackTop, 18, ScrollTrackH);

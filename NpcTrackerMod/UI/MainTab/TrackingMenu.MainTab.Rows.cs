@@ -21,6 +21,8 @@ namespace NpcTrackerMod.UI
             bool selected = MainIsSelected(row.NpcName);
             // Сильная плашка — только у избранного; в самих «избранных» строки не выделяются.
             bool strongFill = frame.Scope != MainScope.Selected && selected;
+            // В «Избранных» клик по строке ничего не делает: подсветка только у сердечка и шагов.
+            bool rowHover = hover && frame.Scope != MainScope.Selected;
             // Плашка и рамка остаются внутри таблицы и не касаются её краёв.
             var fill = new Rectangle(rect.X + MAIN_ROW_FRAME_INSET_X + MAIN_ROW_FRAME,
                 rect.Y + MAIN_ROW_FRAME_INSET_Y + MAIN_ROW_FRAME,
@@ -31,12 +33,12 @@ namespace NpcTrackerMod.UI
                 UiTheme.DrawRowFill(b, fill, UiColors.RowSelected);
                 UiTheme.DrawRowFrame(b, MainRowFrameRect(rect), UiColors.RowFrame);
             }
-            else if (hover)
+            else if (rowHover)
             {
                 UiTheme.DrawRowFill(b, fill, UiColors.RowHover);
                 UiTheme.DrawRowFrame(b, MainRowFrameRect(rect), UiColors.RowFrame);
             }
-            if (hover)
+            if (rowHover)
                 _hoverText = MainRowTipKey(frame, row.NpcName);
             DrawMainRow(b, frame, rect, row, mouse);
 
@@ -50,9 +52,12 @@ namespace NpcTrackerMod.UI
 
         // Сердечко дружбы уже знакомо по этому моду: цветное — в избранном, блёклое — нет.
         private void DrawMainFavButton(SpriteBatch b, Rectangle row, Point mouse, string npc,
+            bool hoverEnabled) =>
+            DrawMainFavIcon(b, MainFavRect(row), npc, mouse, hoverEnabled);
+
+        private void DrawMainFavIcon(SpriteBatch b, Rectangle rect, string npc, Point mouse,
             bool hoverEnabled)
         {
-            var rect = MainFavRect(row);
             bool selected = MainIsSelected(npc);
             bool hover = hoverEnabled && rect.Contains(mouse);
 
@@ -150,6 +155,8 @@ namespace NpcTrackerMod.UI
                 MainRowLayout(row, columnW, frame.Scope == MainScope.Selected);
             DrawMainAvatar(b, avatar, presence.NpcName);
             int auxRight = MainRowAuxRight(row);
+            // Имя и время на пару пикселей ниже: верхняя рамка выделения не задевает текст.
+            int nameY = lineY + 2;
 
             // Печатаем отображаемое имя, а ключ строки остаётся внутренним.
             string name = _registry.DisplayNameOf(presence.NpcName);
@@ -165,14 +172,15 @@ namespace NpcTrackerMod.UI
             {
                 case MainViewMode.AtTime:
                 {
-                    right = MainTabLayout.AtTimePlaceLabel(presence.Location,
+                    // Место и время идут слева, как остальные строки: без правой колонки.
+                    right = null;
+                    rightW = 0;
+                    nameW = Math.Min(MainLabelW(name) + 2, textW);
+                    string place = MainTabLayout.AtTimePlaceLabel(presence.Location,
                         frame.Time, Game1.timeOfDay, DisplayLocationName,
                         DisplayText.Time, T);
-                    int locationW = right == null ? 0
-                        : Math.Min(MainLabelW(right) + 2, Math.Max(1, textW / 2));
-                    rightW = locationW;
-                    nameW = Math.Min(MainLabelW(name) + 2,
-                        Math.Max(1, textW - locationW - 6));
+                    if (!string.IsNullOrEmpty(place) && textW - nameW - 12 > 24)
+                        origin = place;
                     detailW = Math.Max(1, auxRight - detailX);
                     detail = MainAtTimeDetail(presence);
                     break;
@@ -186,9 +194,14 @@ namespace NpcTrackerMod.UI
                                 ? "main.time.remaining"
                                 : "main.now.until",
                             new { time = MainMinutesLabel(left) })
-                        : presence.Kind == MainRowKind.Here
-                            ? T("main.location.timeUnknown")
-                            : "—";
+                        : presence.Kind switch
+                        {
+                            MainRowKind.Here => T(presence.ScheduleElsewhere != null
+                                ? "main.location.scheduleElsewhere"
+                                : "main.location.timeUnknown"),
+                            MainRowKind.Arrive => T("main.location.arriving"),
+                            _ => "—",
+                        };
                     detail = presence.Kind switch
                     {
                         MainRowKind.Arrive => string.IsNullOrEmpty(presence.Location)
@@ -210,6 +223,11 @@ namespace NpcTrackerMod.UI
                             T("main.location.hereUntil",
                                 new { time = DisplayText.Time(presence.LeaveTime) }),
                         MainRowKind.NoSchedule => MainScheduleIssueText(presence.NpcName),
+                        MainRowKind.Here when presence.ScheduleElsewhere != null =>
+                            T("main.location.hereScheduleElsewhere", new
+                            {
+                                location = DisplayLocationName(presence.ScheduleElsewhere),
+                            }),
                         _ => T("main.location.here"),
                     };
                     // Вторая строка занимает всю ширину: колонка времени живёт только на первой.
@@ -222,8 +240,8 @@ namespace NpcTrackerMod.UI
                     // В смешанном списке видно, откуда житель: иначе «текущая локация» в шапке путает.
                     if (frame.Scope != MainScope.Here && !string.IsNullOrEmpty(presence.Location))
                     {
-                        string text = "· " + DisplayLocationName(presence.Location);
-                        if (textW - nameW - 6 > 24) origin = text;
+                        string text = DisplayLocationName(presence.Location);
+                        if (textW - nameW - 12 > 24) origin = text;
                     }
 
                     mark = MainAlertMarkRect(row, presence);
@@ -268,19 +286,19 @@ namespace NpcTrackerMod.UI
             }
 
             UiText.Draw(b, Game1.smallFont, name,
-                new Rectangle(textX, lineY, nameW, MainLineH),
+                new Rectangle(textX, nameY, nameW, MainLineH),
                 UiColors.Ink, UiTextAlign.Left, 1f, true, 0.87f,
                 full => _hoverText = full);
 
             if (origin != null)
                 UiText.Draw(b, Game1.smallFont, origin,
-                    new Rectangle(textX + nameW + 6, lineY, textW - nameW - 6, MainLineH),
+                    new Rectangle(textX + nameW + 12, nameY, textW - nameW - 12, MainLineH),
                     UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
                     full => _hoverText = full);
 
             if (rightW > 0)
                 UiText.Draw(b, Game1.smallFont, right,
-                    new Rectangle(auxRight - rightW, lineY, rightW, MainLineH),
+                    new Rectangle(auxRight - rightW, nameY, rightW, MainLineH),
                     UiColors.Time, UiTextAlign.Right, 1f, false, 0.87f,
                     full => _hoverText = full);
 

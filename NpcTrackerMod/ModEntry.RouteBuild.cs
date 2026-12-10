@@ -301,6 +301,23 @@ namespace NpcTrackerMod
             CompleteRouteBuild();
         }
 
+        /// <summary>Ручная пересборка: снимает отметки дня и старые маршруты, иначе NPC не встанут в очередь.</summary>
+        private void RebuildAllRoutes()
+        {
+            _routeBuildQueue.Clear();
+            _routeBuildRunning = false;
+            _routeBuildOnCompleted = null;
+            _routeBuildPauseTicks = 0;
+            _broadcastAfterRoutePreload = false;
+
+            RouteRebuildPlan.Reset(_dayRoutesQueued, _globalRoutesQueued, _pathStore,
+                _registry.BuildStatus);
+            _tileRenderer.Clear();
+
+            _state.EnableDisplay = true;
+            StartRouteBuild(null);
+        }
+
         /// <summary>Останавливает локальное построение, когда пришёл авторитетный снапшот хоста.</summary>
         private void CancelLocalRouteBuild()
         {

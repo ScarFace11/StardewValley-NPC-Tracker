@@ -47,6 +47,11 @@ namespace NpcTrackerMod.UI
             96,
             Math.Max(96, Frame.Width / 2));
 
+        // В полосе под списком одна кнопка — снять выбор со всех NPC.
+        private string NpcSelectionButtonLabel => T("npc.reset");
+
+        private string NpcSelectionButtonTip => T("npc.reset.tip");
+
         /// <summary>Список прокручивается, когда строк больше высоты списка.</summary>
         private bool NpcListScrollable => _npcPane.Scrollable;
 
@@ -78,13 +83,7 @@ namespace NpcTrackerMod.UI
             new Rectangle(Frame.Left, NpcTop, Frame.Width, CTRL_H);
 
         /// <summary>Крестик очистки внутри поля поиска.</summary>
-        private Rectangle NpcSearchClearRect()
-        {
-            var search = NpcSearchRect();
-            const int size = 24;
-            return new Rectangle(search.Right - 32, search.Y + (search.Height - size) / 2,
-                size, size);
-        }
+        private Rectangle NpcSearchClearRect() => UiSearchField.ClearRect(NpcSearchRect());
 
         private int NpcFilterY => NpcTop + CTRL_H + NpcBlockGap;
 
@@ -103,7 +102,7 @@ namespace NpcTrackerMod.UI
         private Rectangle NpcSettingsPanelRect()
         {
             int width = Math.Min(380, Frame.Width);
-            int height = NpcSettingsHeaderH + NPC_SETTINGS_CHECK_STEP * 4 + 10;
+            int height = NpcSettingsHeaderH + NPC_SETTINGS_CHECK_STEP * NpcSettingsCheckCount + 10;
             int y = Math.Max(Frame.Top, NpcSettingsBtnBaseRect().Y - height - 8);
             return new Rectangle(Frame.Left + (Frame.Width - width) / 2, y, width, height);
         }
@@ -115,10 +114,18 @@ namespace NpcTrackerMod.UI
                 + index * NPC_SETTINGS_CHECK_STEP, panel.Width - 32, NPC_SETTINGS_CHECK_H);
         }
 
+        // «Только проблемные» — инструмент разработчика: в обычной сборке его нет.
+#if DEBUG
+        private int NpcSettingsCheckCount => 3;
+#else
+        private int NpcSettingsCheckCount => 2;
+#endif
+
         private Rectangle NpcAvailableCheckRect() => NpcSettingsCheckRect(0);
         private Rectangle NpcHideNoRouteCheckRect() => NpcSettingsCheckRect(1);
+#if DEBUG
         private Rectangle NpcOnlyIssuesCheckRect() => NpcSettingsCheckRect(2);
-        private Rectangle NpcSelectedFirstCheckRect() => NpcSettingsCheckRect(3);
+#endif
 
         private int NpcCountY  => NpcFilterY + MOD_BTN_H + NpcBlockGap;
         private int NpcListY   => NpcCountY + Math.Max(56, UiMetrics.DialogueLineH + 20);
@@ -144,8 +151,9 @@ namespace NpcTrackerMod.UI
         private bool _npcSettingsOpen;
         private ClickableCheckbox _npcAvailableCheck;
         private ClickableCheckbox _npcHideNoRouteCheck;
+#if DEBUG
         private ClickableCheckbox _npcOnlyIssuesCheck;
-        private ClickableCheckbox _npcSelectedFirstCheck;
+#endif
         private int  _npcKeyboardIndex = -1;
         private bool _npcKeyboardActive;
 
@@ -208,8 +216,11 @@ namespace NpcTrackerMod.UI
 
         private void EnsureNpcSettingsChecks()
         {
-            if (_npcAvailableCheck != null && _npcHideNoRouteCheck != null
-                && _npcOnlyIssuesCheck != null && _npcSelectedFirstCheck != null) return;
+            bool ready = _npcAvailableCheck != null && _npcHideNoRouteCheck != null;
+#if DEBUG
+            ready = ready && _npcOnlyIssuesCheck != null;
+#endif
+            if (ready) return;
             BuildNpcSettingsChecks();
         }
 
@@ -223,6 +234,7 @@ namespace NpcTrackerMod.UI
                     _npcTable.AvailableOnly = v;
                     _npcTable.ModFilter = null;
                     _npcScrollOffset = 0;
+                    SaveNpcFilters();
                     RebuildNpcFilter();
                     RebuildInteractive();
                 });
@@ -234,10 +246,12 @@ namespace NpcTrackerMod.UI
                 {
                     _npcTable.HideNoRoute = v;
                     _npcScrollOffset = 0;
+                    SaveNpcFilters();
                     RebuildNpcFilter();
                     RebuildInteractive();
                 });
 
+#if DEBUG
             _npcOnlyIssuesCheck = new ClickableCheckbox(
                 NpcOnlyIssuesCheckRect(), T("npc.filter.onlyIssues"),
                 () => _npcTable.OnlyIssues,
@@ -245,19 +259,23 @@ namespace NpcTrackerMod.UI
                 {
                     _npcTable.OnlyIssues = v;
                     _npcScrollOffset = 0;
+                    SaveNpcFilters();
                     RebuildNpcFilter();
                     RebuildInteractive();
                 });
+#endif
+        }
 
-            _npcSelectedFirstCheck = new ClickableCheckbox(
-                NpcSelectedFirstCheckRect(), T("npc.filter.selectedFirst"),
-                () => _npcTable.SelectedFirst,
-                v =>
-                {
-                    _npcTable.SelectedFirst = v;
-                    RebuildNpcFilter();
-                    RebuildInteractive();
-                });
+        /// <summary>Фильтры вкладки NPC сохраняются в config.json и восстанавливаются при запуске.</summary>
+        private void SaveNpcFilters()
+        {
+            _config.NpcAvailableOnly = _state.NpcAvailableOnly;
+            _config.NpcHideNoRoute = _state.NpcHideNoRoute;
+#if DEBUG
+            _config.NpcOnlyIssues = _state.NpcOnlyIssues;
+#endif
+            _config.NpcSortMode = _state.NpcSortMode;
+            _saveConfig();
         }
 
         /// <summary>Собирает пункты фильтра модов: «Все моды» и группы из реестра.</summary>

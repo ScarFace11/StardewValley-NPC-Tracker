@@ -16,6 +16,15 @@ namespace NpcTrackerMod.Core
         Location
     }
 
+    /// <summary>Группа строк «По локации»: все события, кто здесь, приходы или уходы.</summary>
+    public enum MainLocationFilter
+    {
+        All,
+        Here,
+        Arrive,
+        Leave
+    }
+
     /// <summary>Что происходит с жителем: стоит, меняет точку, идёт по записи расписания, уходит, закончил день или потерял локацию.</summary>
     public enum MainRowKind
     {
@@ -33,7 +42,8 @@ namespace NpcTrackerMod.Core
     public readonly struct MainPresenceRow
     {
         public MainPresenceRow(string npcName, int? minutesLeft, int leaveTime,
-            string destination, MainRowKind kind, string location = null)
+            string destination, MainRowKind kind, string location = null,
+            string scheduleElsewhere = null)
         {
             NpcName = npcName;
             MinutesLeft = minutesLeft;
@@ -41,6 +51,7 @@ namespace NpcTrackerMod.Core
             Destination = destination;
             Kind = kind;
             Location = location;
+            ScheduleElsewhere = scheduleElsewhere;
         }
 
         public string NpcName { get; }
@@ -51,6 +62,9 @@ namespace NpcTrackerMod.Core
 
         /// <summary>Где житель находится сейчас: нужно строкам и карточке вне режима «этой локации».</summary>
         public string Location { get; }
+
+        /// <summary>Куда расписание ставит жителя на эту минуту, если это не его фактическая локация.</summary>
+        public string ScheduleElsewhere { get; }
 
         /// <summary>True — NPC покидает локацию, false — меняет точку внутри неё.</summary>
         public bool LeavesLocation => Kind == MainRowKind.Leaves;

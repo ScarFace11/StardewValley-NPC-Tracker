@@ -16,11 +16,15 @@ namespace NpcTrackerMod.Core
                    && variants.ContainsKey(state.SelectedVariantKey);
         }
 
-        /// <summary>Список времён шагов: вариант, если выбран и построен, иначе активное дневное расписание.</summary>
-        public static List<int> GetKeys(NpcPathStore store, ModState state, string npcName, bool useVariant) =>
+        /// <summary>Все времена шагов без фильтра: вариант, если выбран и построен, иначе активное дневное расписание.</summary>
+        public static List<int> GetAllKeys(NpcPathStore store, ModState state, string npcName, bool useVariant) =>
             useVariant
                 ? store.GetVariantStepKeys(npcName, state.SelectedVariantKey)
                 : store.GetStepKeys(npcName);
+
+        /// <summary>Список времён шагов: только до фильтра времени, иначе весь день.</summary>
+        public static List<int> GetKeys(NpcPathStore store, ModState state, string npcName, bool useVariant) =>
+            RouteTimeFilter.KeysUpToTime(GetAllKeys(store, state, npcName, useVariant), state.TimeFilter);
 
         /// <summary>Пересчитывает RouteStepTotal/Time/ScheduleKey и зажимает индекс; возвращает ключи шагов.</summary>
         public static List<int> Refresh(NpcPathStore store, ModState state, string npcName, int nowTime)

@@ -34,20 +34,24 @@ namespace NpcTrackerMod.Core
             new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _completedNames =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Кому маршрут вообще заказывали в этот день: без заказа отсутствие пути — не проблема.
+        // Набор живёт до конца дня и переживает пересборку: NPC из _dayRoutesQueued заново не встают в очередь.
+        private readonly HashSet<string> _attemptedNames =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>Начинает пересборку дня: волна стартует с чистой последней ошибкой.</summary>
         public void Begin()
         {
-            IsRunning = true;
-            Total = 0;
-            Completed = 0;
+            Resume();
             LastError = null;
             LastErrorNpc = null;
-            Issues.Clear();
-            _queuedNames.Clear();
-            _completedNames.Clear();
         }
 
-        /// <summary>Начинает следующую волну, сохраняя последнюю ошибку для Info.</summary>
+        /// <summary>Был ли маршрут этого NPC заказан сегодня хотя бы раз.</summary>
+        public bool WasQueued(string npcName) =>
+            !string.IsNullOrEmpty(npcName) && _attemptedNames.Contains(npcName);
+
+        /// <summary>Начинает следующую волну, сохраняя последнюю ошибку и найденные причины для Info.</summary>
         public void Resume()
         {
             IsRunning = true;
@@ -55,7 +59,14 @@ namespace NpcTrackerMod.Core
             Completed = 0;
             _queuedNames.Clear();
             _completedNames.Clear();
-            Issues.Clear();
+            DropBuildingFlags();
+        }
+
+        // Снимает только текущую волну: сами причины принадлежат дню и остаются до Clear.
+        private void DropBuildingFlags()
+        {
+            foreach (string name in new List<string>(Issues.Keys))
+                Issues[name] &= ~NpcScheduleIssue.Building;
         }
 
         public void Queue(string npcName)
@@ -65,6 +76,8 @@ namespace NpcTrackerMod.Core
             if (string.IsNullOrEmpty(npcName)) Total++;
             else if (_queuedNames.Add(npcName)) Total++;
             if (string.IsNullOrEmpty(npcName)) return;
+
+            _attemptedNames.Add(npcName);
 
             Issues.TryGetValue(npcName, out NpcScheduleIssue issue);
             Issues[npcName] = issue | NpcScheduleIssue.Building;
@@ -80,7 +93,11 @@ namespace NpcTrackerMod.Core
             issue &= ~NpcScheduleIssue.Building;
 
             if (hasRoute)
+            {
                 issue &= ~NpcScheduleIssue.NoSchedule;
+                // Успешная сборка снимает и прошлую ошибку: причина была временной.
+                issue &= ~NpcScheduleIssue.BuildError;
+            }
             else
                 issue |= NpcScheduleIssue.NoSchedule;
 
@@ -107,8 +124,7 @@ namespace NpcTrackerMod.Core
             IsRunning = false;
             if (Total < Completed) Total = Completed;
 
-            foreach (string name in new List<string>(Issues.Keys))
-                Issues[name] &= ~NpcScheduleIssue.Building;
+            DropBuildingFlags();
         }
 
         public void Clear()
@@ -121,6 +137,7 @@ namespace NpcTrackerMod.Core
             Issues.Clear();
             _queuedNames.Clear();
             _completedNames.Clear();
+            _attemptedNames.Clear();
         }
     }
 }

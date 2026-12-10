@@ -7,7 +7,7 @@ file: NpcTrackerMod/Rendering/TileRenderer.cs, NpcTrackerMod/Rendering/TooltipRe
 aliases:
   - TileRenderer
   - TooltipRenderer
-updated: 2026-11-09
+updated: 2026-12-08
 status: stable
 ---
 
@@ -25,6 +25,7 @@ status: stable
 | `NpcPositionColors: Dictionary<Point, Color>` | временный цвет позиции NPC; рисуется отдельным слоем поверх маршрута |
 | `TileOwners: Dictionary<Point, List<(NpcName, TimeInfo)>>` | кто проходит через тайл, для тултипа и инспектора |
 | `_tileLocation` | локация, для которой собраны тайлы; защищает от чужих координат после варпа |
+| `_tileBuckets`, `_npcBuckets`, `_arrowBuckets` | вёдра тайлов каждого слоя: ведро → помеченные тайлы, для обхода вьюпорта |
 | `RouteAlpha` (private const) | фиксированная прозрачность заливки 0.1; не настраивается |
 
 ### Приоритеты
@@ -57,15 +58,17 @@ if (!TileStates.TryGetValue(tile, out var cur) || cur.Priority < priority)
 | `DrawGrid(batch, camera)` | сетка только видимых тайлов |
 | `Clear()` | очистка тайлов, владельцев, стрелок, цветов NPC и кэша сетки |
 
-### Отсечение по вьюпорту
+### Вёдра тайлов
+
+`TileBuckets.KeyOfTile` режет карту на квадраты `TileBuckets.Size` (8×8) и даёт ключ ведра; ключ — это пара номеров ведра в одном `long`, без аллокации. `DrawAll` собирает тайлы только из вёдер, пересекающих вьюпорт (`CollectVisible`), а не перебирает всю карту:
 
 ```csharp
-int vpLeft = (int)(camera.X / TileSize) - 1;
-int vpRight = (int)((camera.X + Game1.viewport.Width) / TileSize) + 1;
-if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
+for (int by = topBucket; by <= bottomBucket; by++)
+    for (int bx = leftBucket; bx <= rightBucket; bx++)
+        if (buckets.TryGetValue(TileBuckets.Key(bx, by), out var tiles)) ...
 ```
 
-Даёт O(видимые тайлы) вместо O(все зарегистрированные). Размеры карты для сетки кэшируются по имени локации (`_cachedGridLocation`, `_cachedGridWidth/Height`).
+Ведро хранит только помеченные тайлы, поэтому промахов по пустым клеткам нет: кадр стоит O(видимые тайлы + число вёдер вьюпорта). Индекс поддерживают `MarkTile`, `MarkStepArrow` и `MarkNpcPosition` (тайл попадает в ведро только при первом появлении) и `RestorePosition` (удаляет пустое ведро); `ClearState` чистит его вместе с самими словарями, а общий буфер кадра `_visibleTiles` переиспользуется по слоям. Размеры карты для сетки кэшируются по имени локации (`_cachedGridLocation`, `_cachedGridWidth/Height`).
 
 Перед изменением состояния и в `DrawAll`/`DrawGrid` вызывается `EnsureLocation()`: при смене `Game1.currentLocation` он сразу очищает тайлы, владельцев, стрелки и цвета NPC. Поэтому старые координаты не остаются на новой карте, даже если событие варпа пропущено; `Clear()` делает то же самое принудительно.
 
@@ -77,28 +80,26 @@ if (tx < vpLeft || tx > vpRight || ty < vpTop || ty > vpBottom) continue;
 тайл под курсором = (viewport + mouse) / tileSize
 если в TileOwners нет записей → ничего не рисовать и забыть окно списка
 иначе:
-   окно = 3 NPC начиная с _scrollOffset (сбрасывается при смене тайла)
-   для каждого в окне: "Имя" или "Имя (09:30)"
+   страница = 3 NPC начиная с TooltipPaging.Start(_page) (_page сбрасывается при смене тайла)
+   для каждого на странице: "Имя" или "Имя (09:30)"
        + " [Выбран]" после имени, если NPC выбран для отслеживания
        + ближайшая запись расписания (ScheduleDisplayHelper)
-   если NPC больше трёх → строка "..."
+   если страниц больше одной → строка "(1/2)" сверху
    + подсказка "[MouseMiddle] Open inspector"
    → своя плашка: drawTextureBox + menuTexture, строки рисуются по одной
-   → сверху «(номер первого видимого/всего)», если NPC больше трёх
    → у следующей остановки серая стрелка высотой с заглавную букву
 ```
 
 | Деталь | Реализация |
 | --- | --- |
-| Ограничение | `MaxRows = 3`; `_scrollOffset` зажимается в `0…Count-3` |
-| Прокрутка | `HandleWheel(x, y, delta)` из `Helper.Events.Input.MouseWheelScrolled`; достаточно наведения на тайл (`_hoveringTile`) — плашка смещена от курсора |
-| Стрелки | серые `mouseCursors` в правых углах плашки: верхняя при `_scrollOffset > 0`, нижняя при `_scrollOffset + 3 < Count` |
-| Счётчик | `(1/9)` — страница и число страниц по три NPC; для 28 NPC получается `(1/10)`. Многоточие не дублирует счётчик |
-| Стрелки страниц | две серые стрелки `Cursors (421,459/472)` в правом столбце: сверху и снизу плашки |
+| Ограничение | `MaxRows = 3`; `_page` зажимается через `TooltipPaging.ClampPage` |
+| Листание | `HandleWheel(x, y, delta)` из `Helper.Events.Input.MouseWheelScrolled`; достаточно наведения на тайл (`_hoveringTile`) — плашка смещена от курсора |
+| Стрелки | две серые стрелки `Cursors (421,459/472)` в правом столбце: верхняя при `_page > 0`, нижняя при `(_page + 1) * MaxRows < Count` |
+| Счётчик | `(1/9)` — страница и число страниц по три NPC; для 28 NPC получается `(1/10)`. Многоточия нет |
 | Стрелка | обычный текстовый глиф в строке локализации, без ручной отрисовки |
 | Разделитель | подсказка об инспекторе отделена отступом 12 px, без плашки |
 | Скрытие | `OnRenderedWorld` не вызывает `Draw`, если `Game1.activeClickableMenu != null` — тултип не рисуется поверх меню |
-| Буфер строк | `StringBuilder _sb` переиспользуется, не создаётся каждый кадр |
+| Буфер строк | `List<string> _lines` очищается и переиспользуется, не создаётся каждый кадр |
 | Поиск NPC | линейный по `_registry.GameNpcs` |
 | Ошибки | `try/catch` с `LogLevel.Trace` |
 | Строки | `tooltip.inspector`, `tooltip.selected`, `tooltip.nextAt` из i18n |

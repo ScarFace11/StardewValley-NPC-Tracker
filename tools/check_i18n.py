@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Проверка i18n NpcTrackerMod: ключи, токены, статические T("...") и псевдо-длины."""
+"""Проверка i18n NpcTrackerMod: ключи, токены, статические T(\"...\") и псевдо-длины."""
 
 from __future__ import annotations
 
@@ -12,7 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 I18N = ROOT / "NpcTrackerMod" / "i18n"
 DEFAULT = I18N / "default.json"
-RU = I18N / "ru.json"
+# Русский переводится вместе с английским, поэтому его набор ключей строгий.
+STRICT = "ru.json"
 TOKEN_RE = re.compile(r"\{\{([^}]+)\}\}")
 STATIC_T_CALL_RE = re.compile(r"(?<![A-Za-z0-9_])T\(")
 STATIC_GET_CALL_RE = re.compile(r"LocalizationHelper\.Get\(")
@@ -32,7 +33,7 @@ DYNAMIC_KEYS = {
     ],
     "weather.": ["sunny", "rainy", "stormy", "snowy", "windy", "foggy"],
     "npc.issue.": [
-        "building", "routePending", "noSchedule", "condition",
+        "building", "routePending", "routeMissing", "noSchedule", "condition",
         "tokenSkipped", "npcNotFound", "sourceSkipped", "error",
     ],
 }
@@ -151,6 +152,38 @@ def pseudo(text: str) -> str:
     return f"[{expanded}]"
 
 
+def check_locale(path: Path, default: dict[str, str]) -> tuple[list[str], list[str]]:
+    """Ошибки и предупреждения одного файла: токены, лишние и недостающие ключи."""
+    data = load(path)
+    errors: list[str] = []
+    warnings: list[str] = []
+    name = path.name
+
+    if name == STRICT:
+        missing = sorted(set(default) - set(data))
+        if missing:
+            errors.append(f"{name}: отсутствуют ключи: " + ", ".join(missing))
+    else:
+        missing = sorted(set(default) - set(data))
+        if missing:
+            warnings.append(
+                f"{name}: {len(missing)} ключей берутся из default.json "
+                f"(перевод неполный)")
+
+    extra = sorted(set(data) - set(default))
+    if extra:
+        errors.append(f"{name}: лишние ключи: " + ", ".join(extra))
+
+    for key in sorted(set(default) & set(data)):
+        if tokens(default[key]) != tokens(data[key]):
+            errors.append(
+                f"{name}: {key}: токены default={sorted(tokens(default[key]))}, "
+                f"{name}={sorted(tokens(data[key]))}"
+            )
+
+    return errors, warnings
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -161,22 +194,14 @@ def main() -> int:
     args = parser.parse_args()
 
     default = load(DEFAULT)
-    ru = load(RU)
+    locales = sorted(path for path in I18N.glob("*.json") if path != DEFAULT)
     errors: list[str] = []
+    warnings: list[str] = []
 
-    missing = sorted(set(default) - set(ru))
-    extra = sorted(set(ru) - set(default))
-    if missing:
-        errors.append("ru.json: отсутствуют ключи: " + ", ".join(missing))
-    if extra:
-        errors.append("ru.json: лишние ключи: " + ", ".join(extra))
-
-    for key in sorted(set(default) & set(ru)):
-        if tokens(default[key]) != tokens(ru[key]):
-            errors.append(
-                f"{key}: токены default={sorted(tokens(default[key]))}, "
-                f"ru={sorted(tokens(ru[key]))}"
-            )
+    for path in locales:
+        locale_errors, locale_warnings = check_locale(path, default)
+        errors += locale_errors
+        warnings += locale_warnings
 
     for prefix, values in DYNAMIC_KEYS.items():
         for value in values:
@@ -201,6 +226,9 @@ def main() -> int:
                 errors.append(f"{key}: pseudo string lost tokens")
             print(f"  {len(expanded):4}  {key}: {expanded}")
 
+    for warning in warnings:
+        print("i18n warning: " + warning, file=sys.stderr)
+
     if errors:
         print("i18n errors:", file=sys.stderr)
         for error in errors:
@@ -208,7 +236,8 @@ def main() -> int:
         return 1
 
     print(
-        f"i18n OK: {len(default)} keys in default/ru, "
+        f"i18n OK: {len(default)} keys in default, {len(locales)} locales "
+        f"({', '.join(path.stem for path in locales)}), "
         f"{len(static)} static keys, tokens match."
     )
     return 0

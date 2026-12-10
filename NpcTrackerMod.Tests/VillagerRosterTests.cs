@@ -52,6 +52,52 @@ namespace NpcTrackerMod.Tests
             Assert.False(canonical.ContainsKey(""));
         }
 
+        // Ванильный «Гюнтер» и модовый «Gunther» — один житель: их имена делят признак «gunther».
+        [Fact]
+        public void Build_SharedIdentityToken_MergesTranslatedAndModCopy()
+        {
+            var names = new List<string> { "Gunther", "GuntherSilvian" };
+
+            var villagers = VillagerRoster.Build(
+                names,
+                name => name == "Gunther" ? "Гюнтер" : "Gunther",
+                name => name == "GuntherSilvian" ? 2 : 0,
+                out var canonical);
+
+            Assert.Single(villagers);
+            Assert.Equal("GuntherSilvian", villagers[0].Name);
+            Assert.Equal("GuntherSilvian", canonical["Gunther"]);
+        }
+
+        // Признак не зависит от расписания: две копии сводятся к одной записи и при равном ранге.
+        [Fact]
+        public void Build_SharedIdentityToken_MergesWithoutRanks()
+        {
+            var names = new List<string> { "Gunther", "GuntherSilvian" };
+
+            var villagers = VillagerRoster.Build(
+                names,
+                name => name == "Gunther" ? "Гюнтер" : "Gunther",
+                _ => 0,
+                out var canonical);
+
+            Assert.Single(villagers);
+            Assert.Equal("Gunther", villagers[0].Name);
+            Assert.Equal("Гюнтер", villagers[0].DisplayName);
+            Assert.Equal("Gunther", canonical["GuntherSilvian"]);
+        }
+
+        // Разные имена и разные спрайты остаются разными жителями.
+        [Fact]
+        public void Build_DifferentTokens_KeepBoth()
+        {
+            var names = new List<string> { "Abigail", "Caroline" };
+
+            var villagers = VillagerRoster.Build(names, name => name, _ => 2, out _);
+
+            Assert.Equal(2, villagers.Count);
+        }
+
         private static string Sprite(string name) =>
             name == "Gunther" || name == "GuntherSilvian" ? "Characters/Gunther" : null;
 

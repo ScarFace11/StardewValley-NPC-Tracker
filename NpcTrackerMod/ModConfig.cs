@@ -42,8 +42,24 @@ namespace NpcTrackerMod
         /// <summary>Красить все маршруты на карте одним цветом RouteColor вместо цветов по NPC.</summary>
         public bool MapRoutesSingleColor { get; set; } = false;
 
+        /// <summary>Оформление маршрута по NPC: "unique" — свой цвет, "hidden" — не рисовать; без записи — по умолчанию.</summary>
+        public Dictionary<string, string> NpcRouteStyles { get; set; }
+            = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>Версия оформления маршрутов: кеши мира и карты пересобираются только при смене.</summary>
+        public int NpcRouteStylesVersion { get; private set; }
+
+        /// <summary>Сообщает, что оформление маршрута изменилось.</summary>
+        public void NotifyRouteStylesChanged() => NpcRouteStylesVersion++;
+
         /// <summary>Рисовать аватары игровыми лицами из спрайта; выключено — обычными портретами.</summary>
         public bool ShowGameFaces { get; set; } = true;
+
+        /// <summary>Показывать у края экрана головы и стрелки к NPC или входу в их локацию.</summary>
+        public bool ShowNpcCompass { get; set; } = true;
+
+        /// <summary>Показывать на компасе только выбранных NPC; выключено — всех жителей.</summary>
+        public bool NpcCompassSelectedOnly { get; set; } = true;
 
         /// <summary>Рисовать клетки маршрута поверх мира. Выключено — клетки лежат на полу под NPC и передним планом.</summary>
         public bool DrawRoutesOnTop { get; set; } = true;
@@ -56,6 +72,22 @@ namespace NpcTrackerMod
 
         /// <summary>Показывать внутренние имена локаций и ID модов в диагностическом режиме.</summary>
         public bool ShowTechnicalNames { get; set; } = false;
+
+        // ── Фильтры вкладки NPC ────────────────────────────────────────────────────
+
+        /// <summary>Показывать только жителей, доступных в текущей локации.</summary>
+        public bool NpcAvailableOnly { get; set; }
+
+        /// <summary>Скрывать жителей без маршрута; по умолчанию выключено.</summary>
+        public bool NpcHideNoRoute { get; set; }
+
+#if DEBUG
+        /// <summary>Показывать только проблемных NPC (только DEBUG).</summary>
+        public bool NpcOnlyIssues { get; set; }
+#endif
+
+        /// <summary>Режим сортировки списка NPC: индекс в `NpcTableModel.SortKeys`.</summary>
+        public int NpcSortMode { get; set; }
 
         // ── Уведомления ───────────────────────────────────────────────────────────
 
@@ -81,11 +113,21 @@ namespace NpcTrackerMod
             ShowMapPreview = true;
             ShowMapRoutes = true;
             MapRoutesSingleColor = false;
+            NpcRouteStyles?.Clear();
+            NpcRouteStylesVersion++;
             ShowGameFaces = true;
+            ShowNpcCompass = true;
+            NpcCompassSelectedOnly = true;
             DrawRoutesOnTop = true;
             DebugRouteBreaks = false;
             EnableRouteCache = false;
             ShowTechnicalNames = false;
+            NpcAvailableOnly = false;
+            NpcHideNoRoute = false;
+            NpcSortMode = 0;
+#if DEBUG
+            NpcOnlyIssues = false;
+#endif
 #if DEBUG
             PerfDiagnostics = false;
 #endif

@@ -297,6 +297,30 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void GetKeys_TimeFilterKeepsStepsUpToTheHour()
+        {
+            var store = new NpcPathStore();
+            store.TimedDayPaths["Abigail"] =
+                new Dictionary<int, Dictionary<string, HashSet<TilePoint>>>
+                {
+                    [1800] = Segments("Town"),
+                    [2000] = Segments("Town"),
+                    [2200] = Segments("Town"),
+                    [100] = Segments("Beach")
+                };
+
+            var keys = store.GetStepKeys("Abigail");
+
+            Assert.Equal(new[] { 1800, 2000 }, RouteTimeFilter.KeysUpToTime(keys, 2000));
+
+            // 26:00 по часам расписания позже 01:00 следующего дня — шаг остаётся.
+            Assert.Equal(new[] { 1800, 2000, 2200, 100 }, RouteTimeFilter.KeysUpToTime(keys, 2600));
+            Assert.Empty(RouteTimeFilter.KeysUpToTime(keys, 600));
+
+            Assert.Equal(new[] { 1800, 2000, 2200, 100 }, RouteTimeFilter.KeysUpToTime(keys, -1));
+        }
+
+        [Fact]
         public void DepartureAlert_MixedFormatStayEndsAtAfterMidnightEntry()
         {
             var store = new NpcPathStore();

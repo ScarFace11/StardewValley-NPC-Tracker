@@ -59,18 +59,14 @@ namespace NpcTrackerMod.UI
                         _npcHideNoRouteCheck.Toggle();
                         if (playSound) Game1.playSound("smallSelect");
                     }
-                    else if (_npcSelectedFirstCheck != null
-                        && _npcSelectedFirstCheck.ContainsPoint(x, y))
-                    {
-                        _npcSelectedFirstCheck.Toggle();
-                        if (playSound) Game1.playSound("smallSelect");
-                    }
+#if DEBUG
                     else if (_npcOnlyIssuesCheck != null
                         && _npcOnlyIssuesCheck.ContainsPoint(x, y))
                     {
                         _npcOnlyIssuesCheck.Toggle();
                         if (playSound) Game1.playSound("smallSelect");
                     }
+#endif
 
                     return;
                 }
@@ -213,14 +209,6 @@ namespace NpcTrackerMod.UI
             RebuildInteractive();
         }
 
-        private void ToggleAvailableOnly()
-        {
-            _npcTable.AvailableOnly = !_npcTable.AvailableOnly;
-            _npcTable.ModFilter = null;
-            _npcScrollOffset = 0;
-            RebuildNpcFilter();
-            RebuildInteractive();
-        }
 
         private void ToggleNoRouteFilter()
         {
@@ -242,7 +230,7 @@ namespace NpcTrackerMod.UI
 
         private void ResetNpcSelection()
         {
-            _state.SelectedNpcNames.Clear();
+            _state.ClearSelectedNpcs();
             _state.NotifySelectedNpcNamesChanged();
             _state.CurrentNpcName = null;
             _state.StepNpcName = null;
@@ -266,14 +254,14 @@ namespace NpcTrackerMod.UI
             if (_state.SwitchTargetNPC && selected.Count > 0)
             {
                 foreach (string alias in selected)
-                    _state.SelectedNpcNames.Remove(alias);
+                    _state.RemoveSelectedNpc(alias);
                 if (_state.SelectedNpcNames.Count == 0)
                     _state.SwitchTargetNPC = false;
             }
             else
             {
                 _state.SwitchTargetNPC = true;
-                _state.SelectedNpcNames.Add(name);
+                _state.AddSelectedNpc(name);
                 _state.CurrentNpcName = name;
                 // Шаги идут за последним выбранным NPC; другой можно выбрать в списке на «Маршрутах».
                 _state.StepNpcName = name;

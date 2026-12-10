@@ -17,7 +17,7 @@ updated: 2026-11-12
 | Тип | Файл | Роль |
 | --- | --- | --- |
 | `ModEntry : Mod` | `ModEntry.cs` | точка входа, события SMAPI |
-| `ModConfig` | `ModConfig.cs` | `config.json`, `MenuKey`, `DebugKey`, `SelectNpcKey`, `RouteColor`, `PositionColor`, `LastActiveTab`, `ShowMapPreview`, `ShowMapRoutes`, `MapRoutesSingleColor`, `ShowGameFaces`, `DrawRoutesOnTop`, `DebugRouteBreaks`, `EnableRouteCache`, `ShowTechnicalNames`, `DepartureAlertMinutes`, `QuietMode`, `DepartureAlertMutedNpcs`, `ParseColor`, `ResetToDefaults`; `PerfDiagnostics` только в DEBUG |
+| `ModConfig` | `ModConfig.cs` | `config.json`, `MenuKey`, `DebugKey`, `SelectNpcKey`, `RouteColor`, `PositionColor`, `LastActiveTab`, `ShowMapPreview`, `ShowMapRoutes`, `MapRoutesSingleColor`, `ShowGameFaces`, `DrawRoutesOnTop`, `DebugRouteBreaks`, `EnableRouteCache`, `ShowTechnicalNames`, `DepartureAlertMinutes`, `QuietMode`, `DepartureAlertMutedNpcs`, `NpcAvailableOnly`, `NpcHideNoRoute`, `NpcSortMode`, `ParseColor`, `ResetToDefaults`; `PerfDiagnostics` и `NpcOnlyIssues` только в DEBUG |
 
 ## Core
 

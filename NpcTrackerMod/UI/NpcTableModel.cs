@@ -62,12 +62,6 @@ namespace NpcTrackerMod.UI
             set => _state.NpcOnlyIssues = value;
         }
 
-        public bool SelectedFirst
-        {
-            get => _state.NpcSelectedFirst;
-            set => _state.NpcSelectedFirst = value;
-        }
-
         public int SortMode
         {
             get => _state.NpcSortMode;
@@ -102,10 +96,14 @@ namespace NpcTrackerMod.UI
                 AvailableOnly ? Game1.currentLocation?.Name : null,
                 SortMode,
                 _state.SelectedNpcNames,
-                SelectedFirst);
+                // Выбранные всегда идут первыми: тумблера в списке больше нет.
+                selectedFirst: true);
 
+#if DEBUG
+            // Разработческий фильтр: в обычной сборке его нет и в настройках.
             if (OnlyIssues)
                 rows.RemoveAll(row => !_registry.IsProblem(row.Name));
+#endif
 
             FilteredNpcs.Clear();
             foreach (var row in rows)
@@ -135,12 +133,14 @@ namespace NpcTrackerMod.UI
             if ((issue & NpcScheduleIssue.ConditionUnverified) != 0) labels.Add(T("npc.issue.condition"));
             if ((issue & NpcScheduleIssue.ConditionFalse) != 0) labels.Add(T("npc.issue.conditionFalse"));
             if ((issue & NpcScheduleIssue.SourceSkipped) != 0) labels.Add(T("npc.issue.sourceSkipped"));
-            if ((issue & (NpcScheduleIssue.Building | NpcScheduleIssue.BuildError)) == 0
-                && ((issue & NpcScheduleIssue.NoSchedule) != 0 || !HasRoute(name)))
+            // Путь, который никто не заказывал, — не ошибка: маршрут строится только для нужных NPC.
+            if (_registry.HasMissingRoute(name))
+            {
                 labels.Add(T(_registry.HasScheduleData(name)
-                    ? "npc.issue.routePending" : "npc.issue.noSchedule"));
+                    ? "npc.issue.routeMissing" : "npc.issue.noSchedule"));
+            }
 
-            return labels.Count > 0 ? string.Join(" · ", labels) : null;
+            return labels.Count > 0 ? string.Join(", ", labels) : null;
         }
 
         public string LastBuildError => _registry.BuildStatus.LastError;
@@ -215,7 +215,8 @@ namespace NpcTrackerMod.UI
             foreach (var villager in _registry.Villagers)
             {
                 string name = villager.Name;
-                if (HideNoRoute && !_state.SelectedNpcNames.Contains(name) && !HasRoute(name))
+                if (HideNoRoute && !_state.SelectedNpcNames.Contains(name)
+                    && !_registry.HasScheduleOrRoute(name))
                     continue;
 
                 _registry.NpcModSource.TryGetValue(name, out string mod);

@@ -29,6 +29,9 @@ namespace NpcTrackerMod.UI
                 // Мышь снимает фокус клавиатуры: золотая рамка не должна оставаться после клика.
                 _snapVisible = false;
 
+                // Кнопка оформления и её список лежат в карточках: проверяются раньше остальных зон.
+                if (TryClickStyle(x, y, playSound)) return;
+
                 if (_closeBtn.containsPoint(x, y))
                 {
                     CloseInspector();
@@ -55,7 +58,7 @@ namespace NpcTrackerMod.UI
                     var data = _npcData[i];
 
                     var more = MoreLinkRect(i);
-                    if (HasHiddenRows(i)
+                    if (ShowMoreLink(i)
                         && more.Y >= ContentTop && more.Bottom <= ContentBottom
                         && more.Contains(x, y))
                     {

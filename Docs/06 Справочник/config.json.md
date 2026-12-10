@@ -28,15 +28,22 @@ Mods/NpcTrackerMod/config.json
 | `SelectNpcKey` | `SButton` | `"MouseMiddle"` | инспектор тайла |
 | `RouteColor` | `string` | `"Green"` | цвет маршрута |
 | `PositionColor` | `string` | `"Blue"` | цвет позиции NPC |
-| `LastActiveTab` | `int` | `0` | последняя вкладка по стабильному ID (0 Main, 1 NPC, 2 Settings, 3 Info, 4 Routes) |
+| `LastActiveTab` | `int` | `0` | последняя вкладка по стабильному ID (0 Main, 1 NPC, 2 Settings, 3 Info — только Debug, 4 Routes) |
 | `ShowMapPreview` | `bool` | `true` | карта локации при наведении на портрет в инспекторе тайла |
 | `ShowMapRoutes` | `bool` | `true` | маршруты NPC на игровой карте |
 | `MapRoutesSingleColor` | `bool` | `false` | один цвет `RouteColor` для всех маршрутов на карте вместо цветов по NPC; только при `ShowMapRoutes` |
+| `NpcRouteStyles` | `Dictionary<string,string>` | `{}` | оформление маршрута по NPC: `unique` — свой цвет, `hidden` — не рисовать; пишет кнопка оформления в инспекторе тайла |
 | `ShowGameFaces` | `bool` | `true` | `true` — игровые лица из спрайта, `false` — обычные портреты; галочка «Портреты NPC» в настройках использует обратное значение |
+| `ShowNpcCompass` | `bool` | `true` | головы и стрелки у края экрана: к NPC в текущей локации или ко входу в его локацию |
+| `NpcCompassSelectedOnly` | `bool` | `true` | `true` — только выбранные NPC, `false` — только жители текущей локации; работает при `ShowNpcCompass` |
 | `DrawRoutesOnTop` | `bool` | `true` | клетки маршрута поверх мира; `false` — под NPC, как плитка пола |
 | `DebugRouteBreaks` | `bool` | `false` | только для отладки: красные кресты и линия в местах обрыва дневного маршрута |
 | `EnableRouteCache` | `bool` | `false` | кэш дневных/глобальных маршрутов после профилирования; проверяет save id, дату, `When`, активные ключи и подпись модов |
 | `ShowTechnicalNames` | `bool` | `false` | диагностика: внутренние имена локаций и `UniqueID` модов |
+| `NpcAvailableOnly` | `bool` | `false` | вкладка NPC: показывать только жителей текущей локации |
+| `NpcHideNoRoute` | `bool` | `false` | вкладка NPC: скрывать жителей без расписания и без маршрута (то же правило, что в «Обзоре») |
+| `NpcOnlyIssues` | `bool` | `false` | только Debug: вкладка NPC показывает только проблемных жителей |
+| `NpcSortMode` | `int` | `0` | вкладка NPC: режим сортировки (`0` имя, `1` доступные, `2` локация) |
 | `DepartureAlertMinutes` | `int` | `10` | порог уведомления об уходе; в Settings переключается 5/10/15 |
 | `QuietMode` | `bool` | `false` | общий тихий режим уведомлений |
 | `DepartureAlertMutedNpcs` | `List<string>` | `[]` | NPC без уведомлений об уходе |
@@ -54,11 +61,15 @@ Mods/NpcTrackerMod/config.json
   "ShowMapPreview": true,
   "ShowMapRoutes": true,
   "MapRoutesSingleColor": false,
+  "NpcRouteStyles": {},
   "ShowGameFaces": true,
   "DrawRoutesOnTop": true,
   "DebugRouteBreaks": false,
   "EnableRouteCache": false,
   "ShowTechnicalNames": false,
+  "NpcAvailableOnly": false,
+  "NpcHideNoRoute": false,
+  "NpcSortMode": 0,
   "DepartureAlertMinutes": 10,
   "QuietMode": false,
   "DepartureAlertMutedNpcs": []

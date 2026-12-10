@@ -11,6 +11,7 @@ using NpcTrackerMod.Scheduling;
 using StardewValley;
 using StardewValley.Menus;
 
+#if DEBUG
 namespace NpcTrackerMod.UI
 {
     /// <summary>Вкладка «Инфо»: только то, что нужно игроку: состояние мира, статус маршрутов и выбранные NPC.</summary>
@@ -177,13 +178,6 @@ namespace NpcTrackerMod.UI
 
             rows.Add(new InfoRow(null, null, INFO_GAP_H));
 
-            // В одиночной игре сети нет: этот блок нужен только хосту и фарм-хэнду.
-            if (Context.IsMultiplayer)
-            {
-                rows.Add(new InfoRow(T("info.network"), null, INFO_HEADER_H, header: true));
-                rows.Add(new InfoRow(T("info.network.routes"), SyncStateLabel(CurrentSyncState()), INFO_ROW_H));
-                rows.Add(new InfoRow(null, null, INFO_GAP_H));
-            }
             rows.Add(new InfoRow(T("info.tip"), null, INFO_HEADER_H, header: true));
 
             foreach (string line in T("info.tipText").Replace("\r", "").Split('\n'))
@@ -191,9 +185,6 @@ namespace NpcTrackerMod.UI
 
             return rows;
         }
-
-        private RouteSyncState CurrentSyncState() =>
-            _syncState?.Invoke() ?? RouteSyncState.Singleplayer;
 
         private string WeatherLabel()
         {
@@ -259,10 +250,10 @@ namespace NpcTrackerMod.UI
                     ShortFileName(diagnostic.FilePath), INFO_ROW_H));
                 rows.Add(new InfoRow(T("info.diagnostic.patch"),
                     diagnostic.PatchIndex > 0
-                        ? $"#{diagnostic.PatchIndex} · {ValueOrDash(diagnostic.PatchKey)}"
+                        ? $"#{diagnostic.PatchIndex}, {ValueOrDash(diagnostic.PatchKey)}"
                         : ValueOrDash(diagnostic.PatchKey), INFO_ROW_H));
                 rows.Add(new InfoRow(T("info.diagnostic.when"),
-                    $"{diagnostic.Verdict} · {ValueOrDash(diagnostic.WhenText)}", INFO_ROW_H));
+                    $"{diagnostic.Verdict}, {ValueOrDash(diagnostic.WhenText)}", INFO_ROW_H));
                 rows.Add(new InfoRow(T("info.diagnostic.tokens"),
                     diagnostic.UnresolvedTokens.Count == 0
                         ? T("info.diagnostic.none")
@@ -303,19 +294,6 @@ namespace NpcTrackerMod.UI
                 });
             return T("info.routeStatus.ready");
         }
-
-        private string SyncStateLabel(RouteSyncState state) =>
-            state switch
-            {
-                RouteSyncState.WaitingForHost => T("info.network.waiting"),
-                RouteSyncState.Synced         => T(Context.IsMainPlayer
-                    ? "info.network.hostSynced" : "info.network.synced"),
-                RouteSyncState.Fallback       => T("info.network.fallback"),
-                RouteSyncState.VersionMismatch => T("info.network.versionMismatch"),
-                RouteSyncState.SnapshotTooLarge => T("info.network.snapshotTooLarge"),
-                RouteSyncState.SendFailed     => T("info.network.sendFailed"),
-                _                             => T("info.network.waiting")
-            };
 
         private Rectangle InfoScrollTrackRect() => _infoPane.Track(Frame);
 
@@ -375,3 +353,4 @@ namespace NpcTrackerMod.UI
         }
     }
 }
+#endif

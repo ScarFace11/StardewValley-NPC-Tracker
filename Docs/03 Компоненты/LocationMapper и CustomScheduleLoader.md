@@ -64,7 +64,7 @@ public Dictionary<string, List<(Point Tile, string Target)>> TeleportCoords;
 | --- | --- |
 | `LoadAll()` | вызывается в `Entry`; берёт `Path.GetDirectoryName(Helper.DirectoryPath)` = папка `Mods`, обходит все подпапки, ищет каталог `Schedules` (рекурсивно) |
 | `TransferToProcessor(today)` | каждый `DayStarted`: канонизирует имена NPC по `GameNpcs` (регистр), выбирает по одному патчу на ключ под сегодняшние `When`-условия (при равном вердикте — последний в файле), регистрирует их и возвращает работы по глобальным маршрутам для очереди [[ModEntry]] |
-| `LoadFile(path)` | `JsonUtils.RemoveComments` → `JObject` → `ExtractNpcName` → `Changes` или плоские записи |
+| `LoadFile(path)` | `JsonUtils.RemoveComments` → `JObject` → `GetNpcNameFromTarget`/`GetNpcNameFromPath` → `Changes` или плоские записи |
 | `ProcessChanges(token, path)` | обходит массив `Changes`, берёт `Entries` только у целей `Characters/Schedules/<NPC>`; строки, диалоги и картинки пропускаются |
 | `AddScheduleEntries(entries, ...)` | добавляет ключ → значение, пропуская CP-токены |
 | `_registry.AddScheduleIssue(...)` | сохраняет причину для строки NPC: `NpcNotFound`, `TokenSkipped`, `ConditionUnverified`, `ConditionFalse`, `SourceSkipped` |

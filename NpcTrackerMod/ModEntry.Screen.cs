@@ -28,16 +28,20 @@ namespace NpcTrackerMod
         private bool TryHandleMapSelection(SButton button)
         {
             if (button != SButton.MouseLeft) return false;
-            if (!_config.ShowMapRoutes || !_state.EnableDisplay) return false;
-            if (GetVisibleMapPage() == null) return false;
+            if (!_config.ShowMapRoutes || GetVisibleMapPage() == null) return false;
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
-            if (_worldMapRouteRenderer.LegendBounds.Contains(mouse))
+            if (_worldMapRouteRenderer.PanelBounds.Contains(mouse))
             {
+                HandleMapPanelClick(mouse);
+
                 // Иначе MapPage переключит вкладку GameMenu и откроет инвентарь.
                 Helper.Input.Suppress(button);
                 return true;
             }
+
+            _mapPanelSearchFocused = false;
+            if (!_state.EnableDisplay) return false;
             if (!_worldMapRouteRenderer.TryGetOwnersAt(mouse.X, mouse.Y, out var names))
                 return false;
 
@@ -52,27 +56,29 @@ namespace NpcTrackerMod
         {
             if (names == null || names.Count == 0) return;
 
-            var targets = new HashSet<string>(StringComparer.Ordinal);
+            var targets = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (string name in names)
             {
                 string canonical = _registry.CanonicalName(name);
-                if (!string.IsNullOrEmpty(canonical)) targets.Add(canonical);
+                if (string.IsNullOrEmpty(canonical) || !seen.Add(canonical)) continue;
+
+                targets.Add(canonical);
             }
             if (targets.Count == 0) return;
 
-            names = targets.ToList();
-            if (targets.SetEquals(_state.SelectedNpcNames))
+            if (targets.Count == _state.SelectedNpcNames.Count
+                && targets.All(_state.SelectedNpcNames.Contains))
             {
-                _state.SelectedNpcNames.Clear();
+                _state.ClearSelectedNpcs();
                 _state.CurrentNpcName = null;
                 _state.StepNpcName = null;
             }
             else
             {
-                _state.SelectedNpcNames.Clear();
-                _state.SelectedNpcNames.UnionWith(targets);
-                _state.CurrentNpcName = names[0];
-                _state.StepNpcName = names[0];
+                _state.ReplaceSelectedNpcs(targets);
+                _state.CurrentNpcName = targets[0];
+                _state.StepNpcName = targets[0];
             }
 
             _state.NotifySelectedNpcNamesChanged();
@@ -164,7 +170,7 @@ namespace NpcTrackerMod
         private static void ResetScreenStateForSave(ModState state)
         {
             ResetScreenState(state);
-            state.SelectedNpcNames.Clear();
+            state.ClearSelectedNpcs();
             state.NotifySelectedNpcNamesChanged();
             state.CurrentNpcName = null;
             state.CurrentNpcList.Clear();
@@ -226,10 +232,10 @@ namespace NpcTrackerMod
                 .Where(name => _registry.SameVillager(name, npcName)).ToList();
             if (aliases.Count > 0)
                 foreach (string alias in aliases)
-                    _state.SelectedNpcNames.Remove(alias);
+                    _state.RemoveSelectedNpc(alias);
             else
             {
-                _state.SelectedNpcNames.Add(npcName);
+                _state.AddSelectedNpc(npcName);
                 _state.CurrentNpcName = npcName;
                 _state.StepNpcName = npcName;
             }
@@ -247,6 +253,9 @@ namespace NpcTrackerMod
         /// <summary>Выделяет всех NPC, которые проходят через тайл в текущем отображаемом маршруте.</summary>
         private void SelectNpcsOnTile(Point tile)
         {
+            // В пошаговом режиме на экране один маршрут: клик не должен снимать выбор и гасить его.
+            if (_state.RouteStepMode) return;
+
             if (!_tileRenderer.TileOwners.TryGetValue(tile, out var owners)
                 || owners.Count == 0) return;
 
@@ -267,7 +276,7 @@ namespace NpcTrackerMod
 
             if (names.SetEquals(_state.SelectedNpcNames))
             {
-                _state.SelectedNpcNames.Clear();
+                _state.ClearSelectedNpcs();
                 _state.NotifySelectedNpcNamesChanged();
                 _state.CurrentNpcName = null;
                 _state.StepNpcName = null;
@@ -281,9 +290,7 @@ namespace NpcTrackerMod
             }
 
             // Новый клик по пути задаёт новую группу, а не дополняет старый выбор.
-            _state.SelectedNpcNames.Clear();
-            foreach (string name in names)
-                _state.SelectedNpcNames.Add(name);
+            _state.ReplaceSelectedNpcs(names);
             _state.NotifySelectedNpcNamesChanged();
 
             _state.CurrentNpcName = current;
@@ -320,7 +327,16 @@ namespace NpcTrackerMod
                                         showMapPreview: _config.ShowMapPreview,
                         useGameFaces: _config.ShowGameFaces,
                         refreshOwners: GetTileOwners,
-                        routeColor: _config.RouteColor);
+                        routeColor: _config.RouteColor,
+                        pinnedNpc: npcName,
+                        config: _config,
+                        saveConfig: () => Helper.WriteConfig(_config),
+                        onRouteStyleChanged: () =>
+                        {
+                            // Цвет и скрытие видны сразу: старые клетки без очистки не перекрасятся.
+                            _tileRenderer.Clear();
+                            _state.SwitchGetNpcPath = true;
+                        });
 
             Game1.playSound("smallSelect");
         }
@@ -330,8 +346,7 @@ namespace NpcTrackerMod
         {
             _reopenMenuAfterInspector = false;
 
-            // Кнопка «Меню» только открывает меню: NPC не должен становиться выбранным.
-            _tileRenderer.Clear();
+            // Кнопка «Меню» только открывает меню: NPC не должен становиться выбранным, а тайлы остаются.
             _state.CurrentNpcList.Clear();
 
             Game1.activeClickableMenu?.exitThisMenu();
@@ -359,6 +374,8 @@ namespace NpcTrackerMod
             RequestRoutesForStepNpc();
 
             _tileRenderer.Clear();
+            // Новый шаг рисуется заново: без флага очищенные тайлы не вернутся.
+            _state.SwitchGetNpcPath = true;
             _state.CurrentNpcList.Clear();
 
             _config.LastActiveTab = TrackingMenu.TabRoutes;
@@ -408,7 +425,6 @@ namespace NpcTrackerMod
                 if (runtime == null) continue;
 
                 runtime.Tiles.Clear();
-                runtime.Tiles.NpcPositionColors.Clear();
 
                 var state = runtime.State;
                 state.NpcPreviousPositions.Clear();

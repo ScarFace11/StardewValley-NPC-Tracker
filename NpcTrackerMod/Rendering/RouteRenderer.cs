@@ -103,6 +103,10 @@ namespace NpcTrackerMod.Rendering
             {
                 if (!_state.SwitchGetNpcPath || npc == null) return;
 
+                // Скрытый маршрут не рисуется ни в дневном, ни в шаговом режиме.
+                if (RouteStyle.IsHidden(_config, npc.Name, _state.SelectedNpcNames.Contains(npc.Name)))
+                    return;
+
                 // Пошаговый режим перехватывает управление до стандартной логики.
                 if (_state.RouteStepMode && !_state.SwitchGlobalNpcPath)
                 {
@@ -126,7 +130,8 @@ namespace NpcTrackerMod.Rendering
                     timeLabel = _cachedUpToLabel;
                 }
 
-                var routeColor = RouteColor;
+                var routeColor = RouteStyle.ColorFor(_config, npc.Name,
+                    _state.SelectedNpcNames.Contains(npc.Name), RouteColor);
 
                 // Определяем локацию для отрисовки тайлов:
                 string drawLocation = Game1.currentLocation?.Name ?? string.Empty;
@@ -269,7 +274,8 @@ namespace NpcTrackerMod.Rendering
             string label = selection.Mode == RouteTileMode.Step
                 ? $"{FormatTime(selection.StepTimeKey)}  ({selection.StepIndex + 1}/{selection.StepKeys.Count})"
                 : null;
-            var stepRouteColor = RouteColor;
+            var stepRouteColor = RouteStyle.ColorFor(_config, npc.Name,
+                _state.SelectedNpcNames.Contains(npc.Name), RouteColor);
             foreach (var coord in tileSet)
             {
                 var tile = new Point(coord.X, coord.Y);

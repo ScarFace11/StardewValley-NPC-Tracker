@@ -55,6 +55,14 @@ namespace NpcTrackerMod.UI
 
             layout.GameFace = new Rectangle(
                 SettingsContentLeft, y, contentWidth, checkRowH);
+            y += checkRowH;
+
+            layout.Compass = new Rectangle(
+                SettingsContentLeft, y, contentWidth, checkRowH);
+            y += checkRowH;
+
+            layout.CompassSelected = new Rectangle(
+                SettingsContentLeft, y, contentWidth, checkRowH);
             y += checkRowH + gap;
 
             layout.RouteHeaderY = y;
@@ -135,6 +143,16 @@ namespace NpcTrackerMod.UI
                 layout.NotifyClear = new Rectangle(
                     SettingsContentLeft, y + 6, contentWidth, actionH);
                 y += actionH + 6;
+            }
+
+            // Сеть есть только в мультиплеере; в одиночной игре секции нет.
+            if (StardewModdingAPI.Context.IsMultiplayer)
+            {
+                y += gap;
+                layout.NetworkHeaderY = y;
+                y += headerH;
+                layout.NetworkRow = new Rectangle(SettingsContentLeft, y, contentWidth, checkRowH);
+                y += checkRowH;
             }
 
             y += gap;
@@ -236,6 +254,25 @@ namespace NpcTrackerMod.UI
                     _config.ShowGameFaces = !v;
                     _saveConfig();
                 });
+
+            _compassCheck = new ClickableCheckbox(
+                CompassCheckRect(), T("settings.compass"),
+                () => _config.ShowNpcCompass,
+                v =>
+                {
+                    _config.ShowNpcCompass = v;
+                    _saveConfig();
+                });
+
+            _compassSelectedCheck = new ClickableCheckbox(
+                CompassSelectedCheckRect(), T("settings.compass.selectedOnly"),
+                () => _config.NpcCompassSelectedOnly,
+                v =>
+                {
+                    _config.NpcCompassSelectedOnly = v;
+                    _saveConfig();
+                },
+                () => _config.ShowNpcCompass);
 
             _mapCheck = new ClickableCheckbox(
                 MapCheckRect(),

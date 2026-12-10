@@ -25,8 +25,8 @@ status: stable
 | `ModEntry.Events.cs` | `OnGameLaunched`, `OnDayStarted`, `OnDayEnding`, `OnSaveLoaded`, `OnModMessageReceived`, `OnPeerConnected`, `OnMouseWheelScrolled`, `OnButtonPressed`, `OnRenderedStep`, `OnRenderedWorld`, `OnPlayerWarped` |
 | `ModEntry.Update.cs` | `OnUpdateTicked`, `BuildSelectedVariantRoute` |
 | `ModEntry.RouteBuild.cs` | `StartRouteBuild`, `QueueRoutesForNeededNpcs`, `QueueGlobalRoutes`, `SeedTrackedNpcList`, `ProcessRouteBuildQueue`, `CompleteRouteBuild`, `LogPerf` |
-| `ModEntry.Screen.cs` | 453 строк: `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay`, выбор на карте |
-| `ModEntry.Screen.Map.cs` | 299 строк: поля легенды, `DrawMapRoutesBeforeLabels`, `OnRenderedActiveMenu`, `MapLegendPanelRect`, `DrawMapRouteLegend`, `UpdateMapLegendDrag`, `TryScrollMapLegend`, `DrawMapRouteTooltip` |
+| `ModEntry.Screen.cs` | 469 строк: `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay`, выбор на карте |
+| `ModEntry.Screen.Map.cs` | 654 строки: поля панели, `DrawMapRoutesBeforeLabels`, `OnRenderedActiveMenu`, `MapPanelRect`, `MapPanelList`, `DrawMapNpcPanel`, `DrawMapFavorites`, `DrawMapAvatar`, `ThumbDrag`, `TryScrollMapPanel`, `DrawMapRouteTooltip`, `OnMapTextInput`, `HandleMapPanelClick` |
 | `ModEntry.Screen.WarpGraph.cs` | 58 строк: `DrawWarpGraph`, `GetSelectedRouteTiles` |
 
 ## Поля
@@ -46,7 +46,7 @@ status: stable
 | `_dayActive` | `bool` | день активен |
 | `_debugWarpGraph` | `bool` | включён отладочный граф варпов |
 | `_departureAlertsShown` | `HashSet<string>` | уже показанные HUD-уведомления об уходе NPC |
-| `_departureAlertLastAt` | `Dictionary<string, int>` | время последнего уведомления по экрану и NPC для cooldown |
+| `_departureAlertsShown` | `HashSet<string>` | ключи уже показанных уведомлений (время и локация перехода); отдельного cooldown нет |
 
 Свойства `_state`, `_tileRenderer`, `_routeRenderer`, `_tooltipRenderer` и `_tracker` — сокращения к `Runtime` (экземпляру текущего экрана).
 
@@ -66,13 +66,14 @@ status: stable
 | `OnButtonPressed` | подавление ввода при фокусе поиска; меню / debug-граф / инспектор тайла |
 | `OnModMessageReceived` | делегирует в `RouteSync` |
 | `OnPeerConnected` | хосту: отправить полный снимок новому игроку |
+| `RebuildAllRoutes` | ручная пересборка из dev-меню: `RouteRebuildPlan.Reset` снимает `_dayRoutesQueued`/`_globalRoutesQueued`, старые маршруты и отчёт дня, иначе NPC в очередь не попадают |
 | `StartRouteBuild` | ставит в очередь маршруты нужных NPC; после завершения `CompleteRouteBuild` вызывает `QueueAllDayRoutes` и догружает остальных в фоне |
 | `QueueAllDayRoutes` | дневные маршруты всех NPC в фоне после основной очереди; от показа маршрутов не зависит |
 | `QueueAllGlobalRoutes` | глобальные маршруты всех NPC последней фазой — режим «Все» открывается без ожидания |
 | `BuildSelectedVariantRoute` | постройка варианта расписания для `SelectedVariantKey` |
 | `ToggleNpc`, `OpenInspectorNpcInMenu` | callbacks для `TileInspectMenu` |
 | `PopulateModSources` | заполняет `NpcModSource` (мод или «Villagers») |
-| `CheckDepartureAlerts` | HUD-сообщение об уходе выбранного NPC из текущей локации; учитывает `DepartureAlertMinutes`, `QuietMode`, `DepartureAlertMutedNpcs` и cooldown |
+| `CheckNpcAlerts` | HUD-сообщение об уходе выбранного NPC из текущей локации; учитывает `DepartureAlertMinutes`, `QuietMode`, `DepartureAlertMutedNpcs` и `_departureAlertsShown` |
 | `OpenMenu`, `LogCurrentLocationWarps`, `DrawWarpGraph`, `ClearDay` | утилиты |
 
 Dev-сборка дополнительно раскладывает `Dev/DevMenu.cs` (380 строк) на `DevMenu.Diagnostics.cs`, `DevMenu.Tools.cs` и `DevMenu.Draw.cs` — см. [[UI и DevMenu — partial-файлы]].

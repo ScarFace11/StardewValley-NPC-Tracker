@@ -117,8 +117,6 @@ namespace NpcTrackerMod.UI
             if (view.Next.HasValue)
             {
                 int nextY = y + ROW_H;
-                UiTheme.DrawText(b, ">  ", Game1.smallFont,
-                    new Vector2(x, nextY), UiColors.Dim);
                 int indent = Math.Max(24, UiMetrics.SmallH + 4);
                 DrawQuickStop(b, view.Next.Value, x + indent, nextY,
                     Math.Max(1, width - indent), mouse);
@@ -228,7 +226,7 @@ namespace NpcTrackerMod.UI
                             var stop = estimate.Stops[i];
                             lines.Add(new DetailLine(
                                 ForecastTime(stop.Time),
-                                "> " + DisplayLocation(stop.Location),
+                                DisplayLocation(stop.Location),
                                 timeColor, UiColors.InkSoft));
                         }
                     }
@@ -247,7 +245,7 @@ namespace NpcTrackerMod.UI
                             {
                                 lines.Add(new DetailLine(
                                     ForecastTime(times[i]),
-                                    "> " + DisplayLocation(path[i]),
+                                    DisplayLocation(path[i]),
                                     timeColor, UiColors.InkSoft));
                             }
                         }
@@ -282,24 +280,38 @@ namespace NpcTrackerMod.UI
                 : Math.Max(1.0, npc.Speed + npc.addedSpeed);
         }
 
+        // Кнопка раскрытия нужна и одному маршруту: без неё его подробности не открыть.
+        private bool ShowMoreLink(int index) =>
+            index >= 0 && index < _npcData.Count && _npcData[index].Schedule?.Count > 0;
+
         private string MoreLabel(int index) =>
             _expandedCard == index
                 ? T("inspect.less")
-                : T("inspect.more", new { count = HiddenRows(index) });
+                : HasHiddenRows(index)
+                    ? T("inspect.more", new { count = HiddenRows(index) })
+                    : T("inspect.expand");
+
+        // Ширина по шаблону: «Ещё N», «Свернуть» и «Подробнее» дают одну кнопку.
+        private int MoreLinkW()
+        {
+            float widest = Math.Max(
+                Game1.smallFont.MeasureString(T("inspect.more", new { count = 99 })).X,
+                Math.Max(Game1.smallFont.MeasureString(T("inspect.less")).X,
+                    Game1.smallFont.MeasureString(T("inspect.expand")).X));
+            return (int)Math.Ceiling(widest) + 38;
+        }
 
         /// <summary>Кнопка «Ещё N» / «Свернуть» под расписанием.</summary>
         private Rectangle MoreLinkRect(int index)
         {
             var card = CardRect(index);
-            string label = MoreLabel(index);
 
             int y = card.Y + CardRowsTop(index) + (SingleColumn(index)
                 ? ShownRows(index) * ROW_H
                 : QuickScheduleRows(index) * ROW_H) + DetailBlockHeight(index) + 4;
 
             int x = card.X + CARD_INSET;
-            int width = Math.Min(card.Right - 20 - x,
-                (int)Math.Ceiling(Game1.smallFont.MeasureString(label).X) + 38);
+            int width = Math.Min(card.Right - 20 - x, MoreLinkW());
 
             return new Rectangle(x, y, Math.Max(76, width), MORE_H);
         }

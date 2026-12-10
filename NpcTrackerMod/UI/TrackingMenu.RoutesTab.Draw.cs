@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using NpcTrackerMod.Core;
-using NpcTrackerMod.Multiplayer;
 using NpcTrackerMod.Rendering;
 using StardewModdingAPI;
 using StardewValley;
@@ -68,18 +66,29 @@ namespace NpcTrackerMod.UI
                     DrawArrow(b, StepPrevBtn(navY), left: true);
                     DrawArrow(b, StepNextBtn(navY), left: false);
 
-                    string stepLabel = T("main.stepOf", new
-                    {
-                        index = _state.RouteStepIndex + 1,
-                        total = _state.RouteStepTotal,
-                        time  = DisplayText.Time(_state.RouteStepTime)
-                    });
+                    // Место шага стоит в одной строке со счётчиком: карточка не растёт, но шаг опознан без наведения.
+                    string place = StepCurrentPlace();
+                    string stepLabel = place == null
+                        ? T("main.stepOf", new
+                        {
+                            index = _state.RouteStepIndex + 1,
+                            total = _state.RouteStepTotal,
+                            time  = DisplayText.Time(_state.RouteStepTime)
+                        })
+                        : T("main.stepOfPlace", new
+                        {
+                            index = _state.RouteStepIndex + 1,
+                            total = _state.RouteStepTotal,
+                            time  = DisplayText.Time(_state.RouteStepTime),
+                            place
+                        });
                     // Подпись стоит по центру между стрелками.
                     UiText.Draw(b, Game1.smallFont, stepLabel, StepLabelRect(navY),
                         UiColors.Ink, UiTextAlign.Center, 1f, true, 0.87f,
                         full => _hoverText = full);
 
                     DrawTimeline(b, navY);
+                    DrawStepTimes(b, navY);
 
                     // Подсказка называет действие именно того элемента, на котором курсор.
                     if (StepPrevBtn(navY).Contains(mouse.X, mouse.Y))
@@ -87,13 +96,13 @@ namespace NpcTrackerMod.UI
                     else if (StepNextBtn(navY).Contains(mouse.X, mouse.Y))
                         _hoverText = T("main.stepNext.tip");
                     else if (TimelineHitRect(navY).Contains(mouse.X, mouse.Y))
-                        _hoverText = T("main.stepHint");
+                        _hoverText = StepSegmentTip(navY, mouse.X) ?? T("main.stepHint");
                 }
                 else
                 {
                     string hint = !_state.SwitchTargetNPC
                         ? T("main.stepNoNpc")
-                        : T("main.stepNoData");
+                        : StepsHiddenByFilter() ? T("main.stepFiltered") : T("main.stepNoData");
                     DrawCentered(b, hint, Game1.smallFont, navY, new Color(120, 110, 90));
                 }
             }
@@ -187,6 +196,25 @@ namespace NpcTrackerMod.UI
                 if (i == hoverIndex) fill = hovered;
                 UiTheme.DrawRowFill(b, seg, fill);
             }
+        }
+
+        /// <summary>Время первого и последнего шага под шкалой: виден отрезок дня, который она покрывает.</summary>
+        private void DrawStepTimes(SpriteBatch b, int navY)
+        {
+            string npcName = _state.StepNpc;
+            if (string.IsNullOrEmpty(npcName)) return;
+
+            bool useVariant = RouteStepInfo.UseVariant(_registry.Store, _state, npcName);
+            var keys = RouteStepInfo.GetKeys(_registry.Store, _state, npcName, useVariant);
+            if (keys.Count < 2) return;
+
+            int first = keys[0], last = keys[keys.Count - 1];
+
+            var rect = StepTimesRect(navY);
+            UiText.Draw(b, Game1.smallFont, DisplayText.Time(first), rect,
+                UiColors.Muted, UiTextAlign.Left, 1f, true, 0.87f, null);
+            UiText.Draw(b, Game1.smallFont, DisplayText.Time(last), rect,
+                UiColors.Muted, UiTextAlign.Right, 1f, true, 0.87f, null);
         }
     }
 }

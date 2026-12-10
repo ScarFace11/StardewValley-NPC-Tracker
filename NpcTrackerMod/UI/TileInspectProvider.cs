@@ -17,7 +17,8 @@ namespace NpcTrackerMod.UI
             ModState state,
             IEnumerable<(string NpcName, string TimeInfo)> owners,
             IReadOnlyList<NPC> gameNpcs,
-            IEnumerable<string> selectedNpcs = null)
+            IEnumerable<string> selectedNpcs = null,
+            string pinnedNpc = null)
         {
             var result = new List<NpcCardData>();
             if (registry == null || owners == null) return result;
@@ -60,6 +61,10 @@ namespace NpcTrackerMod.UI
                     result.Add(BuildCard(registry, state, npcName, null, gameNpcs));
                 }
             }
+
+            // NPC, через которого открыли инспектор, остаётся первым: список не пустеет после снятия выбора.
+            if (!string.IsNullOrEmpty(pinnedNpc) && seen.Add(pinnedNpc))
+                result.Insert(0, BuildCard(registry, state, pinnedNpc, null, gameNpcs));
 
             return result;
         }

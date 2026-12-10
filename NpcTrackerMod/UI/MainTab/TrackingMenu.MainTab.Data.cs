@@ -33,9 +33,8 @@ namespace NpcTrackerMod.UI
                 && _mainTimeRowsVersion == _registry.TotalNpcListVersion)
                 return _mainTimeRows;
 
-            var rows = new List<MainPresenceRow>();
-            if (_registry.GameNpcs == null) return rows;
-
+            // Набор жителей тот же, что в расписании: без GameNpcs строка станет «неизвестно».
+            var rows = new List<MainPresenceRow>(_registry.Villagers.Count);
             foreach (var villager in _registry.Villagers)
             {
                 var npc = _registry.FindNpc(villager.Name);
@@ -48,7 +47,7 @@ namespace NpcTrackerMod.UI
                 }
 
                 // Та же правда, что в таблице NPC: без расписания и маршрута — отдельный статус.
-                if (!_registry.HasScheduleData(npc.Name) && !_registry.HasRoute(npc.Name))
+                if (!_registry.HasScheduleOrRoute(npc.Name))
                 {
                     rows.Add(new MainPresenceRow(npc.Name, null, 0, null,
                         MainRowKind.NoSchedule));
@@ -70,12 +69,17 @@ namespace NpcTrackerMod.UI
                     MainRowKind.Here, location));
             }
 
-            _mainTimeRows = rows;
-            _mainTimeRowsTime = time;
-            _mainTimeRowsDay = MainCacheDay;
-            _mainTimeRowsRevision = revision;
-            _mainTimeRowsVersion = _registry.TotalNpcListVersion;
-            return _mainTimeRows;
+            // Без загруженного мира строки не кешируем: иначе «неизвестно» переживёт загрузку.
+            if (_registry.GameNpcs != null)
+            {
+                _mainTimeRows = rows;
+                _mainTimeRowsTime = time;
+                _mainTimeRowsDay = MainCacheDay;
+                _mainTimeRowsRevision = revision;
+                _mainTimeRowsVersion = _registry.TotalNpcListVersion;
+            }
+
+            return rows;
         }
 
         private List<MainPresenceRow> MainTimeRowsForScope(MainScope scope, int time)
@@ -135,7 +139,11 @@ namespace NpcTrackerMod.UI
             {
                 string npcLocation = _registry.FindNpc(name)?.currentLocation?.Name;
                 if (string.IsNullOrEmpty(npcLocation)) npcLocation = location;
-                rows.Add(BuildMainPresenceRow(name, npcLocation));
+                var row = BuildMainPresenceRow(name, npcLocation);
+                // Житель без расписания не событие: в обзоре остаются только те, у кого есть маршрут.
+                if (row.Kind == MainRowKind.NoSchedule) continue;
+
+                rows.Add(row);
             }
 
             return rows;
@@ -153,8 +161,14 @@ namespace NpcTrackerMod.UI
             // Те же жители, что и во вкладке NPC: без локации строка показывает «неизвестно».
             var rows = new List<MainPresenceRow>(_registry.Villagers.Count);
             foreach (var villager in _registry.Villagers)
-                rows.Add(BuildMainPresenceRow(villager.Name,
-                    _registry.FindNpc(villager.Name)?.currentLocation?.Name));
+            {
+                var row = BuildMainPresenceRow(villager.Name,
+                    _registry.FindNpc(villager.Name)?.currentLocation?.Name);
+                // Житель без расписания не событие: в обзоре остаются только те, у кого есть маршрут.
+                if (row.Kind == MainRowKind.NoSchedule) continue;
+
+                rows.Add(row);
+            }
 
             _mainAllRows = rows;
             _mainAllTime = Game1.timeOfDay;
@@ -189,7 +203,7 @@ namespace NpcTrackerMod.UI
                 return new MainPresenceRow(name, null, 0, null, MainRowKind.UnknownLocation);
 
             var npc = _registry.FindNpc(name);
-            if (!_registry.HasScheduleData(name) && !_registry.HasRoute(name))
+            if (!_registry.HasScheduleOrRoute(name))
                 return new MainPresenceRow(name, null, 0, null,
                     MainRowKind.NoSchedule, npcLocation);
 
@@ -310,20 +324,26 @@ namespace NpcTrackerMod.UI
             public int RowCapacity;
             public int Shown;
             public int MaxScroll;
+            public (int Here, int Arrive, int Leave) LocationCounts;
         }
 
         private MainFrame BuildMainFrame()
         {
-            var scope = MainScopeNow;
             var viewMode = MainMode;
+            // «По локации» не фильтрует по избранному: скрытый scope не должен включать сердечки.
+            var scope = viewMode == MainViewMode.Location ? MainScope.All : MainScopeNow;
             int viewTime = viewMode == MainViewMode.AtTime ? MainViewTime : Game1.timeOfDay;
             var here = viewMode == MainViewMode.Schedule
                 ? MainHereRows()
                 : new List<MainPresenceRow>();
+            var locationRows = viewMode == MainViewMode.Location ? MainLocationRows() : null;
+            var locationCounts = locationRows != null
+                ? MainLocationCounts(locationRows)
+                : (Here: 0, Arrive: 0, Leave: 0);
             var rows = viewMode switch
             {
                 MainViewMode.AtTime => MainTimeRowsForScope(scope, viewTime),
-                MainViewMode.Location => MainLocationRows(),
+                MainViewMode.Location => MainLocationFilteredRows(locationRows),
                 _ => MainRows(scope, here),
             };
             // Поиск не прячет строки в «этой локации» и «По локации»: там свой фильтр по месту.
@@ -388,6 +408,7 @@ namespace NpcTrackerMod.UI
                 RowCapacity = capacity,
                 Shown = shown,
                 MaxScroll = Math.Max(0, rows.Count - shown),
+                LocationCounts = locationCounts,
             };
         }
 

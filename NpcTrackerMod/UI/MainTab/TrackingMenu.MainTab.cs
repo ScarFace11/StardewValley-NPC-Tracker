@@ -25,8 +25,8 @@ namespace NpcTrackerMod.UI
 
             DrawMainHeader(b, frame);
             DrawMainModeRow(b, frame, mouse);
-            DrawMainNext(b, frame);
-            DrawMainSummary(b, frame);
+            DrawMainNext(b, frame, mouse);
+            DrawMainSummary(b, frame, mouse);
             DrawMainListHeader(b, frame, mouse);
             DrawMainWorld(b, frame);
             DrawMainTimeBar(b, mouse, frame);
@@ -104,16 +104,34 @@ namespace NpcTrackerMod.UI
         }
 
         // Счёт и сводка набора живут отдельной строкой над таблицей, во всю ширину.
-        private void DrawMainSummary(SpriteBatch b, MainFrame frame)
+        private void DrawMainSummary(SpriteBatch b, MainFrame frame, Point mouse)
         {
+            if (frame.ViewMode == MainViewMode.Location)
+            {
+                DrawMainLocationSummary(b, frame, mouse);
+                return;
+            }
+
+            // В «Избранных» слева от счётчика стоит сброс всего выбора, как на вкладке NPC.
+            int left = MainLeft;
+            if (MainSelectionResetRect is Rectangle reset)
+            {
+                bool resetHover = reset.Contains(mouse);
+                UiTheme.DrawButton(b, reset, T("npc.reset"), resetHover);
+                if (resetHover) _hoverText = T("npc.reset.tip");
+                left = reset.Right + MainGap;
+            }
+
             string text = MainSummaryText(frame);
             if (string.IsNullOrEmpty(text)) return;
 
-            var rect = new Rectangle(MainLeft, MainSummaryTop, MainWidth, MainLineH);
+            // Высота строки равна кнопке сброса: иначе текст висит выше её центра.
+            var rect = new Rectangle(left, MainSummaryTop,
+                Math.Max(1, MainRight - left), MainSummaryH);
             if (!MainRowVisible(rect)) return;
 
             UiText.Draw(b, Game1.smallFont, text, rect, UiColors.InkSoft,
-                UiTextAlign.Right, 1f, false, 0.87f, full => _hoverText = full);
+                UiTextAlign.Right, 1f, true, 0.87f, full => _hoverText = full);
         }
 
         // Кроссбар времени — отдельная нижняя строка и только в режиме «На время».
@@ -142,11 +160,11 @@ namespace NpcTrackerMod.UI
             if (track.Width > 20)
             {
                 bool hover = _mainTimeDragging || MainTimeSliderHitRect().Contains(mouse);
-                UiTheme.DrawSlider(b, track, MainTimeThumbX(), hover);
+                                UiTheme.DrawSlider(b, track, MainTimeThumbX(), hover);
                 if (hover) _hoverText = T("main.time.tip");
             }
 
-            // Время выровнено по центру жёлоба, а не по верхнему краю полосы.
+            // Час стоит рядом с ползунком: при перетаскивании не нужно смотреть наверх.
             UiText.Draw(b, Game1.smallFont, DisplayText.Time(time),
                 new Rectangle(bar.Right - MainTimeLabelW, bar.Y, MainTimeLabelW, bar.Height),
                 UiColors.Time, UiTextAlign.Right, 1f, true, 0.87f, null);

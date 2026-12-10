@@ -102,6 +102,20 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
+            if (_compassCheck != null && _compassCheck.ContainsPoint(x, y))
+            {
+                _compassCheck.Toggle();
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
+            if (_compassSelectedCheck != null && _compassSelectedCheck.ContainsPoint(x, y))
+            {
+                _compassSelectedCheck.Toggle();
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
             // Карта в инспекторе тайла
             if (_mapCheck != null && _mapCheck.ContainsPoint(x, y))
             {

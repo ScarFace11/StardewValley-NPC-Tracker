@@ -19,7 +19,7 @@ updated: 2026-11-06
 | `actions/checkout@v5` | код |
 | `actions/setup-dotnet@v5` (8.0.x) | SDK |
 | `actions/setup-python@v5` | Python для проверки i18n |
-| Validate JSON | `node -e` парсит `manifest.json`, `i18n/default.json`, `i18n/ru.json` — падает на невалидном JSON |
+| Validate JSON | `node -e` парсит `manifest.json` и все файлы `i18n/*.json` — падает на невалидном JSON |
 | Validate i18n | `python tools/check_i18n.py`: одинаковый набор ключей, отсутствующие/лишние ключи, `{{tokens}}`, все ключи-литералы первого аргумента `T(...)`, включая тернарники и вложенные вызовы, и известные динамические префиксы |
 | Check Docs sync | `python tools/check_docs_sync.py`: partial-файлы в таблицах, их количество и фактические числа строк, а также итоговые размеры компонентов в архитектурном обзоре |
 | Build & run tests | `dotnet test NpcTrackerMod.Tests/...` |
@@ -50,14 +50,14 @@ gh release create --generate-notes (+ upload *.zip если собрался)
 | --- | --- |
 | `STEAM_USERNAME`, `STEAM_PASSWORD` | скачивание игры через SteamCMD (app 413150) и автосборка zip |
 
-Без секретов релиз всё равно создаётся, но zip нужно приложить вручную (он лежит в `NpcTrackerMod/bin/Release/net6.0/` после локальной сборки). Инструкция по локальной сборке — в [README, раздел For developers](../../README.md#for-developers).
+Без секретов zip не собирается: workflow создаёт **черновик** релиза с пояснением и падает. Приложите zip из `NpcTrackerMod/bin/Release/net6.0/` после локальной сборки и опубликуйте черновик. Так релиз не выйдет без файла. Инструкция по локальной сборке — в [README, раздел For developers](../../README.md#for-developers).
 
 ## Чек-лист релиза
 
 1. Поднять `Version` в `NpcTrackerMod/manifest.json`.
 2. Обновить `CHANGELOG.md` (секция версии, Added/Changed/Removed).
 3. Убедиться, что `dotnet test` проходит локально.
-4. Проверить, что `default.json` и `ru.json` содержат одинаковый набор ключей.
+4. Проверить, что `default.json` и `ru.json` содержат одинаковый набор ключей, а остальные локали не имеют лишних ключей и не теряют токены (`tools/check_i18n.py`).
 5. Коммит, затем:
    ```bash
    git tag v1.2.0

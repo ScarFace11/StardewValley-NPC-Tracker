@@ -55,18 +55,17 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
-        public void AtTimeSummary_uses_now_only_on_the_current_step()
+        public void AtTimeSummary_names_following_and_fixed_modes()
         {
-            var now = new Translation();
-            var future = new Translation();
+            var following = new Translation();
+            var fixedTime = new Translation();
 
-            Assert.Equal("main.time.now",
-                MainTabLayout.AtTimeSummary(600, 605, Clock, now.Get));
-            Assert.Equal("06:00", Token(now, "time"));
-
-            Assert.Equal("main.time.selected",
-                MainTabLayout.AtTimeSummary(1800, 600, Clock, future.Get));
-            Assert.Equal("18:00", Token(future, "time"));
+            Assert.Equal("main.time.following",
+                MainTabLayout.AtTimeSummary(true, 1800, Clock, following.Get));
+            Assert.Equal("main.time.fixed",
+                MainTabLayout.AtTimeSummary(false, 1800, Clock, fixedTime.Get));
+            Assert.Equal("18:00", Token(following, "time"));
+            Assert.Equal("18:00", Token(fixedTime, "time"));
         }
 
         [Fact]

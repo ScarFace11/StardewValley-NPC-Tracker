@@ -46,6 +46,7 @@ namespace NpcTrackerMod
             public TooltipRenderer Tooltip;
             public NpcTracker Tracker;
             public WorldMapRouteRenderer WorldMap;
+            public NpcCompassRenderer Compass;
         }
 
         private readonly PerScreen<ScreenRuntime> _runtimes = new PerScreen<ScreenRuntime>();
@@ -68,7 +69,8 @@ namespace NpcTrackerMod
                     Routes  = routes,
                     Tooltip = new TooltipRenderer(tiles, _registry, _config, state, Helper.Translation, Monitor),
                     Tracker = new NpcTracker(state, _registry, routes, tiles),
-                    WorldMap = new WorldMapRouteRenderer(_pathStore, _registry, state, _config)
+                    WorldMap = new WorldMapRouteRenderer(_pathStore, _registry, state, _config),
+                    Compass = new NpcCompassRenderer(_registry, state, _config)
                 };
 
                 _runtimes.Value = runtime;
@@ -82,6 +84,7 @@ namespace NpcTrackerMod
         private TooltipRenderer _tooltipRenderer => Runtime.Tooltip;
         private NpcTracker _tracker => Runtime.Tracker;
         private WorldMapRouteRenderer _worldMapRouteRenderer => Runtime.WorldMap;
+        private NpcCompassRenderer _npcCompass => Runtime.Compass;
 
         // ── Служебное состояние ───────────────────────────────────────────────────
         private bool _dayActive;

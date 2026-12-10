@@ -66,6 +66,18 @@ namespace NpcTrackerMod.UI
                 TipIfHover(b, _gameFaceCheck.Bounds, "settings.gameFaces.tip");
             }
 
+            if (_compassCheck != null && SettingsRowVisible(_compassCheck.Bounds))
+            {
+                _compassCheck.Draw(b, text => _hoverText = text);
+                TipIfHover(b, _compassCheck.Bounds, "settings.compass.tip");
+            }
+
+            if (_compassSelectedCheck != null && SettingsRowVisible(_compassSelectedCheck.Bounds))
+            {
+                _compassSelectedCheck.Draw(b, text => _hoverText = text);
+                TipIfHover(b, _compassSelectedCheck.Bounds, "settings.compass.selectedOnly.tip");
+            }
+
             // Визуал маршрута
             if (SettingsHeaderVisible(layout.RouteHeaderY))
                 DrawSettingsHeader(b, T("settings.routeVisual"), layout.RouteHeaderY);
@@ -90,6 +102,10 @@ namespace NpcTrackerMod.UI
             if (SettingsHeaderVisible(layout.NotifyHeaderY))
                 DrawSettingsHeader(b, T("settings.notifications.title"), layout.NotifyHeaderY);
             DrawSettingsNotifications(b, layout);
+
+            // Сеть: только в мультиплеере, здесь же состояние синхронизации маршрутов.
+            if (StardewModdingAPI.Context.IsMultiplayer)
+                DrawSettingsNetwork(b, layout);
 
             // Сброс настроек — последняя строка потока, а не фиксированный футер.
             if (_settingsLayout != null && SettingsRowVisible(_settingsLayout.Reset))
@@ -242,6 +258,23 @@ namespace NpcTrackerMod.UI
                     Game1.getMouseX(), Game1.getMouseY()));
                 TipIfHover(b, _clearMutedButton.Bounds, "settings.notifications.clearMuted.tip");
             }
+        }
+
+        /// <summary>Секция сети: строка только для чтения, состояние приходит из ModEntry.</summary>
+        private void DrawSettingsNetwork(SpriteBatch b, SettingsLayout layout)
+        {
+            if (SettingsHeaderVisible(layout.NetworkHeaderY))
+                DrawSettingsHeader(b, T("settings.network"), layout.NetworkHeaderY);
+
+            if (!SettingsRowVisible(layout.NetworkRow)) return;
+
+            string label = T("settings.network.routes");
+            string value = SyncStateLabel(CurrentSyncState());
+            float measured = Game1.smallFont.MeasureString(label + ":").X + 12f;
+            float labelWidth = MathHelper.Clamp(measured, 80f,
+                Math.Max(80f, SettingsContentWidth * 0.65f));
+            int rowY = layout.NetworkRow.Y;
+            DrawKV(b, label, value, SettingsContentLeft, ref rowY, SettingsContentRight, labelWidth);
         }
 
         private void DrawSettingsColorRow(SpriteBatch b, int rowY, string label,

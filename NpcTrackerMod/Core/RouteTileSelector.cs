@@ -122,38 +122,8 @@ namespace NpcTrackerMod.Core
             Dictionary<string, HashSet<TilePoint>> buffer)
         {
             buffer = buffer ?? new Dictionary<string, HashSet<TilePoint>>(StringComparer.Ordinal);
-            foreach (var set in buffer.Values)
-                set.Clear();
 
-            bool hasSelectedTime = false;
-            int lastTime = -1;
-            int lastClock = int.MinValue;
-
-            foreach (var pair in timedPath)
-            {
-                if (ScheduleClock.IsFuture(pair.Key, timeFilter)) continue;
-
-                hasSelectedTime = true;
-                int clock = ScheduleClock.Normalize(pair.Key);
-                if (clock > lastClock)
-                {
-                    lastClock = clock;
-                    lastTime = pair.Key;
-                }
-                if (pair.Value == null) continue;
-
-                foreach (var location in pair.Value)
-                {
-                    if (!buffer.TryGetValue(location.Key, out var tiles))
-                    {
-                        tiles = new HashSet<TilePoint>();
-                        buffer[location.Key] = tiles;
-                    }
-                    tiles.UnionWith(location.Value);
-                }
-            }
-
-            return hasSelectedTime && buffer.Count > 0
+            return RouteTimeFilter.Collect(timedPath, timeFilter, buffer, out int lastTime)
                 ? new RouteTileSelection(buffer, RouteTileMode.TimeFilter, filterTime: lastTime)
                 : default;
         }

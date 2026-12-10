@@ -28,7 +28,7 @@ status: stable
 | `SelectNpcKey` | `SButton` | `MouseMiddle` | инспектор тайла под курсором |
 | `RouteColor` | `string` | `"Green"` | цвет маршрута в мире; карта NPC использует отдельную палитру |
 | `PositionColor` | `string` | `"Blue"` | цвет позиции NPC |
-| `LastActiveTab` | `int` | `0` | последняя вкладка меню по стабильному ID: 0 Main, 1 NPC, 2 Settings, 3 Info, 4 Routes |
+| `LastActiveTab` | `int` | `0` | последняя вкладка меню по стабильному ID: 0 Main, 1 NPC, 2 Settings, 3 Info (только Debug), 4 Routes |
 | `PerfDiagnostics` (только DEBUG) | `bool` | `false` | писать в лог замеры отрисовки и построения маршрутов; в Release-сборке поля нет |
 | `ShowMapPreview` | `bool` | `true` | карта локации в подсказке инспектора тайла |
 | `ShowMapRoutes` | `bool` | `true` | маршруты NPC на игровой карте в `GameMenu` |
@@ -62,6 +62,9 @@ status: stable
 | Свойство | Смысл |
 | --- | --- |
 | `SelectedNpcNames` | выбранные на этом экране NPC |
+| `SelectedNpcOrder` | порядок добавления в избранное: панель карты не сортирует выбранных по имени |
+
+Выбор меняется только через `AddSelectedNpc`, `RemoveSelectedNpc`, `ClearSelectedNpcs` и `ReplaceSelectedNpcs`: они держат `SelectedNpcNames` и `SelectedNpcOrder` вместе, поэтому порядок не расходится с набором.
 | `SelectedNpcVersion` | версия набора выбранных NPC для кешей карты |
 | `CurrentNpcName` | последний выбранный NPC этого экрана |
 | `QuietToday` | тишина до конца дня: сбрасывается на `DayStarted` и при загрузке сохранения, `QuietMode` не меняет |
@@ -72,9 +75,15 @@ status: stable
 
 ### Фильтры списка NPC
 
-`MainSearch`, `MainLocationSearch`, `NpcSearch`, `NpcModFilter`, `NpcAvailableOnly`, `NpcHideNoRoute`, `NpcOnlyIssues`, `NpcSelectedFirst` и `NpcSortMode` живут здесь, а не в `NpcTableModel`: закрытие и повторное открытие меню не сбрасывают поиск, фильтры и сортировку.
+`MainSearch`, `MainLocationSearch`, `MapSearch`, `NpcSearch`, `NpcModFilter`, `NpcAvailableOnly`, `NpcHideNoRoute`, `NpcOnlyIssues` и `NpcSortMode` живут здесь, а не в `NpcTableModel`: закрытие и повторное открытие меню не сбрасывают поиск, фильтры и сортировку. Флажки фильтров и режим сортировки — единственные поля этого блока, которые ещё и сохраняются между запусками: меню пишет их в `ModConfig.NpcAvailableOnly`/`NpcHideNoRoute`/`NpcOnlyIssues`/`NpcSortMode` через `SaveNpcFilters`, а конструктор восстанавливает из конфига; `NpcHideNoRoute` по умолчанию `false`. Выбранные NPC всегда идут первыми, отдельного флага больше нет.
 
-### Отображение
+### Оформление маршрута
+
+`ModConfig.NpcRouteStyles` — словарь «имя NPC → оформление»: `unique` (свой стабильный цвет, тот же на карте и в мире) или `hidden` (маршрут не рисуется). Оба варианта действуют только пока NPC в `SelectedNpcNames`: `RouteStyle.Visible` возвращает `Default` для снятого NPC, поэтому запись хранится, но не красит карту вне избранного. Пишет его только `RouteStyle.Set` из инспектора тайла; значение по умолчанию удаляет запись. `NpcRouteStylesVersion` растёт при каждом изменении и входит в ключ кеша игровой карты.
+
+`MapSearch` в `ModState` — поиск в панели выбора на карте мира; переживает закрытие карты, но не сохраняется в файл.
+
+## Отображение
 
 | Свойство | Смысл |
 | --- | --- |

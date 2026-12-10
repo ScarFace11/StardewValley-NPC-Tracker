@@ -82,7 +82,7 @@ The key-bound actions are rebindable in `config.json` or on the **Settings** tab
 | **Routes** | Day or global route, time filter, step-by-step navigator, schedule variants |
 | **NPC** | All vanilla and modded villagers, one row per visible name; search, mod/location/issue filters, sort and tracking |
 | **Settings** | Key bindings, route colour, position colour, map overlay, alerts, reset to defaults |
-| **Info** | Details for the location and the tracked NPCs |
+| **Info** (Debug builds) | Location, weather, schedule health, per-source counts and the route diagnostics card |
 
 ---
 

@@ -110,6 +110,7 @@ namespace NpcTrackerMod.UI
             else
             {
                 _npcTable.SortMode = index;
+                SaveNpcFilters();
             }
 
             _npcDropdown = NpcDropdownKind.None;

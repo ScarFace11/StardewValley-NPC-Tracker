@@ -12,8 +12,43 @@ namespace NpcTrackerMod.Core
         /// <summary>Множество NPC, выбранных для одновременного отслеживания на этом экране.</summary>
         public HashSet<string> SelectedNpcNames { get; } = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>Порядок добавления в избранное: панель карты держит его вместо сортировки по имени.</summary>
+        public List<string> SelectedNpcOrder { get; } = new List<string>();
+
         /// <summary>Версия набора выбранных NPC: кеши карты не перебирают имена каждый кадр.</summary>
         public int SelectedNpcVersion { get; private set; }
+
+        /// <summary>Добавляет NPC в избранное и в конец порядка; false — уже выбран.</summary>
+        public bool AddSelectedNpc(string name)
+        {
+            if (string.IsNullOrEmpty(name) || !SelectedNpcNames.Add(name)) return false;
+
+            SelectedNpcOrder.Add(name);
+            return true;
+        }
+
+        /// <summary>Убирает NPC из избранного и из порядка.</summary>
+        public bool RemoveSelectedNpc(string name)
+        {
+            SelectedNpcOrder.Remove(name);
+            return SelectedNpcNames.Remove(name);
+        }
+
+        /// <summary>Очищает выбор и порядок.</summary>
+        public void ClearSelectedNpcs()
+        {
+            SelectedNpcNames.Clear();
+            SelectedNpcOrder.Clear();
+        }
+
+        /// <summary>Заменяет выбор списком: порядок в списке становится порядком избранного.</summary>
+        public void ReplaceSelectedNpcs(IEnumerable<string> names)
+        {
+            ClearSelectedNpcs();
+            if (names == null) return;
+
+            foreach (string name in names) AddSelectedNpc(name);
+        }
 
         /// <summary>Сообщает, что набор SelectedNpcNames изменился.</summary>
         public void NotifySelectedNpcNamesChanged() => SelectedNpcVersion++;
@@ -53,8 +88,8 @@ namespace NpcTrackerMod.Core
         /// <summary>Выбранный час режима «На время»; 0 — взять текущее игровое время.</summary>
         public int MainViewTime { get; set; }
 
-        /// <summary>«По локации» показывает весь день, а не только посетителей сейчас.</summary>
-        public bool MainLocationToday { get; set; }
+        /// <summary>Группа «По локации»: все события, здесь, приходы или уходы.</summary>
+        public MainLocationFilter MainLocationFilter { get; set; } = MainLocationFilter.All;
 
         /// <summary>Отображать тайловую сетку.</summary>
         public bool DisplayGrid { get; set; }
@@ -136,11 +171,14 @@ namespace NpcTrackerMod.Core
 
         /// <summary>Поиск по названию локации в режиме «По локации».</summary>
         public string MainLocationSearch { get; set; } = string.Empty;
+
+        /// <summary>Поиск NPC в панели выбора на карте мира; переживает закрытие карты.</summary>
+        public string MapSearch { get; set; } = string.Empty;
         public string NpcModFilter { get; set; }
         public bool NpcAvailableOnly { get; set; }
+        // По умолчанию список показывает всех жителей; выбранные всегда идут первыми.
         public bool NpcHideNoRoute { get; set; }
         public bool NpcOnlyIssues { get; set; }
-        public bool NpcSelectedFirst { get; set; }
         public int NpcSortMode { get; set; }
 
         // ── Выбор варианта расписания ──────────────────────────────────────────────

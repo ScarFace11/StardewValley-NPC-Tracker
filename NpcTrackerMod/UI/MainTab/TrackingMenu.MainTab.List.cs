@@ -76,48 +76,15 @@ namespace NpcTrackerMod.UI
             _mainWorldScroll = 0;
         }
 
-        private static Rectangle MainSearchClearRect(Rectangle field)
-        {
-            const int size = 24;
-            return new Rectangle(field.Right - 32, field.Y + (field.Height - size) / 2,
-                size, size);
-        }
+        private static Rectangle MainSearchClearRect(Rectangle field) =>
+            UiSearchField.ClearRect(field);
 
         private void DrawMainSearch(SpriteBatch b, Rectangle rect, Point mouse, string text,
             string placeholder, string tipKey, bool focused, bool tipWhenFocused = false)
         {
-            IClickableMenu.drawTextureBox(b, Game1.menuTexture, UiTheme.BoxSource,
-                rect.X, rect.Y, rect.Width, rect.Height,
-                _mainSearchFocused ? Color.White : new Color(244, 236, 220), 0.72f, false);
+            UiSearchField.Draw(b, rect, text, placeholder, focused);
 
-            text ??= string.Empty;
-            bool empty = text.Length == 0;
-            bool cursorOn = (int)(Game1.currentGameTime.TotalGameTime.TotalMilliseconds / 500) % 2 == 0;
-            var font = Game1.smallFont;
-            int textX = rect.X + 12;
-            // Справа место под крестик, как в поле поиска на вкладке NPC.
-            int textW = Math.Max(1, rect.Right - 44 - textX);
-            int textY = rect.Y + (int)((rect.Height - font.MeasureString("A").Y) / 2f);
-
-            if (empty && !focused)
-            {
-                int hintW = Math.Max(1, rect.Right - 12 - textX);
-                UiText.DrawFaded(b, font, placeholder, new Vector2(textX, textY), hintW,
-                    new Color(122, 104, 82));
-            }
-            else
-            {
-                // Как во вкладке NPC: в фокусе виден мигающий курсор, даже если строка пустая.
-                string shown = SearchTextTail(font,
-                    text + (focused && cursorOn ? "|" : ""), textW);
-                b.DrawString(font, shown, new Vector2(textX, textY),
-                    new Color(64, 46, 26), 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.88f);
-            }
-
-            if (!empty)
-                b.Draw(Game1.mouseCursors, MainSearchClearRect(rect),
-                    new Rectangle(337, 494, 12, 12), Color.White);
-
+            bool empty = string.IsNullOrEmpty(text);
             if (!empty && MainSearchClearRect(rect).Contains(mouse))
                 _hoverText = T("main.search.clear.tip");
             else if (_hoverText == null && rect.Contains(mouse) && (!focused || tipWhenFocused))
@@ -199,6 +166,8 @@ namespace NpcTrackerMod.UI
             var rows = frame.Rows;
             if (rows.Count == 0)
             {
+                // Жителя забрала карточка: пустой список под ней — не «никого нет».
+                if (frame.Nearest.NpcName != null && frame.AllRows.Count > 0) return;
                 DrawMainEmpty(b, frame);
                 return;
             }
@@ -209,8 +178,7 @@ namespace NpcTrackerMod.UI
 
             // Общая плашка таблицы: строки лежат на ней, как карточки в макете.
             int rowH = MainRowH;
-            var listBox = new Rectangle(frame.ListLeft + MainListOffsetFor(frame), frame.TableTop,
-                MainListWidthFor(frame),
+            var listBox = new Rectangle(frame.ListLeft, frame.TableTop, frame.ListWidth,
                 Math.Min(frame.ListBottom - frame.TableTop, MAIN_TABLE_TOP_PAD + shown * rowH));
             UiTheme.DrawRowBox(b, listBox, Color.White);
 

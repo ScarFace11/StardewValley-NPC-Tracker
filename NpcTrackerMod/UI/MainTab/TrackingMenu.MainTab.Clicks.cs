@@ -51,7 +51,7 @@ namespace NpcTrackerMod.UI
             return true;
         }
 
-        // Кроссбар, переключатель «Сейчас/Сегодня» и поле локации: общий код вкладки и панели.
+        // Кроссбар, группы «По локации», фильтр расхождений и поле локации: общий код вкладки и панели.
         private bool ClickMainViewControl(int x, int y, MainFrame frame, bool playSound)
         {
             if ((MainNowButtonVisible && MainNowButtonRect().Contains(x, y))
@@ -71,15 +71,7 @@ namespace NpcTrackerMod.UI
 
             if (frame.ViewMode != MainViewMode.Location) return false;
 
-            if (MainLocationModeRect(frame).Contains(x, y))
-            {
-                ToggleMainLocationToday();
-                ClickSound(playSound);
-                return true;
-            }
-
-            if (MainLocationToday && MainLocationHorizonsFit
-                && ClickMainLocationHorizon(frame, x, y, playSound)) return true;
+            if (ClickMainLocationFilter(x, y, playSound)) return true;
 
             if (!MainLocationFieldRect(frame).Contains(x, y)) return false;
 
@@ -132,6 +124,29 @@ namespace NpcTrackerMod.UI
 
             if (ClickMainModeSlot(frame, x, y, playSound)) return;
             if (ClickMainViewControl(x, y, frame, playSound)) return;
+
+            if (MainSelectionResetRect is Rectangle reset && reset.Contains(x, y))
+            {
+                ResetNpcSelection();
+                ClickSound(playSound);
+                return;
+            }
+
+            if (MainCardFavRect(frame) is Rectangle cardFav && cardFav.Contains(x, y))
+            {
+                ToggleMainFavourite(frame.Nearest.NpcName);
+                ClickSound(playSound);
+                return;
+            }
+
+            // Карточка кликается как строка списка: житель из неё становится целью.
+            if (!frame.EmptySelected && frame.Scope != MainScope.Selected
+                && !string.IsNullOrEmpty(frame.Nearest.NpcName)
+                && MainCardRect(frame) is Rectangle card && card.Contains(x, y))
+            {
+                if (ActivateMainRow(frame, frame.Nearest.NpcName)) ClickSound(playSound);
+                return;
+            }
 
             if (MainScopeFieldRect(frame).Contains(x, y))
             {

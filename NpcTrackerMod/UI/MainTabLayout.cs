@@ -54,16 +54,14 @@ namespace NpcTrackerMod.UI
                 : translate("main.now.atTime", new { time = clock(time), location = current });
         }
 
-        /// <summary>Сводка «По времени»: «сейчас» только на текущей ступени, иначе выбранный час.</summary>
-        public static string AtTimeSummary(int time, int now, Func<int, string> clock,
-            Func<string, object, string> translate)
+        /// <summary>Сводка «По времени»: режим слежения и сам час прогноза.</summary>
+        public static string AtTimeSummary(bool following, int time,
+            Func<int, string> clock, Func<string, object, string> translate)
         {
             if (translate == null) throw new ArgumentNullException(nameof(translate));
 
-            string value = clock(time);
-            return AtTimeIsNow(time, now)
-                ? translate("main.time.now", new { time = value })
-                : translate("main.time.selected", new { time = value });
+            return translate(following ? "main.time.following" : "main.time.fixed",
+                new { time = clock(time) });
         }
 
         /// <summary>Строка/карточка прогноза без технических warp-комнат.</summary>
@@ -150,20 +148,6 @@ namespace NpcTrackerMod.UI
             return Math.Min(Math.Max(0, maxRows), rows);
         }
 
-        /// <summary>Сколько жителей сменят точку внутри своей локации в ближайшие withinMinutes.</summary>
-        public static int MovesWithin(IEnumerable<MainPresenceRow> rows, int withinMinutes)
-        {
-            if (rows == null) return 0;
-
-            int count = 0;
-            foreach (var row in rows)
-                if (row.Kind == MainRowKind.Moves
-                    && row.MinutesLeft is int minutes && minutes >= 0 && minutes <= withinMinutes)
-                    count++;
-
-            return count;
-        }
-
         /// <summary>Сводка под именем локации: все жители снимка и сколько из них уйдут в ближайший час.</summary>
         public static (int Count, int Leaving) PlaceSummary(IEnumerable<MainPresenceRow> rows)
         {
@@ -218,10 +202,65 @@ namespace NpcTrackerMod.UI
             return hasFinished ? finished : default;
         }
 
-        /// <summary>Строка, которую забирает карточка: житель, вид события и время; единственную строку карточка не забирает.</summary>
+        /// <summary>Счётчики групп «По локации» до фильтра: карточка решает по ним, пуста ли группа.</summary>
+        public static (int Here, int Arrive, int Leave) CountLocationGroups(
+            IEnumerable<MainPresenceRow> rows)
+        {
+            int here = 0, arrive = 0, leave = 0;
+            if (rows == null) return (here, arrive, leave);
+
+            foreach (var row in rows)
+            {
+                // «Здесь» включает жителей без расписания: физически они в локации.
+                switch (row.Kind)
+                {
+                    case MainRowKind.Here:
+                    case MainRowKind.NoSchedule:
+                        here++;
+                        break;
+                    case MainRowKind.Arrive:
+                        arrive++;
+                        break;
+                    case MainRowKind.Leaves:
+                        leave++;
+                        break;
+                }
+
+            }
+
+            return (here, arrive, leave);
+        }
+
+        /// <summary>Группа «По локации»: порядок исходных строк сохраняется.</summary>
+        public static List<MainPresenceRow> FilterLocationRows(IEnumerable<MainPresenceRow> rows,
+            MainLocationFilter filter)
+        {
+            var filtered = new List<MainPresenceRow>();
+            if (rows == null) return filtered;
+
+            foreach (var row in rows)
+            {
+                if (!MatchesLocationGroup(row, filter)) continue;
+                filtered.Add(row);
+            }
+
+            return filtered;
+        }
+
+        private static bool MatchesLocationGroup(MainPresenceRow row, MainLocationFilter filter) =>
+            filter switch
+            {
+                MainLocationFilter.Here => row.Kind == MainRowKind.Here
+                    || row.Kind == MainRowKind.NoSchedule,
+                MainLocationFilter.Arrive => row.Kind == MainRowKind.Arrive,
+                MainLocationFilter.Leave => row.Kind == MainRowKind.Leaves,
+                _ => true,
+            };
+
+        /// <summary>Строка, которую забирает карточка: житель, вид события и время.</summary>
         public static int CardRowIndex(IReadOnlyList<MainPresenceRow> rows, MainPresenceRow card)
         {
-            if (rows == null || rows.Count <= 1 || string.IsNullOrEmpty(card.NpcName)) return -1;
+            if (rows == null || rows.Count == 0 || string.IsNullOrEmpty(card.NpcName)) return -1;
 
             for (int i = 0; i < rows.Count; i++)
                 if (SameRow(rows[i], card)) return i;
