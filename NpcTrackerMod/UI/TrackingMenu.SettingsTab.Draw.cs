@@ -15,13 +15,6 @@ namespace NpcTrackerMod.UI
 
         // ── Отрисовка ─────────────────────────────────────────────────────────────────
 
-        private void CycleAlertMinutes(int direction)
-        {
-            int index = UiMath.WrapIndex(AlertMinutesIndex(), direction, DepartureAlertSteps.Length);
-            _config.DepartureAlertMinutes = DepartureAlertSteps[index];
-            _saveConfig();
-        }
-
         private void DrawSettingsTab(SpriteBatch b)
         {
             if (_settingsLayout == null) return;
@@ -98,11 +91,6 @@ namespace NpcTrackerMod.UI
                 DrawSettingsHeader(b, T("settings.visual.title"), layout.VisualsHeaderY);
             DrawSettingsVisuals(b);
 
-            // Уведомления — такая же секция с заголовком.
-            if (SettingsHeaderVisible(layout.NotifyHeaderY))
-                DrawSettingsHeader(b, T("settings.notifications.title"), layout.NotifyHeaderY);
-            DrawSettingsNotifications(b, layout);
-
             // Сеть: только в мультиплеере, здесь же состояние синхронизации маршрутов.
             if (StardewModdingAPI.Context.IsMultiplayer)
                 DrawSettingsNetwork(b, layout);
@@ -157,106 +145,6 @@ namespace NpcTrackerMod.UI
             {
                 _mapCheck.Draw(b, text => _hoverText = text);
                 TipIfHover(b, _mapCheck.Bounds, "settings.mapPreview.tip");
-            }
-        }
-
-        /// <summary>Развёрнутая секция уведомлений: порог, тихий режим, выбранные NPC и список отключённых.</summary>
-        private void DrawSettingsNotifications(SpriteBatch b, SettingsLayout layout)
-        {
-            var muted = MutedNpcNames();
-
-            int thresholdW = Math.Max(80, NotifyPrevRect().X - 10 - SettingsContentLeft);
-            UiText.Draw(b, Game1.smallFont, T("settings.notifications.threshold"),
-                new Rectangle(SettingsContentLeft, layout.NotifyThresholdY,
-                    thresholdW, SettingsLineH),
-                UiColors.Ink, UiTextAlign.Left, 1f, false, 0.87f,
-                full => _hoverText = full);
-
-            if (SettingsRowVisible(NotifyPrevRect()) && SettingsRowVisible(NotifyNextRect()))
-            {
-                string minutes = T("settings.notifications.minutes", new
-                {
-                    minutes = DepartureAlertSteps[AlertMinutesIndex()]
-                });
-                UiText.Draw(b, Game1.smallFont, minutes,
-                    new Rectangle(NotifyPrevRect().X - 100, layout.NotifyThresholdY,
-                        94, SettingsLineH),
-                    UiColors.Ink, UiTextAlign.Right, 1f, false, 0.87f,
-                    full => _hoverText = full);
-
-                DrawArrow(b, NotifyPrevRect(), left: true);
-                DrawArrow(b, NotifyNextRect(), left: false);
-                TipIfHover(b, NotifyPrevRect(), "settings.notifications.threshold.tip");
-                TipIfHover(b, NotifyNextRect(), "settings.notifications.threshold.tip");
-            }
-
-            if (_quietTodayCheck != null && SettingsRowVisible(_quietTodayCheck.Bounds))
-            {
-                _quietTodayCheck.Draw(b, full => _hoverText = full);
-                TipIfHover(b, _quietTodayCheck.Bounds, "settings.notifications.quietToday.tip");
-            }
-
-            if (_quietCheck != null && SettingsRowVisible(_quietCheck.Bounds))
-            {
-                _quietCheck.Draw(b, full => _hoverText = full);
-                TipIfHover(b, _quietCheck.Bounds, "settings.notifications.quiet.tip");
-            }
-
-            if (_muteSelectedButton != null && SettingsRowVisible(_muteSelectedButton.Bounds))
-            {
-                _muteSelectedButton.Draw(b, _muteSelectedButton.Bounds.Contains(
-                    Game1.getMouseX(), Game1.getMouseY()));
-                TipIfHover(b, _muteSelectedButton.Bounds, HasSelection
-                    ? "settings.notifications.muteSelected.tip"
-                    : "settings.notifications.muteSelected.disabled");
-            }
-
-            int mutedHeaderY = layout.NotifyMutedHeaderY;
-            if (mutedHeaderY >= SettingsContentTop && mutedHeaderY + SettingsLineH <= SettingsContentBottom)
-            {
-                UiText.Draw(b, Game1.smallFont,
-                    T("settings.notifications.mutedTitle", new { count = muted.Count }),
-                    new Rectangle(SettingsContentLeft, mutedHeaderY,
-                        SettingsContentWidth, SettingsLineH),
-                    UiColors.InkSoft, UiTextAlign.Left, 1f, false, 0.87f,
-                    full => _hoverText = full);
-            }
-
-            int rowH = SettingsNotifyListRowH;
-            int rowY = layout.NotifyListTop;
-            if (muted.Count == 0)
-            {
-                if (rowY >= SettingsContentTop && rowY + SettingsLineH <= SettingsContentBottom)
-                {
-                    UiText.Draw(b, Game1.smallFont, T("settings.notifications.mutedEmpty"),
-                        new Rectangle(SettingsContentLeft, rowY, SettingsContentWidth, SettingsLineH),
-                        UiColors.Muted, UiTextAlign.Left, 1f, false, 0.87f,
-                        full => _hoverText = full);
-                }
-            }
-            else
-            {
-                foreach (string npc in muted)
-                {
-                    if (rowY >= SettingsContentTop && rowY + rowH <= SettingsContentBottom)
-                    {
-                        UiText.Draw(b, Game1.smallFont, npc,
-                            new Rectangle(SettingsContentLeft, rowY,
-                                SettingsContentWidth, rowH),
-                            UiColors.Ink, UiTextAlign.Left, 1f, false, 0.87f,
-                            full => _hoverText = full);
-                    }
-
-                    rowY += rowH;
-                }
-            }
-
-            if (_clearMutedButton != null && muted.Count > 0
-                && SettingsRowVisible(_clearMutedButton.Bounds))
-            {
-                _clearMutedButton.Draw(b, _clearMutedButton.Bounds.Contains(
-                    Game1.getMouseX(), Game1.getMouseY()));
-                TipIfHover(b, _clearMutedButton.Bounds, "settings.notifications.clearMuted.tip");
             }
         }
 

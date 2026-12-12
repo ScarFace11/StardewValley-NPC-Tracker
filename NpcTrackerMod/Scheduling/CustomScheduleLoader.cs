@@ -75,6 +75,14 @@ namespace NpcTrackerMod.Scheduling
             {
                 // DirectoryPath указывает на папку мода (…/Mods/NpcTrackerMod).
                 string modsRoot = Path.GetDirectoryName(_helper.DirectoryPath);
+                // Мод может лежать вне папки Mods: без неё обход дал бы NullReferenceException.
+                if (string.IsNullOrEmpty(modsRoot) || !Directory.Exists(modsRoot))
+                {
+                    _monitor.Log(
+                        "[CustomScheduleLoader] папка Mods не найдена: расписания модов не загружены.",
+                        LogLevel.Warn);
+                    return;
+                }
 
                 foreach (var modFolder in Directory.GetDirectories(modsRoot))
                 {
@@ -372,8 +380,18 @@ namespace NpcTrackerMod.Scheduling
 
         private void LoadFolder(string folderPath)
         {
-            foreach (var file in Directory.GetFiles(folderPath, "*.json", SearchOption.AllDirectories))
-                LoadFile(file);
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(folderPath, "*.json", SearchOption.AllDirectories))
+                    LoadFile(file);
+            }
+            catch (Exception ex)
+            {
+                // Одна недоступная папка не должна отменять остальные моды.
+                _monitor.Log(
+                    $"[CustomScheduleLoader] папка пропущена ({folderPath}): {ex.Message}",
+                    LogLevel.Warn);
+            }
         }
 
         private void LoadFile(string filePath)

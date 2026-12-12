@@ -134,24 +134,6 @@ namespace NpcTrackerMod.UI
                         _interactive.Add((_mapCheck.Bounds, () => _mapCheck.Toggle(),
                             T("settings.mapPreview.tip")));
 
-                    _interactive.Add((NotifyPrevRect(), () => CycleAlertMinutes(-1),
-                        T("settings.notifications.threshold.tip")));
-                    _interactive.Add((NotifyNextRect(), () => CycleAlertMinutes(+1),
-                        T("settings.notifications.threshold.tip")));
-                    if (_quietTodayCheck != null)
-                        _interactive.Add((_quietTodayCheck.Bounds, () => _quietTodayCheck.Toggle(),
-                            T("settings.notifications.quietToday.tip")));
-                    if (_quietCheck != null)
-                        _interactive.Add((_quietCheck.Bounds, () => _quietCheck.Toggle(),
-                            T("settings.notifications.quiet.tip")));
-                    if (_muteSelectedButton != null)
-                        _interactive.Add((_muteSelectedButton.Bounds, _muteSelectedButton.Activate,
-                            T(HasSelection
-                                ? "settings.notifications.muteSelected.tip"
-                                : "settings.notifications.muteSelected.disabled")));
-                    if (_clearMutedButton != null && NotifyClearRect().Width > 0)
-                        _interactive.Add((_clearMutedButton.Bounds, _clearMutedButton.Activate,
-                            T("settings.notifications.clearMuted.tip")));
                     _interactive.Add((ResetSettingsBtnRect(), ResetSettings,
                         T("settings.reset.tip")));
                     break;

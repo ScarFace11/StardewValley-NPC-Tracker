@@ -262,6 +262,42 @@ namespace NpcTrackerMod.Tests
             Assert.Equal(10, notice.MinutesLeft);
         }
 
+        // Возврат в уже посещённую локацию: цель — конец прохода, а не последний ключ карты сегментов.
+        [Fact]
+        public void TryGet_RevisitInOneSlot_ReportsRecordedEndLocation()
+        {
+            var store = Store((1000, new[] { "Town", "BusStop" }));
+            store.TimedDaySteps["Abigail"] = new Dictionary<int, Dictionary<string, List<TilePoint>>>
+            {
+                [1000] = new Dictionary<string, List<TilePoint>>
+                {
+                    ["Town"] = new List<TilePoint> { new TilePoint(1, 1), new TilePoint(3, 3) },
+                    ["BusStop"] = new List<TilePoint> { new TilePoint(2, 2) }
+                }
+            };
+            store.SetDayDestination("Abigail", 1000, "Town");
+
+            Assert.True(DepartureAlert.TryGet(store, "Abigail", "Farm", 950, 10,
+                out var notice));
+            Assert.Equal("Town", notice.Location);
+
+            Assert.True(DepartureAlert.TryGetMeeting(store, "Abigail", "Town", 1100,
+                out var meeting));
+            Assert.True(meeting.HereNow);
+        }
+
+        // Чужой или устаревший конец шага не даёт ложную цель: такой локации нет в сегментах шага.
+        [Fact]
+        public void TryGet_ForeignDestinationNotInStep_FallsBackToLastSegment()
+        {
+            var store = Store((1000, new[] { "Farm", "BusStop", "Town" }));
+            store.SetDayDestination("Abigail", 1000, "Beach");
+
+            Assert.True(DepartureAlert.TryGet(store, "Abigail", "Farm", 950, 10,
+                out var notice));
+            Assert.Equal("Town", notice.Location);
+        }
+
         // После слота ухода NPC уже не здесь, даже если маршрут начинался в этой локации.
         [Fact]
         public void TryGetMeeting_AfterDepartureIsNotHereNow()

@@ -148,7 +148,10 @@ namespace NpcTrackerMod.Multiplayer
         public void HandleModMessageReceived(ModMessageReceivedEventArgs e)
         {
             if (e.FromModID != _modId) return;
-            if (e.FromPlayerID != Game1.MasterPlayer.UniqueMultiplayerID) return;
+
+            // Хост ещё не загружен (титульный экран, выход из сохранения): сравнивать не с чем,
+            // а long? со значением null не равен ни одному отправителю.
+            if (Game1.MasterPlayer?.UniqueMultiplayerID != e.FromPlayerID) return;
 
             if (e.Type == RouteSyncProtocol.HelloType)
             {

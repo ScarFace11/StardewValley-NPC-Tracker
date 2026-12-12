@@ -6,8 +6,9 @@ namespace NpcTrackerMod.Core
     public partial class RouteSnapshot
     {
         /// <summary>Текущая версия формата снимка.</summary>
+        // v6: снимок несёт конец шага, чтобы цель ухода совпадала у хоста и клиентов.
         // v5: снимок несёт переходы по варпам, чтобы пунктир на карте совпадал у хоста и клиентов.
-        public const int CurrentVersion = 5;
+        public const int CurrentVersion = 6;
 
         /// <summary>Версия снимка; проверяется получателем перед применением.</summary>
         public int Version { get; set; } = CurrentVersion;
@@ -43,6 +44,10 @@ namespace NpcTrackerMod.Core
         public Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>>
             VariantTimedSteps { get; set; }
             = new Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>>();
+
+        /// <summary>Конец дневного шага: NPC → время → локация.</summary>
+        public Dictionary<string, Dictionary<int, string>> TimedDayDestinations { get; set; }
+            = new Dictionary<string, Dictionary<int, string>>();
 
         /// <summary>Сырые строки вариантов: NPC → вариант → расписание без GOTO.</summary>
         public Dictionary<string, Dictionary<string, string>> VariantRawSchedules { get; set; }

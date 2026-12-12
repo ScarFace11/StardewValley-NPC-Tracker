@@ -219,6 +219,29 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void JsonRoundTrip_KeepsDayDestinations()
+        {
+            var snapshot = new RouteSnapshot();
+            snapshot.TimedDayDestinations["Abigail"] = new Dictionary<int, string> { [900] = "Town" };
+
+            string json = JsonConvert.SerializeObject(snapshot);
+            var restored = JsonConvert.DeserializeObject<RouteSnapshot>(json);
+
+            Assert.Equal("Town", restored.TimedDayDestinations["Abigail"][900]);
+        }
+
+        // Снимок старого формата (v5 без поля) читается и даёт пустую карту: работает запасной путь.
+        [Fact]
+        public void JsonWithoutDayDestinations_LeavesEmptyMap()
+        {
+            var restored = JsonConvert.DeserializeObject<RouteSnapshot>(
+                "{\"Version\":5,\"TimedDayPaths\":{}}");
+
+            Assert.NotNull(restored.TimedDayDestinations);
+            Assert.Empty(restored.TimedDayDestinations);
+        }
+
+        [Fact]
         public void Version_DefaultsToCurrentFormat()
         {
             Assert.Equal(RouteSnapshot.CurrentVersion, new RouteSnapshot().Version);
@@ -234,6 +257,7 @@ namespace NpcTrackerMod.Tests
             Assert.NotNull(restored.GlobalPaths);
             Assert.NotNull(restored.TimedDayPaths);
             Assert.NotNull(restored.TimedDaySteps);
+            Assert.NotNull(restored.TimedDayDestinations);
             Assert.NotNull(restored.VariantTimedPaths);
             Assert.NotNull(restored.VariantTimedSteps);
             Assert.NotNull(restored.VariantRawSchedules);

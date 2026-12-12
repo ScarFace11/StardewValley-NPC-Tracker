@@ -69,7 +69,7 @@ namespace NpcTrackerMod
                     Routes  = routes,
                     Tooltip = new TooltipRenderer(tiles, _registry, _config, state, Helper.Translation, Monitor),
                     Tracker = new NpcTracker(state, _registry, routes, tiles),
-                    WorldMap = new WorldMapRouteRenderer(_pathStore, _registry, state, _config),
+                    WorldMap = new WorldMapRouteRenderer(_pathStore, _registry, state, _config, Monitor),
                     Compass = new NpcCompassRenderer(_registry, state, _config)
                 };
 
@@ -158,15 +158,15 @@ namespace NpcTrackerMod
         public override void Entry(IModHelper helper)
         {
             _instance = this;
-            _config = helper.ReadConfig<ModConfig>();
+            // Пустой config.json с литералом null даёт null: без замены мод падал на первом чтении поля.
+            _config = helper.ReadConfig<ModConfig>() ?? new ModConfig();
 #if DEBUG
             LogSettings.Verbose = _config.PerfDiagnostics;
 #endif
             DisplayText.ShowTechnicalNames = _config.ShowTechnicalNames;
 
-            // В config.json допустимы только три порога; ручное значение сводим к ближайшему.
-            _config.DepartureAlertMinutes = _config.DepartureAlertMinutes <= 5 ? 5
-                : _config.DepartureAlertMinutes >= 15 ? 15 : 10;
+            // Ручное значение сводим к шагу 30/60/90/120: старые 5/10/15 станут 30.
+            _config.DepartureAlertMinutes = ModConfig.NearestAlertMinutes(_config.DepartureAlertMinutes);
 
             // Порядок карты: маршруты вставляются после текстуры и до подсказок локаций.
             EnsureMapPatch();
@@ -194,12 +194,37 @@ namespace NpcTrackerMod
             // Загружаем JSON-расписания модов заранее, чтобы они были готовы к DayStarted
             _scheduleLoader.LoadAll();
 
-#if DEBUG
+            #if DEBUG
             Helper.ConsoleCommands.Add(
                 "npctracker_report",
                 "Log a schedule diagnostic report: npctracker_report [NPC]",
                 LogScheduleReport);
 #endif
+        }
+
+        /// <summary>SMAPI вызывает Dispose при выгрузке мода: патчи не должны пережить сборку.</summary>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                var harmony = _harmony;
+                _harmony = null;
+
+                if (harmony != null)
+                {
+                    try { harmony.UnpatchAll(ModManifest.UniqueID); }
+                    catch (Exception ex)
+                    {
+                        Monitor?.Log(
+                            $"Не удалось снять Harmony-патч при выгрузке мода: {ex.Message}",
+                            LogLevel.Warn);
+                    }
+                }
+
+                if (ReferenceEquals(_instance, this)) _instance = null;
+            }
+
+            base.Dispose(disposing);
         }
 
 #if DEBUG

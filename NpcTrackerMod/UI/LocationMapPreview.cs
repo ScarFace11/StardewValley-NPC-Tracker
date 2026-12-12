@@ -2,67 +2,71 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Buildings;
+using StardewValley.TerrainFeatures;
+using xTile.Display;
 using xTile.Layers;
-using xTile.Tiles;
 
 namespace NpcTrackerMod.UI
 {
     /// <summary>Собирает превью локации: слои карты и постройки рисуются в текстуру один раз.</summary>
     internal static class LocationMapPreview
     {
-        private const int TilePixels      = 16;
-        private const int MaxTextureSize  = 2048;
+        private const int TilePixels     = 16;
+        // Большие уличные карты (город, пляж) шире 2048 px: прежний предел обрезал их края.
+        private const int MaxTextureSize = 4096;
 
         // Текстура здания нарисована в 4 раза крупнее тайла карты: 64 px на клетку.
         private const int BuildingPixelZoom = 4;
 
-        private static readonly Dictionary<string, Texture2D> SheetCache
-            = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
-
-        // Слои самой карты: остальное (AlwaysFront) — наложения поверх игрока, в превью они лишние.
-        private static readonly HashSet<string> WorldLayers
-            = new HashSet<string>(StringComparer.Ordinal) { "Back", "Buildings", "Paths", "Front" };
+        /// <summary>Слои карты для превью: «Paths» — служебные иконки, их игра не рисует; «AlwaysFront» в превью лишний.</summary>
+        private static bool IsWorldLayer(Layer layer) =>
+            layer.Id == "Back" || layer.Id == "Buildings" || layer.Id == "Front";
 
         private static RenderTarget2D _target;
         private static string _key;
-        private static int _width;
-        private static int _height;
+        private static string _failedKey;
+        // Ошибка одного сломанного спрайта пишется в лог один раз, а не на каждый кадр.
+        private static readonly HashSet<string> _spriteFailureKeys = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>Готовая текстура превью (null, пока карта не построена).</summary>
         public static Texture2D Texture => _target;
 
-        /// <summary>Освобождает RenderTarget и ссылки на листы при смене сохранения.</summary>
+        /// <summary>Освобождает RenderTarget при смене сохранения.</summary>
         public static void ClearCache()
         {
             _target?.Dispose();
             _target = null;
             _key = null;
+            _failedKey = null;
+            _spriteFailureKeys.Clear();
             BuiltLocation = null;
-            _width = 0;
-            _height = 0;
-            SheetCache.Clear();
         }
 
         /// <summary>Локация, чья карта лежит в текстуре: по ней проверяется, что рисуется нужный участок.</summary>
         public static string BuiltLocation { get; private set; }
 
         /// <summary>Ширина карты в пикселях текстуры.</summary>
-        public static int MapWidth => _width;
+        public static int MapWidth => _target?.Width ?? 0;
 
         /// <summary>Высота карты в пикселях текстуры.</summary>
-        public static int MapHeight => _height;
+        public static int MapHeight => _target?.Height ?? 0;
 
         /// <summary>Строит превью при первом наведении; вызывается из update, пока SpriteBatch не активен.</summary>
-        public static void Ensure(string locationName)
+        public static void Ensure(string locationName, IMonitor monitor)
         {
             var location = Game1.getLocationFromName(locationName);
             var map = location?.map;
             if (map == null) return;
 
-            string key = locationName + "|" + map.GetHashCode();
+            // Сезон и день в ключе: листы и предметы меняются, прежняя текстура уже неверна.
+            string key = locationName + "|" + map.GetHashCode() + "|" + Game1.currentSeason
+                + "|" + Game1.Date.TotalDays;
             if (_target != null && _key == key) return;
+            // Неудачную карту не пересобираем каждый кадр: причина уже записана в лог.
+            if (_failedKey == key) return;
 
             int columns = 0, rows = 0;
             foreach (Layer layer in map.Layers)
@@ -75,12 +79,19 @@ namespace NpcTrackerMod.UI
             int pixelW = Math.Min(MaxTextureSize, columns * TilePixels);
             int pixelH = Math.Min(MaxTextureSize, rows * TilePixels);
 
+            var display = Game1.mapDisplayDevice;
+            if (display == null)
+            {
+                Fail(key, monitor, locationName, "нет устройства карты");
+                return;
+            }
+
+            var device = Game1.graphics.GraphicsDevice;
             RenderTarget2D target = null;
             RenderTargetBinding[] previous = null;
             bool bound = false;
             try
             {
-                var device = Game1.graphics.GraphicsDevice;
                 target = new RenderTarget2D(device, pixelW, pixelH, false,
                     SurfaceFormat.Color, DepthFormat.None);
 
@@ -91,8 +102,15 @@ namespace NpcTrackerMod.UI
 
                 using (var batch = new SpriteBatch(device))
                 {
-                    batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-                    DrawLayers(batch, location);
+                    batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend,
+                        SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
+
+                    // Устройство карты грузит листы само: у чужих локаций их текстуры ещё не загружены.
+                    map.LoadTileSheets(display);
+                    DrawLayers(display, batch, location, pixelW, pixelH);
+                    DrawBuildings(batch, location);
+                    DrawSprites(batch, location, monitor);
+
                     batch.End();
                 }
 
@@ -100,91 +118,130 @@ namespace NpcTrackerMod.UI
                 _target        = target;
                 target         = null;
                 _key           = key;
+                _failedKey     = null;
                 BuiltLocation  = locationName;
-                _width  = pixelW;
-                _height = pixelH;
             }
-            catch
+            catch (Exception ex)
             {
-                // Превью необязательно: при ошибке остаётся прежняя карта или пустое окно.
+                Fail(key, monitor, locationName, ex.GetType().Name + ": " + ex.Message);
             }
             finally
             {
-                try
+                if (bound)
                 {
-                    if (bound && Game1.graphics != null)
-                        Game1.graphics.GraphicsDevice.SetRenderTarget(previous != null && previous.Length > 0
+                    try
+                    {
+                        device.SetRenderTarget(previous?.Length > 0
                             ? previous[0].RenderTarget as RenderTarget2D
                             : null);
-                }
-                catch
-                {
-                    // Восстановление цели не должно скрывать исходную ошибку построения.
+                    }
+                    catch
+                    {
+                        // Восстановление цели не должно скрывать исходную ошибку построения.
+                    }
                 }
                 target?.Dispose();
             }
         }
 
-        private static void DrawLayers(SpriteBatch batch, GameLocation location)
+        /// <summary>Запоминает неудачную карту, чтобы ошибка попала в лог один раз.</summary>
+        private static void Fail(string key, IMonitor monitor, string locationName, string reason)
         {
-            foreach (Layer layer in location.map.Layers)
-            {
-                if (!WorldLayers.Contains(layer.Id)) continue;
+            _failedKey = key;
+            monitor.Log($"Превью «{locationName}»: карта не построена ({reason}).", LogLevel.Debug);
+        }
 
-                for (int x = 0; x < layer.LayerWidth; x++)
+        /// <summary>Рисует слои карты тем же устройством, что и мир: сетка листа, блендинг и сезонные листы совпадают с игрой.</summary>
+        private static void DrawLayers(IDisplayDevice display, SpriteBatch batch, GameLocation location,
+            int pixelW, int pixelH)
+        {
+            var viewport = new xTile.Dimensions.Rectangle(0, 0, pixelW, pixelH);
+
+            // Масштаб мира (4) превью не нужен: тайл остаётся 16 px, поэтому его сбрасываем на время рисования.
+            int savedZoom = Layer.zoom;
+            Layer.zoom = 1;
+            display.BeginScene(batch);
+            try
+            {
+                foreach (Layer layer in location.map.Layers)
                 {
-                    for (int y = 0; y < layer.LayerHeight; y++)
-                        DrawTile(batch, layer.Tiles[x, y], x, y);
+                    if (!IsWorldLayer(layer)) continue;
+                    layer.Draw(display, viewport, xTile.Dimensions.Location.Origin, false, 1, 0f);
+                }
+            }
+            finally
+            {
+                display.EndScene();
+                Layer.zoom = savedZoom;
+            }
+        }
+
+        /// <summary>Деревья и предметы: их рисует сама игра, в слоях карты их нет.</summary>
+        private static void DrawSprites(SpriteBatch batch, GameLocation location, IMonitor monitor)
+        {
+            bool anyTree = false;
+            if (location.terrainFeatures != null)
+            {
+                foreach (var pair in location.terrainFeatures.Pairs)
+                {
+                    if (pair.Value is Tree) { anyTree = true; break; }
                 }
             }
 
-            // Постройки лежат вне слоёв карты: без них в городе видны только дороги.
-            DrawBuildings(batch, location);
+            bool anyObject = location.objects != null;
+            if (!anyTree && !anyObject) return;
+
+            // Свой расчёт кадра спрайта разошёлся бы с игрой: рисуем её же draw в масштабе 1/4.
+            batch.End();
+            batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp,
+                DepthStencilState.None, RasterizerState.CullNone, null,
+                Matrix.CreateScale(1f / BuildingPixelZoom));
+
+            // draw спрайтов считает камеру через Game1.GlobalToLocal: без сброса они уезжают за кадр.
+            int viewX = Game1.viewport.X;
+            int viewY = Game1.viewport.Y;
+            try
+            {
+                Game1.viewport.X = 0;
+                Game1.viewport.Y = 0;
+
+                if (anyObject)
+                {
+                    foreach (var pair in location.objects.Pairs)
+                    {
+                        try { pair.Value?.draw(batch, (int)pair.Key.X, (int)pair.Key.Y, 1f); }
+                        catch (Exception ex) { ReportSpriteFailure(monitor, location, ex); }
+                    }
+                }
+
+                if (anyTree)
+                {
+                    foreach (var pair in location.terrainFeatures.Pairs)
+                    {
+                        if (pair.Value is not Tree tree) continue;
+                        try { tree.draw(batch); }
+                        catch (Exception ex) { ReportSpriteFailure(monitor, location, ex); }
+                    }
+                }
+            }
+            finally
+            {
+                Game1.viewport.X = viewX;
+                Game1.viewport.Y = viewY;
+                batch.End();
+                batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp,
+                    DepthStencilState.None, RasterizerState.CullNone);
+            }
         }
 
-        /// <summary>Рисует тайл карты; у анимированного берётся первый кадр, иначе клетка пропадала.</summary>
-        private static void DrawTile(SpriteBatch batch, Tile tile, int x, int y)
+        /// <summary>Один спрайт может быть сломан модом: его пропускаем, причину пишем один раз.</summary>
+        private static void ReportSpriteFailure(IMonitor monitor, GameLocation location, Exception ex)
         {
-            if (tile is AnimatedTile animated)
-            {
-                StaticTile[] frames = animated.TileFrames;
-                if (frames == null || frames.Length == 0) return;
-                tile = frames[0];
-            }
+            string key = location.NameOrUniqueName + "|" + ex.GetType().Name + "|" + ex.Message;
+            if (!_spriteFailureKeys.Add(key)) return;
 
-            if (!(tile is StaticTile staticTile)) return;
-
-            var sheet = staticTile.TileSheet;
-            if (sheet == null) return;
-
-            var texture = GetSheetTexture(sheet);
-            if (texture == null) return;
-
-            int index = staticTile.TileIndex;
-            if (index < 0) return;
-
-            int sheetWidth = Math.Max(1, sheet.SheetWidth);
-            int tileW = Math.Max(1, sheet.TileSize.Width);
-            int tileH = Math.Max(1, sheet.TileSize.Height);
-
-            // Промежутки и поля листа учитываются так же, как в самом xTile: без них тайлы съезжают по листу.
-            int spacingX = Math.Max(0, sheet.Spacing.Width);
-            int spacingY = Math.Max(0, sheet.Spacing.Height);
-            int marginX  = Math.Max(0, sheet.Margin.Width);
-            int marginY  = Math.Max(0, sheet.Margin.Height);
-
-            int sourceX = marginX + index % sheetWidth * (tileW + spacingX);
-            int sourceY = marginY + index / sheetWidth * (tileH + spacingY);
-            var source = new Rectangle(sourceX, sourceY, tileW, tileH);
-            // Тайл за пределами текстуры — верный признак, что лист не совпал с её описанием.
-            if (source.X < 0 || source.Y < 0
-                || source.Right > texture.Width || source.Bottom > texture.Height)
-                return;
-
-            // Карта рисуется по одному тайл-пикселю сетки, как в игре.
-            batch.Draw(texture,
-                new Rectangle(x * TilePixels, y * TilePixels, tileW, tileH),
-                source, Color.White);
+            monitor.Log($"Превью «{location.NameOrUniqueName}»: спрайт пропущен ({ex.GetType().Name}: {ex.Message}).",
+                LogLevel.Debug);
         }
 
         /// <summary>Дома и постройки локации: низ текстуры прижат к низу их клеток, как в мире.</summary>
@@ -208,36 +265,14 @@ namespace NpcTrackerMod.UI
 
                 int width = Math.Max(1, source.Width / BuildingPixelZoom);
                 int height = Math.Max(1, source.Height / BuildingPixelZoom);
-                int bottom = (bounds.Y + bounds.Height) * TilePixels;
+                // GetBoundingBox отдаёт пиксели мира (64 на клетку), а превью — 16.
+                int left = bounds.X / BuildingPixelZoom;
+                int bottom = (bounds.Y + bounds.Height) / BuildingPixelZoom;
 
                 batch.Draw(texture,
-                    new Rectangle(bounds.X * TilePixels, bottom - height, width, height),
+                    new Rectangle(left, bottom - height, width, height),
                     source, Color.White);
             }
-        }
-
-        /// <summary>Текстура листа по имени ассета: SMAPI уже приводит пути листов модовых карт к формату контента.</summary>
-        private static Texture2D GetSheetTexture(TileSheet sheet)
-        {
-            if (sheet == null) return null;
-
-            string assetName = sheet.ImageSource;
-            if (string.IsNullOrEmpty(assetName)) return null;
-            if (SheetCache.TryGetValue(assetName, out var texture)) return texture;
-
-            try
-            {
-                texture = Game1.content.Load<Texture2D>(assetName);
-            }
-            catch
-            {
-                texture = null;
-            }
-
-            // Ошибку загрузки не кешируем: контент может стать доступен позже.
-            if (texture != null)
-                SheetCache[assetName] = texture;
-            return texture;
         }
     }
 }

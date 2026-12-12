@@ -15,6 +15,10 @@ namespace NpcTrackerMod.UI
         private const int STYLE_ROW_H = 30;
         private const int STYLE_ICON_GAP = 4;
         private const int STYLE_CHEVRON_H = 9;
+        // Нижняя полоса открытой плашки со стрелкой вверх.
+        private const int STYLE_CHEVRON_PAD = 12;
+        // Два варианта, кроме текущего: он уже показан сверху.
+        private const int STYLE_OPTIONS = 2;
         // Наведение на пункт списка: серый, чтобы отличался от пергаментной плашки.
         private static readonly Color StyleHoverColor = new Color(158, 152, 142);
 
@@ -64,7 +68,7 @@ namespace NpcTrackerMod.UI
             var portrait = PortraitRect(index);
             int height = Math.Max(40, Math.Min(portrait.Height, 48));
 
-            return new Rectangle(card.Right - 14 - STYLE_W,
+            return new Rectangle(card.Right - 30 - STYLE_W,
                 portrait.Y + (portrait.Height - height) / 2, STYLE_W, height);
         }
 
@@ -104,47 +108,73 @@ namespace NpcTrackerMod.UI
             return -1;
         }
 
-        /// <summary>Список под кнопкой; у нижнего края окна он раскрывается вверх.</summary>
-        private Rectangle StyleMenuRect(int index)
+        /// <summary>Открытая плашка: та же кнопка, растянутая вниз под свои варианты.</summary>
+        private Rectangle StylePlateRect(int index)
         {
             var button = StyleBtnRect(index);
+            int height = button.Height + STYLE_OPTIONS * STYLE_ROW_H
+                + STYLE_CHEVRON_H + STYLE_CHEVRON_PAD;
 
-            int width = Math.Max(46, STYLE_ICON + 30);
-            int height = STYLE_ROW_H * StyleModes.Length + 8;
-            int x = Math.Min(Math.Max(BX + PAD, button.X - 15), BX + BoxW - PAD - width);
-            int y = button.Bottom + 2;
-
-            if (y + height > BY + BoxH - 8) y = button.Y - 2 - height;
-            if (y < BY + HEADER_H) y = button.Bottom + 2;
-
-            return new Rectangle(x, y, width, height);
+            // У нижней кромки плашка сдвигается вверх, чтобы её строки оставались кликабельными.
+            int y = Math.Min(button.Y, BY + BoxH - 8 - height);
+            return new Rectangle(button.X, Math.Max(BY + HEADER_H, y), button.Width, height);
         }
 
-        private Rectangle StyleRowRect(int index, int row)
+        /// <summary>Квадрат и стрелка одной колонкой: позиция не меняется при раскрытии плашки.</summary>
+        private static Rectangle StyleIconRect(Rectangle button)
         {
-            var menu = StyleMenuRect(index);
-            return new Rectangle(menu.X + 4, menu.Y + 4 + row * STYLE_ROW_H,
-                menu.Width - 8, STYLE_ROW_H);
+            int blockH = STYLE_ICON + STYLE_ICON_GAP + STYLE_CHEVRON_H;
+            int top = button.Y + (button.Height - blockH) / 2;
+            return new Rectangle(button.X + (button.Width - STYLE_ICON) / 2, top,
+                STYLE_ICON, STYLE_ICON);
+        }
+
+        private Rectangle StyleRowRect(int index, int option)
+        {
+            var plate = StylePlateRect(index);
+            var button = StyleBtnRect(index);
+            return new Rectangle(plate.X + 4, button.Bottom + option * STYLE_ROW_H,
+                plate.Width - 8, STYLE_ROW_H);
+        }
+
+        private Rectangle StyleChevronRect(int index)
+        {
+            var plate = StylePlateRect(index);
+            return new Rectangle(plate.X, plate.Bottom - STYLE_CHEVRON_H - 8,
+                plate.Width, STYLE_CHEVRON_H);
+        }
+
+        /// <summary>Вариант строки: все оформления, кроме текущего, в порядке `StyleModes`.</summary>
+        private RouteStyleMode StyleOption(string npcName, int option)
+        {
+            var current = StyleOf(npcName);
+            int seen = 0;
+            foreach (var mode in StyleModes)
+            {
+                if (mode == current) continue;
+                if (seen++ == option) return mode;
+            }
+
+            return current;
         }
 
         private void DrawStyleButton(SpriteBatch b, int index)
         {
+            // Открытая плашка рисуется поверх карточек уже без кнопки.
+            if (_styleOpen == index) return;
+
             var rect = StyleBtnRect(index);
-            bool hover = rect.Contains(Game1.getMouseX(), Game1.getMouseY())
-                || _styleOpen == index;
+            bool hover = rect.Contains(Game1.getMouseX(), Game1.getMouseY());
 
             UiTheme.DrawWoodTrack(b, rect, hover ? Color.Wheat : Color.White);
 
             // Квадрат и стрелка стоят одной колонкой по центру кнопки и равны по ширине.
-            int blockH = STYLE_ICON + STYLE_ICON_GAP + STYLE_CHEVRON_H;
-            int top = rect.Y + (rect.Height - blockH) / 2;
-            var icon = new Rectangle(rect.X + (rect.Width - STYLE_ICON) / 2, top,
-                STYLE_ICON, STYLE_ICON);
+            var icon = StyleIconRect(rect);
             DrawStyleIcon(b, icon, _npcData[index].Name);
 
-            // Стрелка без палочки: кнопка раскрывает список.
-            DrawDownChevron(b, new Rectangle(icon.X, icon.Bottom + STYLE_ICON_GAP,
-                STYLE_ICON, STYLE_CHEVRON_H), UiColors.Ink);
+            // Стрелка без палочки: кнопка раскрывает плашку.
+            DrawChevron(b, new Rectangle(icon.X, icon.Bottom + STYLE_ICON_GAP,
+                STYLE_ICON, STYLE_CHEVRON_H), UiColors.Ink, up: false);
         }
 
         /// <summary>Образец цвета; у скрытого маршрута — перечёркнутый глаз.</summary>
@@ -187,74 +217,72 @@ namespace NpcTrackerMod.UI
                 new Vector2(area.Width - 2, 3f), SpriteEffects.None, 0.96f);
         }
 
-        /// <summary>Стрелка вниз из квадратных пикселей: две ступеньки без палочки.</summary>
-        private static void DrawDownChevron(SpriteBatch b, Rectangle area, Color color)
+        /// <summary>Стрелка из квадратных пикселей: вниз у закрытой кнопки, вверх у открытой.</summary>
+        private static void DrawChevron(SpriteBatch b, Rectangle area, Color color, bool up)
         {
             const int cell = 3;
             int x = area.Center.X - cell * 3;
             int y = area.Y + (area.Height - cell * 3) / 2;
 
-            // Ширина 18 px, как у квадрата: две клетки сверху, две ниже, две в острие.
-            b.Draw(Game1.staminaRect, new Rectangle(x, y, cell, cell), color);
-            b.Draw(Game1.staminaRect, new Rectangle(x + cell * 5, y, cell, cell), color);
+            // Ширина 18 px, как у квадрата: две клетки в широком ряду, две ниже, две в острие.
+            int wideRow = up ? y + cell * 2 : y;
+            int pointRow = up ? y : y + cell * 2;
+            b.Draw(Game1.staminaRect, new Rectangle(x, wideRow, cell, cell), color);
+            b.Draw(Game1.staminaRect, new Rectangle(x + cell * 5, wideRow, cell, cell), color);
             b.Draw(Game1.staminaRect, new Rectangle(x + cell, y + cell, cell, cell), color);
             b.Draw(Game1.staminaRect, new Rectangle(x + cell * 4, y + cell, cell, cell), color);
-            b.Draw(Game1.staminaRect, new Rectangle(x + cell * 2, y + cell * 2, cell, cell), color);
-            b.Draw(Game1.staminaRect, new Rectangle(x + cell * 3, y + cell * 2, cell, cell), color);
+            b.Draw(Game1.staminaRect, new Rectangle(x + cell * 2, pointRow, cell, cell), color);
+            b.Draw(Game1.staminaRect, new Rectangle(x + cell * 3, pointRow, cell, cell), color);
         }
 
-        /// <summary>Список только из образцов: название варианта читается в подсказке.</summary>
+        /// <summary>Открытая плашка: текущее оформление сверху, два других варианта и стрелка вверх.</summary>
         private void DrawStyleList(SpriteBatch b)
         {
             if (_styleOpen < 0 || _styleOpen >= _npcData.Count) return;
             if (!HasStyleButton(_styleOpen)) return;
 
             string npcName = _npcData[_styleOpen].Name;
-            var menu = StyleMenuRect(_styleOpen);
-            UiTheme.DrawPanel(b, menu);
+            var plate = StylePlateRect(_styleOpen);
+            var button = StyleBtnRect(_styleOpen);
+            UiTheme.DrawWoodTrack(b, plate, Color.Wheat);
+
+            // Верх плашки — сама кнопка: текущий образец остаётся на своей позиции.
+            var currentIcon = StyleIconRect(button);
+            var currentFrame = currentIcon;
+            currentFrame.Inflate(6, 6);
+            UiTheme.DrawRowFrame(b, currentFrame, UiColors.Gold);
+            DrawStyleIcon(b, currentIcon, npcName);
 
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             string hoverTip = null;
-            var current = StyleOf(npcName);
 
-            for (int row = 0; row < StyleModes.Length; row++)
+            for (int option = 0; option < STYLE_OPTIONS; option++)
             {
-                var mode = StyleModes[row];
-                var rect = StyleRowRect(_styleOpen, row);
+                var mode = StyleOption(npcName, option);
+                var rect = StyleRowRect(_styleOpen, option);
 
-                // Выделение — квадрат чуть больше образца: строка выше него остаётся пустой.
-                var mark = new Rectangle(rect.Center.X - (STYLE_ICON + 6) / 2,
-                    rect.Center.Y - (STYLE_ICON + 6) / 2, STYLE_ICON + 6, STYLE_ICON + 6);
-                if (mode == current)
+                // Наведение — квадрат чуть больше образца: тот же серый, что был у строк списка.
+                if (rect.Contains(mouse))
                 {
-                    UiTheme.DrawRowFill(b, mark, UiColors.RowCurrent);
-                    UiTheme.DrawRowBorder(b, mark, UiColors.Ink, 3);
-                }
-                else if (rect.Contains(mouse))
-                {
-                    // Тот же квадрат, что у выбранного пункта, только серый: золото на пергаменте не читалось.
+                    var mark = new Rectangle(rect.Center.X - (STYLE_ICON + 6) / 2,
+                        rect.Center.Y - (STYLE_ICON + 6) / 2, STYLE_ICON + 6, STYLE_ICON + 6);
                     UiTheme.DrawRowFill(b, mark, StyleHoverColor);
+                    hoverTip = StyleTip(mode);
                 }
 
                 var icon = new Rectangle(rect.X + 6, rect.Y + (rect.Height - STYLE_ICON) / 2,
                     rect.Width - 12, STYLE_ICON);
+                var square = new Rectangle(icon.Center.X - STYLE_ICON / 2,
+                    icon.Center.Y - STYLE_ICON / 2, STYLE_ICON, STYLE_ICON);
 
                 if (mode == RouteStyleMode.Hidden)
-                {
-                    DrawEyeIcon(b, icon, UiColors.Ink, UiColors.Parchment);
-                }
+                    DrawEyeIcon(b, square, UiColors.Ink, UiColors.Parchment);
                 else
-                {
-                    int size = Math.Min(icon.Width, icon.Height);
-                    b.Draw(Game1.staminaRect,
-                        new Rectangle(icon.Center.X - size / 2, icon.Center.Y - size / 2,
-                            size, size),
-                        StyleSquareColor(npcName, mode));
-                }
-
-                if (rect.Contains(mouse))
-                    hoverTip = StyleTip(mode);
+                    b.Draw(Game1.staminaRect, square, StyleSquareColor(npcName, mode));
             }
+
+            // Стрелка ниже вариантов смотрит вверх: плашка закрывается ею же.
+            DrawChevron(b, StyleChevronRect(_styleOpen), UiColors.Ink, up: true);
 
             if (hoverTip != null)
                 IClickableMenu.drawHoverText(b, hoverTip, Game1.smallFont);
@@ -272,23 +300,30 @@ namespace NpcTrackerMod.UI
         /// <summary>Клик по списку или кнопке; true — клик забрал мод.</summary>
         private bool TryClickStyle(int x, int y, bool playSound)
         {
-            // Открытый список запоминается до сброса: клик по своей же кнопке должен его закрыть.
+            // Открытая плашка запоминается до сброса: клик по ней закрывает её.
             int open = _styleOpen;
-            if (open >= 0 && open < _npcData.Count && StyleMenuRect(open).Contains(x, y))
+            if (open >= 0 && open < _npcData.Count && StylePlateRect(open).Contains(x, y))
             {
-                int row = (y - StyleMenuRect(open).Y - 4) / STYLE_ROW_H;
-                if (row >= 0 && row < StyleModes.Length)
+                string npcName = _npcData[open].Name;
+                for (int option = 0; option < STYLE_OPTIONS; option++)
                 {
-                    ApplyStyle(_npcData[open].Name, StyleModes[row]);
+                    if (!StyleRowRect(open, option).Contains(x, y)) continue;
+
+                    ApplyStyle(npcName, StyleOption(npcName, option));
                     if (playSound) Game1.playSound("smallSelect");
+                    _styleOpen = -1;
+                    return true;
                 }
 
+                // Верх кнопки и стрелка внизу только закрывают плашку.
                 _styleOpen = -1;
+                if (playSound) Game1.playSound("smallSelect");
                 return true;
             }
 
             int hit = StyleButtonAt(new Point(x, y));
             _styleOpen = hit >= 0 && hit != open ? hit : -1;
+            if (hit >= 0) _alertOpen = -1;
             if (hit < 0) return false;
 
             if (playSound) Game1.playSound("smallSelect");

@@ -26,7 +26,7 @@ status: stable
 | `ModEntry.Update.cs` | `OnUpdateTicked`, `BuildSelectedVariantRoute` |
 | `ModEntry.RouteBuild.cs` | `StartRouteBuild`, `QueueRoutesForNeededNpcs`, `QueueGlobalRoutes`, `SeedTrackedNpcList`, `ProcessRouteBuildQueue`, `CompleteRouteBuild`, `LogPerf` |
 | `ModEntry.Screen.cs` | 476 строк: `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `ResetNpcSelection`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay`, выбор на карте |
-| `ModEntry.Screen.Map.cs` | 625 строки: поля панели, `DrawMapRoutesBeforeLabels`, `OnRenderedActiveMenu`, `MapPanelRect`, `MapPanelList`, `DrawMapNpcPanel`, `DrawMapFavorites`, `DrawMapAvatar`, `ThumbDrag`, `TryScrollMapPanel`, `DrawMapRouteTooltip`, `OnMapTextInput`, `HandleMapPanelClick` |
+| `ModEntry.Screen.Map.cs` | 641 строк: поля панели, `DrawMapRoutesBeforeLabels`, `OnRenderedActiveMenu`, `MapPanelRect`, `MapPanelList`, `DrawMapNpcPanel`, `DrawMapFavorites`, `DrawMapAvatar`, `ThumbDrag`, `TryScrollMapPanel`, `DrawMapRouteTooltip`, `OnMapTextInput`, `HandleMapPanelClick` |
 | `ModEntry.Screen.WarpGraph.cs` | 58 строк: `DrawWarpGraph`, `GetSelectedRouteTiles` |
 
 ## Поля
@@ -73,7 +73,7 @@ status: stable
 | `BuildSelectedVariantRoute` | постройка варианта расписания для `SelectedVariantKey` |
 | `ToggleNpc`, `OpenInspectorNpcInMenu` | callbacks для `TileInspectMenu` |
 | `PopulateModSources` | заполняет `NpcModSource` (мод или «Villagers») |
-| `CheckNpcAlerts` | HUD-сообщение об уходе выбранного NPC из текущей локации; учитывает `DepartureAlertMinutes`, `QuietMode`, `DepartureAlertMutedNpcs` и `_departureAlertsShown` |
+| `CheckNpcAlerts` | HUD-сообщение о следующей остановке выбранного NPC от его текущей локации, даже если игрок далеко; порог — `AlertMinutesFor`, учитывает `QuietMode`, `IsAlertMuted` и `_departureAlertsShown`; уходы в одну минуту и место собираются в одно сообщение `hud.nextStopGroup` |
 | `OpenMenu`, `LogCurrentLocationWarps`, `DrawWarpGraph`, `ClearDay` | утилиты |
 
 Dev-сборка дополнительно раскладывает `Dev/DevMenu.cs` (380 строк) на `DevMenu.Diagnostics.cs`, `DevMenu.Tools.cs` и `DevMenu.Draw.cs` — см. [[UI и DevMenu — partial-файлы]].

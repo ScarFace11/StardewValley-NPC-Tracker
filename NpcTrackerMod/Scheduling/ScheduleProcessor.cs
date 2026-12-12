@@ -350,6 +350,9 @@ namespace NpcTrackerMod.Scheduling
             foreach (var kvp in split.OrderedSegments)
                 copy[kvp.Key] = new List<TilePoint>(kvp.Value);
             steps[time] = copy;
+
+            // Где шаг кончается по проходу: карта сегментов порядок локаций не хранит.
+            _store.SetDayDestination(npcName, time, split.EndLocation);
         }
 
         /// <summary>Сохраняет упорядоченные сегменты варианта для стрелок направления.</summary>

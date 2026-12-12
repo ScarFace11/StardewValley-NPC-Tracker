@@ -167,12 +167,8 @@ namespace NpcTrackerMod.Rendering
             var keys = _store.GetStepKeys(npc.Name);
             if (keys.Count == 0) return;
 
-            int key = -1;
-            for (int i = 0; i < keys.Count; i++)
-            {
-                if (upToTime >= 0 && keys[i] > upToTime) break;
-                key = keys[i];
-            }
+            // Сравнение по сквозному времени: ключ 100 идёт после 2200, а не до него.
+            int key = upToTime >= 0 ? RouteTimeFilter.LastKeyUpTo(keys, upToTime) : keys[keys.Count - 1];
 
             if (key < 0) return;
             if (!npc.Schedule.TryGetValue(key, out var entry)

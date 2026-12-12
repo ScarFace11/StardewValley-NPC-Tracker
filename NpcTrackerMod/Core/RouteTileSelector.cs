@@ -92,11 +92,17 @@ namespace NpcTrackerMod.Core
 
             if (keys.Count > 0)
             {
-                Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timed;
+                Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timed = null;
                 if (useVariant)
-                    store.VariantTimedPaths[npcName].TryGetValue(state.SelectedVariantKey, out timed);
+                {
+                    // Без вторичной проверки индексатор падал бы, если вариант убрали между вызовами.
+                    if (store.VariantTimedPaths.TryGetValue(npcName, out var variants) && variants != null)
+                        variants.TryGetValue(state.SelectedVariantKey, out timed);
+                }
                 else
+                {
                     store.TimedDayPaths.TryGetValue(npcName, out timed);
+                }
 
                 int index = Math.Max(0, Math.Min(state.RouteStepIndex, keys.Count - 1));
                 int timeKey = keys[index];

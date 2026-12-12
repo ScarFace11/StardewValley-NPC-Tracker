@@ -62,7 +62,7 @@ namespace NpcTrackerMod.Core
             for (int i = 0; i < times.Count
                 && !ScheduleClock.IsFuture(times[i], currentTime); i++)
             {
-                string destination = LastSegmentLocation(timedPath[times[i]]);
+                string destination = ArrivalLocation(store, npcName, times[i], timedPath[times[i]]);
                 if (string.IsNullOrEmpty(destination)) continue;
                 active = SameLocation(destination, currentLocation) ? i : -1;
             }
@@ -71,7 +71,7 @@ namespace NpcTrackerMod.Core
             {
                 int until;
                 string direction;
-                if (!TryFindNextChange(timedPath, times, active + 1, currentLocation,
+                if (!TryFindNextChange(store, npcName, timedPath, times, active + 1, currentLocation,
                         out until, out direction))
                 {
                     // NPC остаётся здесь до конца дня: последняя известная точка, а если она прошла — сейчас.
@@ -89,10 +89,10 @@ namespace NpcTrackerMod.Core
             {
                 if (!ScheduleClock.IsFuture(times[i], currentTime)) continue;
 
-                string arrival = LastSegmentLocation(timedPath[times[i]]);
+                string arrival = ArrivalLocation(store, npcName, times[i], timedPath[times[i]]);
                 if (!SameLocation(arrival, currentLocation)) continue;
 
-                TryFindNextChange(timedPath, times, i + 1, currentLocation,
+                TryFindNextChange(store, npcName, timedPath, times, i + 1, currentLocation,
                     out _, out string direction);
                 int minutes = ScheduleTime.MinutesUntil(currentTime, times[i]);
                 notice = new MeetingNotice(npcName, hereNow: false, times[i], direction, minutes);
@@ -104,12 +104,13 @@ namespace NpcTrackerMod.Core
 
         // Первый слот после start, который заканчивается не в currentLocation: время и конечная точка.
         private static bool TryFindNextChange(
+            NpcPathStore store, string npcName,
             Dictionary<int, Dictionary<string, HashSet<TilePoint>>> timedPath, List<int> times,
             int start, string currentLocation, out int time, out string direction)
         {
             for (int i = start; i < times.Count; i++)
             {
-                string destination = LastSegmentLocation(timedPath[times[i]]);
+                string destination = ArrivalLocation(store, npcName, times[i], timedPath[times[i]]);
                 if (string.IsNullOrEmpty(destination)
                     || SameLocation(destination, currentLocation))
                     continue;
@@ -147,7 +148,8 @@ namespace NpcTrackerMod.Core
                 var segments = timedPath[time];
                 if (segments == null || segments.Count == 0) continue;
 
-                string location = TransitionDestination(segments, currentLocation);
+                string location = TransitionDestination(
+                    ArrivalLocation(store, npcName, time, segments), currentLocation);
                 if (string.IsNullOrEmpty(location)) continue;
 
                 int left = ScheduleTime.MinutesUntil(currentTime, time);
@@ -165,13 +167,38 @@ namespace NpcTrackerMod.Core
         }
 
         /// <summary>Цель перехода — последний сегмент маршрута; маршрут с возвратом в currentLocation цели не имеет.</summary>
-        private static string TransitionDestination(
-            IReadOnlyDictionary<string, HashSet<TilePoint>> segments, string currentLocation)
+        private static string TransitionDestination(string destination, string currentLocation)
         {
-            string destination = LastSegmentLocation(segments);
             if (string.IsNullOrEmpty(destination)) return null;
             if (SameLocation(destination, currentLocation)) return null;
             return destination;
+        }
+
+        /// <summary>Куда NPC приходит шагом: записанный конец прохода, иначе последний ключ сегментов.</summary>
+        private static string ArrivalLocation(NpcPathStore store, string npcName, int time,
+            Dictionary<string, HashSet<TilePoint>> segments)
+        {
+            if (store != null
+                && store.TimedDayDestinations.TryGetValue(npcName, out var byTime)
+                && byTime != null
+                && byTime.TryGetValue(time, out string end)
+                && HasSegment(segments, end))
+                return end;
+
+            return LastSegmentLocation(segments);
+        }
+
+        // Чужой или устаревший конец шага не даёт ложную цель: локация обязана быть в сегментах шага.
+        private static bool HasSegment(
+            IReadOnlyDictionary<string, HashSet<TilePoint>> segments, string location)
+        {
+            if (segments == null || string.IsNullOrEmpty(location)) return false;
+
+            foreach (string name in segments.Keys)
+            {
+                if (SameLocation(name, location)) return true;
+            }
+            return false;
         }
 
         /// <summary>Локация последнего сегмента маршрута — куда NPC приходит этим слотом.</summary>

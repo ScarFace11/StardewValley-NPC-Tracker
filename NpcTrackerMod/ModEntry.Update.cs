@@ -36,7 +36,7 @@ namespace NpcTrackerMod
             bool worldScreen = Context.ScreenId == 0;
 
             // Фолбэк для фарм-хэндов: локальное построение, если снапшот хоста не пришёл.
-            if (worldScreen) _routeSync.Tick();
+            if (worldScreen) _routeSync?.Tick();
 
             if (_state.SwitchGlobalNpcPath != _state.LastGlobalMode)
             {
@@ -112,7 +112,13 @@ namespace NpcTrackerMod
         private void UpdateGameClockRate()
         {
             if (!Context.IsWorldReady || Game1.currentGameTime == null) return;
-            if (Game1.activeClickableMenu != null) return;
+
+            // Пауза меню или катсцены не должна выглядеть как медленное время: замер начинается заново.
+            if (Game1.activeClickableMenu != null || !Context.IsPlayerFree)
+            {
+                _clockSampleValid = false;
+                return;
+            }
 
             int minute = ScheduleTime.ToMinutes(Game1.timeOfDay);
             double now = Game1.currentGameTime.TotalGameTime.TotalMilliseconds;
@@ -178,39 +184,56 @@ namespace NpcTrackerMod
             var names = AlertScope.Resolve(_state.SelectedNpcNames, ResolveAlertTarget());
             if (names.Count == 0) return;
 
-            string location = Game1.currentLocation?.Name;
-            if (string.IsNullOrEmpty(location)) return;
-
-            int threshold = Math.Max(1, _config.DepartureAlertMinutes);
             bool quiet = _config.QuietMode || _state.QuietToday;
 
+            // Уходы в одну минуту и в одну локацию идут одним сообщением, а не строкой на каждого.
+            var alerts = new List<(int Time, string Location, int Minutes, string Npc)>();
             foreach (string name in names)
             {
-                bool muted = _config.DepartureAlertMutedNpcs != null
-                    && _config.DepartureAlertMutedNpcs.Contains(name);
-
                 NPC npc = _registry.FindNpc(name);
                 string npcLocation = npc?.currentLocation?.Name;
-                if (quiet || muted || npc == null
-                    || !string.Equals(npcLocation, location, StringComparison.OrdinalIgnoreCase))
+                if (quiet || _config.IsAlertMuted(name) || npc == null
+                    || string.IsNullOrEmpty(npcLocation))
                     continue;
 
-                if (!DepartureAlert.TryGet(_pathStore, name, location, Game1.timeOfDay, threshold,
-                    out var notice))
+                // Ищем от локации самого жителя: уведомление нужно и тогда, когда его нет рядом с игроком.
+                if (!DepartureAlert.TryGet(_pathStore, name, npcLocation, Game1.timeOfDay,
+                    _config.AlertMinutesFor(name), out var notice))
                     continue;
 
-                // В сплитскрине у каждого игрока свой набор уведомлений; уход больше не называет следующую локацию.
+                // В сплитскрине у каждого игрока свой набор уведомлений.
                 string key = $"{Context.ScreenId}|{name}|{notice.Time}|{notice.Location}";
                 if (_departureAlertsShown.Contains(key)) continue;
                 _departureAlertsShown.Add(key);
 
-                string display = DisplayName(npc, name);
+                alerts.Add((notice.Time, notice.Location, notice.MinutesLeft,
+                    DisplayName(npc, name)));
+            }
+
+            foreach (var group in alerts
+                .GroupBy(alert => (alert.Time, alert.Location))
+                .OrderBy(group => group.Key.Time)
+                .ThenBy(group => group.Key.Location, StringComparer.Ordinal))
+            {
+                string target = DisplayText.Location(group.Key.Location, Helper.Translation);
+                if (string.IsNullOrEmpty(target)) target = group.Key.Location;
+
+                var npcs = group.Select(alert => alert.Npc).ToList();
+                int minutes = group.First().Minutes;
                 Game1.addHUDMessage(new HUDMessage(
-                    LocalizationHelper.Get(Helper.Translation, "hud.departure", new
-                    {
-                        npc = display,
-                        minutes = notice.MinutesLeft
-                    }), 2));
+                    npcs.Count == 1
+                        ? LocalizationHelper.Get(Helper.Translation, "hud.nextStop", new
+                        {
+                            npc = npcs[0],
+                            location = target,
+                            minutes
+                        })
+                        : LocalizationHelper.Get(Helper.Translation, "hud.nextStopGroup", new
+                        {
+                            npcs = string.Join(", ", npcs),
+                            location = target,
+                            minutes
+                        }), 2));
             }
         }
 

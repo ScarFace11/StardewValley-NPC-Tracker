@@ -235,7 +235,7 @@ namespace NpcTrackerMod
 
         /// <summary>Receives the complete route snapshot sent by the host.</summary>
         private void OnModMessageReceived(object sender, ModMessageReceivedEventArgs e)
-            => _routeSync.HandleModMessageReceived(e);
+            => _routeSync?.HandleModMessageReceived(e);
 
         /// <summary>Sends the current full route snapshot to a player joining mid-day.</summary>
         private void OnPeerConnected(object sender, PeerConnectedEventArgs e)

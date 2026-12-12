@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using NpcTrackerMod.Core;
 using NpcTrackerMod.Tracking;
+using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Menus;
 using StardewValley.WorldMaps;
@@ -26,6 +27,7 @@ namespace NpcTrackerMod.Rendering
         private readonly NpcRegistry _registry;
         private readonly ModState _state;
         private readonly ModConfig _config;
+        private readonly IMonitor _monitor;
 
         private readonly List<Point> _points = new List<Point>();
         private readonly HashSet<Point> _seen = new HashSet<Point>();
@@ -34,18 +36,24 @@ namespace NpcTrackerMod.Rendering
         // Цвет каждого NPC из общего списка: он не зависит от текущего выбора.
         private readonly Dictionary<string, Color> _routeColors
             = new Dictionary<string, Color>(StringComparer.Ordinal);
+
+        // Цвет из спрайта считается один раз на NPC; текстура в ключе, чтобы смена спрайта пересчиталась.
+        private readonly Dictionary<string, (Texture2D Texture, int[] Colors)> _spriteColors
+            = new Dictionary<string, (Texture2D, int[])>(StringComparer.Ordinal);
         private readonly List<Point> _dashPoints = new List<Point>();
 
         private string _cacheKey;
+        private string _loggedSeason;
         private Texture2D _overlay;
 
         public WorldMapRouteRenderer(NpcPathStore store, NpcRegistry registry,
-            ModState state, ModConfig config)
+            ModState state, ModConfig config, IMonitor monitor = null)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _registry = registry ?? throw new ArgumentNullException(nameof(registry));
             _state = state ?? throw new ArgumentNullException(nameof(state));
             _config = config ?? throw new ArgumentNullException(nameof(config));
+            _monitor = monitor;
         }
 
         /// <summary>true, если дневной или общий маршрут NPC даёт хоть одну точку на этой карте.</summary>
@@ -58,6 +66,9 @@ namespace NpcTrackerMod.Rendering
                 if (!_store.GlobalPaths.TryGetValue(npcName, out segments) || segments == null)
                     return false;
             }
+
+            // Ни одного тайла — сразу выход: перебор тысяч клеток на каждую строку панели не нужен.
+            if (segments.Count == 0) return false;
 
             var locations = new Dictionary<string, GameLocation>(StringComparer.Ordinal);
             foreach (var pair in segments)
@@ -74,6 +85,9 @@ namespace NpcTrackerMod.Rendering
         /// <summary>Границы нарисованной легенды; клики по ней не выбирают скрытый маршрут.</summary>
         public Rectangle PanelBounds { get; set; } = Rectangle.Empty;
 
+        /// <summary>NPC под курсором в списке: его маршрут виден без добавления в избранное.</summary>
+        public string HoverNpc { get; set; }
+
         /// <summary>Рисует точки маршрута на карте с учётом текущего кэша.</summary>
         /// <returns>true, если поверх карты нарисована хотя бы одна точка.</returns>
         public bool Draw(SpriteBatch batch, MapPage page)
@@ -87,12 +101,18 @@ namespace NpcTrackerMod.Rendering
                 _cacheKey = key;
                 Rebuild(page);
                 BuildOverlay(page, batch.GraphicsDevice);
+                LogSeasonIfChanged(page);
             }
 
-            // Пока есть избранные, карта темнеет: цветные точки видны лучше, даже когда их нет на этой странице.
-            Rectangle mapRect = MapRect(page);
-            if (_state.SelectedNpcNames.Count > 0 && mapRect.Width > 0 && mapRect.Height > 0)
-                batch.Draw(Game1.staminaRect, mapRect, new Color(0, 0, 0, 64));
+            // Наведение приглушает карту сильнее избранного: маршрут одного NPC читается без помех.
+            int dim = !string.IsNullOrEmpty(HoverNpc) ? 120
+                : _state.SelectedNpcNames.Count > 0 ? 64 : 0;
+            if (dim > 0)
+            {
+                Rectangle mapRect = MapRect(page);
+                if (mapRect.Width > 0 && mapRect.Height > 0)
+                    batch.Draw(Game1.staminaRect, mapRect, new Color(0, 0, 0, dim));
+            }
 
             if (_points.Count == 0 || _overlay == null)
             {
@@ -136,10 +156,26 @@ namespace NpcTrackerMod.Rendering
                 _state.RouteStepIndex,
                 _state.TimeFilter,
                 _state.SelectedVariantKey ?? string.Empty,
+                HoverNpc ?? string.Empty,
+                // Цвет общих точек зависит от текущего NPC: без него оверлей держал старый цвет.
+                _state.CurrentNpcName ?? string.Empty,
                 _config.MapRoutesSingleColor,
                 _config.RouteColor,
                 _config.NpcRouteStylesVersion,
-                _registry.TotalNpcListVersion);
+                _registry.TotalNpcListVersion,
+                Game1.currentSeason);
+        }
+
+        /// <summary>Одна строка на сезон: по ней видно, что оверлей собран заново после смены сезона.</summary>
+        private void LogSeasonIfChanged(MapPage page)
+        {
+            string season = Game1.currentSeason;
+            if (string.Equals(season, _loggedSeason, StringComparison.Ordinal)) return;
+
+            _loggedSeason = season;
+            _monitor?.Log(
+                $"Карта маршрутов: сезон {season}, регион {page.mapRegion.Id}, точек {_points.Count}.",
+                LogLevel.Info);
         }
 
         /// <summary>Короткий ключ набора NPC: версия меняется только при изменении состава.</summary>
@@ -157,6 +193,13 @@ namespace NpcTrackerMod.Rendering
         /// <summary>NPC, чьи маршруты сейчас отображает мир: шаг, выбранные или все.</summary>
         private IEnumerable<string> DisplayedNpcNames()
         {
+            // Наведение показывает только маршрут этого NPC, даже когда никто не выбран.
+            if (!string.IsNullOrEmpty(HoverNpc))
+            {
+                yield return HoverNpc;
+                yield break;
+            }
+
             if (StepOnlyCurrent)
             {
                 string stepNpc = _state.StepNpc;
@@ -176,30 +219,73 @@ namespace NpcTrackerMod.Rendering
             }
         }
 
-        /// <summary>Назначает цвет каждому NPC из общего списка: палитра не зависит от выбора.</summary>
+        /// <summary>Назначает цвет каждому NPC из общего списка: спрайт NPC, иначе палитра.</summary>
         private void BuildRouteColors()
         {
             _routeColors.Clear();
 
             Color shared = ModConfig.ParseColor(_config.RouteColor, Color.Green);
-            var palette = _config.MapRoutesSingleColor
-                ? null
-                : MapRoutePalette.Assign(_registry.TotalNpcList);
+            var names = _registry.TotalNpcList
+                .Where(name => !string.IsNullOrEmpty(name))
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToList();
 
-            foreach (string name in _registry.TotalNpcList)
+            if (_config.MapRoutesSingleColor)
             {
-                if (string.IsNullOrEmpty(name)) continue;
-
-                Color color = shared;
-                if (palette != null && palette.TryGetValue(name, out int slot))
-                {
-                    MapRouteColor mapped = MapRoutePalette.ColorAt(slot);
-                    color = new Color(mapped.R, mapped.G, mapped.B);
-                }
-
-                _routeColors[name] = RouteStyle.ColorFor(_config, name,
-                    _state.SelectedNpcNames.Contains(name), color);
+                foreach (string name in names)
+                    _routeColors[name] = RouteStyle.ColorFor(_config, name,
+                        _state.SelectedNpcNames.Contains(name), shared);
+                return;
             }
+
+            var slots = MapRoutePalette.Assign(names);
+            var preferred = new int[names.Count][];
+            var fallback = new int[names.Count];
+            for (int i = 0; i < names.Count; i++)
+            {
+                preferred[i] = SpriteColors(names[i]);
+                MapRouteColor mapped = MapRoutePalette.ColorAt(slots[names[i]]);
+                fallback[i] = mapped.Packed;
+            }
+
+            int[] colors = NpcRouteColor.Assign(preferred, fallback);
+            for (int i = 0; i < names.Count; i++)
+            {
+                int packed = colors[i];
+                _routeColors[names[i]] = RouteStyle.ColorFor(_config, names[i],
+                    _state.SelectedNpcNames.Contains(names[i]),
+                    new Color((packed >> 16) & 0xFF, (packed >> 8) & 0xFF, packed & 0xFF));
+            }
+        }
+
+        /// <summary>Цвета спрайта NPC по уровням; пусто — текстуры нет или пиксели не дали цвета.</summary>
+        private int[] SpriteColors(string npcName)
+        {
+            Texture2D texture = _registry.FindNpc(npcName)?.Sprite?.Texture;
+            if (texture == null) return Array.Empty<int>();
+
+            if (_spriteColors.TryGetValue(npcName, out var cached)
+                && ReferenceEquals(cached.Texture, texture))
+                return cached.Colors;
+
+            int[] colors = Array.Empty<int>();
+            try
+            {
+                var data = new Color[texture.Width * texture.Height];
+                texture.GetData(data);
+                var pixels = new int[data.Length];
+                for (int i = 0; i < data.Length; i++)
+                    pixels[i] = data[i].A << 24 | data[i].R << 16 | data[i].G << 8 | data[i].B;
+                colors = NpcRouteColor.Candidates(pixels, texture.Width);
+            }
+            catch
+            {
+                // Текстура могла выгрузиться между тиками: пустой цвет не кешируем, повторим позже.
+                return Array.Empty<int>();
+            }
+
+            _spriteColors[npcName] = (texture, colors);
+            return colors;
         }
 
         /// <summary>Цвет маршрута NPC для панели; false — маршрута нет или он скрыт.</summary>
@@ -337,6 +423,7 @@ namespace NpcTrackerMod.Rendering
         {
             var tilePoint = new Point(tile.X, tile.Y);
             if (!TryGetMapPixel(page, location, tilePoint, out var mapPixel)) return;
+            mapPixel = CenterMapPixel(mapPixel);
             if (!WorldMapProjection.TryProject(mapPixel.X, mapPixel.Y,
                 page.mapBounds.X, page.mapBounds.Y, page.mapBounds.Width, page.mapBounds.Height,
                 out int screenX, out int screenY))
@@ -398,6 +485,7 @@ namespace NpcTrackerMod.Rendering
             if (!TryGetMapPixel(page, location, new Point(tile.X, tile.Y), out var mapPixel))
                 return false;
 
+            mapPixel = CenterMapPixel(mapPixel);
             if (!WorldMapProjection.TryProject(mapPixel.X, mapPixel.Y,
                 page.mapBounds.X, page.mapBounds.Y, page.mapBounds.Width, page.mapBounds.Height,
                 out int screenX, out int screenY))
@@ -406,6 +494,11 @@ namespace NpcTrackerMod.Rendering
             screen = new Point(screenX, screenY);
             return true;
         }
+
+        /// <summary>Позиция из xTile — левый верхний угол пикселя карты; сдвиг на полпикселя ставит точку на дорогу.</summary>
+        private static Vector2 CenterMapPixel(Vector2 pixel) => new Vector2(
+            pixel.X + WorldMapProjection.MapPixelZoom / 2f,
+            pixel.Y + WorldMapProjection.MapPixelZoom / 2f);
 
         /// <summary>Раскладывает линию на штрихи и отдаёт их буферу, а не отдельным Draw на кадр.</summary>
         private void AddDash(Point from, Point to, string npcName)
@@ -450,7 +543,7 @@ namespace NpcTrackerMod.Rendering
             {
                 Color routeColor = PointColor(point);
                 var dashColor = new Color((int)routeColor.R, (int)routeColor.G,
-                    (int)routeColor.B, 170);
+                    (int)routeColor.B, 200);
                 int dashX = point.X - page.mapBounds.X - DashSize / 2;
                 int dashY = point.Y - page.mapBounds.Y - DashSize / 2;
 
@@ -469,7 +562,7 @@ namespace NpcTrackerMod.Rendering
             {
                 Color routeColor = PointColor(point);
                 var dotColor = new Color((int)routeColor.R, (int)routeColor.G,
-                    (int)routeColor.B, 190);
+                    (int)routeColor.B, 220);
                 int startX = point.X - page.mapBounds.X - MarkerRadius;
                 int startY = point.Y - page.mapBounds.Y - MarkerRadius;
 

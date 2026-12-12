@@ -159,48 +159,6 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            if (NotifyPrevRect().Contains(x, y))
-            {
-                CycleAlertMinutes(-1);
-                if (playSound) Game1.playSound("smallSelect");
-                return;
-            }
-
-            if (NotifyNextRect().Contains(x, y))
-            {
-                CycleAlertMinutes(+1);
-                if (playSound) Game1.playSound("smallSelect");
-                return;
-            }
-
-            if (_quietTodayCheck != null && _quietTodayCheck.ContainsPoint(x, y))
-            {
-                _quietTodayCheck.Toggle();
-                if (playSound) Game1.playSound("smallSelect");
-                return;
-            }
-
-            if (_quietCheck != null && _quietCheck.ContainsPoint(x, y))
-            {
-                _quietCheck.Toggle();
-                if (playSound) Game1.playSound("smallSelect");
-                return;
-            }
-
-            if (_muteSelectedButton != null && _muteSelectedButton.ContainsPoint(x, y))
-            {
-                _muteSelectedButton.Activate();
-                if (playSound) Game1.playSound("smallSelect");
-                return;
-            }
-
-            if (_clearMutedButton != null && _clearMutedButton.ContainsPoint(x, y))
-            {
-                _clearMutedButton.Activate();
-                if (playSound) Game1.playSound("smallSelect");
-                return;
-            }
-
             // Сброс настроек
             if (ResetSettingsBtnRect().Contains(x, y))
             {

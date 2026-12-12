@@ -132,8 +132,6 @@ namespace NpcTrackerMod
             for (int i = 0; i < villagers.Count; i++)
             {
                 var villager = villagers[i];
-                // Выбранный житель живёт только в списке избранного: в общем он не повторяется.
-                if (_state.SelectedNpcNames.Contains(villager.Name)) continue;
 
                 // Только те, чей маршрут виден на этой карте: иначе выбор ничего не изменит.
                 if (_registry.Store.HasRoute(villager.Name)
@@ -142,7 +140,7 @@ namespace NpcTrackerMod
                     _mapPanelList.Add(villager);
             }
 
-            // Избранное живёт в выпадающем списке, поэтому общий список просто по имени и не прыгает от клика.
+            // Порядок только по имени: выбранная строка остаётся на месте и не исчезает.
             _mapPanelList.Sort((a, b) =>
                 string.Compare(a.DisplayName ?? a.Name, b.DisplayName ?? b.Name,
                     StringComparison.CurrentCultureIgnoreCase));
@@ -219,6 +217,7 @@ namespace NpcTrackerMod
             int end = Math.Min(_mapPanelScroll + visibleRows, entries.Count);
 
             _mapPanelRows.Clear();
+            _worldMapRouteRenderer.HoverNpc = null;
 
             if (entries.Count == 0)
             {
@@ -235,8 +234,14 @@ namespace NpcTrackerMod
                 var rowRect = new Rectangle(panel.X + pad, rowY,
                     Math.Max(1, contentRight - panel.X - pad), rowH);
 
-                // Выбранных в общем списке нет: они живут в избранном, поэтому строка показывает только наведение.
-                if (rowRect.Contains(mouse))
+                // Выбранная строка остаётся в общем списке и одновременно висит в избранном.
+                bool selected = _state.SelectedNpcNames.Contains(villager.Name);
+                if (selected)
+                {
+                    UiTheme.DrawRowFill(batch, rowRect, UiColors.RowSelected);
+                    UiTheme.DrawRowFrame(batch, rowRect, UiColors.RowFrame);
+                }
+                else if (rowRect.Contains(mouse))
                 {
                     UiTheme.DrawRowFill(batch, rowRect, UiColors.RowHover);
                     UiTheme.DrawRowFrame(batch, rowRect, UiColors.RowFrame);
@@ -282,6 +287,17 @@ namespace NpcTrackerMod
                 _mapPanelScroll = panelScroll;
 
             DrawMapFavorites(batch, panel, small, rowH, mouse);
+
+            // Открытое избранное закрывает строки: наведение считается после него и только вне его рамки.
+            if (!_mapFavArea.Contains(mouse))
+            {
+                foreach (var row in _mapPanelRows)
+                {
+                    if (!row.Rect.Contains(mouse)) continue;
+                    _worldMapRouteRenderer.HoverNpc = row.Name;
+                    break;
+                }
+            }
         }
 
         /// <summary>Выпадающее избранное: портрет, цвет маршрута, имя и сброс всего выбора.</summary>

@@ -31,6 +31,7 @@ namespace NpcTrackerMod.UI
 
                 // Кнопка оформления и её список лежат в карточках: проверяются раньше остальных зон.
                 if (TryClickStyle(x, y, playSound)) return;
+                if (TryClickAlert(x, y, playSound)) return;
 
                 if (_closeBtn.containsPoint(x, y))
                 {

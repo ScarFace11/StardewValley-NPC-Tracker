@@ -39,7 +39,11 @@ namespace NpcTrackerMod.UI
                 UiTheme.DrawRowFrame(b, MainRowFrameRect(rect), UiColors.RowFrame);
             }
             if (rowHover)
-                _hoverText = MainRowTipKey(frame, row.NpcName);
+            {
+                string tip = MainRowTipKey(frame, row.NpcName);
+                string inspect = T("main.inspect.tip");
+                _hoverText = string.IsNullOrEmpty(tip) ? inspect : tip + "\n" + inspect;
+            }
             DrawMainRow(b, frame, rect, row, mouse);
 
             // Сердечко — кнопка снятия с избранного, нужна только там, где клик по строке не снимает выбор.

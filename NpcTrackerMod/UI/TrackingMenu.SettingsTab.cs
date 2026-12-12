@@ -63,7 +63,7 @@ namespace NpcTrackerMod.UI
         private int  _builtLeft   = -1;
         private int  _builtRight  = -1;
         private int  _builtOffset = -1;
-        private int  _builtMuted  = -1;
+
 
 #if DEV_BUILD
         private const int KeybindRows = 3;
@@ -98,17 +98,6 @@ namespace NpcTrackerMod.UI
             public Rectangle MapRoutes;
             public Rectangle MapRouteColors;
             public Rectangle Map;
-            public Rectangle NotifyPrev;
-            public Rectangle NotifyNext;
-
-            public Rectangle NotifyQuietToday;
-            public Rectangle NotifyQuiet;
-            public Rectangle NotifyMute;
-            public Rectangle NotifyClear;
-            public int NotifyHeaderY;
-            public int NotifyThresholdY;
-            public int NotifyMutedHeaderY;
-            public int NotifyListTop;
             public int NetworkHeaderY;
             public Rectangle NetworkRow;
             public Rectangle Reset;
@@ -126,7 +115,6 @@ namespace NpcTrackerMod.UI
         private int SettingsCheckRowH => UiMetrics.RowH;
         private int SettingsActionH => UiMetrics.RowH;
         private int SettingsButtonH => Math.Max(40, SettingsLineH + 18);
-        private int SettingsNotifyListRowH => Math.Max(22, SettingsLineH + 4);
 
         private int SettingsKeyBtnW
         {
@@ -215,13 +203,6 @@ namespace NpcTrackerMod.UI
             _settingsLayout?.Reset ?? Rectangle.Empty;
 
         // ── Карта, слой и дополнительные настройки ───────────────────────────────────
-        private ClickableCheckbox _quietCheck;
-        private ClickableCheckbox _quietTodayCheck;
-        private ClickableStateButton _muteSelectedButton;
-        private ClickableStateButton _clearMutedButton;
-
-        private static readonly int[] DepartureAlertSteps = { 5, 10, 15 };
-
         private ClickableCheckbox _gameFaceCheck;
         private ClickableCheckbox _compassCheck;
         private ClickableCheckbox _compassSelectedCheck;
@@ -231,96 +212,6 @@ namespace NpcTrackerMod.UI
         private ClickableCheckbox _gridCheck;
         private ClickableCheckbox _mapRoutesCheck;
         private ClickableCheckbox _mapRouteColorsCheck;
-
-        private Rectangle NotifyPrevRect() =>
-            _settingsLayout?.NotifyPrev ?? Rectangle.Empty;
-
-        private Rectangle NotifyNextRect() =>
-            _settingsLayout?.NotifyNext ?? Rectangle.Empty;
-
-        private Rectangle QuietCheckRect() =>
-            _settingsLayout?.NotifyQuiet ?? Rectangle.Empty;
-
-        private Rectangle QuietTodayRect() =>
-            _settingsLayout?.NotifyQuietToday ?? Rectangle.Empty;
-
-        private Rectangle NotifyMuteRect() =>
-            _settingsLayout?.NotifyMute ?? Rectangle.Empty;
-
-        private Rectangle NotifyClearRect() =>
-            _settingsLayout?.NotifyClear ?? Rectangle.Empty;
-
-        private int AlertMinutesIndex()
-        {
-            int index = Array.IndexOf(DepartureAlertSteps, _config.DepartureAlertMinutes);
-            return index >= 0 ? index : 1;
-        }
-
-        private bool AllSelectedNpcsMuted()
-        {
-            if (!HasSelection) return false;
-
-            var muted = _config.DepartureAlertMutedNpcs;
-            if (muted == null) return false;
-
-            foreach (string npc in _state.SelectedNpcNames)
-                if (!muted.Contains(npc)) return false;
-
-            return true;
-        }
-
-        private void ToggleSelectedNpcsMuted()
-        {
-            if (!HasSelection) return;
-
-            bool mute = !AllSelectedNpcsMuted();
-            _config.DepartureAlertMutedNpcs ??= new System.Collections.Generic.List<string>();
-
-            foreach (string npc in _state.SelectedNpcNames)
-            {
-                if (mute)
-                {
-                    if (!_config.DepartureAlertMutedNpcs.Contains(npc))
-                        _config.DepartureAlertMutedNpcs.Add(npc);
-                }
-                else
-                {
-                    _config.DepartureAlertMutedNpcs.Remove(npc);
-                }
-            }
-
-            _saveConfig();
-            UpdateSettingsContent();
-            RebuildInteractive();
-        }
-
-        private void ClearMutedNpcs()
-        {
-            if (_config.DepartureAlertMutedNpcs == null
-                || _config.DepartureAlertMutedNpcs.Count == 0) return;
-
-            _config.DepartureAlertMutedNpcs.Clear();
-            _saveConfig();
-            UpdateSettingsContent();
-            RebuildInteractive();
-        }
-
-        private List<string> MutedNpcNames() =>
-            (_config.DepartureAlertMutedNpcs ?? new List<string>())
-                .Where(n => !string.IsNullOrEmpty(n))
-                .Distinct()
-                .OrderBy(n => n, StringComparer.Ordinal)
-                .ToList();
-
-        private string MuteSelectedLabel()
-        {
-            int count = HasSelection ? _state.SelectedNpcNames.Count : 0;
-            if (count == 0) return T("settings.notifications.noSelection");
-
-            return T(AllSelectedNpcsMuted()
-                ? "settings.notifications.unmuteSelected"
-                : "settings.notifications.muteSelectedCount", new { count });
-        }
 
         // ── Сеть ───────────────────────────────────────────────────────────────
 

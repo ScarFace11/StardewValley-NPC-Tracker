@@ -44,7 +44,7 @@ updated: 2026-12-04
 | Файл | Строк | Содержимое |
 | --- | --- | --- |
 | `ModEntry.Screen.cs` | 476 | выбор на карте, меню, общий `ResetNpcSelection`, refresh, инспектор, источники, `ClearDay` |
-| `ModEntry.Screen.Map.cs` | 625 | оверлей мировой карты, панель выбора, drag/scroll, тултип |
+| `ModEntry.Screen.Map.cs` | 641 | оверлей мировой карты, панель выбора, drag/scroll, тултип |
 | `ModEntry.Screen.WarpGraph.cs` | 58 | debug-граф варпов и тайлы выбранного маршрута |
 
 ## Проверка

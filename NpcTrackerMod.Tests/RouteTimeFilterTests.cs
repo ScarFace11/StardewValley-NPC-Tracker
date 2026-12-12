@@ -70,6 +70,25 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void LastKeyUpTo_ComparesAfterMidnightKeysByClock()
+        {
+            var keys = new List<int> { 900, 1200, 2200, 100 };
+
+            // 01:00 идёт после 22:00, а не раньше: фильтр 15:00 не должен брать ночной ключ.
+            Assert.Equal(1200, RouteTimeFilter.LastKeyUpTo(keys, 1500));
+            Assert.Equal(2200, RouteTimeFilter.LastKeyUpTo(keys, 2300));
+            Assert.Equal(100, RouteTimeFilter.LastKeyUpTo(keys, 100));
+        }
+
+        [Fact]
+        public void LastKeyUpTo_EmptyOrNull_ReturnsMinusOne()
+        {
+            Assert.Equal(-1, RouteTimeFilter.LastKeyUpTo(null, 900));
+            Assert.Equal(-1, RouteTimeFilter.LastKeyUpTo(new List<int>(), 900));
+            Assert.Equal(-1, RouteTimeFilter.LastKeyUpTo(new List<int> { 900 }, 800));
+        }
+
+        [Fact]
         public void Collect_NullInputs_ReturnFalse()
         {
             Assert.False(RouteTimeFilter.Collect(null, 900,

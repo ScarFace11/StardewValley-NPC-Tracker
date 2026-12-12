@@ -91,14 +91,42 @@ namespace NpcTrackerMod
 
         // ── Уведомления ───────────────────────────────────────────────────────────
 
+        /// <summary>Шаги порога: совпадают с шагом игрового времени в 10 минут.</summary>
+        public static readonly int[] AlertMinuteSteps = { 30, 60, 90, 120 };
+
+        /// <summary>Сводит ручное значение порога к ближайшему шагу.</summary>
+        public static int NearestAlertMinutes(int minutes)
+        {
+            int best = AlertMinuteSteps[0];
+            foreach (int step in AlertMinuteSteps)
+                if (Math.Abs(step - minutes) < Math.Abs(best - minutes)) best = step;
+
+            return best;
+        }
+
         /// <summary>За сколько игровых минут предупреждать об уходе NPC.</summary>
-        public int DepartureAlertMinutes { get; set; } = 10;
+        public int DepartureAlertMinutes { get; set; } = 30;
 
         /// <summary>Не показывать HUD-уведомления об уходе.</summary>
         public bool QuietMode { get; set; } = false;
 
         /// <summary>NPC, для которых уведомления об уходе отключены.</summary>
         public List<string> DepartureAlertMutedNpcs { get; set; } = new List<string>();
+
+        /// <summary>Личный порог уведомлений по NPC: нет записи — действует общий.</summary>
+        public Dictionary<string, int> NpcAlertMinutes { get; set; } = new Dictionary<string, int>();
+
+        /// <summary>Порог предупреждения для NPC: личный, иначе общий.</summary>
+        public int AlertMinutesFor(string npcName) =>
+            !string.IsNullOrEmpty(npcName) && NpcAlertMinutes != null
+            && NpcAlertMinutes.TryGetValue(npcName, out int minutes) && minutes > 0
+                ? minutes
+                : DepartureAlertMinutes;
+
+        /// <summary>Уведомления об уходе выключены для этого NPC.</summary>
+        public bool IsAlertMuted(string npcName) =>
+            !string.IsNullOrEmpty(npcName) && DepartureAlertMutedNpcs != null
+            && DepartureAlertMutedNpcs.Contains(npcName);
 
         // ── Утилиты ───────────────────────────────────────────────────────────────
 
@@ -131,9 +159,10 @@ namespace NpcTrackerMod
 #if DEBUG
             PerfDiagnostics = false;
 #endif
-            DepartureAlertMinutes = 10;
+            DepartureAlertMinutes = 30;
             QuietMode = false;
             DepartureAlertMutedNpcs?.Clear();
+            NpcAlertMinutes?.Clear();
         }
 
         /// <summary>Преобразует строку цвета в XNA Color. Поддерживаются именованные цвета и HEX-строка "#RRGGBB". При неверном значении возвращает .</summary>

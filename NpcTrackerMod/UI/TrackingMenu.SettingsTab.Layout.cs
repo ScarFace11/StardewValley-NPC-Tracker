@@ -104,47 +104,6 @@ namespace NpcTrackerMod.UI
                 SettingsContentLeft, y, contentWidth, checkRowH);
             y += checkRowH + gap;
 
-            // Уведомления — такая же секция без сворачивания.
-            layout.NotifyHeaderY = y;
-            y += headerH;
-
-            layout.NotifyThresholdY = y;
-            int arrowY = y + Math.Max(0, (lineH - 24) / 2);
-            layout.NotifyNext = new Rectangle(
-                SettingsContentRight - 24, arrowY, 24, 24);
-            layout.NotifyPrev = new Rectangle(
-                layout.NotifyNext.X - 8 - 24, arrowY, 24, 24);
-            y += lineH + 12;
-
-            layout.NotifyQuietToday = new Rectangle(
-                SettingsContentLeft, y, contentWidth, checkRowH);
-            y += checkRowH;
-
-            layout.NotifyQuiet = new Rectangle(
-                SettingsContentLeft, y, contentWidth, checkRowH);
-            y += checkRowH;
-
-            layout.NotifyMute = new Rectangle(
-                SettingsContentLeft, y, contentWidth, actionH);
-            y += actionH + 10;
-
-            layout.NotifyMutedHeaderY = y;
-            y += lineH + 6;
-            layout.NotifyListTop = y;
-
-            var muted = MutedNpcNames();
-            if (muted.Count == 0)
-            {
-                y += lineH;
-            }
-            else
-            {
-                y += muted.Count * SettingsNotifyListRowH;
-                layout.NotifyClear = new Rectangle(
-                    SettingsContentLeft, y + 6, contentWidth, actionH);
-                y += actionH + 6;
-            }
-
             // Сеть есть только в мультиплеере; в одиночной игре секции нет.
             if (StardewModdingAPI.Context.IsMultiplayer)
             {
@@ -171,12 +130,11 @@ namespace NpcTrackerMod.UI
         private void UpdateSettingsContent()
         {
             var frame = Frame;
-            int muted = _config.DepartureAlertMutedNpcs?.Count ?? 0;
 
             if (_settingsBuilt
                 && _builtTop == frame.Top && _builtBottom == frame.Bottom
                 && _builtLeft == frame.Left && _builtRight == frame.Right
-                && _builtOffset == _settingsPane.Offset && _builtMuted == muted)
+                && _builtOffset == _settingsPane.Offset)
                 return;
 
             BuildSettingsLayout();
@@ -190,7 +148,6 @@ namespace NpcTrackerMod.UI
             _builtLeft = frame.Left;
             _builtRight = frame.Right;
             _builtOffset = _settingsPane.Offset;
-            _builtMuted = muted;
 
             // Геометрия изменилась — контролы и регионы фокуса строятся заново.
             BuildSettingsChecks();
@@ -222,29 +179,6 @@ namespace NpcTrackerMod.UI
 
         private void BuildSettingsChecks()
         {
-
-            _quietCheck = new ClickableCheckbox(
-                QuietCheckRect(), T("settings.notifications.quiet"),
-                () => _config.QuietMode,
-                v =>
-                {
-                    _config.QuietMode = v;
-                    _saveConfig();
-                });
-
-            _quietTodayCheck = new ClickableCheckbox(
-                QuietTodayRect(), T("settings.notifications.quietToday"),
-                () => _state.QuietToday,
-                v => _state.QuietToday = v);
-
-            _muteSelectedButton = new ClickableStateButton(
-                NotifyMuteRect(), MuteSelectedLabel,
-                AllSelectedNpcsMuted,
-                ToggleSelectedNpcsMuted);
-
-            _clearMutedButton = new ClickableStateButton(
-                NotifyClearRect(), () => T("settings.notifications.clearMuted"),
-                () => false, ClearMutedNpcs);
 
             _gameFaceCheck = new ClickableCheckbox(
                 GameFaceCheckRect(), T("settings.gameFaces"),

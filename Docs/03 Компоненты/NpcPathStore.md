@@ -33,6 +33,9 @@ Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, HashSet
 // Сырые строки вариантов без GOTO: цель каждого слота для инспектора
 Dictionary<string, Dictionary<string, string>> VariantRawSchedules;
 
+// Где кончается дневной шаг по проходу (для цели ухода)
+Dictionary<string, Dictionary<int, string>> TimedDayDestinations;
+
 // Активный ключ расписания NPC ("spring_Mon", "marriage", "rain", ...)
 Dictionary<string, string> ActiveScheduleKeys;
 ```
@@ -56,6 +59,7 @@ Dictionary<string, string> ActiveScheduleKeys;
 | --- | --- |
 | `AddPath(npcName, target, route)` | сливает `route` в `target` (обычно `DayPaths`/`GlobalPaths`) через `UnionWith`; принимает имя строкой |
 | `MergeSegments(target, source)` | статический merge двух `Location → HashSet<TilePoint>` |
+| `SetDayDestination(npcName, time, location)` | запоминает конец шага в `TimedDayDestinations`: карта сегментов порядок локаций не хранит, поэтому при возврате в ту же локацию последний ключ словаря — не цель; `DepartureAlert.ArrivalLocation` берёт запись только если локация входит в сегменты шага, иначе падает в запасной путь |
 | `ClearDay()` | очищает дневные данные, `VariantRawSchedules` и кэши; **`GlobalPaths` не трогает** |
 | `ClearAll()` | очищает всё, включая глобальные маршруты |
 | `InvalidateStepKeys(npcName)` | сбрасывает кэш времён после изменения `TimedDayPaths` |

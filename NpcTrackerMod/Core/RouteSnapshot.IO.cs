@@ -22,6 +22,7 @@ namespace NpcTrackerMod.Core
                 IncludeGlobalPaths = includeGlobalPaths,
                 TimedDayPaths = ToListTimedPaths(store.TimedDayPaths),
                 TimedDaySteps = CopyTimedStepPaths(store.TimedDaySteps),
+                TimedDayDestinations = CopyDestinations(store.TimedDayDestinations),
                 Breaks = ToListBreaks(store.Breaks),
                 VariantTimedPaths = ToListVariantPaths(store.VariantTimedPaths),
                 VariantTimedSteps = CopyVariantStepPaths(store.VariantTimedSteps),
@@ -53,6 +54,7 @@ namespace NpcTrackerMod.Core
             var globalPaths = ToSetPaths(GlobalPaths);
             var timedDayPaths = ToSetTimedPaths(TimedDayPaths);
             var timedDaySteps = CopyTimedStepPaths(TimedDaySteps);
+            var timedDayDestinations = CopyDestinations(TimedDayDestinations);
             var variantTimedPaths = ToSetVariantPaths(VariantTimedPaths);
             var variantTimedSteps = CopyVariantStepPaths(VariantTimedSteps);
             var variantRaw = CopyVariantRaw(VariantRawSchedules);
@@ -75,6 +77,8 @@ namespace NpcTrackerMod.Core
                 store.TimedDayPaths[kvp.Key] = kvp.Value;
             foreach (var kvp in timedDaySteps)
                 store.TimedDaySteps[kvp.Key] = kvp.Value;
+            foreach (var kvp in timedDayDestinations)
+                store.TimedDayDestinations[kvp.Key] = kvp.Value;
             foreach (var kvp in variantTimedPaths)
                 store.VariantTimedPaths[kvp.Key] = kvp.Value;
             foreach (var kvp in variantTimedSteps)
@@ -94,6 +98,21 @@ namespace NpcTrackerMod.Core
 
             // Реестр: заменяются только данные маршрутов; пользовательский выбор
             registry.SyncFromSnapshot(TotalNpcList, NpcVariantKeys, ApproximatePaths);
+        }
+
+        /// <summary>Копирует концы шагов, чтобы снимок не делил словари с хранилищем.</summary>
+        private static Dictionary<string, Dictionary<int, string>> CopyDestinations(
+            Dictionary<string, Dictionary<int, string>> src)
+        {
+            var result = new Dictionary<string, Dictionary<int, string>>();
+            if (src == null) return result;
+
+            foreach (var kvp in src)
+            {
+                if (string.IsNullOrEmpty(kvp.Key) || kvp.Value == null) continue;
+                result[kvp.Key] = new Dictionary<int, string>(kvp.Value);
+            }
+            return result;
         }
 
         /// <summary>Копирует переходы хранилища в сериализуемый вид снимка.</summary>

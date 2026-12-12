@@ -80,14 +80,35 @@ namespace NpcTrackerMod.UI
             return true;
         }
 
-        // ПКМ по строке «Обзора» открывает инспектор тайла, как во вкладке NPC.
+        // ПКМ по карточке или строке «Обзора» открывает инспектор тайла, как во вкладке NPC.
         private void ClickMainRight(int x, int y)
         {
+            // Открытый список перехватывает клик, как и у левой кнопки.
+            if (_mainScopeDropdownOpen || _mainLocationDropdownOpen)
+            {
+                CloseMainScopeDropdown(rebuild: false);
+                CloseMainLocationDropdown(rebuild: false);
+                return;
+            }
+
             var frame = BuildMainFrame();
-            if (!MainRowHit(frame, x, y, out var row, out _)) return;
+            string npc = null;
+
+            // Карточка над списком показывает того же жителя: она тоже открывает инспектор.
+            if (!frame.EmptySelected && MainCardRect(frame) is Rectangle card && card.Contains(x, y))
+                npc = frame.Nearest.NpcName;
+            else if (MainRowHit(frame, x, y, out var row, out var rect))
+            {
+                // Сердечко и кнопка шагов остаются за собой: ПКМ по ним не открывает инспектор.
+                bool onFav = frame.Scope == MainScope.Selected && MainFavRect(rect).Contains(x, y);
+                bool onSteps = MainHasRoute(row.NpcName) && MainStepHitRect(rect).Contains(x, y);
+                if (!onFav && !onSteps) npc = row.NpcName;
+            }
+
+            if (string.IsNullOrEmpty(npc)) return;
 
             exitThisMenu();
-            _openInspector?.Invoke(row.NpcName);
+            _openInspector?.Invoke(npc);
         }
 
         private void ClickMain(int x, int y, bool playSound)

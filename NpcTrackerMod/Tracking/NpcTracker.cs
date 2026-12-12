@@ -85,6 +85,9 @@ namespace NpcTrackerMod.Tracking
 
             if (allLocations)
             {
+                // Мир мог не догрузиться: пустой кеш лучше падения кадра.
+                if (Game1.locations == null) return;
+
                 foreach (var loc in Game1.locations)
                 {
                     if (loc?.characters == null) continue;

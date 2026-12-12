@@ -29,6 +29,12 @@ namespace NpcTrackerMod.UI
 
             UiTheme.DrawRowBox(b, card, Color.White);
             DrawMainCard(b, frame, card, mouse);
+
+            // Подсказка про ПКМ: карточка ведёт в инспектор тайла так же, как строка списка.
+            string npc = frame.EmptySelected ? null : frame.Nearest.NpcName;
+            bool onFav = MainCardFavRect(frame) is Rectangle fav && fav.Contains(mouse);
+            if (!string.IsNullOrEmpty(npc) && !onFav && card.Contains(mouse) && _hoverText == null)
+                _hoverText = T("main.inspect.tip");
         }
 
         // Сердечко на карточке и добавляет жителя в избранное, и снимает его оттуда.

@@ -38,6 +38,10 @@ namespace NpcTrackerMod.Core
         public Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>> VariantTimedSteps { get; }
             = new Dictionary<string, Dictionary<string, Dictionary<int, Dictionary<string, List<TilePoint>>>>>();
 
+        /// <summary>Где заканчивается шаг по порядку прохода: NPC → время → локация.</summary>
+        public Dictionary<string, Dictionary<int, string>> TimedDayDestinations { get; }
+            = new Dictionary<string, Dictionary<int, string>>();
+
         /// <summary>Сырые строки вариантов: NPC → ключ варианта → расписание без GOTO.</summary>
         public Dictionary<string, Dictionary<string, string>> VariantRawSchedules { get; }
             = new Dictionary<string, Dictionary<string, string>>();
@@ -117,11 +121,23 @@ namespace NpcTrackerMod.Core
             VariantTimedPaths.Remove(npcName);
             VariantTimedSteps.Remove(npcName);
             VariantRawSchedules.Remove(npcName);
+            TimedDayDestinations.Remove(npcName);
             Breaks.Remove(npcName);
             _breakKeys.Remove(npcName);
             _sortedStepKeyCache.Remove(npcName);
             _variantStepKeyCache.Remove(npcName);
             Revision++;
+        }
+
+        /// <summary>Запоминает, куда NPC приходит в конце шага: последний сегмент, а не порядок словаря.</summary>
+        public void SetDayDestination(string npcName, int time, string location)
+        {
+            if (string.IsNullOrEmpty(npcName) || string.IsNullOrEmpty(location)) return;
+
+            if (!TimedDayDestinations.TryGetValue(npcName, out var steps))
+                TimedDayDestinations[npcName] = steps = new Dictionary<int, string>();
+
+            steps[time] = location;
         }
 
         /// <summary>Удаляет глобальный маршрут одного NPC: набор расписаний изменился между днями.</summary>
@@ -204,6 +220,7 @@ namespace NpcTrackerMod.Core
             VariantTimedPaths.Clear();
             VariantTimedSteps.Clear();
             VariantRawSchedules.Clear();
+            TimedDayDestinations.Clear();
             Breaks.Clear();
             _breakKeys.Clear();
             _sortedStepKeyCache.Clear();
@@ -242,6 +259,7 @@ namespace NpcTrackerMod.Core
             VariantTimedPaths.Clear();
             VariantTimedSteps.Clear();
             VariantRawSchedules.Clear();
+            TimedDayDestinations.Clear();
             _sortedStepKeyCache.Clear();
             _variantStepKeyCache.Clear();
             Revision++;

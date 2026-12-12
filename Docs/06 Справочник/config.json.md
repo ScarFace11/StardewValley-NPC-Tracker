@@ -44,9 +44,10 @@ Mods/NpcTrackerMod/config.json
 | `NpcHideNoRoute` | `bool` | `false` | вкладка NPC: скрывать жителей без расписания и без маршрута (то же правило, что в «Обзоре») |
 | `NpcOnlyIssues` | `bool` | `false` | только Debug: вкладка NPC показывает только проблемных жителей |
 | `NpcSortMode` | `int` | `0` | вкладка NPC: режим сортировки (`0` имя, `1` доступные, `2` локация) |
-| `DepartureAlertMinutes` | `int` | `10` | порог уведомления об уходе; в Settings переключается 5/10/15 |
+| `DepartureAlertMinutes` | `int` | `30` | порог уведомления об уходе по умолчанию; на карточке инспектора листается 30/60/90/120 минут, ручное значение сводится к ближайшему шагу |
 | `QuietMode` | `bool` | `false` | общий тихий режим уведомлений |
-| `DepartureAlertMutedNpcs` | `List<string>` | `[]` | NPC без уведомлений об уходе |
+| `DepartureAlertMutedNpcs` | `List<string>` | `[]` | NPC без уведомлений: переключает колокол в инспекторе |
+| `NpcAlertMinutes` | `Dictionary<string, int>` | `{}` | личный порог NPC; нет записи — действует `DepartureAlertMinutes` |
 
 ## Пример
 
@@ -70,9 +71,10 @@ Mods/NpcTrackerMod/config.json
   "NpcAvailableOnly": false,
   "NpcHideNoRoute": false,
   "NpcSortMode": 0,
-  "DepartureAlertMinutes": 10,
+  "DepartureAlertMinutes": 30,
   "QuietMode": false,
-  "DepartureAlertMutedNpcs": []
+  "DepartureAlertMutedNpcs": [],
+  "NpcAlertMinutes": {}
 }
 ```
 
@@ -113,7 +115,7 @@ HEX:
 - `PerfDiagnostics` есть только в DEBUG-сборке: в Release-сборке поле и замеры отсутствуют.
 - `DebugRouteBreaks` — диагностическая настройка: она рисует отладочные пометки поверх маршрута и не нужна в обычной игре.
 - `EnableRouteCache` по умолчанию выключен: кэш (`route-cache.json` в папке мода) стоит включать только после профилирования в DEBUG-сборке, если построение действительно заметно.
-- Уведомления: один HUD-алерт на конкретный переход ухода и один на переход в локацию игрока; повторных кулдаунов нет, потому что оба события уже сравниваются с прошлым состоянием. `QuietMode` и список `DepartureAlertMutedNpcs` проверяются до показа.
+- Уведомления: HUD-сообщение о следующей остановке («будет в <локация> через N мин») для выбранных NPC, даже если игрок в другой локации; один алерт на переход, повторов нет из-за ключа в `_departureAlertsShown`. Уходы в одну минуту и место дают одно сообщение. `QuietMode`, `DepartureAlertMutedNpcs` и личный порог `NpcAlertMinutes` проверяются до показа; порог на карточке листает 30/60/90/120 и последним возвращает общий.
 - `config.json` — **не** хранилище runtime-состояния. Флаги вроде `EnableDisplay` живут в [[ModConfig и ModState|ModState]] и не сохраняются между запусками.
 - `LastActiveTab` меняется при переключении вкладок и записывается в файл при закрытии меню.
 

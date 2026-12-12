@@ -33,7 +33,7 @@ updated: 2026-11-06
 ## `release.yml` — на тег `v*`
 
 ```text
-tag v1.2.0
+tag v1.3.0
   ↓
 Tests (gate, ubuntu)
   ↓
@@ -60,8 +60,8 @@ gh release create --generate-notes (+ upload *.zip если собрался)
 4. Проверить, что `default.json` и `ru.json` содержат одинаковый набор ключей, а остальные локали не имеют лишних ключей и не теряют токены (`tools/check_i18n.py`).
 5. Коммит, затем:
    ```bash
-   git tag v1.2.0
-   git push origin v1.2.0
+   git tag v1.3.0
+   git push origin v1.3.0
    ```
 6. Проверить, что workflow сверил версию и создал релиз.
 7. Если SteamCMD не скачал игру или zip не собрался, собрать локально по [README](../../README.md#for-developers) и прикрепить `NpcTrackerMod/bin/Release/net6.0/*.zip` к релизу вручную.

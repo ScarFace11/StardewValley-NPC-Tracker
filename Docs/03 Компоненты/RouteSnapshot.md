@@ -38,6 +38,7 @@ status: stable
 | `TimedDayPaths` | `NPC → Time → Loc → List<TilePoint>` | дневные по времени |
 | `VariantTimedPaths` | `NPC → Variant → Time → Loc → List<TilePoint>` | построенные варианты |
 | `TimedDaySteps` | `NPC → Time → Loc → List<TilePoint>` | упорядоченный путь дневного шага для стрелок |
+| `TimedDayDestinations` | `NPC → Time → Loc` | конец дневного шага по проходу: цель уведомления об уходе |
 | `Breaks` | `NPC → List<RouteBreak>` | переходы по варпам: локация, тайл выхода, цель, тайл входа и `NoWarp` — из них карта рисует пунктир |
 | `VariantTimedSteps` | `NPC → Variant → Time → Loc → List<TilePoint>` | упорядоченный путь шага варианта |
 | `VariantRawSchedules` | `NPC → Variant → string` | разрешённые строки вариантов без GOTO (для целей в инспекторе) |
@@ -45,9 +46,9 @@ status: stable
 | `NpcVariantKeys` | `NPC → List<string>` | все доступные варианты |
 | `TotalNpcList` | `List<string>` | отслеживаемые NPC |
 
-`public const int CurrentVersion = 5;`
+`public const int CurrentVersion = 6;`
 
-Версия 3 добавила `VariantRawSchedules`: без неё инспектор на фарм-хэнде видел бы только тайминговый fallback и терял цель каждого слота варианта. Версия 4 добавила `TimedDaySteps` и `VariantTimedSteps`: по ним фарм-хэнд строит стрелки направления на каждом тайле шага. Версия 5 добавила `Breaks` (`RouteBreak`): без них у фарм-хэнда не было переходов и пунктир между варпами на карте не рисовался. `Capture` копирует `NpcPathStore.Breaks` в `RouteBreak` (кортежи не сериализуются), `ApplyTo` пишет их обратно через `AddBreak`, поэтому ключи дедупликации восстанавливаются вместе с данными.
+Версия 3 добавила `VariantRawSchedules`: без неё инспектор на фарм-хэнде видел бы только тайминговый fallback и терял цель каждого слота варианта. Версия 4 добавила `TimedDaySteps` и `VariantTimedSteps`: по ним фарм-хэнд строит стрелки направления на каждом тайле шага. Версия 5 добавила `Breaks` (`RouteBreak`): без них у фарм-хэнда не было переходов и пунктир между варпами на карте не рисовался. Версия 6 добавила `TimedDayDestinations`: без неё цель ухода выбиралась по последнему ключу словаря сегментов и врала на маршруте с возвратом в уже посещённую локацию. `Capture` копирует `NpcPathStore.Breaks` в `RouteBreak` (кортежи не сериализуются), `ApplyTo` пишет их обратно через `AddBreak`, поэтому ключи дедупликации восстанавливаются вместе с данными.
 
 ## Capture
 

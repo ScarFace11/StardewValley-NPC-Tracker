@@ -65,6 +65,19 @@ namespace NpcTrackerMod.Tests
             Assert.False(RouteSyncEnvelope.TryUnpack(envelope, out _));
         }
 
+        // Подъём версии несовместим с прежним форматом: старый снимок отклоняется, а не применяется вслепую.
+        [Fact]
+        public void TryUnpack_PreviousVersion_ReturnsFalse()
+        {
+            var envelope = new RouteSyncEnvelope
+            {
+                Version = RouteSnapshot.CurrentVersion - 1,
+                Data = RouteSyncEnvelope.Pack(new RouteSnapshot()).Data
+            };
+
+            Assert.False(RouteSyncEnvelope.TryUnpack(envelope, out _));
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(1)]

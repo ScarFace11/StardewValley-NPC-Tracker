@@ -226,7 +226,10 @@ namespace NpcTrackerMod.Tracking
         /// <summary>Собирает список всех NPC из всех локаций игры. Вызывается в начале каждого дня.</summary>
         public void RefreshGameNpcs()
         {
-            GameNpcs = Game1.locations
+            // Мир мог не догрузиться: пустой список лучше падения в начале дня.
+            GameNpcs = Game1.locations == null
+                ? new List<NPC>()
+                : Game1.locations
                 .Where(loc => loc?.characters != null)
                 .SelectMany(loc => loc.characters)
                 .Where(npc => npc != null)

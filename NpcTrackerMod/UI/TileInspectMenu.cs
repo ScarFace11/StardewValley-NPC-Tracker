@@ -119,6 +119,8 @@ namespace NpcTrackerMod.UI
         // ── Навигация с клавиатуры/геймпада ───────────────────────────────────────
         private readonly List<(Rectangle Rect, Action Action)> _interactive
             = new List<(Rectangle, Action)>();
+        // Номер карточки для каждого региона фокуса: у кнопки закрытия -1.
+        private readonly List<int> _interactiveCards = new List<int>();
         private int  _snapIndex;
         private bool _snapVisible;
 
@@ -336,7 +338,9 @@ namespace NpcTrackerMod.UI
                     DrawCounterPlate(b, h);
                 }
                 DrawStyleList(b);
+                DrawAlertPlate(b);
                 DrawStyleButtonTip(b);
+                DrawAlertTips(b);
                 DrawSnapFocus(b);
                 _closeBtn.draw(b);
 
@@ -421,6 +425,7 @@ namespace NpcTrackerMod.UI
             if (_expandedCard >= _npcData.Count) _expandedCard = -1;
             if (_detailCard >= _npcData.Count) ClearDetail();
             if (_styleOpen >= _npcData.Count || !HasStyleButton(_styleOpen)) _styleOpen = -1;
+            if (_alertOpen >= _npcData.Count) _alertOpen = -1;
             RebuildInteractive();
             ClampScrollState();
         }
@@ -458,13 +463,12 @@ namespace NpcTrackerMod.UI
         /// <summary>Рисует золотую рамку вокруг элемента, сфокусированного клавиатурой/геймпадом.</summary>
         private void DrawSnapFocus(SpriteBatch b)
         {
-            if (!_snapVisible || _interactive.Count == 0) return;
-            if (_snapIndex >= _interactive.Count) return;
+            if (!_snapVisible || _snapIndex >= _interactive.Count) return;
 
             var r = _interactive[_snapIndex].Rect;
 
             // Кнопки карточек не должны подсвечиваться поверх шапки или нижней кромки.
-            if (_snapIndex < _npcData.Count * 3
+            if (_interactiveCards[_snapIndex] >= 0
                 && (r.Y < ContentTop || r.Bottom > ContentBottom)) return;
 
             UiTheme.DrawInkBox(b, new Rectangle(r.X - 4, r.Y - 4, r.Width + 8, r.Height + 8),
@@ -476,22 +480,36 @@ namespace NpcTrackerMod.UI
         {
             int keep = _snapIndex;
             _interactive.Clear();
+            _interactiveCards.Clear();
+
+            // Владелец региона: номер карточки или -1 для кнопки закрытия.
+            void Add(Rectangle rect, Action action, int card)
+            {
+                _interactive.Add((rect, action));
+                _interactiveCards.Add(card);
+            }
 
             // Регистрируются все карточки, включая прокрученные: иначе геймпад до них не доходит.
             for (int i = 0; i < _npcData.Count; i++)
             {
                 int idx = i;
 
-                _interactive.Add((StepsBtnRect(i),
-                    (Action)(() => OpenInSteps(_npcData[idx].Name, playSound: true))));
-                _interactive.Add((MenuBtnRect(i),
-                    (Action)(() => OpenInMenu(_npcData[idx].Name, playSound: true))));
-                _interactive.Add((SelectBtnRect(i),
-                    (Action)(() => ToggleNpc(_npcData[idx].Name, playSound: true))));
+                Add(StepsBtnRect(i), () => OpenInSteps(_npcData[idx].Name, playSound: true), i);
+                Add(MenuBtnRect(i), () => OpenInMenu(_npcData[idx].Name, playSound: true), i);
+                Add(SelectBtnRect(i), () => ToggleNpc(_npcData[idx].Name, playSound: true), i);
+                Add(AlertBtnRect(i), () => ToggleAlertPlate(idx), i);
+
+                if (_alertOpen != i) continue;
+                Add(AlertPrevRect(i), () => StepAlertMinutes(idx, -1, playSound: true), i);
+                Add(AlertNextRect(i), () => StepAlertMinutes(idx, +1, playSound: true), i);
+                Add(AlertStateRect(i), () =>
+                {
+                    SetAlertsEnabled(idx, _config.IsAlertMuted(_npcData[idx].Name));
+                    Game1.playSound("smallSelect");
+                }, i);
             }
 
-            _interactive.Add((new Rectangle(BX + BoxW - 50, BY + 8, 44, 44),
-                (Action)CloseInspector));
+            Add(new Rectangle(BX + BoxW - 50, BY + 8, 44, 44), CloseInspector, -1);
 
             _snapIndex = _interactive.Count == 0 ? 0 : Math.Min(keep, _interactive.Count - 1);
         }
@@ -501,6 +519,16 @@ namespace NpcTrackerMod.UI
             switch (b)
             {
                 case Buttons.B:
+                    if (_styleOpen >= 0)
+                    {
+                        _styleOpen = -1;
+                        break;
+                    }
+                    if (_alertOpen >= 0)
+                    {
+                        SetAlertPlate(-1);
+                        break;
+                    }
                     CloseInspector();
                     break;
                 case Buttons.DPadUp:
@@ -515,6 +543,14 @@ namespace NpcTrackerMod.UI
                     _snapVisible = true;
                     ActivateSnapped();
                     break;
+                case Buttons.DPadLeft:
+                case Buttons.LeftThumbstickLeft:
+                    if (_alertOpen >= 0) StepAlertMinutes(_alertOpen, -1, playSound: true);
+                    break;
+                case Buttons.DPadRight:
+                case Buttons.LeftThumbstickRight:
+                    if (_alertOpen >= 0) StepAlertMinutes(_alertOpen, +1, playSound: true);
+                    break;
             }
         }
 
@@ -526,6 +562,11 @@ namespace NpcTrackerMod.UI
                     if (_styleOpen >= 0)
                     {
                         _styleOpen = -1;
+                        break;
+                    }
+                    if (_alertOpen >= 0)
+                    {
+                        SetAlertPlate(-1);
                         break;
                     }
                     if (_detailCard >= 0)
@@ -541,6 +582,12 @@ namespace NpcTrackerMod.UI
                         break;
                     }
                     CloseInspector();
+                    break;
+                case Keys.Left:
+                    if (_alertOpen >= 0) StepAlertMinutes(_alertOpen, -1, playSound: true);
+                    break;
+                case Keys.Right:
+                    if (_alertOpen >= 0) StepAlertMinutes(_alertOpen, +1, playSound: true);
                     break;
                 case Keys.Up:
                     MoveSnap(-1);
@@ -568,9 +615,11 @@ namespace NpcTrackerMod.UI
         private void EnsureSnapCardVisible()
         {
             // Служебные кнопки идут после карточек — для них прокрутка не нужна.
-            if (_npcData.Count == 0 || _snapIndex >= _npcData.Count * 3) return;
+            if (_npcData.Count == 0 || _snapIndex >= _interactiveCards.Count) return;
 
-            int card   = _snapIndex / 3;
+            int card = _interactiveCards[_snapIndex];
+            if (card < 0) return;
+
             int top    = CardContentTop(card);
             int bottom = top + CardSlotHeight(card);
             int viewTop = (int)Math.Round(_scrollTarget);
@@ -672,7 +721,7 @@ namespace NpcTrackerMod.UI
             if (_previewIndex < 0 || !_showMapPreview) return;
 
             UpdatePreviewTarget(_npcData[_previewIndex]);
-            LocationMapPreview.Ensure(_previewLocation);
+            LocationMapPreview.Ensure(_previewLocation, _monitor);
         }
 
         /// <summary>Индекс карточки, на видимый портрет которой наведён курсор (-1 — ни одной).</summary>

@@ -50,6 +50,21 @@ namespace NpcTrackerMod.Core
             return hasSelectedTime && buffer.Count > 0;
         }
 
+        /// <summary>Последний ключ шага не позже времени: сравнение по сквозному времени, а не по числу.</summary>
+        public static int LastKeyUpTo(List<int> keys, int timeFilter)
+        {
+            if (keys == null) return -1;
+
+            int last = -1;
+            foreach (int key in keys)
+            {
+                if (ScheduleClock.IsFuture(key, timeFilter)) break;
+                last = key;
+            }
+
+            return last;
+        }
+
         /// <summary>Ключи шагов до фильтра времени; -1 — весь день, исходный список возвращается как есть.</summary>
         public static List<int> KeysUpToTime(List<int> keys, int timeFilter)
         {

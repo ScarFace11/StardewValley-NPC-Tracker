@@ -185,6 +185,7 @@ namespace NpcTrackerMod.UI
                 selected ? UiColors.Wood : UiColors.Ink);
 
             if (HasStyleButton(index)) DrawStyleButton(b, index);
+            DrawAlertControls(b, index);
         }
 
         private string DescribeIssue(NpcCardData data)
