@@ -86,11 +86,12 @@ namespace NpcTrackerMod.Scheduling
 
                 foreach (var modFolder in Directory.GetDirectories(modsRoot))
                 {
-                    string schedulesFolder = FindSchedulesFolder(modFolder);
-                    if (!string.IsNullOrEmpty(schedulesFolder))
+                    // В одной папке может быть несколько модов или модулей со своими Schedules.
+                    foreach (string schedulesFolder in FindSchedulesFolders(modFolder))
                     {
-                        _currentModName = GetModDisplayName(modFolder);
-                        _currentModId = GetModId(modFolder);
+                        string sourceFolder = FindManifestFolder(schedulesFolder, modFolder);
+                        _currentModName = GetModDisplayName(sourceFolder);
+                        _currentModId = GetModId(sourceFolder);
                         LoadFolder(schedulesFolder);
                     }
                 }
@@ -606,17 +607,36 @@ namespace NpcTrackerMod.Scheduling
             return Path.GetFileName(modFolder);
         }
 
-        private static string FindSchedulesFolder(string modRoot)
+        private static IEnumerable<string> FindSchedulesFolders(string modRoot)
         {
             try
             {
+                // Вложенные Schedules уже прочитаны родительской папкой LoadFolder.
                 return Directory
                     .EnumerateDirectories(modRoot, "*", SearchOption.AllDirectories)
-                    .FirstOrDefault(d =>
-                        Path.GetFileName(d).Equals("Schedules", StringComparison.OrdinalIgnoreCase))
-                    ?? string.Empty;
+                    .Where(d => Path.GetFileName(d).Equals("Schedules", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(Path.GetFileName(Path.GetDirectoryName(d)),
+                            "Schedules", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
             }
-            catch { return string.Empty; }
+            catch { return Array.Empty<string>(); }
+        }
+
+        // Манифест берём у ближайшего мода: у вложенного модуля свой источник и UniqueID.
+        private static string FindManifestFolder(string schedulesFolder, string modRoot)
+        {
+            string current = Path.GetFullPath(schedulesFolder);
+            string root = Path.GetFullPath(modRoot);
+            while (!string.IsNullOrEmpty(current))
+            {
+                if (File.Exists(Path.Combine(current, "manifest.json"))) return current;
+                if (string.Equals(current, root, StringComparison.OrdinalIgnoreCase)) break;
+
+                string parent = Path.GetDirectoryName(current);
+                if (string.IsNullOrEmpty(parent) || string.Equals(parent, current, StringComparison.OrdinalIgnoreCase)) break;
+                current = parent;
+            }
+            return modRoot;
         }
 
     }

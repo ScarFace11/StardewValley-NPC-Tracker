@@ -173,6 +173,13 @@ namespace NpcTrackerMod.UI
 
         private void StartRebind(string target) => _rebindTarget = target;
 
+        // Перекрашивает клетки сразу после смены цвета или сброса.
+        private void RefreshRouteTiles()
+        {
+            _tiles.Clear();
+            _state.SwitchGetNpcPath = true;
+        }
+
         private void CycleRouteColor(int dir)
         {
             _routeColorIndex = UiMath.WrapIndex(_routeColorIndex, dir, CUSTOM_COLOR_INDEX + 1);
@@ -182,8 +189,7 @@ namespace NpcTrackerMod.UI
                 : ColorNames[_routeColorIndex];
 
             _saveConfig();
-            _tiles.Clear();
-            _state.SwitchGetNpcPath = true;
+            RefreshRouteTiles();
         }
 
         private void CyclePosColor(int dir)
@@ -195,6 +201,7 @@ namespace NpcTrackerMod.UI
                 : ColorNames[_positionColorIndex];
 
             _saveConfig();
+            RefreshRouteTiles();
         }
 
         private void ApplyPaletteColor(string hex)
@@ -206,8 +213,6 @@ namespace NpcTrackerMod.UI
                 _customRouteColor = c;
                 _config.RouteColor = hex;
                 _routeColorIndex  = CUSTOM_COLOR_INDEX;
-                _tiles.Clear();
-                _state.SwitchGetNpcPath = true;
             }
             else
             {
@@ -215,6 +220,8 @@ namespace NpcTrackerMod.UI
                 _config.PositionColor = hex;
                 _positionColorIndex   = CUSTOM_COLOR_INDEX;
             }
+            // Старые клетки маршрута и позиции иначе остаются прежнего цвета.
+            RefreshRouteTiles();
 
             _saveConfig();
             _pickingColor = null;
@@ -246,8 +253,7 @@ namespace NpcTrackerMod.UI
             _settingsPane.Reset();
             _settingsPane.Dragging = false;
 
-            _tiles.Clear();
-            _state.SwitchGetNpcPath = true;
+            RefreshRouteTiles();
 
             UpdateSettingsContent();
         }

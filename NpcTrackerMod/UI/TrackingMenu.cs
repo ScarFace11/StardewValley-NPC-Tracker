@@ -260,11 +260,7 @@ namespace NpcTrackerMod.UI
         protected override void cleanupBeforeExit()
         {
             Game1.game1.Window.TextInput -= OnWindowTextInput;
-            CloseNpcDropdown(false);
-            CloseMainScopeDropdown(false);
-            CloseMainLocationDropdown(false);
-            CloseStepNpcDropdown();
-            CloseStepNpcPick();
+            CloseTransientLists();
 
             if (_configDirty)
             {
@@ -393,13 +389,19 @@ namespace NpcTrackerMod.UI
                 RefreshScrolledLayout();
         }
 
-        private void RebuildTab()
+        // Закрывает все временные списки перед сменой вкладки, размером окна или выходом.
+        private void CloseTransientLists()
         {
             CloseNpcDropdown(false);
             CloseMainScopeDropdown(false);
             CloseMainLocationDropdown(false);
             CloseStepNpcDropdown();
             CloseStepNpcPick();
+        }
+
+        private void RebuildTab()
+        {
+            CloseTransientLists();
             _mainStep      = null;
             _mainStepArrows = null;
             _routesLocationsCurrent = null;

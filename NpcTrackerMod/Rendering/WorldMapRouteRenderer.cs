@@ -167,11 +167,12 @@ namespace NpcTrackerMod.Rendering
         /// <summary>Короткий ключ набора NPC: версия меняется только при изменении состава.</summary>
         private string DisplayedNamesKey()
         {
+            // Выбор NPC меняет скрытие и свой цвет маршрута, поэтому версия выбора входит в ключ всегда.
             if (StepOnlyCurrent)
-                return _state.StepNpc ?? string.Empty;
+                return (_state.StepNpc ?? string.Empty) + ":" + _state.SelectedNpcVersion;
 
             if (!_state.SwitchTargetNPC)
-                return "all:" + _registry.TotalNpcListVersion;
+                return "all:" + _registry.TotalNpcListVersion + ":" + _state.SelectedNpcVersion;
 
             return "selected:" + _state.SelectedNpcVersion;
         }

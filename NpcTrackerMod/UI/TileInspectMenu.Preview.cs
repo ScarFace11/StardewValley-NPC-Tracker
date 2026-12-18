@@ -28,8 +28,11 @@ namespace NpcTrackerMod.UI
             if (npc?.currentLocation != null)
             {
                 _previewLocation = npc.currentLocation.Name;
-                _previewTile = new Point((int)(npc.Position.X / Game1.tileSize),
-                                         (int)(npc.Position.Y / Game1.tileSize));
+                // Тайл по центру спрайта: так же мир ставит клетку позиции NPC.
+                int half = Game1.tileSize / 2;
+                _previewTile = new Point(
+                    (int)Math.Floor((npc.Position.X + half) / Game1.tileSize),
+                    (int)Math.Floor((npc.Position.Y + half) / Game1.tileSize));
                 return;
             }
 
@@ -216,13 +219,16 @@ namespace NpcTrackerMod.UI
             _state.RouteStepIndex,
             _state.TimeFilter,
             KeyText.Format(_state.SelectedVariantKey),
-            _registry.TotalNpcList.Count);
+            _registry.TotalNpcList.Count,
+            _config?.NpcRouteStylesVersion ?? 0);
 
         /// <summary>Добавляет в набор тайлы маршрута одного NPC для текущей локации превью.</summary>
         private void AddPreviewRouteTiles(HashSet<TilePoint> result, string npcName)
         {
             if (result == null || string.IsNullOrEmpty(npcName)
                 || string.IsNullOrEmpty(_previewLocation)) return;
+            if (RouteStyle.IsHidden(_config, npcName, _state.SelectedNpcNames.Contains(npcName)))
+                return;
 
             RouteTileSelection selection = RouteTileSelector.Select(
                 _registry.Store, _state, npcName, _previewRouteBuffer);

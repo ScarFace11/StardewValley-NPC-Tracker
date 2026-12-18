@@ -17,7 +17,7 @@ updated: 2026-12-04
 
 | Файл | Строк | Что внутри |
 | --- | --- | --- |
-| `TrackingMenu.cs` | 638 | каркас, вкладки (Info только в Debug), скролл окна, отрисовка; действие сброса выбора из `ModEntry` |
+| `TrackingMenu.cs` | 640 | каркас, вкладки (Info только в Debug), скролл окна, отрисовка; действие сброса выбора из `ModEntry` |
 | `TrackingMenu.Input.cs` | 410 | клики, клавиши, колесо, геймпад, размер окна |
 | `TrackingMenu.Focus.cs` | 392 | фокус геймпада и клавиатуры, `RebuildInteractive` |
 | `TrackingMenu.DrawHelpers.cs` | 128 | палитра SDV, стрелки, разделители, центрирование и усечение текста |
@@ -28,7 +28,7 @@ updated: 2026-12-04
 | `TrackingMenu.RoutesTab.Steps.cs` + `.Steps.Draw.cs` | 616 + 196 | выбор NPC и варианта; отрисовка полей, списков и иконок |
 | `TrackingMenu.RoutesTab.Icons.cs` | 201 | иконки вариантов и сезонов |
 | `TrackingMenu.SettingsTab.cs` + `.Layout.cs` | 236 + 308 | поля, геометрия, состояние сети; раскладка секций, прокрутка и палитра |
-| `TrackingMenu.SettingsTab.Draw.cs` + `.Input.cs` | 319 + 272 | отрисовка раздела; клики, выбор цвета и сброс |
+| `TrackingMenu.SettingsTab.Draw.cs` + `.Input.cs` | 319 + 278 | отрисовка раздела; клики, выбор цвета и сброс |
 | `MainTab/TrackingMenu.MainTab.cs` + `.Layout.cs` + `.Modes.cs` | 165 + 253 + 299 | каркас вкладки, геометрия, режимы и время |
 | `MainTab/TrackingMenu.MainTab.Data.cs` + `.Card.cs` + `.List.cs` | 461 + 275 + 250 | данные и кадр, карточка, список и поиск |
 | `MainTab/TrackingMenu.MainTab.Rows.cs` + `.Labels.cs` + `.Actions.cs` | 345 + 82 + 388 | строки, подписи, действия и интерактив |
@@ -42,7 +42,7 @@ updated: 2026-12-04
 | --- | --- | --- |
 | `TileInspectMenu.cs` | 925 | каркас, вкладки, карточки-контейнеры |
 | `TileInspectMenu.Layout.cs` | 251 | высоты карточек, пиксельная прокрутка и полоса |
-| `TileInspectMenu.Preview.cs` | 280 | превью карты и позиция |
+| `TileInspectMenu.Preview.cs` | 286 | превью карты и позиция |
 | `TileInspectMenu.Cards.cs` | 209 | карточки NPC |
 | `TileInspectMenu.Schedule.cs` | 358 | расписание и шаги |
 | `TileInspectMenu.Input.cs` | 200 | клики, клавиши, геймпад |
