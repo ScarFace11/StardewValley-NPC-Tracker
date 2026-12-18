@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -20,7 +21,7 @@ namespace NpcTrackerMod.Scheduling
         }
 
         // Простые ключи, которые считаются «понятнее» специализированных при фолбэке.
-        private static readonly HashSet<string> SimpleDayKeys = new HashSet<string>
+        private static readonly HashSet<string> SimpleDayKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun",
             "spring", "summer", "fall", "winter", "default", "Default", "rain"
@@ -81,7 +82,16 @@ namespace NpcTrackerMod.Scheduling
                 yield break;
             }
 
-            // 2. Пол NPC: кастомные расписания могут задавать male/female/undefined.
+            // 2. Пассивные фестивали (Ночной рынок и др.) — до сезонных ключей, как в игре.
+            foreach (PassiveFestivalState festival in passiveFestivals ?? Enumerable.Empty<PassiveFestivalState>())
+            {
+                if (string.IsNullOrWhiteSpace(festival.Id))
+                    continue;
+                yield return $"{festival.Id}_{festival.Day}";
+                yield return festival.Id;
+            }
+
+            // 3. Пол NPC: кастомные расписания могут задавать male/female/undefined.
             string gender = NormalizeGenderKey(npcGender);
             if (gender != null)
             {
@@ -146,11 +156,19 @@ namespace NpcTrackerMod.Scheduling
             if (availableKeys == null) return null;
 
             var keys = availableKeys as ISet<string> ?? new HashSet<string>(availableKeys);
+
+            // Игра сравнивает ключи расписания без учёта регистра, поэтому «Spring» из мода — тот же ключ.
+            var folded = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string key in keys)
+                if (!string.IsNullOrEmpty(key)) folded[key] = key;
+
             foreach (string key in CandidateKeys(
                 season, day, dayOfWeek, isMarried, isRaining, hearts,
                 npcGender, npcName, isGreenRain, year, passiveFestivals, isRoommate))
             {
                 if (keys.Contains(key)) return key;
+                // Возвращаем ключ в написании мода: по нему расписание ищется в сырых данных.
+                if (folded.TryGetValue(key, out string stored)) return stored;
             }
             return null;
         }
@@ -170,19 +188,61 @@ namespace NpcTrackerMod.Scheduling
 
         private static bool IsSimpleDayKey(string key) => SimpleDayKeys.Contains(key);
 
+        /// <summary>Ключ относится к фестивалю или пассивному фестивалю (ванильному или модовому).</summary>
+        public static bool IsFestivalKey(string key, IEnumerable<string> knownFestivalIds = null)
+        {
+            if (string.IsNullOrWhiteSpace(key)) return false;
+            string text = key.Trim();
+
+            // Сначала проверяем ID из данных игры: id, id_день, marriage_id, roommate_id.
+            if (knownFestivalIds != null)
+            {
+                foreach (string id in knownFestivalIds)
+                {
+                    if (string.IsNullOrWhiteSpace(id)) continue;
+                    if (MatchesFestivalId(text, id.Trim())) return true;
+                }
+            }
+
+            string lower = text.ToLowerInvariant();
+            return lower.Contains("festival") || lower.Contains("fest")
+                || lower.Contains("nightmarket") || lower.Contains("troutderby")
+                || lower.Contains("squidfest") || lower.Contains("flowerdance")
+                || lower.Contains("luau") || lower.Contains("spiritseve")
+                || lower.Contains("desertfest");
+        }
+
+        private static bool MatchesFestivalId(string key, string id)
+        {
+            if (string.Equals(key, id, StringComparison.OrdinalIgnoreCase)) return true;
+            if (key.StartsWith(id + "_", StringComparison.OrdinalIgnoreCase)) return true;
+
+            string rest = key;
+            if (rest.StartsWith("marriage_", StringComparison.OrdinalIgnoreCase))
+                rest = rest.Substring("marriage_".Length);
+            else if (rest.StartsWith("roommate_", StringComparison.OrdinalIgnoreCase))
+                rest = rest.Substring("roommate_".Length);
+
+            return string.Equals(rest, id, StringComparison.OrdinalIgnoreCase)
+                || rest.StartsWith(id + "_", StringComparison.OrdinalIgnoreCase);
+        }
+
         private static bool IsMarriageJobDay(string npcName, string dayOfWeek)
         {
             switch ((npcName ?? string.Empty).Trim().ToLowerInvariant())
             {
                 case "harvey":
                 case "maru":
-                    return dayOfWeek == "Tue" || dayOfWeek == "Thu";
+                    return SameDay(dayOfWeek, "Tue") || SameDay(dayOfWeek, "Thu");
                 case "penny":
-                    return dayOfWeek == "Tue" || dayOfWeek == "Wed" || dayOfWeek == "Fri";
+                    return SameDay(dayOfWeek, "Tue") || SameDay(dayOfWeek, "Wed") || SameDay(dayOfWeek, "Fri");
                 default:
                     return false;
             }
         }
+
+        private static bool SameDay(string left, string right) =>
+            string.Equals(left?.Trim(), right, StringComparison.OrdinalIgnoreCase);
 
         private static string NormalizeGenderKey(string npcGender)
         {

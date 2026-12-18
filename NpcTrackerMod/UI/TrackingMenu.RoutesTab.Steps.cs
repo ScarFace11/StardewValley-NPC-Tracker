@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 using NpcTrackerMod.Core;
 using NpcTrackerMod.Multiplayer;
 using NpcTrackerMod.Rendering;
+using NpcTrackerMod.Tracking;
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Menus;
@@ -60,8 +61,8 @@ namespace NpcTrackerMod.UI
                 _stepNpcPickVersion = _state.SelectedNpcVersion;
                 _stepNpcPickValues.Clear();
                 _stepNpcPickValues.AddRange(_state.SelectedNpcNames);
-                _stepNpcPickValues.Sort((a, b) => string.CompareOrdinal(
-                    _registry.DisplayNameOf(a), _registry.DisplayNameOf(b)));
+                // Порядок по подписи, а не ordinal: иначе строчные и русские имена падают в конец.
+                NpcListQuery.SortByDisplayName(_stepNpcPickValues, _registry.DisplayNameOf);
                 _stepNpcPickScroll = 0;
             }
 
@@ -366,9 +367,9 @@ namespace NpcTrackerMod.UI
 
                 if (keys != null)
                 {
-                    foreach (string key in keys)
+                    // Список идёт по подписи, которую видит игрок, а не по порядку загрузки расписаний.
+                    foreach (string key in VariantKeyOrder.Sort(keys, VariantDisplayName))
                     {
-                        if (string.IsNullOrEmpty(key)) continue;
                         values.Add(key);
                         full.Add(VariantDisplayName(key));
                         shortLabels.Add(VariantShortLabel(key));

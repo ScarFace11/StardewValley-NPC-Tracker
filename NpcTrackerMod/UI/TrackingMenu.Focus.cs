@@ -120,6 +120,10 @@ namespace NpcTrackerMod.UI
                     if (_worldRoutesCheck != null)
                         _interactive.Add((_worldRoutesCheck.Bounds, () => _worldRoutesCheck.Toggle(),
                             T("settings.worldRoutes.tip")));
+                    if (_festivalRoutesCheck != null)
+                        _interactive.Add((_festivalRoutesCheck.Bounds,
+                            () => _festivalRoutesCheck.Toggle(),
+                            T("settings.festivalRoutes.tip")));
                     if (_gridCheck != null)
                         _interactive.Add((_gridCheck.Bounds, () => _gridCheck.Toggle(),
                             T("settings.grid.tip")));
@@ -130,9 +134,6 @@ namespace NpcTrackerMod.UI
                         _interactive.Add((_mapRouteColorsCheck.Bounds,
                             () => _mapRouteColorsCheck.Toggle(),
                             T("settings.mapRoutes.colors.tip")));
-                    if (_mapCheck != null)
-                        _interactive.Add((_mapCheck.Bounds, () => _mapCheck.Toggle(),
-                            T("settings.mapPreview.tip")));
 
                     _interactive.Add((ResetSettingsBtnRect(), ResetSettings,
                         T("settings.reset.tip")));
@@ -170,51 +171,59 @@ namespace NpcTrackerMod.UI
             _snapIndex = UiMath.FocusIndex(focused, _interactive.Count);
         }
 
-        /// <summary>Фокус клавиатуры по _interactive: Tab и ↑/↓ ходят, Enter/Space активируют.</summary>
-        private bool HandleFocusKey(Microsoft.Xna.Framework.Input.Keys key)
+        private static MenuKey ToMenuKey(Keys key) => key switch
+        {
+            Keys.W => MenuKey.W,
+            Keys.A => MenuKey.A,
+            Keys.S => MenuKey.S,
+            Keys.D => MenuKey.D,
+            Keys.Up => MenuKey.Up,
+            Keys.Down => MenuKey.Down,
+            Keys.Enter => MenuKey.Enter,
+            Keys.Space => MenuKey.Space,
+            Keys.Escape => MenuKey.Escape,
+            Keys.Tab => MenuKey.Tab,
+            _ => MenuKey.None
+        };
+
+        /// <summary>Фокус клавиатуры по _interactive: WASD и ↑/↓ ходят, Enter/Space активируют.</summary>
+        private bool HandleFocusKey(Keys key)
         {
             if (_interactive.Count == 0) return false;
 
-            bool up   = key == Microsoft.Xna.Framework.Input.Keys.Up;
-            bool down = key == Microsoft.Xna.Framework.Input.Keys.Down;
-
+            bool infoScroll = false;
 #if DEBUG
             // Info — только текст: ↑/↓ сразу листают страницу, не требуя наводить фокус.
-            if (_activeTab == TabInfo && (up || down) && MaxInfoScroll > 0)
-            {
-                ScrollInfo(up ? -ScrollPane.Step : ScrollPane.Step);
-                return true;
-            }
+            infoScroll = _activeTab == TabInfo && MaxInfoScroll > 0;
 #endif
+            var decision = MenuInput.Focus(ToMenuKey(key), _focusActive,
+                arrowsMoveFocus: _activeTab != TabNpc, infoScroll: infoScroll);
 
-            // На вкладке NPC ↑/↓ листают строки списка: там фокус ходит только по Tab.
-            bool move = key == Microsoft.Xna.Framework.Input.Keys.Tab
-                || ((up || down) && _activeTab != TabNpc);
-            if (move)
+            switch (decision.Action)
             {
-                if (!_focusActive)
-                {
+                case MenuFocusAction.ShowFocus:
                     // Первое нажатие показывает фокус на текущем элементе, а не уводит его.
                     _focusActive = true;
                     EnsureFocusVisible();
                     return true;
-                }
-
-                bool back = key == Microsoft.Xna.Framework.Input.Keys.Tab ? IsShiftHeld() : up;
-                MoveSnap(back ? -1 : +1);
-                return true;
+                case MenuFocusAction.MoveLinear:
+                    MoveSnap(decision.Delta);
+                    return true;
+                case MenuFocusAction.MoveSpatial:
+                    MoveFocusSpatial(decision.Dx, decision.Dy);
+                    return true;
+                case MenuFocusAction.Activate:
+                    EnsureFocusVisible();
+                    ActivateSnapped();
+                    return true;
+                case MenuFocusAction.ScrollInfo:
+#if DEBUG
+                    ScrollInfo(decision.Delta < 0 ? -ScrollPane.Step : ScrollPane.Step);
+#endif
+                    return true;
+                default:
+                    return false;
             }
-
-            if (!_focusActive) return false;
-            if (key == Microsoft.Xna.Framework.Input.Keys.Enter ||
-                key == Microsoft.Xna.Framework.Input.Keys.Space)
-            {
-                EnsureFocusVisible();
-                ActivateSnapped();
-                return true;
-            }
-
-            return false;
         }
 
         private static bool IsShiftHeld()
@@ -228,6 +237,26 @@ namespace NpcTrackerMod.UI
         {
             if (_interactive.Count == 0) return;
             _snapIndex = UiMath.WrapIndex(_snapIndex, delta, _interactive.Count);
+            EnsureSettingsSnapVisible();
+#if DEBUG
+            EnsureInfoSnapVisible();
+#endif
+            EnsureFocusVisible();
+            Game1.playSound("smallSelect");
+        }
+
+        private void MoveFocusSpatial(int dx, int dy)
+        {
+            if (_interactive.Count == 0) return;
+
+            var rects = new List<UiRect>(_interactive.Count);
+            foreach (var item in _interactive)
+                rects.Add(new UiRect(item.Rect.X, item.Rect.Y, item.Rect.Width, item.Rect.Height));
+
+            int next = UiMath.SpatialFocusIndex(rects, _snapIndex, dx, dy);
+            if (next == _snapIndex) return;
+
+            _snapIndex = next;
             EnsureSettingsSnapVisible();
 #if DEBUG
             EnsureInfoSnapVisible();

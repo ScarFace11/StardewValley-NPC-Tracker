@@ -98,7 +98,7 @@ The key-bound actions are rebindable in `config.json` or on the **Settings** tab
 | `RouteColor` | `Green` | route tile colour |
 | `PositionColor` | `Blue` | current-position tile colour |
 | `LastActiveTab` | `0` | last opened tab (managed by the mod) |
-| `ShowGameFaces` | `true` | use in-game sprite faces for avatars; `false` uses dialogue portraits |
+| `ShowGameFaces` | `false` | `false` uses dialogue portraits for avatars; `true` uses in-game sprite faces |
 
 Colours accept names (`Green`, `Blue`, `Red`, `Yellow`, `Orange`, `Purple`, `White`, `Cyan`, `Pink`) or `#RRGGBB`. An unknown value falls back to the default colour instead of crashing.
 

@@ -17,7 +17,7 @@ updated: 2026-11-12
 | Тип | Файл | Роль |
 | --- | --- | --- |
 | `ModEntry : Mod` | `ModEntry.cs` | точка входа, события SMAPI |
-| `ModConfig` | `ModConfig.cs` | `config.json`, `MenuKey`, `DebugKey`, `SelectNpcKey`, `RouteColor`, `PositionColor`, `LastActiveTab`, `ShowMapPreview`, `ShowMapRoutes`, `MapRoutesSingleColor`, `ShowGameFaces`, `DrawRoutesOnTop`, `DebugRouteBreaks`, `EnableRouteCache`, `ShowTechnicalNames`, `DepartureAlertMinutes`, `QuietMode`, `DepartureAlertMutedNpcs`, `NpcAlertMinutes`, `AlertMinutesFor`, `IsAlertMuted`, `NpcAvailableOnly`, `NpcHideNoRoute`, `NpcSortMode`, `ParseColor`, `ResetToDefaults`; `PerfDiagnostics` и `NpcOnlyIssues` только в DEBUG |
+| `ModConfig` | `ModConfig.cs` | `config.json`, `MenuKey`, `DebugKey`, `SelectNpcKey`, `RouteColor`, `PositionColor`, `LastActiveTab`, `ShowMapRoutes`, `MapRoutesSingleColor`, `MapRouteOffsetX`, `MapRouteOffsetY`, `ShowGameFaces`, `FestivalRoutesGlobal`, `DrawRoutesOnTop`, `DebugRouteBreaks`, `EnableRouteCache`, `ShowTechnicalNames`, `DepartureAlertMinutes`, `QuietMode`, `DepartureAlertMutedNpcs`, `NpcAlertMinutes`, `AlertMinutesFor`, `IsAlertMuted`, `NpcAvailableOnly`, `NpcHideNoRoute`, `NpcSortMode`, `ParseColor`, `ResetToDefaults`; `PerfDiagnostics` и `NpcOnlyIssues` только в DEBUG |
 
 ## Core
 
@@ -28,7 +28,7 @@ updated: 2026-11-12
 | `RouteSnapshot` | `CurrentVersion = 4`, `Capture`, `ApplyTo`, `ToList*`, `ToSet*` |
 | `TilePoint` | `X`, `Y`, `Equals`, `GetHashCode`, `ToString` |
 | `LocalizationHelper` | `static string Get(i18n, key, tokens = null)`, `static bool TryGet(i18n, key, out text)` — без подстановки ключа |
-| `DisplayText` | `Time`, `Date`, `Season`, `Weather`, `Key`, `Location`, `Source`; `ShowTechnicalNames` для диагностики |
+| `DisplayText` | `Time`, `TimeOfDay`, `Date`, `Season`, `Weather`, `Key`, `Location`, `Source`; `ShowTechnicalNames` для диагностики |
 | `ScheduleDisplayHelper` | `static string GetNextDestinationLabel(NPC, i18n)` |
 | `ScheduleSpanGrouper` | `Group(entries)` — склеивает стоянки |
 | `ScheduleView` | `Create(spans, time, currentLocation)`, `Current`, `Next`, `HiddenRows`, `CurrentSpanIndex` |

@@ -25,7 +25,7 @@ public Dictionary<string, List<(Point Tile, string Target)>> TeleportCoords;
 
 | Метод | Описание |
 | --- | --- |
-| `BuildFromGame()` | обходит `Game1.locations`, собирает `warps` и `doors.Pairs`, увеличивает `Version` |
+| `BuildFromGame()` | обходит `Game1.locations`, собирает `warps` и `doors.Pairs`, увеличивает `Version`; варпы отбирает чистый `Core/WarpEdges.Collect` (`null`-элемент и пустой `TargetName` от битого мода пропускаются), как и в `ComputeSignature`; поведение отбора закреплено `WarpEdgesTests` |
 | `RefreshIfChanged()` | сравнивает подпись локаций/варпов/дверей; при изменении пересобирает граф и сбрасывает кеш достижимости |
 | `Version` | поколение графа; показывается в легенде debug-режима и меняется при пересборке |
 | `GetDestination(fromLocation, Point position)` | O(1) по индексу `(локация, тайл)` → имя целевой локации, иначе `null` |
@@ -79,7 +79,7 @@ public Dictionary<string, List<(Point Tile, string Target)>> TeleportCoords;
 | --- | --- | --- |
 | `When`-условие в патче | вычисляется на текущий день через `ScheduleWhenEvaluator` | сезон, день, день недели, погода, `Gender`/`NPCGender`, `Spouse`, `HasSeenEvent` и `HasFlag` (включая `|contains`) конкретного NPC; остальные условия — `Unknown` |
 | Зависимость от Content Patcher | не нужна | события и флаги читаются из `Game1.player`/`Game1.worldStateIDs`; CP API вызывается только если понадобятся произвольные токены |
-| `{{Season}}`, `{{Day}}`, `{{DayOfWeek}}`, `{{Weather}}`, `{{Gender}}`/`{{NPCGender}}` | ключ/значение разворачивается из `ScheduleWhenContext` | `ScheduleTokenResolver` |
+| `{{Season}}`, `{{Day}}`, `{{DayOfWeek}}`, `{{Weather}}`, `{{Gender}}`/`{{NPCGender}}` | ключ/значение разворачивается из `ScheduleWhenContext`; `{{DayOfWeek}}` понимает только полные и короткие названия дней, остальные слова остаются неразрешёнными | `ScheduleTokenResolver` |
 | `{{i18n:...}}`, `{{FromFile:...}}` и прочие токены | ключ/значение **пропускается**, NPC получает `TokenSkipped` | нет движка токенов и словаря переводов CP |
 | Имя NPC в другом регистре | канонизируется при `TransferToProcessor` | иначе расписание молча терялось |
 | NPC не найден в игре | запись пропускается с `LogLevel.Debug`, в реестр пишется `NpcNotFound` | не активный NPC |

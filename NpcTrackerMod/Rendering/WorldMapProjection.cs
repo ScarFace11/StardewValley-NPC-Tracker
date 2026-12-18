@@ -11,10 +11,10 @@ namespace NpcTrackerMod.Rendering
         /// <summary>Переводит точку карты в экранную и отбрасывает её за пределами карты.</summary>
         public static bool TryProject(float mapPixelX, float mapPixelY,
             int mapX, int mapY, int mapWidth, int mapHeight,
-            out int screenX, out int screenY)
+            out int screenX, out int screenY, int offsetX = 0, int offsetY = 0)
         {
-            screenX = (int)Math.Round(mapPixelX + mapX);
-            screenY = (int)Math.Round(mapPixelY + mapY);
+            screenX = (int)Math.Round(mapPixelX + mapX) + offsetX;
+            screenY = (int)Math.Round(mapPixelY + mapY) + offsetY;
 
             int right = mapX + mapWidth * MapPixelZoom;
             int bottom = mapY + mapHeight * MapPixelZoom;

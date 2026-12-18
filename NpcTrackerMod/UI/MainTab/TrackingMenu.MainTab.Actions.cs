@@ -210,8 +210,6 @@ namespace NpcTrackerMod.UI
                 if (MainNowButtonVisible)
                     _interactive.Add((MainNowButtonRect(), SetMainViewTimeNow,
                         T("main.time.now.tip")));
-                if (MainNowLabelRect() is Rectangle nowLabel)
-                    _interactive.Add((nowLabel, SetMainViewTimeNow, T("main.time.now.tip")));
                 _interactive.Add((MainTimeSliderHitRect(),
                     () => ShiftMainTime(1), T("main.time.tip")));
             }

@@ -120,8 +120,8 @@ namespace NpcTrackerMod
         /// <summary>Список панели: жители с точкой на этой карте, отфильтрованные поиском; кешируется по ключу.</summary>
         private List<VillagerEntry> MapPanelList(MapPage page)
         {
-            string key = page.mapRegion.Id + "|" + _registry.TotalNpcListVersion + "|" + _registry.Store.Revision
-                + "|" + _state.SelectedNpcVersion + "|" + (_state.MapSearch ?? string.Empty);
+            string key = KeyText.Format(page.mapRegion.Id) + "|" + _registry.TotalNpcListVersion + "|" + _registry.Store.Revision
+                + "|" + _state.SelectedNpcVersion + "|" + KeyText.Format(_state.MapSearch);
 
             if (string.Equals(key, _mapPanelKey, StringComparison.Ordinal)) return _mapPanelList;
 
@@ -587,7 +587,12 @@ namespace NpcTrackerMod
                     return;
                 }
 
+                // Клик внутри раскрытого избранного закрывает его и не снимает выбор со строки под ним.
+                bool inOverlay = MapPanelHit.SwallowsClick(true, _mapFavArea.X, _mapFavArea.Y,
+                    _mapFavArea.Width, _mapFavArea.Height, mouse.X, mouse.Y);
+
                 _mapFavOpen = false;
+                if (inOverlay) return;
             }
 
             for (int i = 0; i < _mapPanelRows.Count; i++)

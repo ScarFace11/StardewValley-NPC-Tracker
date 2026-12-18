@@ -20,9 +20,9 @@ namespace NpcTrackerMod.Scheduling
                     || ScheduleEntryParser.ShouldSkip(slot))
                     continue;
 
-                var parts = slot.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var parts = ScheduleEntryParser.SplitSlot(slot);
 
-                if (parts.Length == 2 && parts[1] == "bed")
+                if (ScheduleEntryParser.IsBedSlot(parts))
                 {
                     if (int.TryParse(parts[0], out int bedTime) && bedTime >= 0
                         && !string.IsNullOrEmpty(bedLocation))

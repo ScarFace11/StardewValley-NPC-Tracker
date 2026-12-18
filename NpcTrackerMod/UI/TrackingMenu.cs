@@ -260,8 +260,11 @@ namespace NpcTrackerMod.UI
         protected override void cleanupBeforeExit()
         {
             Game1.game1.Window.TextInput -= OnWindowTextInput;
-            CloseNpcDropdown();
+            CloseNpcDropdown(false);
+            CloseMainScopeDropdown(false);
+            CloseMainLocationDropdown(false);
             CloseStepNpcDropdown();
+            CloseStepNpcPick();
 
             if (_configDirty)
             {
@@ -360,7 +363,7 @@ namespace NpcTrackerMod.UI
         private int MenuScrollThumbH()
         {
             var track = MenuScrollTrackRect();
-            return UiMath.ThumbHeight(track.Height, height, track.Height, 20);
+            return UiMath.ThumbHeight(track.Height, height, track.Height, ScrollPane.MinThumb);
         }
 
         private int MenuScrollThumbY()
@@ -392,8 +395,11 @@ namespace NpcTrackerMod.UI
 
         private void RebuildTab()
         {
-            CloseStepNpcDropdown();
+            CloseNpcDropdown(false);
             CloseMainScopeDropdown(false);
+            CloseMainLocationDropdown(false);
+            CloseStepNpcDropdown();
+            CloseStepNpcPick();
             _mainStep      = null;
             _mainStepArrows = null;
             _routesLocationsCurrent = null;
@@ -415,14 +421,9 @@ namespace NpcTrackerMod.UI
             if (Array.IndexOf(TabOrder, tab) < 0 || _activeTab == tab) return;
 
             _activeTab     = tab;
-            _focusActive   = false;
             _searchFocused = false;
             _mainSearchFocused = false;
             MainTableOpen = false;
-            CloseNpcDropdown();
-            CloseMainScopeDropdown(false);
-            CloseStepNpcDropdown();
-            CloseStepNpcPick();
             _draggingSlider = false;
             _draggingTimeline = false;
 #if DEBUG
@@ -564,8 +565,9 @@ namespace NpcTrackerMod.UI
 
             var entry = _interactive[_snapIndex];
             var r = entry.Rect;
-            UiTheme.DrawInkBox(b, new Rectangle(r.X - 4, r.Y - 4, r.Width + 8, r.Height + 8),
-                new Color(255, 236, 170));
+            // Рамка фокуса — только обводка: заливка закрывала подпись и рамку элемента.
+            UiTheme.DrawRowBorder(b, new Rectangle(r.X - 4, r.Y - 4, r.Width + 8, r.Height + 8),
+                UiColors.RowFrame, 3);
 
             // Мышь и фокус — разные устройства ввода: hover над другим элементом плашку не скрывает.
             if (string.IsNullOrEmpty(entry.Hint)) return;

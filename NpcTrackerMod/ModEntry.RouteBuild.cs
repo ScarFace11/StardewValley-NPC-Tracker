@@ -23,6 +23,9 @@ namespace NpcTrackerMod
     public partial class ModEntry : Mod
     {
         /// <summary>Работа очереди с именем NPC — для статуса и причин в UI.</summary>
+        private bool _lastFestivalRoutesGlobal;
+        private bool _festivalRoutesRebuildPending;
+
         private sealed class RouteBuildTask
         {
             public RouteBuildTask(string npcName, Action work)
@@ -55,7 +58,8 @@ namespace NpcTrackerMod
                 .Concat(Helper.ModRegistry.GetAll()
                     .OrderBy(mod => mod.Manifest.UniqueID, StringComparer.OrdinalIgnoreCase)
                     .Select(mod => mod.Manifest.UniqueID + "@" + mod.Manifest.Version))
-                .Concat(FriendshipSignature()));
+                .Concat(FriendshipSignature())
+                .Append("festivalRoutesGlobal=" + (_config.FestivalRoutesGlobal ? "1" : "0")));
 
         // Дружба меняет расписания внутри дня, поэтому кэш должен знать её состояние.
         private IEnumerable<string> FriendshipSignature()
@@ -83,8 +87,7 @@ namespace NpcTrackerMod
             _routeBuildRunning = true;
             _registry.BuildStatus.Begin();
 
-            // Условия When проверяются под сегодняшний день: наборы расписаний меняются день ото дня.
-            _lastTransfer = _scheduleLoader.TransferToProcessor(ScheduleWhenContext.FromGame());
+            PrepareCustomSchedules();
 
             // Сменившиеся условия When: старые глобальные тайлы этих NPC больше не актуальны.
             foreach (string changed in _lastTransfer.ChangedNpcs)
@@ -97,6 +100,19 @@ namespace NpcTrackerMod
             QueueRoutesForNeededNpcs();
 
             if (_routeBuildQueue.Count == 0) CompleteRouteBuild();
+        }
+
+        /// <summary>Готовит кастомные расписания и настройку фестивальных маршрутов под текущий день.</summary>
+        private void PrepareCustomSchedules()
+        {
+            // Условия When проверяются под сегодняшний день: наборы расписаний меняются день ото дня.
+            var today = ScheduleWhenContext.FromGame();
+            _lastTransfer = _scheduleLoader.TransferToProcessor(today);
+            _scheduleProcessor.ShowFestivalRoutesGlobally = _config.FestivalRoutesGlobal;
+            _scheduleProcessor.KnownFestivalIds = ScheduleVariantResolver.GetKnownFestivalIds();
+            _scheduleProcessor.SetAllCustomVariants(_scheduleLoader.GetAllVariants(today));
+            _lastFestivalRoutesGlobal = _config.FestivalRoutesGlobal;
+            _festivalRoutesRebuildPending = false;
         }
 
         /// <summary>Ставит в очередь маршруты только для NPC текущей локации, выбранных и требуемых режимом.</summary>
@@ -196,23 +212,31 @@ namespace NpcTrackerMod
         private void QueueGlobalRoutes(List<string> names)
         {
             var allVariants = _scheduleLoader.GetAllVariants(ScheduleWhenContext.FromGame());
+            bool hasFestival = ScheduleVariantResolver.HasFestivalToday();
+            var knownFestivalIds = _scheduleProcessor.KnownFestivalIds;
 
             foreach (string name in names)
             {
                 string npcName = name;
 
                 // Запись за записью: кадр получает один ключ расписания, а не весь файл NPC.
-                if (allVariants.TryGetValue(name, out var entries) && entries?.Count > 0)
+                bool hasCustom = allVariants.TryGetValue(name, out var entries) && entries?.Count > 0;
+                if (hasCustom)
                 {
-                    for (int i = 0; i < entries.Count; i++)
+                    var allowedEntries = FestivalRouteRules.FilterVariants(
+                        entries, _config.FestivalRoutesGlobal, hasFestival, knownFestivalIds);
+                    for (int i = 0; i < allowedEntries.Count; i++)
                     {
-                        string entryKey = entries[i].Key + "#" + i;
-                        string entryRaw = entries[i].Raw;
+                        string entryKey = allowedEntries[i].Key + "#" + i;
+                        string entryRaw = allowedEntries[i].Raw;
                         EnqueueRouteBuild(npcName,
                             () => _scheduleProcessor.BuildGlobalRouteEntry(npcName, entryKey, entryRaw));
                     }
-                    continue;
                 }
+
+                // Кастомные варианты дополняют rawData, а не заменяют его фестивальные ключи.
+                bool hasRaw = _registry.FindNpc(name)?.getMasterScheduleRawData()?.Count > 0;
+                if (hasCustom && !hasRaw) continue;
 
                 var prepared = _scheduleProcessor.PrepareGlobalEntries(name);
                 if (prepared == null) continue;
@@ -302,20 +326,26 @@ namespace NpcTrackerMod
         }
 
         /// <summary>Ручная пересборка: снимает отметки дня и старые маршруты, иначе NPC не встанут в очередь.</summary>
-        private void RebuildAllRoutes()
+        private void RebuildAllRoutes() => RebuildRoutes(enableDisplay: true);
+
+        /// <summary>Пересборка после смены настройки: не включает отображение маршрутов сама.</summary>
+        private void RebuildFestivalRoutes() => RebuildRoutes(enableDisplay: false);
+
+        private void RebuildRoutes(bool enableDisplay)
         {
             _routeBuildQueue.Clear();
             _routeBuildRunning = false;
             _routeBuildOnCompleted = null;
             _routeBuildPauseTicks = 0;
             _broadcastAfterRoutePreload = false;
+            _routeCacheSaved = false;
 
             RouteRebuildPlan.Reset(_dayRoutesQueued, _globalRoutesQueued, _pathStore,
                 _registry.BuildStatus);
             _tileRenderer.Clear();
 
-            _state.EnableDisplay = true;
-            StartRouteBuild(null);
+            if (enableDisplay) _state.EnableDisplay = true;
+            StartRouteBuild(() => _routeSync?.BroadcastDayRoutes());
         }
 
         /// <summary>Останавливает локальное построение, когда пришёл авторитетный снапшот хоста.</summary>

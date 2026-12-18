@@ -150,18 +150,26 @@ namespace NpcTrackerMod.Scheduling
 
         private static string FullDayName(string day)
         {
-            string key = (day ?? string.Empty).Trim().ToLowerInvariant();
-            if (key.Length < 3) return null;
-
-            switch (key.Substring(0, 3))
+            switch ((day ?? string.Empty).Trim().TrimEnd('.').ToLowerInvariant())
             {
-                case "mon": return "Monday";
-                case "tue": return "Tuesday";
-                case "wed": return "Wednesday";
-                case "thu": return "Thursday";
-                case "fri": return "Friday";
-                case "sat": return "Saturday";
-                case "sun": return "Sunday";
+                case "mon":
+                case "monday": return "Monday";
+                case "tue":
+                case "tues":
+                case "tuesday": return "Tuesday";
+                case "wed":
+                case "weds":
+                case "wednesday": return "Wednesday";
+                case "thu":
+                case "thur":
+                case "thurs":
+                case "thursday": return "Thursday";
+                case "fri":
+                case "friday": return "Friday";
+                case "sat":
+                case "saturday": return "Saturday";
+                case "sun":
+                case "sunday": return "Sunday";
                 default: return null;
             }
         }

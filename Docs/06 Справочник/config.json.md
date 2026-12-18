@@ -19,6 +19,9 @@ Mods/NpcTrackerMod/config.json
 
 Читается в `ModEntry.Entry` (`Helper.ReadConfig<ModConfig>()`), пишется кнопками настроек (`Helper.WriteConfig`).
 
+> [!tip] Правка на ходу: `npctracker_reload`
+> Файл читается при запуске игры. Чтобы применить новые значения без перезапуска, введи в консоли SMAPI команду `npctracker_reload`: она перечитывает `config.json`, переносит значения в живой `ModConfig` (ссылки у экранов не меняются) и чистит кеши экранов. Оверлей карты перестраивается сам, потому что `MapRouteOffsetX`/`MapRouteOffsetY`, `RouteColor` и версия оформления входят в `MapOverlayKey`. Битый JSON пишет предупреждение в лог и оставляет прежние настройки. Файл с BOM (так сохраняет «Блокнот») читается: `ConfigReload.IsJsonObject` снимает ведущий `\uFEFF` перед проверкой. Наблюдателя за файлом нет: без команды правка не применится, а следующая запись настроек сохранит значения из памяти и затрёт файл.
+
 ## Поля
 
 | Поле | Тип | По умолчанию | Описание |
@@ -29,14 +32,16 @@ Mods/NpcTrackerMod/config.json
 | `RouteColor` | `string` | `"Green"` | цвет маршрута |
 | `PositionColor` | `string` | `"Blue"` | цвет позиции NPC |
 | `LastActiveTab` | `int` | `0` | последняя вкладка по стабильному ID (0 Main, 1 NPC, 2 Settings, 3 Info — только Debug, 4 Routes) |
-| `ShowMapPreview` | `bool` | `true` | карта локации при наведении на портрет в инспекторе тайла |
+| `FestivalRoutesGlobal` | `bool` | `true` | фестивальные расписания в глобальном маршруте и шагах в любой день; `false` — только в день фестиваля |
 | `ShowMapRoutes` | `bool` | `true` | маршруты NPC на игровой карте |
 | `MapRoutesSingleColor` | `bool` | `false` | один цвет `RouteColor` для всех маршрутов на карте вместо цветов по NPC; только при `ShowMapRoutes` |
+| `MapRouteOffsetX` | `int` | `0` | сдвиг маршрутов на игровой карте по X в пикселях: 0 — как считает игра, плюс — вправо |
+| `MapRouteOffsetY` | `int` | `0` | сдвиг маршрутов на игровой карте по Y в пикселях: 0 — как считает игра, плюс — вниз |
 | `NpcRouteStyles` | `Dictionary<string,string>` | `{}` | оформление маршрута по NPC: `unique` — свой цвет, `hidden` — не рисовать; пишет кнопка оформления в инспекторе тайла |
-| `ShowGameFaces` | `bool` | `true` | `true` — игровые лица из спрайта, `false` — обычные портреты; галочка «Портреты NPC» в настройках использует обратное значение |
+| `ShowGameFaces` | `bool` | `false` | `true` — игровые лица из спрайта, `false` — обычные портреты; галочка «Портреты NPC» в настройках использует обратное значение |
 | `ShowNpcCompass` | `bool` | `true` | головы и стрелки у края экрана: к NPC в текущей локации или ко входу в его локацию |
 | `NpcCompassSelectedOnly` | `bool` | `true` | `true` — только выбранные NPC, `false` — только жители текущей локации; работает при `ShowNpcCompass` |
-| `DrawRoutesOnTop` | `bool` | `true` | клетки маршрута поверх мира; `false` — под NPC, как плитка пола |
+| `DrawRoutesOnTop` | `bool` | `false` | клетки маршрута поверх мира; `false` — под NPC, как плитка пола |
 | `DebugRouteBreaks` | `bool` | `false` | только для отладки: красные кресты и линия в местах обрыва дневного маршрута |
 | `EnableRouteCache` | `bool` | `false` | кэш дневных/глобальных маршрутов после профилирования; проверяет save id, дату, `When`, активные ключи и подпись модов |
 | `ShowTechnicalNames` | `bool` | `false` | диагностика: внутренние имена локаций и `UniqueID` модов |
@@ -59,12 +64,14 @@ Mods/NpcTrackerMod/config.json
   "RouteColor": "Green",
   "PositionColor": "Blue",
   "LastActiveTab": 0,
-  "ShowMapPreview": true,
+  "FestivalRoutesGlobal": true,
   "ShowMapRoutes": true,
   "MapRoutesSingleColor": false,
+  "MapRouteOffsetX": 0,
+  "MapRouteOffsetY": 0,
   "NpcRouteStyles": {},
-  "ShowGameFaces": true,
-  "DrawRoutesOnTop": true,
+  "ShowGameFaces": false,
+  "DrawRoutesOnTop": false,
   "DebugRouteBreaks": false,
   "EnableRouteCache": false,
   "ShowTechnicalNames": false,
@@ -105,7 +112,7 @@ HEX:
 
 | Слайдер | Значения |
 | --- | --- |
-| Фильтр времени | `-1` (всё время), `600`, `700`, … `2600` |
+| Фильтр маршрутов | `-1` (весь день), `600`, `700`, … `2600`; после полуночи показывается как `24:00`–`26:00` |
 
 > [!note] Прозрачность плиток удалена
 > Настройки `RouteAlpha` и слайдера Opacity больше нет: тайлы всегда рисуются с фиксированной альфой 0.1 (`TileRenderer.RouteAlpha`). Старое поле в уже существующем `config.json` игнорируется при чтении и исчезнет после первого сохранения настроек.
@@ -115,7 +122,7 @@ HEX:
 - `PerfDiagnostics` есть только в DEBUG-сборке: в Release-сборке поле и замеры отсутствуют.
 - `DebugRouteBreaks` — диагностическая настройка: она рисует отладочные пометки поверх маршрута и не нужна в обычной игре.
 - `EnableRouteCache` по умолчанию выключен: кэш (`route-cache.json` в папке мода) стоит включать только после профилирования в DEBUG-сборке, если построение действительно заметно.
-- Уведомления: HUD-сообщение о следующей остановке («будет в <локация> через N мин») для выбранных NPC, даже если игрок в другой локации; один алерт на переход, повторов нет из-за ключа в `_departureAlertsShown`. Уходы в одну минуту и место дают одно сообщение. `QuietMode`, `DepartureAlertMutedNpcs` и личный порог `NpcAlertMinutes` проверяются до показа; порог на карточке листает 30/60/90/120 и последним возвращает общий.
+- Уведомления: сообщение в правом верхнем углу о следующей остановке только избранных NPC («будет в <локация> через N мин») для выбранных NPC, даже если игрок в другой локации; один алерт на переход, повторов нет из-за ключа в `_departureAlertsShown`; резкая перемотка времени вперёд внутри дня тоже даёт сообщение — о ближайшем перешагнутом уходе (`hud.passedStop`), без остальных из того же прыжка. Уходы в одну минуту и место дают одно сообщение. `QuietMode`, `DepartureAlertMutedNpcs` и личный порог `NpcAlertMinutes` проверяются до показа; порог на карточке листает 30/60/90/120 и последним возвращает общий.
 - `config.json` — **не** хранилище runtime-состояния. Флаги вроде `EnableDisplay` живут в [[ModConfig и ModState|ModState]] и не сохраняются между запусками.
 - `LastActiveTab` меняется при переключении вкладок и записывается в файл при закрытии меню.
 

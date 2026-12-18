@@ -259,6 +259,55 @@ namespace NpcTrackerMod.Tests
             Assert.Equal(new[] { "Town" }, LocationEventBuilder.LocationNames(npcs));
         }
 
+        // Список выбора локаций идёт по алфавиту показанных имён, а не внутренних.
+        [Fact]
+        public void LocationNames_sortsByDisplayName()
+        {
+            var npcs = Npcs(
+                ("Abigail", new List<ScheduleSpan>
+                {
+                    Span(600, 900, "Custom_Ridgeside_Ridge"),
+                    Span(900, 1200, "Town"),
+                    Span(1200, 1300, "SeedShop"),
+                }));
+
+            var names = LocationEventBuilder.LocationNames(npcs, null,
+                name => name == "Custom_Ridgeside_Ridge" ? "Ridgeside"
+                    : name == "Town" ? "City"
+                    : "Shop");
+
+            Assert.Equal(new[] { "Town", "Custom_Ridgeside_Ridge", "SeedShop" }, names);
+        }
+
+        [Fact]
+        public void LocationNames_sameDisplayName_FallsBackToInternalOrder()
+        {
+            var npcs = Npcs(("Abigail", new List<ScheduleSpan>
+            {
+                Span(600, 900, "Town"),
+                Span(900, 1200, "Beach"),
+            }));
+
+            var names = LocationEventBuilder.LocationNames(npcs, null, _ => "Место");
+
+            Assert.Equal(new[] { "Beach", "Town" }, names);
+        }
+
+        [Fact]
+        public void LocationNames_trimsAndDeduplicatesWhitespaceAroundNames()
+        {
+            var npcs = Npcs(("Abigail", new List<ScheduleSpan>
+            {
+                Span(600, 900, " Town "),
+                Span(900, 1000, "Town"),
+                Span(1000, 1100, " Beach "),
+            }));
+
+            var names = LocationEventBuilder.LocationNames(npcs, new[] { " Farm ", "Town " });
+
+            Assert.Equal(new[] { "Beach", "Farm", "Town" }, names);
+        }
+
         [Fact]
         public void LocationNames_returnsEmptyForNull()
         {

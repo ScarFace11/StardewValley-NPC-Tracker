@@ -22,11 +22,11 @@ status: stable
 | --- | --- |
 | `ModEntry.cs` | поля, `ScreenRuntime`, `Runtime`, `_state`/рендереры, `Entry` |
 | `ModEntry.MapPatch.cs` | Harmony-патч `MapPage.drawMap`: маршруты между картой и подсказками локаций |
-| `ModEntry.Events.cs` | `OnGameLaunched`, `OnDayStarted`, `OnDayEnding`, `OnSaveLoaded`, `OnModMessageReceived`, `OnPeerConnected`, `OnMouseWheelScrolled`, `OnButtonPressed`, `OnRenderedStep`, `OnRenderedWorld`, `OnPlayerWarped` |
+| `ModEntry.Events.cs` | `OnGameLaunched`, `OnDayStarted`, `OnDayEnding`, `OnSaveLoaded`, `SanitizeIncomingSnapshot`, `OnModMessageReceived`, `OnPeerConnected`, `OnMouseWheelScrolled`, `OnButtonPressed`, `OnRenderedStep`, `OnRenderedWorld`, `OnPlayerWarped`, `OnObjectListChanged`, `OnTerrainFeatureListChanged`, `OnBuildingListChanged` |
 | `ModEntry.Update.cs` | `OnUpdateTicked`, `BuildSelectedVariantRoute` |
 | `ModEntry.RouteBuild.cs` | `StartRouteBuild`, `QueueRoutesForNeededNpcs`, `QueueGlobalRoutes`, `SeedTrackedNpcList`, `ProcessRouteBuildQueue`, `CompleteRouteBuild`, `LogPerf` |
-| `ModEntry.Screen.cs` | 476 строк: `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `ResetNpcSelection`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay`, выбор на карте |
-| `ModEntry.Screen.Map.cs` | 641 строк: поля панели, `DrawMapRoutesBeforeLabels`, `OnRenderedActiveMenu`, `MapPanelRect`, `MapPanelList`, `DrawMapNpcPanel`, `DrawMapFavorites`, `DrawMapAvatar`, `ThumbDrag`, `TryScrollMapPanel`, `DrawMapRouteTooltip`, `OnMapTextInput`, `HandleMapPanelClick` |
+| `ModEntry.Screen.cs` | 546 строк: `OpenMenu`, `RefreshCurrentNpcList`, `ResetScreenState`, `ResetNpcSelection`, `RefreshAllScreens`, `LogCurrentLocationWarps`, `ToggleNpc`, `OpenInspectorNpcInMenu`, `PopulateModSources`, `ClearDay`, выбор на карте |
+| `ModEntry.Screen.Map.cs` | 646 строк: поля панели, `DrawMapRoutesBeforeLabels`, `OnRenderedActiveMenu`, `MapPanelRect`, `MapPanelList`, `DrawMapNpcPanel`, `DrawMapFavorites`, `DrawMapAvatar`, `ThumbDrag`, `TryScrollMapPanel`, `DrawMapRouteTooltip`, `OnMapTextInput`, `HandleMapPanelClick` |
 | `ModEntry.Screen.WarpGraph.cs` | 58 строк: `DrawWarpGraph`, `GetSelectedRouteTiles` |
 
 ## Поля
@@ -45,8 +45,9 @@ status: stable
 | `_dayRoutesQueued`, `_globalRoutesQueued` | `HashSet<string>` | что уже поставлено в очередь; дневные чистятся в `ClearDay` и `OnDayEnding`, глобальные живут до `OnSaveLoaded` (смена дня их не сбрасывает) |
 | `_dayActive` | `bool` | день активен |
 | `_debugWarpGraph` | `bool` | включён отладочный граф варпов |
-| `_departureAlertsShown` | `HashSet<string>` | уже показанные HUD-уведомления об уходе NPC |
-| `_departureAlertsShown` | `HashSet<string>` | ключи уже показанных уведомлений (время и локация перехода); отдельного cooldown нет |
+| `_departureAlertsShown` | `AlertHistory` | ключи уже показанных уведомлений (время и локация перехода); `TryMark` отсекает дубли; сбрасывается в начале дня и при загрузке сохранения |
+| `_alertClock` | `AlertClock` | минуты и день прошлой проверки: по разнице видно прыжок времени вперёд внутри суток |
+| `_hudNotice` | `HudNotice` | очередь уведомлений в правом верхнем углу под часами |
 
 Свойства `_state`, `_tileRenderer`, `_routeRenderer`, `_tooltipRenderer` и `_tracker` — сокращения к `Runtime` (экземпляру текущего экрана).
 
@@ -54,11 +55,11 @@ status: stable
 
 | Метод | Что делает |
 | --- | --- |
-| `Entry(IModHelper)` | читает конфиг, создаёт Core/Scheduling, подписывает `GameLaunched`, `SaveLoaded`, `DayStarted`, `DayEnding`, `UpdateTicked`, вызывает `_scheduleLoader.LoadAll()` |
+| `Entry(IModHelper)` | читает конфиг через `TryReadConfig` (терпимое чтение `config.json`: `Core/ConfigRead.TryDeserialize` применяет файл по полям, отсутствующее или `null`-поле остаётся по умолчанию, поле с неверным типом пропускается с WARN-логом, не JSON-объект — настройки по умолчанию; `ReadConfig` тут не используется, он бросал и ронял загрузку мода), создаёт Core/Scheduling, подписывает `GameLaunched`, `SaveLoaded`, `DayStarted`, `DayEnding`, `UpdateTicked` и три события `World.*ListChanged` (они поднимают `LocationMapPreview.MarkChanged`), вызывает `_scheduleLoader.LoadAll()` |
 | `OnGameLaunched` | создаёт `RouteSync`; экранные рендереры — лениво в `Runtime` (нужен `GraphicsDevice`); подписывает `ButtonPressed`, `RenderedStep`, `RenderedWorld`, `Warped`, `ModMessageReceived`, `PeerConnected` |
 | `OnDayStarted` | `ClearDay` → `LocationMapper` → `RefreshGameNpcs` → host/farmhand ветка; мир строит только экран 0, остальные сбрасывают свои флаги |
 | `OnDayEnding` | `_dayActive = false`, очистка очереди и её флагов, `_dayRoutesQueued.Clear()`, `_routeSync.OnDayEnding()` |
-| `OnSaveLoaded` | сбрасывает «сессионные» данные при загрузке сохранения: очередь построения, `_dayRoutesQueued`/`_globalRoutesQueued`, `LocationSet`, выбор NPC и route-step состояние, кэши рендера, `NpcPathStore.ClearAll()`, `NpcRegistry.ClearDay()`, `LocationTravel.ClearCache()` |
+| `OnSaveLoaded` | сбрасывает «сессионные» данные при загрузке сохранения: `LocationMapPreview.ClearCache()` (текстура прошлого сохранения не должна остаться), очередь построения, `_dayRoutesQueued`/`_globalRoutesQueued`, `LocationSet`, выбор NPC и route-step состояние, кэши рендера, `NpcPathStore.ClearAll()`, `NpcRegistry.ClearDay()`, `LocationTravel.ClearCache()` |
 | `OnUpdateTicked` | `RouteSync.Tick()` и очередь маршрутов — только на экране 0; режимы, HUD-проверка уходов и раз в 60 тиков проверка состава NPC — на каждом экране |
 | `OnRenderedStep` | при `RenderSteps.World_Background` и выключенном `DrawRoutesOnTop` готовит пути и рисует клетки после фона, но до NPC — как плитка пола |
 | `OnRenderedWorld` | при включённом `DrawRoutesOnTop` — `DrawPaths`; затем грид и тултип, всё в `try/catch` |
@@ -73,7 +74,9 @@ status: stable
 | `BuildSelectedVariantRoute` | постройка варианта расписания для `SelectedVariantKey` |
 | `ToggleNpc`, `OpenInspectorNpcInMenu` | callbacks для `TileInspectMenu` |
 | `PopulateModSources` | заполняет `NpcModSource` (мод или «Villagers») |
-| `CheckNpcAlerts` | HUD-сообщение о следующей остановке выбранного NPC от его текущей локации, даже если игрок далеко; порог — `AlertMinutesFor`, учитывает `QuietMode`, `IsAlertMuted` и `_departureAlertsShown`; уходы в одну минуту и место собираются в одно сообщение `hud.nextStopGroup` |
+| `CheckNpcAlerts` | уведомление в правом верхнем углу о следующей остановке избранного NPC от его текущей локации, даже если игрок далеко; NPC вне избранного не уведомляет; порог — `AlertMinutesFor`, учитывает `QuietMode`, `IsAlertMuted` и `_departureAlertsShown`; уходы в одну минуту и место собираются в одно сообщение `hud.nextStopGroup`; после прыжка вперёд внутри дня `ReportPassedStop` сообщает ближайший перешагнутый уход (`hud.passedStop`), остальные пропускает |
+| `TryApplyRouteCache` | вызывается из `OnDayStarted` после `RefreshGameNpcs` и `SeedTrackedNpcList`, поэтому оба набора имён уже полны; читает `route-cache.json` и чистит снимок через `RouteSnapshot.Sanitize(KnownNpcNames(), KnownLocationNames())`: пустые имена, дубликаты, NPC и локации, снятые другим модом, не попадают в хранилище и не дают строку-призрак (шаги, концы шагов и переходы в снятую карту отбрасываются); при пустом `GameNpcs` чистка пропускается, чтобы не потерять данные ранней загрузки; формат файла не меняется |
+| `LogFixedAlertMinutes` | `ModConfig.NormalizeAlertMinutes`: личные пороги из `config.json` сводятся к 30–120, значения ≤ 0 удаляются (действует общий), число исправленных пишется WARN-логом; сам порог выдаёт `AlertLimits.Resolve`, поэтому огромное значение вроде 100000 не растягивает окно уведомлений |
 | `OpenMenu`, `LogCurrentLocationWarps`, `DrawWarpGraph`, `ClearDay` | утилиты |
 
 Dev-сборка дополнительно раскладывает `Dev/DevMenu.cs` (380 строк) на `DevMenu.Diagnostics.cs`, `DevMenu.Tools.cs` и `DevMenu.Draw.cs` — см. [[UI и DevMenu — partial-файлы]].

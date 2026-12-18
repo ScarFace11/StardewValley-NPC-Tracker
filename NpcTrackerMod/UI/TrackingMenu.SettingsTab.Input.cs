@@ -17,6 +17,9 @@ namespace NpcTrackerMod.UI
 
         private void ClickSettings(int x, int y, bool playSound)
         {
+            // Любой клик мышью отменяет ожидание клавиши, включая открытие палитры.
+            _rebindTarget = null;
+
             // Открытая палитра перехватывает клики: внутри — выбор цвета, мимо — закрыть.
             if (_pickingColor != null)
             {
@@ -116,14 +119,6 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            // Карта в инспекторе тайла
-            if (_mapCheck != null && _mapCheck.ContainsPoint(x, y))
-            {
-                _mapCheck.Toggle();
-                if (playSound) Game1.playSound("smallSelect");
-                return;
-            }
-
             if (_layerCheck != null && _layerCheck.ContainsPoint(x, y))
             {
                 _layerCheck.Toggle();
@@ -134,6 +129,13 @@ namespace NpcTrackerMod.UI
             if (_worldRoutesCheck != null && _worldRoutesCheck.ContainsPoint(x, y))
             {
                 _worldRoutesCheck.Toggle();
+                if (playSound) Game1.playSound("smallSelect");
+                return;
+            }
+
+            if (_festivalRoutesCheck != null && _festivalRoutesCheck.ContainsPoint(x, y))
+            {
+                _festivalRoutesCheck.Toggle();
                 if (playSound) Game1.playSound("smallSelect");
                 return;
             }
@@ -224,6 +226,15 @@ namespace NpcTrackerMod.UI
             DisplayText.ShowTechnicalNames = _config.ShowTechnicalNames;
             _saveConfig();
 
+            // Фильтры вкладки NPC хранятся в состоянии и должны следовать сброшенному конфигу.
+            _state.NpcAvailableOnly = _config.NpcAvailableOnly;
+            _state.NpcHideNoRoute = _config.NpcHideNoRoute;
+#if DEBUG
+            _state.NpcOnlyIssues = _config.NpcOnlyIssues;
+#endif
+            _state.NpcSortMode = MathHelper.Clamp(_config.NpcSortMode, 0,
+                NpcTableModel.SortKeys.Length - 1);
+
             _routeColorIndex    = 0;  // Green
             _positionColorIndex = 1;  // Blue
             _customRouteColor   = Color.Green;
@@ -231,6 +242,7 @@ namespace NpcTrackerMod.UI
             _timeFilterIndex    = 0;
             _state.TimeFilter   = -1;
             _pickingColor       = null;
+            _rebindTarget       = null;
             _settingsPane.Reset();
             _settingsPane.Dragging = false;
 

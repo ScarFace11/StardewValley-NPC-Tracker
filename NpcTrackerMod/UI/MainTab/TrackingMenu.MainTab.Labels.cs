@@ -26,10 +26,10 @@ namespace NpcTrackerMod.UI
             if (frame.EmptySelected) return string.Empty;
             // В «По локации» сводку заменили кнопки групп со счётчиками.
             if (frame.ViewMode == MainViewMode.Location) return string.Empty;
-            // В «По времени» сводка называет режим и час: ползунок может быть далеко внизу.
+            // Часы в сводке: при слежении точные, как ярлык «сейчас» в шапке; ползунок и список живут на шаге.
             if (frame.ViewMode == MainViewMode.AtTime)
-                return MainTabLayout.AtTimeSummary(_mainTimeFollowNow, MainViewTime,
-                    DisplayText.Time, T);
+                return MainTabLayout.AtTimeSummary(_mainTimeFollowNow,
+                    _mainTimeFollowNow ? Game1.timeOfDay : MainViewTime, DisplayText.Time, T);
 
             switch (frame.Scope)
             {

@@ -17,22 +17,22 @@ updated: 2026-12-04
 
 | Файл | Строк | Что внутри |
 | --- | --- | --- |
-| `TrackingMenu.cs` | 636 | каркас, вкладки (Info только в Debug), скролл окна, отрисовка; действие сброса выбора из `ModEntry` |
-| `TrackingMenu.Input.cs` | 407 | клики, клавиши, колесо, геймпад, размер окна |
-| `TrackingMenu.Focus.cs` | 363 | фокус геймпада и клавиатуры, `RebuildInteractive` |
+| `TrackingMenu.cs` | 638 | каркас, вкладки (Info только в Debug), скролл окна, отрисовка; действие сброса выбора из `ModEntry` |
+| `TrackingMenu.Input.cs` | 410 | клики, клавиши, колесо, геймпад, размер окна |
+| `TrackingMenu.Focus.cs` | 392 | фокус геймпада и клавиатуры, `RebuildInteractive` |
 | `TrackingMenu.DrawHelpers.cs` | 128 | палитра SDV, стрелки, разделители, центрирование и усечение текста |
 | `TrackingMenu.InfoTab.cs` | 355 | вкладка «Инфо» целиком под `#if DEBUG`: состояние мира, статистика, источники и подсказка |
 | `TrackingMenu.NpcTab.cs` + `.Draw.cs` | 304 + 372 | поля, поиск и фильтры; отрисовка шапки, списка и подсказок |
-| `TrackingMenu.NpcTab.Input.cs` + `.Dropdown.cs` | 275 + 237 | клики, клавиатура, выбор жителей; выпадающие фильтр модов/сортировка |
+| `TrackingMenu.NpcTab.Input.cs` + `.Dropdown.cs` | 278 + 234 | клики, клавиатура, выбор жителей; выпадающие фильтр модов/сортировка |
 | `TrackingMenu.RoutesTab.cs` + `.Draw.cs` | 682 + 220 | маршруты, режимы и клики; отрисовка режимов, карточки шага и таймлайна |
-| `TrackingMenu.RoutesTab.Steps.cs` + `.Steps.Draw.cs` | 615 + 196 | выбор NPC и варианта; отрисовка полей, списков и иконок |
+| `TrackingMenu.RoutesTab.Steps.cs` + `.Steps.Draw.cs` | 616 + 196 | выбор NPC и варианта; отрисовка полей, списков и иконок |
 | `TrackingMenu.RoutesTab.Icons.cs` | 201 | иконки вариантов и сезонов |
-| `TrackingMenu.SettingsTab.cs` + `.Layout.cs` | 236 + 300 | поля, геометрия, состояние сети; раскладка секций, прокрутка и палитра |
-| `TrackingMenu.SettingsTab.Draw.cs` + `.Input.cs` | 319 + 260 | отрисовка раздела; клики, выбор цвета и сброс |
-| `MainTab/TrackingMenu.MainTab.cs` + `.Layout.cs` + `.Modes.cs` | 175 + 224 + 315 | каркас вкладки, геометрия, режимы и время |
-| `MainTab/TrackingMenu.MainTab.Data.cs` + `.Card.cs` + `.List.cs` | 466 + 279 + 250 | данные и кадр, карточка, список и поиск |
-| `MainTab/TrackingMenu.MainTab.Rows.cs` + `.Labels.cs` + `.Actions.cs` | 345 + 82 + 390 | строки, подписи, действия и интерактив |
-| `MainTab/TrackingMenu.MainTab.Clicks.cs` + `.Location.cs` + `.Location.Dropdown.cs` | 239 + 466 + 580 | клики вкладки; режим «По локации» и его список |
+| `TrackingMenu.SettingsTab.cs` + `.Layout.cs` | 236 + 308 | поля, геометрия, состояние сети; раскладка секций, прокрутка и палитра |
+| `TrackingMenu.SettingsTab.Draw.cs` + `.Input.cs` | 319 + 272 | отрисовка раздела; клики, выбор цвета и сброс |
+| `MainTab/TrackingMenu.MainTab.cs` + `.Layout.cs` + `.Modes.cs` | 165 + 253 + 299 | каркас вкладки, геометрия, режимы и время |
+| `MainTab/TrackingMenu.MainTab.Data.cs` + `.Card.cs` + `.List.cs` | 461 + 275 + 250 | данные и кадр, карточка, список и поиск |
+| `MainTab/TrackingMenu.MainTab.Rows.cs` + `.Labels.cs` + `.Actions.cs` | 345 + 82 + 388 | строки, подписи, действия и интерактив |
+| `MainTab/TrackingMenu.MainTab.Clicks.cs` + `.Location.cs` + `.Location.Dropdown.cs` | 238 + 451 + 576 | клики вкладки; режим «По локации» и его список |
 
 `MainTab` уже был разложен по темам (`Layout`, `Modes`, `Data`, `Card`, `List`, `Rows`, `Labels`, `Actions`, `Clicks`); новые файлы продолжают то же правило: один partial-класс, общее состояние.
 
@@ -40,14 +40,14 @@ updated: 2026-12-04
 
 | Файл | Строк | Что внутри |
 | --- | --- | --- |
-| `TileInspectMenu.cs` | 777 | каркас, вкладки, карточки-контейнеры |
+| `TileInspectMenu.cs` | 925 | каркас, вкладки, карточки-контейнеры |
 | `TileInspectMenu.Layout.cs` | 251 | высоты карточек, пиксельная прокрутка и полоса |
 | `TileInspectMenu.Preview.cs` | 280 | превью карты и позиция |
 | `TileInspectMenu.Cards.cs` | 209 | карточки NPC |
-| `TileInspectMenu.Schedule.cs` | 362 | расписание и шаги |
-| `TileInspectMenu.Input.cs` | 193 | клики, клавиши, геймпад |
-| `TileInspectMenu.Style.cs` | 342 | кнопка оформления маршрута, пиксельная стрелка и глаз, список образцов |
-| `TileInspectMenu.Alerts.cs` | 348 | значок-колокол, плашка порога и одна кнопка состояния на карточке, личный порог в конфиге |
+| `TileInspectMenu.Schedule.cs` | 358 | расписание и шаги |
+| `TileInspectMenu.Input.cs` | 200 | клики, клавиши, геймпад |
+| `TileInspectMenu.Style.cs` | 347 | кнопка оформления маршрута, пиксельная стрелка и глаз, список образцов |
+| `TileInspectMenu.Alerts.cs` | 355 | значок-колокол, плашка порога и одна кнопка состояния на карточке, личный порог в конфиге |
 
 ## DevMenu
 
@@ -64,8 +64,8 @@ updated: 2026-12-04
 
 | Файл | Строк | Что внутри |
 | --- | --- | --- |
-| `ModEntry.Screen.cs` | 476 | выбор на карте, открытие меню, общий `ResetNpcSelection`, refresh, инспектор, источники, `ClearDay` |
-| `ModEntry.Screen.Map.cs` | 641 | оверлей карты: маршруты до панели, панель выбора с поиском, прокрутка/перетаскивание, тултип |
+| `ModEntry.Screen.cs` | 546 | выбор на карте, открытие меню, общий `ResetNpcSelection`, перечитка конфига, refresh, инспектор, источники, `ClearDay` |
+| `ModEntry.Screen.Map.cs` | 646 | оверлей карты: маршруты до панели, панель выбора с поиском, прокрутка/перетаскивание, тултип |
 | `ModEntry.Screen.WarpGraph.cs` | 58 | debug-граф варпов и тайлы выбранного маршрута |
 
 ## Проверка

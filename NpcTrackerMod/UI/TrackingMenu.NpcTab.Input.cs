@@ -45,6 +45,7 @@ namespace NpcTrackerMod.UI
             // Открытая плашка настроек перехватывает клики; клик мимо закрывает её.
             if (_npcSettingsOpen)
             {
+                _searchFocused = false;
                 if (NpcSettingsPanelRect().Contains(x, y))
                 {
                     if (_npcAvailableCheck != null
@@ -79,6 +80,7 @@ namespace NpcTrackerMod.UI
 
             if (NpcSettingsBtnRect().Contains(x, y))
             {
+                _searchFocused = false;
                 ToggleNpcSettings();
                 if (playSound) Game1.playSound("smallSelect");
                 return;
@@ -260,6 +262,7 @@ namespace NpcTrackerMod.UI
             }
 
             _state.NotifySelectedNpcNamesChanged();
+            NpcSelection.ResetStepTrackingIfEmpty(_state, _state.SelectedNpcNames.Count);
             _state.CurrentNpcName = NpcSelection.ResolveCurrentAfterRemoval(
                 _state.SelectedNpcNames, _state.CurrentNpcName);
             _state.SelectedVariantKey = null;

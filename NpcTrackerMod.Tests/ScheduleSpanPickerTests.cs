@@ -39,6 +39,19 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void TryGetSpanAt_OpenEndedLastSpanMatchesAfterItsStart()
+        {
+            var spans = new List<ScheduleSpan>
+            {
+                Range(800, 1000, "Town"),
+                Range(2200, 2200, "Home")
+            };
+
+            Assert.True(ScheduleSpanPicker.TryGetSpanAt(spans, 2400, out string location));
+            Assert.Equal("Home", location);
+        }
+
+        [Fact]
         public void TryGetSpanAt_OutsideSpansReturnsFalse()
         {
             var spans = new List<ScheduleSpan> { new ScheduleSpan(800, 900, "Town") };
@@ -227,6 +240,79 @@ namespace NpcTrackerMod.Tests
             Assert.Equal("Town", location);
             Assert.Equal(0, endTime);
             Assert.Null(destination);
+        }
+
+        // Текущий отрезок: вечернее время сравнивается по сквозному времени, а не как число часов.
+        [Fact]
+        public void IsCurrent_EveningTimeInsideTheSpanIsCurrent()
+        {
+            Assert.True(ScheduleSpanPicker.IsCurrent(Range(900, 1200, "Town"), 930));
+            Assert.True(ScheduleSpanPicker.IsCurrent(Range(900, 1200, "Town"), 1200));
+            Assert.False(ScheduleSpanPicker.IsCurrent(Range(900, 1200, "Town"), 1230));
+            Assert.False(ScheduleSpanPicker.IsCurrent(Range(900, 1200, "Town"), 800));
+        }
+
+        [Fact]
+        public void IsCurrent_AfterMidnightTimeFitsTheNightSpan()
+        {
+            Assert.True(ScheduleSpanPicker.IsCurrent(Range(2200, 2600, "Town"), 2500));
+            Assert.True(ScheduleSpanPicker.IsCurrent(Range(100, 200, "Town"), 2500));
+            Assert.False(ScheduleSpanPicker.IsCurrent(Range(2200, 2400, "Town"), 100));
+        }
+
+        [Fact]
+        public void IsCurrent_IntermediateWarpSpanIsNotCurrentAfterTheMoment()
+        {
+            var spans = ScheduleSpanGrouper.Group(new List<(int, string)>
+            {
+                (800, "Farm"), (900, "Town"), (900, "BusStop"), (1000, "Saloon")
+            });
+
+            Assert.False(spans[1].IsOpenEnded);
+            Assert.False(ScheduleSpanPicker.IsCurrent(spans[1], 930));
+            Assert.True(ScheduleSpanPicker.IsCurrent(spans[2], 930));
+            Assert.False(ScheduleSpanPicker.IsCurrent(spans[1], 1100));
+            Assert.True(ScheduleSpanPicker.IsCurrent(spans[3], 1100));
+        }
+
+        [Fact]
+        public void IsCurrent_OpenEndedSpanStaysCurrentAfterItsStart()
+        {
+            Assert.True(ScheduleSpanPicker.IsCurrent(Range(2200, 2200, "Home"), 2400));
+            Assert.False(ScheduleSpanPicker.IsCurrent(Range(2200, 2200, "Home"), 2100));
+        }
+
+        [Fact]
+        public void TryGetNextSpanStop_SameTimeWarpReturnsLastLocation()
+        {
+            var spans = new List<ScheduleSpan>
+            {
+                Span(900, "Town"),
+                Span(900, "BusStop"),
+                Span(1000, "Saloon")
+            };
+
+            Assert.True(ScheduleSpanPicker.TryGetNextSpanStop(spans, 800,
+                out int time, out string location));
+            Assert.Equal(900, time);
+            Assert.Equal("BusStop", location);
+        }
+
+        [Fact]
+        public void TryGetStay_SameTimeWarpDestinationIsTheLastLocation()
+        {
+            var spans = new List<ScheduleSpan>
+            {
+                Range(800, 900, "Town"),
+                Span(900, "BusStop"),
+                Span(900, "Saloon")
+            };
+
+            Assert.True(ScheduleSpanPicker.TryGetStay(spans, 850,
+                out string location, out int endTime, out string destination));
+            Assert.Equal("Town", location);
+            Assert.Equal(900, endTime);
+            Assert.Equal("Saloon", destination);
         }
 
         [Fact]

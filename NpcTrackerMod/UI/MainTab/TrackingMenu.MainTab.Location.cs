@@ -16,12 +16,7 @@ namespace NpcTrackerMod.UI
     {
         // null — текущая локация игрока; иначе выбранное внутреннее имя локации.
         private string _mainLocationName;
-        private List<MainPresenceRow> _mainLocationRows;
-        private string _mainLocationRowsName;
-        private int _mainLocationRevision = -1;
-        private int _mainLocationTime = -1;
-        private int _mainLocationDay = -1;
-        private int _mainLocationVersion = -1;
+
         // Группа и фильтр переживают закрытие меню: вкладка открывается в том же виде.
         private MainLocationFilter MainLocationGroup
         {
@@ -166,7 +161,7 @@ namespace NpcTrackerMod.UI
                 return _mainLocationChoices;
 
             _mainLocationChoices = LocationEventBuilder.LocationNames(
-                MainScheduleSpans(), MainCurrentLocations());
+                MainScheduleSpans(), MainCurrentLocations(), DisplayLocationName);
             _mainLocationChoicesDay = MainCacheDay;
             _mainLocationChoicesRevision = revision;
             _mainLocationChoicesTime = Game1.timeOfDay;
@@ -219,14 +214,11 @@ namespace NpcTrackerMod.UI
         // Время прихода туда, куда расписание уже поставило жителя: тот же расчёт, что в инспекторе.
         private int? MainArrivalTime(string npc, IReadOnlyList<ScheduleSpan> spans, string location)
         {
-            int now = Game1.timeOfDay;
             foreach (var span in spans)
             {
-                if (!SameLocation(span.Location, location)) continue;
-
-                bool current = now >= ScheduleClock.Normalize(span.Start)
-                    && (span.IsOpenEnded || now <= ScheduleClock.Normalize(span.End));
-                if (!current) continue;
+                // Текущее время сравнивается по сквозному времени: иначе вечерний отрезок не считается текущим.
+                if (!SameLocation(span.Location, location)
+                    || !ScheduleSpanPicker.IsCurrent(span, Game1.timeOfDay)) continue;
 
                 if (_registry.Store.TimedDaySteps.TryGetValue(npc, out var steps)
                     && steps.TryGetValue(span.Start, out var segments)
@@ -299,23 +291,22 @@ namespace NpcTrackerMod.UI
             return new MainPresenceRow(npc, null, 0, null, MainRowKind.Here, location);
         }
 
-        // События локации кешируются вместе с ревизией стора и текущим временем.
+        // Тот же кеш шага, что у MainAllRows: в ключ входит ещё и имя локации.
         private List<MainPresenceRow> MainLocationRows()
         {
             string location = MainLocationNow;
-            if (string.IsNullOrEmpty(location)) return new List<MainPresenceRow>();
+            return string.IsNullOrEmpty(location)
+                ? new List<MainPresenceRow>()
+                : MainRowAccess.MainLocationRows(location);
+        }
 
-            int revision = _registry.Store.Revision;
-            if (_mainLocationRows != null && _mainLocationRevision == revision
-                && _mainLocationVersion == _registry.TotalNpcListVersion
-                && _mainLocationTime == Game1.timeOfDay && _mainLocationDay == MainCacheDay
-                && string.Equals(_mainLocationRowsName, location, StringComparison.Ordinal))
-                return _mainLocationRows;
-
+        // События локации: пересобираются только при смене шага, данных или прошедшем событии.
+        private List<MainPresenceRow> BuildMainLocationRows(string location, int now)
+        {
             var rows = new List<MainPresenceRow>();
             var presentList = MainLocationPresent(location);
             var present = new HashSet<string>(presentList, StringComparer.Ordinal);
-            foreach (var item in LocationEventBuilder.Build(location, Game1.timeOfDay,
+            foreach (var item in LocationEventBuilder.Build(location, now,
                 MainScheduleSpans(), presentList))
             {
                 switch (item.Kind)
@@ -337,13 +328,7 @@ namespace NpcTrackerMod.UI
             // Житель без расписания не событие: в обзоре остаются только те, у кого есть маршрут.
             rows.RemoveAll(row => row.Kind == MainRowKind.NoSchedule);
 
-            _mainLocationRows = rows;
-            _mainLocationRowsName = location;
-            _mainLocationRevision = revision;
-            _mainLocationVersion = _registry.TotalNpcListVersion;
-            _mainLocationTime = Game1.timeOfDay;
-            _mainLocationDay = MainCacheDay;
-            return _mainLocationRows;
+            return rows;
         }
 
         // Группы считаются до фильтра: счётчики остаются на виду, даже когда выбрана одна.

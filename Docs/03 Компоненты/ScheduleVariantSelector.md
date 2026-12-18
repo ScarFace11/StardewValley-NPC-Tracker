@@ -7,7 +7,7 @@ file: NpcTrackerMod/Scheduling/ScheduleVariantSelector.cs
 aliases:
   - ScheduleVariantSelector
   - Выбор ключа расписания
-updated: 2026-11-12
+updated: 2026-12-14
 status: stable
 ---
 
@@ -23,7 +23,7 @@ status: stable
 | --- | --- |
 | `GetDayOfWeek(int dayOfMonth)` | трёхбуквенный день недели из дня месяца 1–28; неположительный день нормализуется положительным остатком, без исключения |
 | `CandidateKeys(season, day, dayOfWeek, isMarried, isRaining, hearts, npcGender = null, npcName = null, isGreenRain = false, year = 1, passiveFestivals = null, isRoommate = false)` | кандидаты в порядке убывания приоритета |
-| `FindCandidateKey(availableKeys, …)` | первый кандидат, который есть в наборе; `null`, если совпадений нет |
+| `FindCandidateKey(availableKeys, …)` | первый кандидат, который есть в наборе без учёта регистра; `null`, если совпадений нет. Возвращается ключ в написании мода, потому что по нему расписание ищется в сырых данных |
 | `SelectFallback(availableKeys)` | фолбэк: `SimpleDayKeys` → ключ без `_` → первый ключ |
 
 ## Приоритеты
@@ -55,7 +55,7 @@ status: stable
 
 ## Фолбэк
 
-`SimpleDayKeys` = `Mon..Sun`, `spring/summer/fall/winter`, `default`, `Default`, `rain`.
+`SimpleDayKeys` = `Mon..Sun`, `spring/summer/fall/winter`, `default`, `Default`, `rain`. Сравнение ключей в `SimpleDayKeys` и дня недели в `IsMarriageJobDay` идёт без учёта регистра (`tue`, `Spring`, `RAIN` тоже считаются простыми).
 
 Если ни один кандидат не найден, выбирается первый «простой» ключ; иначе первый ключ без `_`; иначе первый доступный. Пустой набор → `null`.
 

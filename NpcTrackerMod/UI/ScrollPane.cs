@@ -62,6 +62,10 @@ namespace NpcTrackerMod.UI
 
         public Rectangle Track(MenuFrame frame) => Track(AreaOf(frame));
 
+        /// <summary>Высота бегунка для любого списка меню: общий минимум и та же формула.</summary>
+        public static int ThumbHeight(Rectangle track, int itemCount, int visible) =>
+            UiMath.ThumbHeight(track.Height, itemCount, visible, MinThumb);
+
         public int ThumbHeight(Rectangle track) =>
             UiMath.ThumbHeight(track.Height, _contentHeight, _viewportHeight, MinThumb);
 

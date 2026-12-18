@@ -38,6 +38,30 @@ namespace NpcTrackerMod.Tests
             Assert.Equal((2400, "FarmHouse"), entries[0]);
         }
 
+        // Строка из JSON другого мода: лишние пробелы, табуляция и верхний регистр не должны терять слот.
+        [Theory]
+        [InlineData("2400  bed")]
+        [InlineData("2400\tbed")]
+        [InlineData("2400 BED")]
+        [InlineData("  2400   bed  ")]
+        public void Parse_BedSlotWithAnySpacing_GoesHome(string raw)
+        {
+            var entries = ScheduleTargetParser.Parse(raw, "FarmHouse");
+
+            var entry = Assert.Single(entries);
+            Assert.Equal((2400, "FarmHouse"), entry);
+        }
+
+        [Fact]
+        public void Parse_BedWithDoubleSpaces_BeforeOtherSlots_KeepsOrder()
+        {
+            var entries = ScheduleTargetParser.Parse("900  Town 1 1 2/2200  bed", "FarmHouse");
+
+            Assert.Equal(2, entries.Count);
+            Assert.Equal((900, "Town"), entries[0]);
+            Assert.Equal((2200, "FarmHouse"), entries[1]);
+        }
+
         [Fact]
         public void Parse_SkipsMailAndAnimationSlots()
         {

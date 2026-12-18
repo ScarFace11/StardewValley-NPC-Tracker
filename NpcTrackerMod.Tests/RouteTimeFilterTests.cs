@@ -80,6 +80,24 @@ namespace NpcTrackerMod.Tests
             Assert.Equal(100, RouteTimeFilter.LastKeyUpTo(keys, 100));
         }
 
+        // Запись после полуночи (01:00) — позже фильтра 12:00, а не раньше по числу часов.
+        [Fact]
+        public void IsAfterFilter_ComparesByClock()
+        {
+            Assert.False(RouteTimeFilter.IsAfterFilter(1100, 1200));
+            Assert.True(RouteTimeFilter.IsAfterFilter(1300, 1200));
+            Assert.True(RouteTimeFilter.IsAfterFilter(100, 1200));
+            Assert.True(RouteTimeFilter.IsAfterFilter(2500, 2400));
+            Assert.False(RouteTimeFilter.IsAfterFilter(2300, 2400));
+        }
+
+        [Fact]
+        public void IsAfterFilter_NoFilter_KeepsEverything()
+        {
+            Assert.False(RouteTimeFilter.IsAfterFilter(100, -1));
+            Assert.False(RouteTimeFilter.IsAfterFilter(2500, -1));
+        }
+
         [Fact]
         public void LastKeyUpTo_EmptyOrNull_ReturnsMinusOne()
         {

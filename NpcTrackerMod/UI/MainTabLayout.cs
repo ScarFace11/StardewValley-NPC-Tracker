@@ -139,6 +139,10 @@ namespace NpcTrackerMod.UI
             return ordered;
         }
 
+        /// <summary>Карточка остаётся, пока в развёрнутую таблицу прогноза влезают три строки вместе с ней.</summary>
+        public static bool ShowsCard(bool expanded, bool atTime, bool thirdRowFits) =>
+            !(expanded && atTime) || thirdRowFits;
+
         /// <summary>Сколько целых строк влезает между заголовком и действиями; 0 — места нет.</summary>
         public static int ListRows(int listTop, int listBottom, int rowHeight, int maxRows)
         {

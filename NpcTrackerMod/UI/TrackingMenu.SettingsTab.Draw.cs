@@ -81,6 +81,12 @@ namespace NpcTrackerMod.UI
                 TipIfHover(b, _worldRoutesCheck.Bounds, "settings.worldRoutes.tip");
             }
 
+            if (_festivalRoutesCheck != null && SettingsRowVisible(_festivalRoutesCheck.Bounds))
+            {
+                _festivalRoutesCheck.Draw(b, text => _hoverText = text);
+                TipIfHover(b, _festivalRoutesCheck.Bounds, "settings.festivalRoutes.tip");
+            }
+
             DrawSettingsColorRow(b, layout.RouteColorY, T("settings.routeColor"),
                 isRoute: true, "settings.routeColor.tip");
             DrawSettingsColorRow(b, layout.PosColorY, T("settings.positionColor"),
@@ -112,7 +118,7 @@ namespace NpcTrackerMod.UI
                 new Rectangle(SettingsContentLeft, y, SettingsContentWidth, SettingsHeaderH),
                 full => _hoverText = full);
 
-        /// <summary>Развёрнутый блок «Карта и клетки»: превью карты, маршруты на карте, цвета и слой.</summary>
+        /// <summary>Развёрнутый блок «Карта и клетки»: слой, сетка, маршруты на карте и их цвета.</summary>
         private void DrawSettingsVisuals(SpriteBatch b)
         {
             // Слой клеток маршрута: поверх мира или на полу.
@@ -139,12 +145,6 @@ namespace NpcTrackerMod.UI
             {
                 _mapRouteColorsCheck.Draw(b, text => _hoverText = text);
                 TipIfHover(b, _mapRouteColorsCheck.Bounds, "settings.mapRoutes.colors.tip");
-            }
-
-            if (_mapCheck != null && SettingsRowVisible(_mapCheck.Bounds))
-            {
-                _mapCheck.Draw(b, text => _hoverText = text);
-                TipIfHover(b, _mapCheck.Bounds, "settings.mapPreview.tip");
             }
         }
 
@@ -283,9 +283,8 @@ namespace NpcTrackerMod.UI
             var  rect = ResetSettingsBtnRect();
             bool hov  = rect.Contains(Game1.getMouseX(), Game1.getMouseY());
 
-            // Сброс — деревянная кнопка с тёмно-красной подписью, как на вкладке NPC.
-            UiTheme.DrawButton(b, rect, T("settings.reset"), hov, new Color(146, 44, 30),
-                style: UiTheme.ButtonStyle.Danger);
+            // Нейтральная деревянная кнопка: сброс настроек — не удаление и не ошибка.
+            UiTheme.DrawButton(b, rect, T("settings.reset"), hov);
 
             if (hov) _hoverText = T("settings.reset.tip");
         }
@@ -310,9 +309,10 @@ namespace NpcTrackerMod.UI
                 b.Draw(Game1.staminaRect, rect,
                     ModConfig.ParseColor(PaletteHex[i], Color.White));
 
+                // Рамка стоит в просвете между ячейками и не закрывает цвет.
                 if (rect.Contains(mouse.X, mouse.Y))
-                    UiTheme.DrawInkBox(b, new Rectangle(rect.X - 3, rect.Y - 3,
-                        rect.Width + 6, rect.Height + 6), Color.White);
+                    UiTheme.DrawRowBorder(b, new Rectangle(rect.X - 2, rect.Y - 2,
+                        rect.Width + 4, rect.Height + 4), UiColors.Ink, 3);
             }
     }
     }

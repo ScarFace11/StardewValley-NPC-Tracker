@@ -19,7 +19,7 @@ status: stable
 
 ## ModConfig (`ModConfig.cs`)
 
-Сериализуется SMAPI в `config.json` через `Helper.ReadConfig<ModConfig>()`.
+Сериализуется SMAPI в `config.json` через `Helper.ReadConfig<ModConfig>()` — при запуске в `ModEntry.Entry` и по команде `npctracker_reload` (`ModEntry.ReloadConfigCommand`). Перечитка не меняет объект: `Core/ConfigReload.Apply` переносит публичные свойства в тот же экземпляр, поэтому меню и рендереры сразу видят новые значения, а закрытые сеттеры (версии кешей) остаются на месте. Списки и словари сравниваются по содержимому: одинаковый `config.json` даёт 0 изменённых полей и не подменяет живые коллекции.
 
 | Свойство | Тип | По умолчанию | Смысл |
 | --- | --- | --- | --- |
@@ -30,15 +30,17 @@ status: stable
 | `PositionColor` | `string` | `"Blue"` | цвет позиции NPC |
 | `LastActiveTab` | `int` | `0` | последняя вкладка меню по стабильному ID: 0 Main, 1 NPC, 2 Settings, 3 Info (только Debug), 4 Routes |
 | `PerfDiagnostics` (только DEBUG) | `bool` | `false` | писать в лог замеры отрисовки и построения маршрутов; в Release-сборке поля нет |
-| `ShowMapPreview` | `bool` | `true` | карта локации в подсказке инспектора тайла |
+| `FestivalRoutesGlobal` | `bool` | `true` | показывать фестивальные расписания (`NightMarket_3`, `NightMarket` и др.) в глобальном маршруте и списке шагов в любой день; `false` — только в день фестиваля |
 | `ShowMapRoutes` | `bool` | `true` | маршруты NPC на игровой карте в `GameMenu` |
 | `MapRoutesSingleColor` | `bool` | `false` | красить все маршруты на карте одним `RouteColor` вместо цветов по NPC; действует только при `ShowMapRoutes` |
-| `DrawRoutesOnTop` | `bool` | `true` | рисовать клетки поверх мира; `false` — до мира, как плитка пола |
-| `ShowGameFaces` | `bool` | `true` | `true` — игровые лица из спрайта, `false` — портреты; в настройках галочка «Портреты NPC» использует обратное значение |
+| `MapRouteOffsetX` | `int` | `0` | ручной сдвиг маршрутов на карте по X в пикселях; входит в ключ оверлея |
+| `MapRouteOffsetY` | `int` | `0` | ручной сдвиг маршрутов на карте по Y в пикселях; входит в ключ оверлея |
+| `DrawRoutesOnTop` | `bool` | `false` | рисовать клетки поверх мира; `false` — до мира, как плитка пола |
+| `ShowGameFaces` | `bool` | `false` | `true` — игровые лица из спрайта, `false` — портреты; в настройках галочка «Портреты NPC» использует обратное значение |
 | `DebugRouteBreaks` | `bool` | `false` | красные кресты в точках обрыва дневного маршрута |
 | `EnableRouteCache` | `bool` | `false` | кэш дневных и глобальных маршрутов после профилирования |
 | `ShowTechnicalNames` | `bool` | `false` | диагностический режим: внутренние имена локаций и `UniqueID` модов вместо читаемых подписей |
-| `DepartureAlertMinutes` | `int` | `30` | порог уведомления об уходе: 30, 60, 90 или 120 игровых минут, шаг совпадает с шагом игрового времени в 10 минут; ручное значение сводит `NearestAlertMinutes` к ближайшему шагу `AlertMinuteSteps` |
+| `DepartureAlertMinutes` | `int` | `30` | порог уведомления об уходе: 30, 60, 90 или 120 игровых минут, шаг совпадает с шагом игрового времени в 10 минут; ручное значение сводит `NearestAlertMinutes` через `AlertLimits.Nearest` (разница в `long`, без переполнения на `int.MinValue`) к ближайшему шагу `AlertMinuteSteps` |
 | `QuietMode` | `bool` | `false` | не показывать уведомления об уходе |
 | `DepartureAlertMutedNpcs` | `List<string>` | пусто | NPC, для которых уведомления отключены: переключает колокол в инспекторе |
 | `NpcAlertMinutes` | `Dictionary<string, int>` | пусто | личный порог NPC; нет записи — действует `DepartureAlertMinutes`; читается `AlertMinutesFor` |

@@ -27,6 +27,43 @@ namespace NpcTrackerMod.Scheduling
             return GetActiveKeyCore(npc, monitor, keySet.ToDictionary(k => k, _ => string.Empty));
         }
 
+        /// <summary>Идёт ли сейчас праздник или пассивный фестиваль (ванильный или модовый).</summary>
+        public static bool HasFestivalToday()
+        {
+            if (Game1.netWorldState?.Value?.ActivePassiveFestivals?.Count > 0) return true;
+
+            try { return Utility.isFestivalDay(); }
+            catch { return false; }
+        }
+
+        /// <summary>ID всех пассивных фестивалей игры и модов, включая активные сегодня.</summary>
+        public static HashSet<string> GetKnownFestivalIds()
+        {
+            var ids = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+            var active = Game1.netWorldState?.Value?.ActivePassiveFestivals;
+            if (active != null)
+            {
+                foreach (string id in active)
+                    if (!string.IsNullOrWhiteSpace(id)) ids.Add(id.Trim());
+            }
+
+            try
+            {
+                var data = DataLoader.PassiveFestivals(Game1.content);
+                if (data != null)
+                {
+                    foreach (string id in data.Keys)
+                        if (!string.IsNullOrWhiteSpace(id)) ids.Add(id.Trim());
+                }
+            }
+            catch
+            {
+                // Без данных игры остаются активные фестивали и известные названия.
+            }
+
+            return ids;
+        }
+
         /// <summary>Возвращает ключ пола NPC для кастомных расписаний.</summary>
         public static string GetGenderKey(NPC npc)
         {

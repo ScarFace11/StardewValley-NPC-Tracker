@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -83,6 +84,7 @@ namespace NpcTrackerMod
 
             _state.NotifySelectedNpcNamesChanged();
             _state.SwitchTargetNPC = _state.SelectedNpcNames.Count > 0;
+            NpcSelection.ResetStepTrackingIfEmpty(_state, _state.SelectedNpcNames.Count);
             _state.CurrentNpcName = NpcSelection.ResolveCurrentAfterRemoval(
                 _state.SelectedNpcNames, _state.CurrentNpcName);
             _state.SelectedVariantKey = null;
@@ -179,13 +181,7 @@ namespace NpcTrackerMod
             state.NpcSelected = 0;
             state.PreviousLocationName = null;
             state.NpcCount = 0;
-            state.RouteStepMode = false;
-            state.RouteStepIndex = 0;
-            state.RouteStepTime = 0;
-            state.RouteStepTotal = 0;
-            state.RouteStepScheduleKey = null;
-            state.RouteStepNpcName = null;
-            state.RouteStepSnapToTime = false;
+            NpcSelection.ResetStepTracking(state);
             state.LocationSet = false;
             state.RealMillisecondsPerGameMinute = NpcTravelTime.RealMillisecondsPerGameMinute;
         }
@@ -195,14 +191,85 @@ namespace NpcTrackerMod
         {
             _state.ClearSelectedNpcs();
             _state.NotifySelectedNpcNamesChanged();
+            NpcSelection.ResetStepTracking(_state);
             _state.CurrentNpcName = null;
-            _state.StepNpcName = null;
             _state.SwitchTargetNPC = false;
             _state.SelectedVariantKey = null;
             _state.SwitchBuildVariant = false;
             _tileRenderer.Clear();
             _state.CurrentNpcList.Clear();
             _state.SwitchGetNpcPath = true;
+        }
+
+        /// <summary>Перечитывает config.json и применяет значения без перезапуска игры.</summary>
+        private void ReloadConfigCommand(string command, string[] args)
+        {
+            string path = Path.Combine(Helper.DirectoryPath, "config.json");
+            if (!File.Exists(path))
+            {
+                Monitor.Log("config.json нет: настройки прежние.", LogLevel.Warn);
+                return;
+            }
+
+            // ReadConfig на битом JSON молча возвращает значения по умолчанию — сначала проверяем синтаксис.
+            string json;
+            try
+            {
+                json = File.ReadAllText(path);
+            }
+            catch (Exception ex)
+            {
+                Monitor.Log($"config.json не прочитан, настройки прежние: {ex.Message}", LogLevel.Warn);
+                return;
+            }
+
+            if (!ConfigReload.IsJsonObject(json))
+            {
+                Monitor.Log("config.json не JSON-объект, настройки прежние.", LogLevel.Warn);
+                return;
+            }
+
+            // Читаем тем же терпимым способом, что и при запуске: одно неверное поле не отменяет остальные.
+            if (!ConfigRead.TryDeserialize(json, out ModConfig fresh, out int skipped))
+            {
+                Monitor.Log("config.json не разобран, настройки прежние.", LogLevel.Warn);
+                return;
+            }
+
+            if (skipped > 0)
+                Monitor.Log($"config.json: полей с неверным типом пропущено — {skipped}.", LogLevel.Warn);
+
+            string stylesBefore = RouteStyleSignature(_config);
+            int changed = ConfigReload.Apply(_config, fresh);
+
+            // Те же шаги, что в Entry: порог сводится к шагу, тексты и лог читают конфиг.
+            _config.DepartureAlertMinutes = ModConfig.NearestAlertMinutes(_config.DepartureAlertMinutes);
+            LogFixedAlertMinutes(_config);
+            DisplayText.ShowTechnicalNames = _config.ShowTechnicalNames;
+#if DEBUG
+            LogSettings.Verbose = _config.PerfDiagnostics;
+#endif
+
+            // Оформление живёт в кешах по версии: без смены подписи они не заметили бы новое.
+            if (RouteStyleSignature(_config) != stylesBefore) _config.NotifyRouteStylesChanged();
+
+            RefreshAllScreens();
+            Monitor.Log(changed == 0
+                ? "config.json перечитан: значений не изменилось."
+                : $"config.json перечитан: изменено полей — {changed}.",
+                LogLevel.Info);
+        }
+
+        // Сравнение оформления по содержимому: словарь после перечитки новый, но может быть тем же.
+        private static string RouteStyleSignature(ModConfig config)
+        {
+            if (config?.NpcRouteStyles == null) return string.Empty;
+
+            var pairs = new List<string>(config.NpcRouteStyles.Count);
+            foreach (var pair in config.NpcRouteStyles)
+                pairs.Add(KeyText.Format(pair.Key) + "=" + KeyText.Format(pair.Value));
+            pairs.Sort(StringComparer.Ordinal);
+            return string.Join("|", pairs);
         }
 
         /// <summary>Сбрасывает кеши всех экранов после общего изменения маршрутов.</summary>
@@ -258,8 +325,11 @@ namespace NpcTrackerMod
 
             _state.NotifySelectedNpcNamesChanged();
             _state.SwitchTargetNPC = _state.SelectedNpcNames.Count > 0;
+            NpcSelection.ResetStepTrackingIfEmpty(_state, _state.SelectedNpcNames.Count);
             _state.CurrentNpcName = NpcSelection.ResolveCurrentAfterRemoval(
                 _state.SelectedNpcNames, _state.CurrentNpcName);
+            _state.SelectedVariantKey = null;
+            _state.SwitchBuildVariant = false;
 
             _tileRenderer.Clear();
             _state.CurrentNpcList.Clear();
@@ -331,7 +401,6 @@ namespace NpcTrackerMod
                 locationName: npc.currentLocation.Name,
                 onOpenInMenu: OpenInspectorNpcInMenu,
                 onOpenSteps: OpenInspectorNpcInSteps,
-                                        showMapPreview: _config.ShowMapPreview,
                         useGameFaces: _config.ShowGameFaces,
                         refreshOwners: GetTileOwners,
                         routeColor: _config.RouteColor,
@@ -343,7 +412,8 @@ namespace NpcTrackerMod
                             // Цвет и скрытие видны сразу: старые клетки без очистки не перекрасятся.
                             _tileRenderer.Clear();
                             _state.SwitchGetNpcPath = true;
-                        });
+                        },
+                        onResetSelection: ResetNpcSelection);
 
             Game1.playSound("smallSelect");
         }

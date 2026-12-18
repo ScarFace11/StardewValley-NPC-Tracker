@@ -23,10 +23,8 @@ namespace NpcTrackerMod.UI
         // Две служебные строки сверху: поиск и фильтр «только с жителями».
         private static int MainLocationHeaderRows => 2;
 
-        // Полоса прокрутки занимает место, только когда список действительно листается.
-        private int MainLocationListReserve(Rectangle list) =>
-            _mainLocationDropdownValues.Count > MainLocationDropdownRows(list)
-                ? ScrollPane.Inset : 0;
+        // Место под полосу прокрутки зарезервировано всегда: ширина поля не скачет при фильтрации.
+        private static int MainLocationListReserve => ScrollPane.Inset;
 
         private Rectangle MainLocationSearchRowRect(Rectangle list) =>
             MainLocationRowRect(list, 0);
@@ -40,7 +38,7 @@ namespace NpcTrackerMod.UI
         // Строка тянется до правого края рамки, если скроллбара нет.
         private Rectangle MainLocationRowRect(Rectangle list, int row) =>
             new Rectangle(list.X + 8, list.Y + 4 + row * DropdownLayout.RowH,
-                Math.Max(1, list.Width - 8 - MainLocationListReserve(list)),
+                Math.Max(1, list.Width - 8 - MainLocationListReserve),
                 DropdownLayout.RowH - 2);
 
         private static int MainLocationDropdownRows(Rectangle list) =>
@@ -287,14 +285,13 @@ namespace NpcTrackerMod.UI
         {
             if (!_mainLocationDropdownOpen) return false;
 
-            switch (key)
+            switch (MenuInput.List(ToMenuKey(key)))
             {
-                case Keys.Up: MoveMainLocationDropdown(frame, -1); return true;
-                case Keys.Down: MoveMainLocationDropdown(frame, +1); return true;
-                case Keys.Enter:
-                case Keys.Space: ApplyMainLocation(_mainLocationDropdownIndex); return true;
-                case Keys.Escape: CloseMainLocationDropdown(); return true;
-                case Keys.Tab: CloseMainLocationDropdown(); return false;
+                case MenuListAction.MovePrevious: MoveMainLocationDropdown(frame, -1); return true;
+                case MenuListAction.MoveNext: MoveMainLocationDropdown(frame, +1); return true;
+                case MenuListAction.Consume: return true;
+                case MenuListAction.Apply: ApplyMainLocation(_mainLocationDropdownIndex); return true;
+                case MenuListAction.Close: CloseMainLocationDropdown(); return true;
                 default: return false;
             }
         }
@@ -398,7 +395,7 @@ namespace NpcTrackerMod.UI
 
             // Поиск и фильтр сидят на своей плашке: список под ними начинается за её рамкой.
             var header = new Rectangle(list.X + 8, list.Y + 4,
-                Math.Max(1, list.Width - 8 - MainLocationListReserve(list)),
+                Math.Max(1, list.Width - 8 - MainLocationListReserve),
                 MainLocationHeaderRows * DropdownLayout.RowH - 2);
             // Служебная плашка нейтральная: пшеничный тон остаётся только у выбранной локации.
             UiTheme.DrawRowFill(b, header, UiColors.Parchment);
@@ -454,8 +451,8 @@ namespace NpcTrackerMod.UI
                 Math.Max(1, track.Height - MainLocationHeaderRows * DropdownLayout.RowH));
             if (track.Height <= 0) return;
 
-            int thumbH = UiMath.ThumbHeight(track.Height,
-                _mainLocationDropdownValues.Count, rows, 20);
+            int thumbH = ScrollPane.ThumbHeight(track,
+                _mainLocationDropdownValues.Count, rows);
             int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH,
                 _mainLocationDropdownScroll, MainLocationDropdownMaxScroll(frame));
             UiTheme.DrawScrollbar(b, track, thumbY, thumbH);
@@ -489,9 +486,8 @@ namespace NpcTrackerMod.UI
             if (fit == 0) iconsW = 0;
 
             int textW = Math.Max(1, rect.Width - 18 - iconsW);
-            string fitLabel = UiText.Fit(Game1.smallFont, label, textW);
 
-            UiText.Draw(b, Game1.smallFont, label,
+            string shownLabel = UiText.Draw(b, Game1.smallFont, label,
                 new Rectangle(rect.X + 8, rect.Y, textW, rect.Height),
                 UiColors.Ink, UiTextAlign.Left, 1f, true, 0.88f, null);
 
@@ -521,7 +517,7 @@ namespace NpcTrackerMod.UI
                     UiColors.Ink, UiTextAlign.Center, 1f, false, 0.88f, null);
             }
 
-            if (rect.Contains(mouse) && (fitLabel != label || fit < npcs.Count))
+            if (rect.Contains(mouse) && (shownLabel != label || fit < npcs.Count))
             {
                 _mainLocationTipValue = MainLocationKey(location);
                 _mainLocationTipNpcs = npcs;

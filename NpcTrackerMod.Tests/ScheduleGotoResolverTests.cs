@@ -61,5 +61,51 @@ namespace NpcTrackerMod.Tests
 
             Assert.Equal("900 Town 1 1 2", ScheduleGotoResolver.Resolve(raw, "900 Town 1 1 2"));
         }
+
+        [Fact]
+        public void Resolve_VanillaKeyInAnotherCase_Resolves()
+        {
+            var raw = new Dictionary<string, string>
+            {
+                ["spring"] = "900 Town 1 1 2"
+            };
+
+            Assert.Equal("900 Town 1 1 2", ScheduleGotoResolver.Resolve(raw, "GOTO Spring"));
+        }
+
+        [Fact]
+        public void Resolve_CustomKeyInAnotherCase_Resolves()
+        {
+            var custom = new Dictionary<string, List<string>>
+            {
+                ["Spring"] = new List<string> { "900 Town 1 1 2" }
+            };
+
+            Assert.Equal("900 Town 1 1 2", ScheduleGotoResolver.Resolve(custom, "GOTO spring"));
+        }
+
+        [Fact]
+        public void Resolve_VanillaGotoWithWhitespaceAroundValue_ResolvesChain()
+        {
+            var raw = new Dictionary<string, string>
+            {
+                ["spring"] = "  GOTO summer \n",
+                ["summer"] = "900 Town 1 1 2"
+            };
+
+            Assert.Equal("900 Town 1 1 2", ScheduleGotoResolver.Resolve(raw, "\tGOTO Spring  "));
+        }
+
+        [Fact]
+        public void Resolve_CustomGotoWithWhitespaceAroundValue_Resolves()
+        {
+            var custom = new Dictionary<string, List<string>>
+            {
+                ["Spring"] = new List<string> { "900 Town 1 1 2", " GOTO Summer " },
+                ["summer"] = new List<string> { "1000 Town 2 2 2" }
+            };
+
+            Assert.Equal("1000 Town 2 2 2", ScheduleGotoResolver.Resolve(custom, "  GOTO spring"));
+        }
     }
 }

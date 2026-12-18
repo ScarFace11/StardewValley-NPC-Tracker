@@ -50,6 +50,10 @@ namespace NpcTrackerMod.Core
             return hasSelectedTime && buffer.Count > 0;
         }
 
+        /// <summary>Запись позже фильтра: 01:00 после полуночи тоже скрыта фильтром 12:00.</summary>
+        public static bool IsAfterFilter(int time, int timeFilter) =>
+            timeFilter >= 0 && ScheduleClock.IsFuture(time, timeFilter);
+
         /// <summary>Последний ключ шага не позже времени: сравнение по сквозному времени, а не по числу.</summary>
         public static int LastKeyUpTo(List<int> keys, int timeFilter)
         {

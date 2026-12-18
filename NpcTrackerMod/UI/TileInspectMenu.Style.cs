@@ -33,8 +33,6 @@ namespace NpcTrackerMod.UI
             "...#####..."
         };
 
-        // Индекс карточки с открытым списком; -1 — список закрыт.
-        private int _styleOpen = -1;
 
         private static readonly RouteStyleMode[] StyleModes =
         {
@@ -112,12 +110,12 @@ namespace NpcTrackerMod.UI
         private Rectangle StylePlateRect(int index)
         {
             var button = StyleBtnRect(index);
-            int height = button.Height + STYLE_OPTIONS * STYLE_ROW_H
-                + STYLE_CHEVRON_H + STYLE_CHEVRON_PAD;
+            int height = InspectStyleRules.PlateHeight(button.Height, STYLE_OPTIONS, STYLE_ROW_H,
+                STYLE_CHEVRON_H, STYLE_CHEVRON_PAD);
 
             // У нижней кромки плашка сдвигается вверх, чтобы её строки оставались кликабельными.
-            int y = Math.Min(button.Y, BY + BoxH - 8 - height);
-            return new Rectangle(button.X, Math.Max(BY + HEADER_H, y), button.Width, height);
+            int y = InspectStyleRules.PlateTop(button.Y, height, BY + BoxH, BY + HEADER_H);
+            return new Rectangle(button.X, y, button.Width, height);
         }
 
         /// <summary>Квадрат и стрелка одной колонкой: позиция не меняется при раскрытии плашки.</summary>
@@ -129,12 +127,19 @@ namespace NpcTrackerMod.UI
                 STYLE_ICON, STYLE_ICON);
         }
 
+        /// <summary>Верхняя часть плашки на месте кнопки: при сдвиге вверх содержимое едет с ней.</summary>
+        private Rectangle StylePlateButtonRect(int index)
+        {
+            var plate = StylePlateRect(index);
+            return new Rectangle(plate.X, plate.Y, plate.Width, StyleBtnRect(index).Height);
+        }
+
         private Rectangle StyleRowRect(int index, int option)
         {
             var plate = StylePlateRect(index);
-            var button = StyleBtnRect(index);
-            return new Rectangle(plate.X + 4, button.Bottom + option * STYLE_ROW_H,
-                plate.Width - 8, STYLE_ROW_H);
+            var button = StylePlateButtonRect(index);
+            int y = InspectStyleRules.RowTop(plate.Y, button.Height, option, STYLE_ROW_H);
+            return new Rectangle(plate.X + 4, y, plate.Width - 8, STYLE_ROW_H);
         }
 
         private Rectangle StyleChevronRect(int index)
@@ -243,7 +248,7 @@ namespace NpcTrackerMod.UI
 
             string npcName = _npcData[_styleOpen].Name;
             var plate = StylePlateRect(_styleOpen);
-            var button = StyleBtnRect(_styleOpen);
+            var button = StylePlateButtonRect(_styleOpen);
             UiTheme.DrawWoodTrack(b, plate, Color.Wheat);
 
             // Верх плашки — сама кнопка: текущий образец остаётся на своей позиции.

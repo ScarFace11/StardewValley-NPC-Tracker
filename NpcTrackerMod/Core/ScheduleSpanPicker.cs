@@ -18,8 +18,20 @@ namespace NpcTrackerMod.Core
 
         /// <summary>Отрезок, в который попадает выбранное время: последний при варпе в один момент.</summary>
         public static bool TryGetSpanAt(IReadOnlyList<ScheduleSpan> spans, int time,
-            out string location) =>
-            TryGetSpanAtNormalized(spans, ScheduleClock.Normalize(time), out location);
+            out string location)
+        {
+            int normalized = ScheduleClock.Normalize(time);
+            return TryGetSpanAtNormalized(spans, normalized, out location)
+                || TryGetOpenEndedLastSpan(spans, normalized, out location);
+        }
+
+        /// <summary>Отрезок идёт сейчас: обе стороны сравниваются по сквозному времени, а не по числу часов.</summary>
+        public static bool IsCurrent(ScheduleSpan span, int time)
+        {
+            int now = ScheduleClock.Normalize(time);
+            return ScheduleClock.Normalize(span.Start) <= now
+                && (span.IsOpenEnded || now <= ScheduleClock.Normalize(span.End));
+        }
 
         /// <summary>Текущий отрезок и его конец: первая будущая другая локация; у последнего отрезка конца нет.</summary>
         public static bool TryGetStay(IReadOnlyList<ScheduleSpan> spans, int time,
@@ -56,6 +68,7 @@ namespace NpcTrackerMod.Core
             int normalizedTime, out string location)
         {
             location = null;
+            if (spans == null) return false;
             for (int i = spans.Count - 1; i >= 0; i--)
             {
                 var span = spans[i];
@@ -87,7 +100,7 @@ namespace NpcTrackerMod.Core
                     && SameLocation(span.Location, currentLocation)) continue;
 
                 int start = ScheduleClock.Normalize(span.Start);
-                if (start <= current || start >= best) continue;
+                if (start <= current || start > best) continue;
 
                 best     = start;
                 location = span.Location;
@@ -132,7 +145,7 @@ namespace NpcTrackerMod.Core
                     || SameLocation(span.Location, location)) continue;
 
                 int start = ScheduleClock.Normalize(span.Start);
-                if (start <= normalizedTime || start >= best) continue;
+                if (start <= normalizedTime || start > best) continue;
 
                 best        = start;
                 time        = span.Start;

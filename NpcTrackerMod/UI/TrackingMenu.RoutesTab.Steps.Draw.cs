@@ -116,7 +116,7 @@ namespace NpcTrackerMod.UI
             var track = DropdownLayout.ScrollTrack(list);
             if (track.Height <= 0) return;
 
-            int thumbH = UiMath.ThumbHeight(track.Height, _stepNpcPickValues.Count, rows, 20);
+            int thumbH = ScrollPane.ThumbHeight(track, _stepNpcPickValues.Count, rows);
             int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH,
                 _stepNpcPickScroll, maxScroll);
             UiTheme.DrawScrollbar(b, track, thumbY, thumbH);
@@ -186,8 +186,8 @@ namespace NpcTrackerMod.UI
             var track = DropdownLayout.ScrollTrack(list);
             if (track.Height <= 0) return;
 
-            int thumbH = UiMath.ThumbHeight(track.Height,
-                _stepNpcDropdownValues.Count, rows, 20);
+            int thumbH = ScrollPane.ThumbHeight(track,
+                _stepNpcDropdownValues.Count, rows);
             int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH,
                 _stepNpcDropdownScroll, maxScroll);
             UiTheme.DrawScrollbar(b, track, thumbY, thumbH);

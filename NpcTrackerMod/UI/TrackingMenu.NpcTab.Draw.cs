@@ -64,7 +64,7 @@ namespace NpcTrackerMod.UI
             bool hover = button.Contains(mouse);
 
             UiTheme.DrawButton(b, button, T("npc.settings"), hover,
-                hover ? UiColors.Gold : UiColors.Ink);
+                UiColors.Ink);
             if (hover) _hoverText = T("npc.settings.tip");
 
             if (!_npcSettingsOpen) return;
@@ -126,7 +126,7 @@ namespace NpcTrackerMod.UI
             string label = UiText.Fit(Game1.smallFont, full, rect.Width - 28);
 
             UiTheme.DrawButton(b, rect, label, hover,
-                hover ? UiColors.Gold : UiColors.Ink);
+                UiColors.Ink);
 
             // Подпись режима уже на кнопке: отдельная подсказка только мешает.
         }

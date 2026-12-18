@@ -31,9 +31,25 @@ namespace NpcTrackerMod
             if (!Context.IsWorldReady) return;
             if (!_dayActive) return;
 
+            _hudNotice.Update((int)Game1.currentGameTime.ElapsedGameTime.TotalMilliseconds);
+
             UpdateGameClockRate();
 
             bool worldScreen = Context.ScreenId == 0;
+
+            // Смена настройки фестивальных маршрутов пересобирает день и глобальные маршруты.
+            if (_lastFestivalRoutesGlobal != _config.FestivalRoutesGlobal)
+            {
+                _lastFestivalRoutesGlobal = _config.FestivalRoutesGlobal;
+                _festivalRoutesRebuildPending = true;
+            }
+            if (_festivalRoutesRebuildPending && Game1.activeClickableMenu == null)
+            {
+                _festivalRoutesRebuildPending = false;
+                // Фарм-хэнд не перезаписывает авторитетные маршруты хоста.
+                if (_routeSync == null || !_routeSync.ShouldSkipLocalBuild)
+                    RebuildFestivalRoutes();
+            }
 
             // Фолбэк для фарм-хэндов: локальное построение, если снапшот хоста не пришёл.
             if (worldScreen) _routeSync?.Tick();
@@ -154,37 +170,23 @@ namespace NpcTrackerMod
             _clockSampleRealMs = now;
         }
 
-        // Та же цель, что первой строкой списка Главной: текущий NPC, иначе ближайший уход.
-        private string ResolveAlertTarget()
-        {
-            var entries = new List<KeyValuePair<string, int>>(_state.SelectedNpcNames.Count);
-            foreach (string name in _state.SelectedNpcNames)
-            {
-                NPC npc = _registry.FindNpc(name);
-                string location = npc?.currentLocation?.Name;
-                int? left = null;
-                if (!string.IsNullOrEmpty(location)
-                    && ScheduleDisplayHelper.TryGetStayUntil(npc, location, out int until))
-                    left = ScheduleTime.MinutesUntil(Game1.timeOfDay, until);
-
-                entries.Add(new KeyValuePair<string, int>(name,
-                    MainTabLayout.StaySortKey(left)));
-            }
-
-            return MainTabLayout.ResolveTarget(
-                MainTabLayout.OrderRows(entries, _state.CurrentNpcName), _state.CurrentNpcName);
-        }
-
-        /// <summary>Показывает HUD-сообщения о скором уходе выбранных NPC.</summary>
+        /// <summary>Показывает уведомления о скором уходе избранных NPC в правом верхнем углу.</summary>
         private void CheckNpcAlerts()
         {
             if (!Context.IsWorldReady) return;
 
-            // Видимая цель «Главного» плюс остальные выбранные: кнопка оповещений и HUD работают с одним набором.
-            var names = AlertScope.Resolve(_state.SelectedNpcNames, ResolveAlertTarget());
+            // Прыжок вперёд внутри дня: перешагнутый уход иначе пропал бы между проверками.
+            bool jumped = _alertClock.Advance(Game1.Date.TotalDays, Game1.timeOfDay,
+                out int fromMinutes, out int toMinutes);
+
+            // Только избранное: NPC вне избранного уведомлений не даёт.
+            var names = AlertScope.Resolve(_state.SelectedNpcNames, null);
             if (names.Count == 0) return;
 
-            bool quiet = _config.QuietMode || _state.QuietToday;
+            // Тихий режим молчит, но отсчёт времени уже сдвинут: после него старые уходы не всплывают.
+            if (_config.QuietMode || _state.QuietToday) return;
+
+            if (jumped) ReportPassedStop(names, fromMinutes, toMinutes);
 
             // Уходы в одну минуту и в одну локацию идут одним сообщением, а не строкой на каждого.
             var alerts = new List<(int Time, string Location, int Minutes, string Npc)>();
@@ -192,7 +194,7 @@ namespace NpcTrackerMod
             {
                 NPC npc = _registry.FindNpc(name);
                 string npcLocation = npc?.currentLocation?.Name;
-                if (quiet || _config.IsAlertMuted(name) || npc == null
+                if (_config.IsAlertMuted(name) || npc == null
                     || string.IsNullOrEmpty(npcLocation))
                     continue;
 
@@ -201,10 +203,8 @@ namespace NpcTrackerMod
                     _config.AlertMinutesFor(name), out var notice))
                     continue;
 
-                // В сплитскрине у каждого игрока свой набор уведомлений.
-                string key = $"{Context.ScreenId}|{name}|{notice.Time}|{notice.Location}";
-                if (_departureAlertsShown.Contains(key)) continue;
-                _departureAlertsShown.Add(key);
+                if (!_departureAlertsShown.TryMark(AlertKey(name, notice.Time, notice.Location)))
+                    continue;
 
                 alerts.Add((notice.Time, notice.Location, notice.MinutesLeft,
                     DisplayName(npc, name)));
@@ -220,7 +220,7 @@ namespace NpcTrackerMod
 
                 var npcs = group.Select(alert => alert.Npc).ToList();
                 int minutes = group.First().Minutes;
-                Game1.addHUDMessage(new HUDMessage(
+                _hudNotice.Add(
                     npcs.Count == 1
                         ? LocalizationHelper.Get(Helper.Translation, "hud.nextStop", new
                         {
@@ -233,25 +233,63 @@ namespace NpcTrackerMod
                             npcs = string.Join(", ", npcs),
                             location = target,
                             minutes
-                        }), 2));
+                        }));
             }
         }
 
-        private static string DisplayName(NPC npc, string fallback) =>
-            string.IsNullOrWhiteSpace(npc?.displayName) ? fallback : npc.displayName;
+        /// <summary>Прыжок через уход: одно сообщение о ближайшем перешагнутом переходе избранных NPC.</summary>
+        private void ReportPassedStop(List<string> names, int fromMinutes, int toMinutes)
+        {
+            var unmuted = new List<string>(names.Count);
+            foreach (string name in names)
+                if (!_config.IsAlertMuted(name)) unmuted.Add(name);
+
+            if (!DepartureAlert.TryGetNearestPassed(_pathStore, unmuted, fromMinutes, toMinutes,
+                    out var notice))
+                return;
+
+            // Тот же ключ, что у обычного алерта: повторный прыжок не даёт второе сообщение.
+            if (!_departureAlertsShown.TryMark(
+                    AlertKey(notice.NpcName, notice.Time, notice.Location)))
+                return;
+
+            string target = DisplayText.Location(notice.Location, Helper.Translation);
+            if (string.IsNullOrEmpty(target)) target = notice.Location;
+
+            NPC npc = _registry.FindNpc(notice.NpcName);
+            _hudNotice.Add(LocalizationHelper.Get(Helper.Translation, "hud.passedStop", new
+            {
+                npc = DisplayName(npc, notice.NpcName),
+                location = target
+            }));
+        }
+
+        // Один и тот же уход даёт одно сообщение любым путём; экран входит в ключ для сплитскрина.
+        private string AlertKey(string name, int time, string location) =>
+            $"{Context.ScreenId}|{KeyText.Format(name)}|{time}|{KeyText.Format(location)}";
+
+        private static string DisplayName(NPC npc, string fallback)
+        {
+            // Отсутствующий перевод игры — не имя: в уведомлении остаётся внутреннее имя.
+            string display = GameText.WithoutMissingTranslation(npc?.displayName);
+            return string.IsNullOrWhiteSpace(display) ? fallback : display;
+        }
 
         /// <summary>Строит тайминговые пути для текущего SelectedVariantKey и выбранного NPC. Вызывается из OnUpdateTicked при SwitchBuildVariant == true.</summary>
         private void BuildSelectedVariantRoute()
         {
             if (string.IsNullOrEmpty(_state.SelectedVariantKey)) return;
 
+            // В пошаговом режиме вариант строится для выбранного там NPC, а не для текущего.
+            string npcName = NpcSelection.ResolveVariantBuildNpc(
+                _state.RouteStepMode, _state.StepNpc, _state.CurrentNpcName);
             var npc = _registry.GameNpcs?.FirstOrDefault(
-                n => n?.Name == _state.CurrentNpcName);
+                n => n?.Name == npcName);
 
             if (npc == null)
             {
                 Monitor.Log(
-                    $"Не удалось построить вариант маршрута: NPC «{_state.CurrentNpcName}» не найден.",
+                    $"Не удалось построить вариант маршрута: NPC «{npcName}» не найден.",
                     LogLevel.Warn);
                 return;
             }

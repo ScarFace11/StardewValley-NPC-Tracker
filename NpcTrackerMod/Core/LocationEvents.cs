@@ -96,10 +96,12 @@ namespace NpcTrackerMod.Core
             return events;
         }
 
-        /// <summary>Все локации из расписаний, по алфавиту: из них собирается список выбора.</summary>
+        /// <summary>Все локации из расписаний, по алфавиту показанного имени: из них собирается список выбора.</summary>
+        /// <param name="displayOf">Подпись локации для игрока; без неё сортировка идёт по внутреннему имени.</param>
         public static List<string> LocationNames(
             IEnumerable<(string Npc, IReadOnlyList<ScheduleSpan> Spans)> npcs,
-            IEnumerable<string> currentLocations = null)
+            IEnumerable<string> currentLocations = null,
+            Func<string, string> displayOf = null)
         {
             var names = new List<string>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -112,10 +114,12 @@ namespace NpcTrackerMod.Core
 
                     foreach (var span in spans)
                     {
+                        // Пробелы по краям срезаются: " Town " и "Town" — одна локация.
+                        string name = span.Location?.Trim();
                         // Warp-комнаты — технические телепорты, в выборе локаций они не нужны.
-                        if (string.IsNullOrWhiteSpace(span.Location) || IsWarpLocation(span.Location)
-                            || !seen.Add(span.Location)) continue;
-                        names.Add(span.Location);
+                        if (string.IsNullOrWhiteSpace(name) || IsWarpLocation(name)
+                            || !seen.Add(name)) continue;
+                        names.Add(name);
                     }
                 }
             }
@@ -125,13 +129,29 @@ namespace NpcTrackerMod.Core
             {
                 foreach (string location in currentLocations)
                 {
-                    if (string.IsNullOrWhiteSpace(location) || IsWarpLocation(location)
-                        || !seen.Add(location)) continue;
-                    names.Add(location);
+                    string name = location?.Trim();
+                    if (string.IsNullOrWhiteSpace(name) || IsWarpLocation(name)
+                        || !seen.Add(name)) continue;
+                    names.Add(name);
                 }
             }
 
-            names.Sort(StringComparer.Ordinal);
+            // Подпись считается один раз на локацию: каждый вызов displayOf читает i18n и игру.
+            var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string name in names)
+            {
+                string label = displayOf?.Invoke(name);
+                labels[name] = string.IsNullOrEmpty(label) ? name : label;
+            }
+
+            // Сортировка по подписи, при равных подписях — по внутреннему имени.
+            var culture = StringComparer.CurrentCultureIgnoreCase;
+            names.Sort((left, right) =>
+            {
+                int byLabel = culture.Compare(labels[left], labels[right]);
+                return byLabel != 0 ? byLabel : string.CompareOrdinal(left, right);
+            });
+
             return names;
         }
 
@@ -141,8 +161,8 @@ namespace NpcTrackerMod.Core
 
         private static void Add(List<LocationEvent> events, HashSet<string> seen, LocationEvent item)
         {
-            string key = string.Join("|", item.NpcName, (int)item.Kind, item.Time,
-                item.From ?? string.Empty, item.To ?? string.Empty);
+            string key = string.Join("|", KeyText.Format(item.NpcName), (int)item.Kind, item.Time,
+                KeyText.Format(item.From), KeyText.Format(item.To));
             if (seen.Add(key)) events.Add(item);
         }
 

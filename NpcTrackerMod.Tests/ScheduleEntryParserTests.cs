@@ -33,6 +33,34 @@ namespace NpcTrackerMod.Tests
         public void ShouldSkip_NullOrWhitespace_IsNotSkipped(string entry)
             => Assert.False(ScheduleEntryParser.ShouldSkip(entry));
 
+        // ── SplitSlot / IsBedSlot: внешние строки модов ───────────────────────────
+
+        [Theory]
+        [InlineData("2200 bed", 2)]
+        [InlineData("2200  bed", 2)]   // лишний пробел из JSON мода
+        [InlineData("2200\tbed", 2)]
+        [InlineData("  2200   bed  ", 2)]
+        [InlineData("", 0)]
+        [InlineData(null, 0)]
+        public void SplitSlot_DropsEmptyParts(string slot, int expected)
+            => Assert.Equal(expected, ScheduleEntryParser.SplitSlot(slot).Length);
+
+        [Theory]
+        [InlineData("2200 bed", true)]
+        [InlineData("2200  bed", true)]
+        [InlineData("2200 BED", true)]
+        [InlineData("2200 bed 1", false)]
+        [InlineData("2200 Town", false)]
+        public void IsBedSlot_AnySpacingAndCase(string slot, bool expected)
+            => Assert.Equal(expected, ScheduleEntryParser.IsBedSlot(ScheduleEntryParser.SplitSlot(slot)));
+
+        [Fact]
+        public void IsBedSlot_NullOrEmpty_IsFalse()
+        {
+            Assert.False(ScheduleEntryParser.IsBedSlot(null));
+            Assert.False(ScheduleEntryParser.IsBedSlot(new string[0]));
+        }
+
         // ── Parse: базовые случаи ─────────────────────────────────────────────────
 
         [Fact]

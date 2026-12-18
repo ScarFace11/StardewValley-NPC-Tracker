@@ -90,6 +90,31 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void WithoutCurrentLocation_SameTimeWarp_PromotesLastStop()
+        {
+            var view = ScheduleView.Create(Spans((900, "Town"), (900, "BusStop")), 800, null);
+
+            Assert.True(view.Current.HasValue);
+            Assert.Equal("BusStop", view.Current.Value.Location);
+            Assert.Equal(900, view.Current.Value.Start);
+            Assert.False(view.Next.HasValue);
+        }
+
+        [Fact]
+        public void SameTimeWarp_NextStopIsLastLocation()
+        {
+            var view = ScheduleView.Create(
+                Spans((800, "Farm"), (900, "Town"), (900, "BusStop"), (1000, "Saloon")),
+                850, "Farm");
+
+            Assert.True(view.Current.HasValue);
+            Assert.Equal("Farm", view.Current.Value.Location);
+            Assert.True(view.Next.HasValue);
+            Assert.Equal(900, view.Next.Value.Start);
+            Assert.Equal("BusStop", view.Next.Value.Location);
+        }
+
+        [Fact]
         public void EmptyScheduleWithoutLocation_HasNoQuickStops()
         {
             var view = ScheduleView.Create(new List<ScheduleSpan>(), 1200, null);

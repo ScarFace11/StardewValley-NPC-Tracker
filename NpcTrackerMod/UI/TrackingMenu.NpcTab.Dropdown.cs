@@ -58,14 +58,14 @@ namespace NpcTrackerMod.UI
             RebuildInteractive();
         }
 
-        private void CloseNpcDropdown()
+        private void CloseNpcDropdown(bool rebuild = true)
         {
             if (_npcDropdown == NpcDropdownKind.None) return;
 
             _npcDropdown = NpcDropdownKind.None;
             _npcDropdownValues.Clear();
             _npcDropdownScroll = 0;
-            RebuildInteractive();
+            if (rebuild) RebuildInteractive();
         }
 
         private void MoveNpcDropdown(int delta)
@@ -143,25 +143,22 @@ namespace NpcTrackerMod.UI
         {
             if (_npcDropdown == NpcDropdownKind.None) return false;
 
-            switch (key)
+            switch (MenuInput.List(ToMenuKey(key)))
             {
-                case Microsoft.Xna.Framework.Input.Keys.Up:
+                case MenuListAction.MovePrevious:
                     MoveNpcDropdown(-1);
                     return true;
-                case Microsoft.Xna.Framework.Input.Keys.Down:
+                case MenuListAction.MoveNext:
                     MoveNpcDropdown(+1);
                     return true;
-                case Microsoft.Xna.Framework.Input.Keys.Enter:
-                case Microsoft.Xna.Framework.Input.Keys.Space:
+                case MenuListAction.Consume:
+                    return true;
+                case MenuListAction.Apply:
                     ApplyNpcDropdown(_npcDropdownIndex);
                     return true;
-                case Microsoft.Xna.Framework.Input.Keys.Escape:
+                case MenuListAction.Close:
                     CloseNpcDropdown();
                     return true;
-                case Microsoft.Xna.Framework.Input.Keys.Tab:
-                    // Tab уводит фокус с поля: список больше не к чему привязать.
-                    CloseNpcDropdown();
-                    return false;
                 default:
                     return false;
             }
@@ -229,7 +226,7 @@ namespace NpcTrackerMod.UI
             var track = DropdownLayout.ScrollTrack(list);
             if (track.Height <= 0) return;
 
-            int thumbH = UiMath.ThumbHeight(track.Height, _npcDropdownValues.Count, rows, 20);
+            int thumbH = ScrollPane.ThumbHeight(track, _npcDropdownValues.Count, rows);
             int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH, _npcDropdownScroll, maxScroll);
             UiTheme.DrawScrollbar(b, track, thumbY, thumbH);
     }

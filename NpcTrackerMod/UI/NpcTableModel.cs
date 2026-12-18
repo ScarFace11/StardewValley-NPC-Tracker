@@ -159,7 +159,7 @@ namespace NpcTrackerMod.UI
         public string DisplayLocationName(string name) => DisplayText.Location(name, _i18n);
 
         public string FormatTime(int time) =>
-            time < 0 ? T("time.all") : DisplayText.Time(time);
+            time < 0 ? T("time.all") : DisplayText.TimeOfDay(time);
 
         private string T(string key) => LocalizationHelper.Get(_i18n, key);
 
@@ -297,10 +297,8 @@ namespace NpcTrackerMod.UI
 
         private void RefreshModGroups()
         {
-            ModGroups = _registry.NpcModSource.Values
-                .Distinct()
-                .OrderBy(s => s)
-                .ToList();
+            // Пункты фильтра — те же подписи, что в строках, и по алфавиту.
+            ModGroups = NpcListQuery.SortedLabels(_registry.NpcModSource.Values);
 
             // Активный мод мог исчезнуть: возвращаемся к «Все моды».
             if (ModFilter != null && !ModGroups.Contains(ModFilter))

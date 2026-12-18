@@ -47,12 +47,34 @@ namespace NpcTrackerMod.Tests
         }
 
         [Theory]
+        [InlineData(2600, 100, 1380)]
+        [InlineData(2600, 0, 1320)]
+        [InlineData(2500, 0, 1380)]
+        [InlineData(100, 2500, 0)]
+        [InlineData(2600, 2600, 0)]
+        public void MinutesUntil_AfterMidnightUsesTheSameScheduleClockWithoutNegative(
+            int fromTime, int toTime, int expected)
+        {
+            Assert.Equal(expected, ScheduleTime.MinutesUntil(fromTime, toTime));
+        }
+
+        [Theory]
         [InlineData(950, "09:50")]
         [InlineData(2400, "00:00")]
         [InlineData(2450, "00:50")]
         public void Format_UsesTwentyFourHourClock(int gameTime, string expected)
         {
             Assert.Equal(expected, ScheduleTime.Format(gameTime));
+        }
+
+        [Theory]
+        [InlineData(600, "06:00")]
+        [InlineData(2400, "24:00")]
+        [InlineData(2500, "25:00")]
+        [InlineData(2600, "26:00")]
+        public void FormatOfDay_KeepsNextDayHoursForFilter(int gameTime, string expected)
+        {
+            Assert.Equal(expected, ScheduleTime.FormatOfDay(gameTime));
         }
 
         [Fact]
@@ -65,6 +87,19 @@ namespace NpcTrackerMod.Tests
         public void EstimateTimes_WithoutHopsReturnsEmptyList()
         {
             Assert.Empty(ScheduleTime.EstimateTimes(900, 1000, 0));
+        }
+
+        [Fact]
+        public void EstimateTimes_MixedAfterMidnightFormats_UseOneTimeline()
+        {
+            Assert.Equal(new[] { 0, 25, 50 }, ScheduleTime.EstimateTimes(0, 2450, 2));
+            Assert.Equal(new[] { 100, 100, 100 }, ScheduleTime.EstimateTimes(100, 2500, 2));
+        }
+
+        [Fact]
+        public void EstimateTravelTimes_MixedAfterMidnightFormats_UseOneTimeline()
+        {
+            Assert.Equal(new[] { 0, 5, 10 }, ScheduleTime.EstimateTravelTimes(0, 2410, 2));
         }
     }
 }

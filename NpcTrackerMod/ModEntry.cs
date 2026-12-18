@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using HarmonyLib;
 using Microsoft.Xna.Framework;
@@ -69,7 +70,7 @@ namespace NpcTrackerMod
                     Routes  = routes,
                     Tooltip = new TooltipRenderer(tiles, _registry, _config, state, Helper.Translation, Monitor),
                     Tracker = new NpcTracker(state, _registry, routes, tiles),
-                    WorldMap = new WorldMapRouteRenderer(_pathStore, _registry, state, _config, Monitor),
+                    WorldMap = new WorldMapRouteRenderer(_pathStore, _registry, state, _config),
                     Compass = new NpcCompassRenderer(_registry, state, _config)
                 };
 
@@ -118,7 +119,11 @@ namespace NpcTrackerMod
         private readonly HashSet<string> _globalRoutesQueued = new HashSet<string>(StringComparer.Ordinal);
 
         // Один HUD-алерт на NPC и конкретный переход; сбрасывается в начале дня.
-        private readonly HashSet<string> _departureAlertsShown = new HashSet<string>(StringComparer.Ordinal);
+        private readonly AlertHistory _departureAlertsShown = new AlertHistory();
+        // Время прошлой проверки: по нему видно прыжок, перешагнувший уход.
+        private readonly AlertClock _alertClock = new AlertClock();
+        // Уведомления о следующей остановке: свой угол и своё время жизни.
+        private readonly HudNotice _hudNotice = new HudNotice();
         private ScheduleTransferResult _lastTransfer;
 
         // Dev-меню компилируется только при DeveloperBuild=true.
@@ -153,13 +158,53 @@ namespace NpcTrackerMod
             }
         }
 
+        /// <summary>Читает config.json по полям: неверный тип или null одного поля не сбрасывает остальные.</summary>
+        private ModConfig TryReadConfig(IModHelper helper)
+        {
+            string path = Path.Combine(helper.DirectoryPath, "config.json");
+            try
+            {
+                if (!File.Exists(path)) return new ModConfig();
+
+                if (!ConfigRead.TryDeserialize(File.ReadAllText(path), out ModConfig config,
+                        out int skipped))
+                {
+                    Monitor.Log("config.json не JSON-объект: взяты настройки по умолчанию.",
+                        LogLevel.Warn);
+                    return new ModConfig();
+                }
+
+                if (skipped > 0)
+                    Monitor.Log($"config.json: полей с неверным типом пропущено — {skipped}.",
+                        LogLevel.Warn);
+
+                LogFixedAlertMinutes(config);
+                return config;
+            }
+            catch (Exception ex)
+            {
+                Monitor.Log($"config.json не прочитан, взяты настройки по умолчанию: {ex.Message}",
+                    LogLevel.Warn);
+                return new ModConfig();
+            }
+        }
+
+        /// <summary>Пороги NPC вне 30–120 сводятся к диапазону; значение ≤ 0 означает «как у всех». </summary>
+        private void LogFixedAlertMinutes(ModConfig config)
+        {
+            int fixedCount = config.NormalizeAlertMinutes();
+            if (fixedCount > 0)
+                Monitor.Log($"config.json: личных порогов уведомлений исправлено — {fixedCount}.",
+                    LogLevel.Warn);
+        }
+
         // ── Entry ─────────────────────────────────────────────────────────────────
 
         public override void Entry(IModHelper helper)
         {
             _instance = this;
-            // Пустой config.json с литералом null даёт null: без замены мод падал на первом чтении поля.
-            _config = helper.ReadConfig<ModConfig>() ?? new ModConfig();
+            // Терпимое чтение config.json: поле с неверным типом не должно мешать загрузке мода.
+            _config = TryReadConfig(helper);
 #if DEBUG
             LogSettings.Verbose = _config.PerfDiagnostics;
 #endif
@@ -190,9 +235,19 @@ namespace NpcTrackerMod
             helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
             helper.Events.GameLoop.SaveLoaded += OnSaveLoaded;
             helper.Events.GameLoop.ReturnedToTitle += OnReturnedToTitle;
+            // Изменения мира поднимают версию превью: обход предметов в тик не нужен.
+            helper.Events.World.ObjectListChanged += OnObjectListChanged;
+            helper.Events.World.TerrainFeatureListChanged += OnTerrainFeatureListChanged;
+            helper.Events.World.BuildingListChanged += OnBuildingListChanged;
 
             // Загружаем JSON-расписания модов заранее, чтобы они были готовы к DayStarted
             _scheduleLoader.LoadAll();
+
+            // Перечитка config.json на ходу: подбор цветов и сдвигов без перезапуска игры.
+            Helper.ConsoleCommands.Add(
+                "npctracker_reload",
+                "Re-read config.json and rebuild the screens: npctracker_reload",
+                ReloadConfigCommand);
 
             #if DEBUG
             Helper.ConsoleCommands.Add(

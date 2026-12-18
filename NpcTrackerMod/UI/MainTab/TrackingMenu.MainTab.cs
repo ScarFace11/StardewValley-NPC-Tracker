@@ -56,16 +56,6 @@ namespace NpcTrackerMod.UI
             var titleRect = new Rectangle(MainTitleLeft, MainPlaceTitleTop, MainHeaderWidth, MainTitleH);
             if (MainRowVisible(titleRect))
                 UiTheme.DrawSectionHeader(b, title, titleRect, full => _hoverText = full);
-
-            // Время в шапке кликается: возвращает ползунок на «сейчас» без отдельной кнопки.
-            if (MainNowLabelRect() is Rectangle now)
-            {
-                UiText.Draw(b, Game1.smallFont, T("main.time.now",
-                        new { time = DisplayText.Time(Game1.timeOfDay) }), now,
-                    UiColors.Time, UiTextAlign.Right, 1f, true, 0.87f, null);
-                if (now.Contains(Game1.getMouseX(), Game1.getMouseY()))
-                    _hoverText = T("main.time.now.tip");
-            }
         }
 
         private void DrawMainTableButton(SpriteBatch b, MainFrame frame)
@@ -75,7 +65,7 @@ namespace NpcTrackerMod.UI
             bool hover = rect.Contains(mouse);
             UiTheme.DrawButton(b, rect, string.Empty, hover);
             DrawExpandIcon(b, rect.X + (rect.Width - 20) / 2,
-                rect.Y + (rect.Height - 20) / 2, 20, hover ? UiColors.Gold : UiColors.Ink);
+                rect.Y + (rect.Height - 20) / 2, 20, UiColors.Ink);
             if (hover) _hoverText = T("main.table.expand.tip");
         }
 

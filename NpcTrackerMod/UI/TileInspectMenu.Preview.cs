@@ -205,17 +205,17 @@ namespace NpcTrackerMod.UI
 
         /// <summary>Ключ пересборки тайлов: меняется вместе с маршрутом, выбором и кадром.</summary>
         private string PreviewRouteKey() => string.Join("|",
-            _previewLocation,
+            KeyText.Format(_previewLocation),
             _registry.Store.Revision,
             _selectionSignature,
             _state.SwitchTargetNPC,
-            _state.CurrentNpcName ?? string.Empty,
-            _state.StepNpcName ?? string.Empty,
+            KeyText.Format(_state.CurrentNpcName),
+            KeyText.Format(_state.StepNpcName),
             _state.SwitchGlobalNpcPath,
             _state.RouteStepMode,
             _state.RouteStepIndex,
             _state.TimeFilter,
-            _state.SelectedVariantKey ?? string.Empty,
+            KeyText.Format(_state.SelectedVariantKey),
             _registry.TotalNpcList.Count);
 
         /// <summary>Добавляет в набор тайлы маршрута одного NPC для текущей локации превью.</summary>

@@ -37,20 +37,20 @@ namespace NpcTrackerMod.UI
             var rows = new List<MainPresenceRow>(_registry.Villagers.Count);
             foreach (var villager in _registry.Villagers)
             {
+                // Та же правда, что в таблице NPC: без расписания и маршрута — отдельный статус.
+                if (_registry.HidesVillager(villager.Name, null))
+                {
+                    rows.Add(new MainPresenceRow(villager.Name, null, 0, null,
+                        MainRowKind.NoSchedule));
+                    continue;
+                }
+
                 var npc = _registry.FindNpc(villager.Name);
                 if (npc == null)
                 {
                     // Имя есть в списке, но NPC нет в мире: строка остаётся с тем же статусом.
                     rows.Add(new MainPresenceRow(villager.Name, null, 0, null,
                         MainRowKind.UnknownLocation));
-                    continue;
-                }
-
-                // Та же правда, что в таблице NPC: без расписания и маршрута — отдельный статус.
-                if (_registry.HidesVillager(npc.Name, null))
-                {
-                    rows.Add(new MainPresenceRow(npc.Name, null, 0, null,
-                        MainRowKind.NoSchedule));
                     continue;
                 }
 
@@ -149,15 +149,12 @@ namespace NpcTrackerMod.UI
             return rows;
         }
 
-        // Все известные жители: список листается, поэтому в него попадает и тот, кто ещё не уходит.
-        private List<MainPresenceRow> MainAllRows()
-        {
-            int revision = _registry.Store.Revision;
-            if (_mainAllRows != null && _mainAllTime == Game1.timeOfDay
-                && _mainAllDay == MainCacheDay && _mainAllRevision == revision
-                && _mainAllVersion == _registry.TotalNpcListVersion)
-                return _mainAllRows;
+        // Тот же путь, что проверяют MainRowSourceTests: шаг на десять минут и остаток от точного времени.
+        private List<MainPresenceRow> MainAllRows() => MainRowAccess.MainAllRows();
 
+        // Все известные жители: список листается, поэтому в него попадает и тот, кто ещё не уходит.
+        private List<MainPresenceRow> BuildMainAllRows()
+        {
             // Те же жители, что и во вкладке NPC: без локации строка показывает «неизвестно».
             var rows = new List<MainPresenceRow>(_registry.Villagers.Count);
             foreach (var villager in _registry.Villagers)
@@ -170,12 +167,7 @@ namespace NpcTrackerMod.UI
                 rows.Add(row);
             }
 
-            _mainAllRows = rows;
-            _mainAllTime = Game1.timeOfDay;
-            _mainAllDay = MainCacheDay;
-            _mainAllRevision = revision;
-            _mainAllVersion = _registry.TotalNpcListVersion;
-            return _mainAllRows;
+            return rows;
         }
 
         private List<MainPresenceRow> MainSelectedRows()
@@ -199,13 +191,13 @@ namespace NpcTrackerMod.UI
         // Ближайшее событие: запись расписания или реальная смена тайла, если она раньше.
         private MainPresenceRow BuildMainPresenceRow(string name, string npcLocation)
         {
-            if (string.IsNullOrEmpty(npcLocation))
-                return new MainPresenceRow(name, null, 0, null, MainRowKind.UnknownLocation);
-
             var npc = _registry.FindNpc(name);
             if (_registry.HidesVillager(name, null))
                 return new MainPresenceRow(name, null, 0, null,
                     MainRowKind.NoSchedule, npcLocation);
+
+            if (string.IsNullOrEmpty(npcLocation))
+                return new MainPresenceRow(name, null, 0, null, MainRowKind.UnknownLocation);
 
             bool hasStop = ScheduleDisplayHelper.TryGetNextStop(npc, out int stopTime,
                 out string stopLocation);
@@ -249,7 +241,9 @@ namespace NpcTrackerMod.UI
             if (!finished && spans != null && spans.Count > 0)
             {
                 var lastSpan = spans[spans.Count - 1];
-                if (lastSpan.Start <= Game1.timeOfDay && !lastSpan.IsOpenEnded)
+                // Сравнение по сквозному времени: 01:00 в расписании — это не «уже прошло» днём.
+                if (!ScheduleClock.IsFuture(lastSpan.Start, Game1.timeOfDay)
+                    && !lastSpan.IsOpenEnded)
                     finished = true;
             }
 
@@ -362,7 +356,7 @@ namespace NpcTrackerMod.UI
             };
             var allRows = rows;
             // Карточка — выделение ближайшего: её строка уходит из списка, чтобы житель не повторялся.
-            int cardRow = MainTabLayout.CardRowIndex(rows, nearest);
+            int cardRow = MainCardShown ? MainTabLayout.CardRowIndex(rows, nearest) : -1;
             if (cardRow >= 0)
             {
                 var withoutCard = new List<MainPresenceRow>(rows);
@@ -375,8 +369,7 @@ namespace NpcTrackerMod.UI
             bool showExpand = !MainTableOpen && allRows.Count >= 3;
             int rowH = MainRowH;
             int listBottom = MainListBottomFor(viewMode);
-            // Карточка есть во всех режимах, включая «На время»: житель показан отдельно от списка.
-            int cardH = MainCardH;
+            int cardH = MainCardShown ? MainCardH : 0;
             int listHeaderTop = MainListHeaderTop;
             int tableTop = listHeaderTop + MainListHeaderH;
             int listTop = tableTop + MAIN_TABLE_TOP_PAD;
@@ -416,7 +409,9 @@ namespace NpcTrackerMod.UI
         private Rectangle MainTablePanelRect()
         {
             var window = Frame.Panel;
-            int height = Math.Min(Game1.uiViewport.Height - 16, window.Height + MainRowH * 3);
+            // В прогнозе панель выше на строку: три жителя должны влезать вместе с карточкой.
+            int rows = MainMode == MainViewMode.AtTime ? 4 : 3;
+            int height = Math.Min(Game1.uiViewport.Height - 16, window.Height + MainRowH * rows);
             int y = Math.Max(8, Math.Min(window.Y + (window.Height - height) / 2,
                 Game1.uiViewport.Height - 8 - height));
             return new Rectangle(window.X, y, window.Width, height);

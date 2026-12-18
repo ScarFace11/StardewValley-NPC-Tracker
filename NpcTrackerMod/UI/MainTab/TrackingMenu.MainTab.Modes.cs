@@ -114,11 +114,14 @@ namespace NpcTrackerMod.UI
             return widths;
         }
 
-        // Кнопки разной ширины стоят от левого края во всю строку.
+        // Кнопки разной ширины стоят по центру строки: подписи не липнут к левому краю.
         private Rectangle MainModeRect(MainFrame frame, int slot)
         {
             var widths = MainModeWidths(MainWidth);
-            int left = MainLeft;
+            int total = (widths.Length - 1) * MainGap;
+            foreach (int width in widths) total += width;
+
+            int left = MainLeft + Math.Max(0, (MainWidth - total) / 2);
             for (int i = 0; i < slot; i++) left += widths[i] + MainGap;
 
             return new Rectangle(left, MainModeTop, widths[slot], MainModeH);
@@ -140,24 +143,6 @@ namespace NpcTrackerMod.UI
             var bar = MainTimeBarRect();
             return new Rectangle(bar.X, bar.Y + (bar.Height - MainScopeFieldH) / 2,
                 MainNowButtonW, MainScopeFieldH);
-        }
-
-        // Ширина по шаблону часов: ярлык не дёргается, когда минута меняется.
-        private int MainNowLabelW => MainLabelW(T("main.time.now",
-            new { time = "00:00" })) + 2;
-
-        // В развёрнутой таблице ярлык сидит в строке названия, перед кнопкой возврата.
-        private Rectangle? MainNowLabelRect()
-        {
-            if (!MainTableOpen || MainMode != MainViewMode.AtTime) return null;
-
-            var button = MainTableCollapseRect();
-            int x = button.X - MainGap * 2 - MainNowLabelW;
-            // Узкая панель оставляет место названию: ярлык не рисуется, время двигают ползунком.
-            if (x - MainGap - MainLeft < 90) return null;
-
-            return new Rectangle(x, MainPlaceTitleTop + (MainTitleH - MainLineH) / 2,
-                MainNowLabelW, MainLineH);
         }
 
         private Rectangle MainTimeSliderTrackRect()
@@ -300,14 +285,13 @@ namespace NpcTrackerMod.UI
         {
             if (!_mainScopeDropdownOpen) return false;
 
-            switch (key)
+            switch (MenuInput.List(ToMenuKey(key)))
             {
-                case Keys.Up:   MoveMainScopeDropdown(frame, -1); return true;
-                case Keys.Down: MoveMainScopeDropdown(frame, +1); return true;
-                case Keys.Enter:
-                case Keys.Space: ApplyMainScope(_mainScopeDropdownIndex); return true;
-                case Keys.Escape: CloseMainScopeDropdown(); return true;
-                case Keys.Tab: CloseMainScopeDropdown(); return false;
+                case MenuListAction.MovePrevious: MoveMainScopeDropdown(frame, -1); return true;
+                case MenuListAction.MoveNext: MoveMainScopeDropdown(frame, +1); return true;
+                case MenuListAction.Consume: return true;
+                case MenuListAction.Apply: ApplyMainScope(_mainScopeDropdownIndex); return true;
+                case MenuListAction.Close: CloseMainScopeDropdown(); return true;
                 default: return false;
             }
         }

@@ -57,8 +57,12 @@ namespace NpcTrackerMod.Scheduling
 
                 var list = new List<(Point, string)>();
 
-                list.AddRange(
-                    location.warps.Select(w => (new Point(w.X, w.Y), w.TargetName)));
+                // Мод с битым варпом может положить null или пустое имя: такое ребро в граф не идёт.
+                foreach (var (x, y, target) in Core.WarpEdges.Collect(
+                    location.warps, warp => (warp.X, warp.Y, warp.TargetName)))
+                {
+                    list.Add((new Point(x, y), target));
+                }
 
                 list.AddRange(
                     location.doors.Pairs.Select(d => (d.Key, d.Value)));

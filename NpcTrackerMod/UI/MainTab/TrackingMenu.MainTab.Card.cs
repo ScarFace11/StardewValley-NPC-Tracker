@@ -49,15 +49,11 @@ namespace NpcTrackerMod.UI
                 lineY + (MainLineH - MAIN_FAV_H) / 2, MAIN_FAV_W, MAIN_FAV_H);
         }
 
-        // Прямоугольник карточки; null — когда карточки нет или она не влезла.
-        private Rectangle? MainCardRect(MainFrame frame)
-        {
-            if (frame.CardH <= 0) return null;
-
-            var card = new Rectangle(MainLeft, MainCardTop, MainWidth, frame.CardH);
-            // На очень крупном UI карточка не заезжает на нижнюю строку времени.
-            return !MainRowVisible(card) || card.Bottom > frame.ListBottom ? (Rectangle?)null : card;
-        }
+        // Прямоугольник карточки; null — когда карточки нет или она не влезла по MainCardFits.
+        private Rectangle? MainCardRect(MainFrame frame) =>
+            MainCardShown && frame.CardH > 0
+                ? new Rectangle(MainLeft, MainCardTop, MainWidth, frame.CardH)
+                : (Rectangle?)null;
 
         // Карточка над таблицей: режим задаёт только тексты, раскладка и подсказки общие.
         private void DrawMainCard(SpriteBatch b, MainFrame frame, Rectangle card, Point mouse)

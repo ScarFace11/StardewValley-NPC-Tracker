@@ -103,7 +103,17 @@ namespace NpcTrackerMod.Scheduling
 
         /// <summary>Возвращает true, если запись расписания достаточно полна для обработки.</summary>
         public static bool IsValid(string key, string rawData)
-            => !string.IsNullOrWhiteSpace(key) && rawData != null && rawData.Contains(" ");
+            => !string.IsNullOrWhiteSpace(key) && rawData != null
+               && (rawData.Contains(' ') || rawData.Contains('\t'));
+
+        /// <summary>Делит слот на части без пустых кусков: лишние пробелы из JSON мода не ломают разбор.</summary>
+        public static string[] SplitSlot(string slot) =>
+            (slot ?? string.Empty).Split(new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries);
+
+        /// <summary>Слот возврата домой «2200 bed»: число пробелов и регистр не важны.</summary>
+        public static bool IsBedSlot(string[] parts) =>
+            parts != null && parts.Length == 2
+            && string.Equals(parts[1], "bed", System.StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Возвращает true, если строка-слот расписания должна быть пропущена.</summary>
         public static bool ShouldSkip(string entry)

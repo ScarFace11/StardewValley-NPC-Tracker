@@ -156,6 +156,9 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
+            // Tab больше не навигация: не даём клавише уйти в старые пути или базу.
+            if (key == Microsoft.Xna.Framework.Input.Keys.Tab) return;
+
             if (_activeTab == TabMain && MainTableOpen && !_mainLocationDropdownOpen
                 && key == Microsoft.Xna.Framework.Input.Keys.Escape)
             {
@@ -227,7 +230,7 @@ namespace NpcTrackerMod.UI
                 return;
             }
 
-            // Tab и ↑/↓ водят клавиатурный фокус; на вкладке NPC ↑/↓ остаются за списком.
+            // WASD и ↑/↓ водят клавиатурный фокус; на вкладке NPC ↑/↓ остаются за списком.
             if (_pickingColor == null && HandleFocusKey(key)) return;
 
             // На вкладке NPC стрелки и PageUp/PageDown работают со списком.

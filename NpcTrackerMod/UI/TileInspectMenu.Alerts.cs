@@ -41,11 +41,9 @@ namespace NpcTrackerMod.UI
         // Значение порога и строка включения/выключения.
         private const int ALERT_ROWS = 2;
 
-        // Индекс карточки с открытой плашкой; -1 — плашка закрыта.
-        private int _alertOpen = -1;
 
         private bool AlertControlsVisible => _config != null;
-        private bool HasOpenAlert => _alertOpen >= 0 && _alertOpen < _npcData.Count;
+        private bool HasOpenAlert => InspectFavoritesRules.IsCardIndex(_alertOpen, _npcData.Count);
 
         /// <summary>Открывает плашку карточки, а при -1 закрывает её; список оформления закрывается.</summary>
         private void SetAlertPlate(int index)
@@ -60,10 +58,11 @@ namespace NpcTrackerMod.UI
         private Rectangle AlertBtnRect(int index)
         {
             var steps = StepsBtnRect(index);
-            int gap = Math.Max(8, UiMetrics.Gap + 1);
             var card = CardRect(index);
+            int width = Math.Max(1, CardRowButtons(index).Bell);
             return new Rectangle(
-                Math.Max(card.X + CARD_INSET, steps.X - gap - BTN_H), steps.Y, BTN_H, BTN_H);
+                Math.Max(card.X + CARD_INSET, steps.X - CardButtonGap - width),
+                steps.Y, width, BTN_H);
         }
 
         /// <summary>Плашка держится внутри окна, поэтому её строки всегда кликабельны; у нижней карточки она идёт вверх.</summary>
@@ -121,11 +120,14 @@ namespace NpcTrackerMod.UI
             return new Rectangle(row.Right - ALERT_ARROW_W, row.Y, ALERT_ARROW_W, row.Height);
         }
 
-        /// <summary>Видимая кнопка уведомлений под точкой; -1 — её нет.</summary>
+        /// <summary>Видимая кнопка уведомлений под точкой; -1 — её нет. Колокол есть только у избранных.</summary>
         private int AlertButtonAt(Point point)
         {
             for (int i = 0; i < _npcData.Count; i++)
             {
+                // Проверка без массивов: хит-тест зовётся каждый кадр ради подсказки.
+                if (!BellVisibleFor(i)) continue;
+
                 int cardTop = CardTopFor(i);
                 if (cardTop >= ContentBottom) break;
                 if (cardTop + CardSlotHeight(i) <= ContentTop) continue;
@@ -138,10 +140,10 @@ namespace NpcTrackerMod.UI
             return -1;
         }
 
-        /// <summary>Кнопка колокола: видна и при открытой плашке, без текста рядом.</summary>
+        /// <summary>Кнопка колокола: только у избранных, видна и при открытой плашке.</summary>
         private void DrawAlertControls(SpriteBatch b, int index)
         {
-            if (!AlertControlsVisible) return;
+            if (!BellVisibleFor(index)) return;
 
             var bell = AlertBtnRect(index);
             bool hover = bell.Contains(Game1.getMouseX(), Game1.getMouseY());
@@ -265,6 +267,9 @@ namespace NpcTrackerMod.UI
         /// <summary>Сдвигает личный порог по кругу 30/60/90/120, не закрывая плашку.</summary>
         private void StepAlertMinutes(int index, int delta, bool playSound)
         {
+            // Список карточек мог сузиться до перерисовки: чужой индекс не должен ронять ввод.
+            if (!InspectFavoritesRules.IsCardIndex(index, _npcData.Count)) return;
+
             string npcName = _npcData[index].Name;
             int current = _config.AlertMinutesFor(npcName);
             int position = Math.Max(0, Array.IndexOf(ModConfig.AlertMinuteSteps,
@@ -279,6 +284,8 @@ namespace NpcTrackerMod.UI
         /// <summary>Кнопки строки задают состояние прямо: выключенные уведомления живут в списке мута.</summary>
         private void SetAlertsEnabled(int index, bool enabled)
         {
+            if (!InspectFavoritesRules.IsCardIndex(index, _npcData.Count)) return;
+
             string npcName = _npcData[index].Name;
             var muted = _config.DepartureAlertMutedNpcs ??= new List<string>();
 

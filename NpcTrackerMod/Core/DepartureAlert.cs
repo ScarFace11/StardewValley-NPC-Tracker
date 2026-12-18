@@ -166,6 +166,83 @@ namespace NpcTrackerMod.Core
             return true;
         }
 
+        /// <summary>Ближайший уход, перешагнутый прыжком вперёд: время строго после from и не позже to (минуты расписания).</summary>
+        public static bool TryGetPassed(NpcPathStore store, string npcName, int fromMinutes,
+            int toMinutes, out DepartureNotice notice)
+        {
+            notice = default;
+            if (store == null || string.IsNullOrEmpty(npcName) || toMinutes <= fromMinutes
+                || !store.TimedDayPaths.TryGetValue(npcName, out var timedPath)
+                || timedPath == null || timedPath.Count == 0)
+                return false;
+
+            var times = new List<int>(timedPath.Keys);
+            times.Sort(ScheduleClock.Compare);
+
+            string previous = null;
+            int bestTime = 0;
+            int bestMinutes = int.MaxValue;
+            string bestLocation = null;
+
+            foreach (int time in times)
+            {
+                var segments = timedPath[time];
+                if (segments == null || segments.Count == 0) continue;
+
+                string destination = ArrivalLocation(store, npcName, time, segments);
+                if (string.IsNullOrEmpty(destination)) continue;
+
+                // Первый слот — старт дня, а не уход: переход виден по равным локациям шага.
+                string origin = previous ?? FirstSegmentLocation(segments);
+                if (!SameLocation(origin, destination))
+                {
+                    int minutes = ScheduleClock.Normalize(time);
+                    if (minutes > fromMinutes && minutes <= toMinutes && minutes < bestMinutes)
+                    {
+                        bestMinutes = minutes;
+                        bestTime = time;
+                        bestLocation = destination;
+                    }
+                }
+
+                previous = destination;
+            }
+
+            if (bestLocation == null) return false;
+
+            notice = new DepartureNotice(npcName, bestTime, bestLocation, toMinutes - bestMinutes);
+            return true;
+        }
+
+        /// <summary>Самый ранний перешагнутый уход среди названных NPC; дальние не нужны, чтобы не спамить.</summary>
+        public static bool TryGetNearestPassed(NpcPathStore store, IReadOnlyList<string> names,
+            int fromMinutes, int toMinutes, out DepartureNotice notice)
+        {
+            notice = default;
+            if (store == null || names == null || toMinutes <= fromMinutes) return false;
+
+            bool found = false;
+            int bestMinutes = int.MaxValue;
+
+            for (int i = 0; i < names.Count; i++)
+            {
+                if (!TryGetPassed(store, names[i], fromMinutes, toMinutes, out var candidate))
+                    continue;
+
+                int minutes = ScheduleClock.Normalize(candidate.Time);
+                // Равные мгновения решает локация: иначе порядок избранного менял бы сообщение.
+                if (found && (minutes > bestMinutes || (minutes == bestMinutes
+                    && string.CompareOrdinal(candidate.Location, notice.Location) >= 0)))
+                    continue;
+
+                found = true;
+                bestMinutes = minutes;
+                notice = candidate;
+            }
+
+            return found;
+        }
+
         /// <summary>Цель перехода — последний сегмент маршрута; маршрут с возвратом в currentLocation цели не имеет.</summary>
         private static string TransitionDestination(string destination, string currentLocation)
         {
@@ -199,6 +276,20 @@ namespace NpcTrackerMod.Core
                 if (SameLocation(name, location)) return true;
             }
             return false;
+        }
+
+        /// <summary>Локация первого сегмента шага — откуда NPC вышел этим слотом.</summary>
+        private static string FirstSegmentLocation(
+            IReadOnlyDictionary<string, HashSet<TilePoint>> segments)
+        {
+            if (segments == null) return null;
+
+            foreach (string location in segments.Keys)
+            {
+                if (!string.IsNullOrEmpty(location)) return location;
+            }
+
+            return null;
         }
 
         /// <summary>Локация последнего сегмента маршрута — куда NPC приходит этим слотом.</summary>

@@ -9,6 +9,9 @@ namespace NpcTrackerMod.UI
     /// <summary>Флажок: пустой квадрат без выбора и зелёная галочка при выборе, подпись справа.</summary>
     internal class ClickableCheckbox
     {
+        // Отступ подписи от левого края флажка: от него же считают сдвиг подчинённые строки настроек.
+        public const int LabelOffset = 44;
+
         public Rectangle Bounds { get; }
         public string    Label  { get; }
 
@@ -59,7 +62,7 @@ namespace NpcTrackerMod.UI
             UiTheme.DrawCheckSprite(b, Bounds.X, Bounds.Y + (Bounds.Height - 31) / 2,
                 IsChecked, IsEnabled ? 1f : 0.45f);
 
-            int   textX = Bounds.X + 44;
+            int   textX = Bounds.X + LabelOffset;
             float maxW  = Bounds.Right - textX;
             if (maxW <= 8) return;
 

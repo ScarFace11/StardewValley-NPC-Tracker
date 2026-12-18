@@ -14,6 +14,9 @@ namespace NpcTrackerMod.Core
         /// <summary>Время всегда в 24-часовом формате и не зависит от языка.</summary>
         public static string Time(int gameTime) => ScheduleTime.Format(gameTime);
 
+        /// <summary>Время фильтра без сворачивания после полуночи: 24:00–26:00.</summary>
+        public static string TimeOfDay(int gameTime) => ScheduleTime.FormatOfDay(gameTime);
+
         /// <summary>Дата из локализованных строк игры, с годом.</summary>
         public static string Date() =>
             SDate.From(Game1.Date).ToLocaleString(withYear: true);
@@ -108,8 +111,7 @@ namespace NpcTrackerMod.Core
                 && LocalizationHelper.TryGet(i18n, "source." + modId, out string alias))
                 return alias;
 
-            if (!string.IsNullOrWhiteSpace(displayName)) return displayName;
-            return string.IsNullOrEmpty(modId) ? string.Empty : LocationNames.Clean(modId);
+            return GameText.SourceName(modId, displayName);
         }
     }
 }

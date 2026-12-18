@@ -7,18 +7,24 @@ namespace NpcTrackerMod.Core
     public readonly struct ScheduleSpan
     {
         public ScheduleSpan(int start, int end, string location)
+            : this(start, end, location, end <= start)
         {
-            Start    = start;
-            End      = end;
-            Location = location;
         }
 
-        public int    Start    { get; }
-        public int    End      { get; }
-        public string Location { get; }
+        public ScheduleSpan(int start, int end, string location, bool openEnded)
+        {
+            Start      = start;
+            End        = end;
+            Location   = location;
+            IsOpenEnded = openEnded;
+        }
+
+        public int    Start       { get; }
+        public int    End         { get; }
+        public string Location    { get; }
 
         /// <summary>Последняя запись дня не имеет конца: считается открытой стоянкой.</summary>
-        public bool IsOpenEnded => End <= Start;
+        public bool IsOpenEnded { get; }
     }
 
     /// <summary>Склеивает подряд идущие записи одной локации: иначе один и тот же пункт занимает три строки.</summary>
@@ -32,11 +38,15 @@ namespace NpcTrackerMod.Core
 
             foreach (var (time, location) in entries)
             {
+                // Запись без цели не меняет локацию: иначе она разрезает стоянку.
+                if (string.IsNullOrEmpty(location)) continue;
+
                 int last = spans.Count - 1;
                 if (last >= 0 && string.Equals(spans[last].Location, location, StringComparison.Ordinal))
                 {
                     var previous = spans[last];
-                    spans[last] = new ScheduleSpan(previous.Start, time, location);
+                    spans[last] = new ScheduleSpan(previous.Start, time, location,
+                        time <= previous.Start);
                     continue;
                 }
 
@@ -44,10 +54,11 @@ namespace NpcTrackerMod.Core
                 if (last >= 0)
                 {
                     var previous = spans[last];
-                    spans[last] = new ScheduleSpan(previous.Start, time, previous.Location);
+                    // Закрытый следующим приходом отрезок не открытый, даже если время совпало (варп).
+                    spans[last] = new ScheduleSpan(previous.Start, time, previous.Location, false);
                 }
 
-                spans.Add(new ScheduleSpan(time, time, location));
+                spans.Add(new ScheduleSpan(time, time, location, true));
             }
 
             return spans;
@@ -61,6 +72,18 @@ namespace NpcTrackerMod.Core
 
             int first = spans[0].Start;
             if (first <= dayStart) return spans;
+
+            // Первая запись уже в доме: продлеваем её до начала суток без дубликата.
+            if (string.Equals(spans[0].Location, home, StringComparison.Ordinal))
+            {
+                var merged = new List<ScheduleSpan>(spans.Count);
+                var homeSpan = spans[0];
+                merged.Add(homeSpan.IsOpenEnded
+                    ? new ScheduleSpan(dayStart, dayStart, homeSpan.Location)
+                    : new ScheduleSpan(dayStart, homeSpan.End, homeSpan.Location));
+                for (int i = 1; i < spans.Count; i++) merged.Add(spans[i]);
+                return merged;
+            }
 
             var result = new List<ScheduleSpan>(spans.Count + 1)
             {

@@ -29,6 +29,13 @@ namespace NpcTrackerMod.UI
                 // Мышь снимает фокус клавиатуры: золотая рамка не должна оставаться после клика.
                 _snapVisible = false;
 
+                // Сброс забирает клик первым: открытый попап не должен съедать нажатие.
+                if (InspectFavoritesRules.ClicksReset(FavoritesResetButton(), x, y))
+                {
+                    ResetFavorites();
+                    return;
+                }
+
                 // Кнопка оформления и её список лежат в карточках: проверяются раньше остальных зон.
                 if (TryClickStyle(x, y, playSound)) return;
                 if (TryClickAlert(x, y, playSound)) return;
@@ -159,7 +166,7 @@ namespace NpcTrackerMod.UI
         public override void receiveScrollWheelAction(int direction)
         {
             // Колесо над портретом меняет масштаб карты, а не прокручивает карточки.
-            if (_previewIndex >= 0 && _showMapPreview)
+            if (_previewIndex >= 0)
             {
                 ZoomPreview(direction > 0 ? -PREVIEW_TILE_STEP : PREVIEW_TILE_STEP);
                 return;

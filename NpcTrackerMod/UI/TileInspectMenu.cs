@@ -42,7 +42,7 @@ namespace NpcTrackerMod.UI
         private int CardRowGap => Math.Max(6, UiMetrics.Gap);
         private int CardBottomPad => Math.Max(12, UiMetrics.Gap + 4);
         // Нижний отступ под счётчик страниц и его вариант, когда карточек больше, чем видно.
-        private int CounterFooter => Math.Max(24, UiMetrics.SmallLineH);
+        private int CounterFooter => Math.Max(InspectFavoritesRules.ResetFooter, UiMetrics.SmallLineH);
         private int MoreFooter => Math.Max(26, UiMetrics.SmallLineH) + UiMetrics.Gap;
         private int AvatarSize => UiMetrics.AvatarSize;
 
@@ -68,11 +68,12 @@ namespace NpcTrackerMod.UI
             }
         }
 
+        // Нижняя полоса: с «Ещё N» выше, иначе под кнопку сброса и счётчик.
+        private int FooterH => _npcData.Count > VisibleCards ? MoreFooter : CounterFooter;
+
         /// <summary>Высота меню по реальным слотам карточек: с «Ещё N» слот выше CARD_H.</summary>
-        private int BoxH =>
-            HEADER_H + UiMetrics.Gap
-            + VisibleSlotHeight
-            + (_npcData.Count > VisibleCards ? MoreFooter : CounterFooter);
+        private int BoxH => InspectLayoutRules.BoxHeight(HEADER_H, UiMetrics.Gap,
+            VisibleSlotHeight, FooterH, _npcData.Count == 0, UiMetrics.SmallLineH);
 
         // ── Зависимости ───────────────────────────────────────────────────────────
         private readonly IMonitor _monitor;
@@ -162,9 +163,6 @@ namespace NpcTrackerMod.UI
         // Портрет под курсором, чья карта показывается; -1 — превью скрыто.
         private int _previewIndex = -1;
 
-        // Карту в инспекторе можно выключить в настройках.
-        private readonly bool _showMapPreview;
-
         // Игровые лица включены в настройках; иначе сначала берётся портрет.
         private readonly bool _useGameFaces;
 
@@ -175,6 +173,12 @@ namespace NpcTrackerMod.UI
         private readonly ModConfig _config;
         private readonly Action _saveConfig;
         private readonly Action _onRouteStyleChanged;
+
+        /// <summary>Снимает выбор со всех жителей через ModEntry: выбор меняется только там.</summary>
+        private readonly Action _onResetSelection;
+
+        // Ширина подписи сброса в нижней полосе окна.
+        private int _favoritesLabelW;
 
         // Буфер time filter для превью: не аллоцируем наборы на каждый кадр.
         private readonly Dictionary<string, HashSet<TilePoint>> _previewRouteBuffer
@@ -211,14 +215,14 @@ namespace NpcTrackerMod.UI
             string locationName = null,
             Action<string> onOpenInMenu = null,
             Action<string> onOpenSteps = null,
-            bool showMapPreview = true,
             bool useGameFaces = true,
             Func<Point, List<(string NpcName, string TimeInfo)>> refreshOwners = null,
             string routeColor = null,
             string pinnedNpc = null,
             ModConfig config = null,
             Action saveConfig = null,
-            Action onRouteStyleChanged = null)
+            Action onRouteStyleChanged = null,
+            Action onResetSelection = null)
             : base(0, 0, BOX_W_MAX, 0)
         {
             _monitor     = monitor  ?? throw new ArgumentNullException(nameof(monitor));
@@ -230,12 +234,12 @@ namespace NpcTrackerMod.UI
             _onToggleNpc = onToggleNpc;
             _onOpenInMenu = onOpenInMenu;
             _onOpenSteps = onOpenSteps;
-            _showMapPreview = showMapPreview;
             _useGameFaces = useGameFaces;
             _routeColor = ModConfig.ParseColor(routeColor, Color.Green);
             _config = config;
             _saveConfig = saveConfig;
             _onRouteStyleChanged = onRouteStyleChanged;
+            _onResetSelection = onResetSelection;
             _refreshOwners = refreshOwners;
             _pinnedNpc = pinnedNpc;
             _owners = owners ?? new List<(string NpcName, string TimeInfo)>();
@@ -271,11 +275,78 @@ namespace NpcTrackerMod.UI
 
             ClampScrollState();
 
+            // Ширина подписи сброса меряется здесь: окно и язык меняются редко, а рисуется она каждый кадр.
+            _favoritesLabelW =
+                (int)Math.Ceiling(UiMeasure.Width(Game1.smallFont, T("inspect.favorites.reset")));
+
             _closeBtn = new ClickableTextureComponent(
                 new Rectangle(BX + width - 50, BY + 8, 44, 44),
                 Game1.mouseCursors, new Rectangle(337, 494, 12, 12), 3.5f);
 
             RebuildInteractive();
+        }
+
+        // ── Избранные ────────────────────────────────────────────────────────────────
+
+        private readonly InspectPopups _popups = new InspectPopups();
+        private int _styleOpen { get => _popups.StyleOpen; set => _popups.StyleOpen = value; }
+        private int _alertOpen { get => _popups.AlertOpen; set => _popups.AlertOpen = value; }
+
+        // Колокол и кнопка сброса живут только для избранных жителей.
+        private bool IsFavourite(string npcName) =>
+            InspectFavoritesRules.IsFavourite(_state.SelectedNpcNames, npcName);
+
+        private bool BellVisibleFor(int index) =>
+            InspectFavoritesRules.BellVisible(AlertControlsVisible, _state.SelectedNpcNames,
+                _npcData[index].Name);
+
+        // Один список флагов на отрисовку, хит-тест и регионы фокуса: решение не может разойтись.
+        private bool[] BellFlags()
+        {
+            var names = new string[_npcData.Count];
+            for (int i = 0; i < names.Length; i++) names[i] = _npcData[i].Name;
+            return InspectFavoritesRules.BellFlags(AlertControlsVisible, _state.SelectedNpcNames, names);
+        }
+
+        // Кнопка сброса: в узком окне без подписи, но всегда кликабельная.
+        private InspectResetButton? FavoritesResetButton() =>
+            InspectFavoritesRules.Reset(_state.SelectedNpcNames.Count, BX, BoxW, BY + BoxH, PAD,
+                _favoritesLabelW);
+
+        private void DrawFavoritesReset(SpriteBatch b, InspectResetButton button)
+        {
+            var rect = new Rectangle(button.X, button.Y, button.Width, button.Height);
+            bool hover = InspectFavoritesRules.ClicksReset(button, Game1.getMouseX(), Game1.getMouseY());
+            UiTheme.DrawButton(b, rect,
+                button.Compact ? string.Empty : T("inspect.favorites.reset"), hover);
+
+            // Значок вместо подписи: сердце с косой чертой — «снять всех».
+            if (button.Compact) DrawFavouritesResetIcon(b, rect, hover);
+
+            if (hover)
+                IClickableMenu.drawHoverText(b, T("inspect.favorites.reset.tip"), Game1.smallFont);
+        }
+
+        private static void DrawFavouritesResetIcon(SpriteBatch b, Rectangle rect, bool hover)
+        {
+            Color ink = hover ? UiColors.Ink : UiColors.InkSoft;
+            var heart = new Rectangle(211, 428, 7, 6);
+            var origin = new Vector2(rect.Center.X - 11, rect.Center.Y - 10);
+            b.Draw(Game1.mouseCursors, origin, heart, ink, 0f, Vector2.Zero, 3f,
+                SpriteEffects.None, 0.9f);
+
+            // Диагональ блоками 2×2: поворот батча не нужен.
+            for (int i = 0; i < 9; i++)
+                b.Draw(Game1.staminaRect,
+                    new Rectangle((int)origin.X + 2 + i * 2, (int)origin.Y + 2 + i * 2, 2, 2), ink);
+        }
+
+        private void ResetFavorites()
+        {
+            // Сброс закрывает открытые попапы, а не оставляет их на снятых жителях.
+            _popups.CloseAll();
+            _onResetSelection?.Invoke();
+            Game1.playSound("smallSelect");
         }
 
         /// <summary>Время отрезка: «09:30» для мгновенной записи и «09:30–15:00» для стоянки.</summary>
@@ -294,7 +365,7 @@ namespace NpcTrackerMod.UI
         private string DisplayLocation(string name) => DisplayText.Location(name, _i18n);
 
         /// <summary>Запись расписания скрыта фильтром времени?</summary>
-        private bool IsFiltered(int time) => _state.TimeFilter >= 0 && time > _state.TimeFilter;
+        private bool IsFiltered(int time) => RouteTimeFilter.IsAfterFilter(time, _state.TimeFilter);
 
         // ── Отрисовка ────────────────────────────────────────────────────────────
 
@@ -330,7 +401,8 @@ namespace NpcTrackerMod.UI
                 if (_npcData.Count == 0)
                 {
                     DrawCentered(b, T("inspect.empty"),
-                        BY + HEADER_H + Math.Max(40, UiMetrics.SmallLineH + 14), UiColors.InkSoft);
+                        BY + InspectLayoutRules.EmptyTextTop(HEADER_H, UiMetrics.Gap,
+                            UiMetrics.SmallLineH), UiColors.InkSoft);
                 }
                 else
                 {
@@ -343,6 +415,8 @@ namespace NpcTrackerMod.UI
                 DrawAlertTips(b);
                 DrawSnapFocus(b);
                 _closeBtn.draw(b);
+                if (FavoritesResetButton() is InspectResetButton favoritesReset)
+                    DrawFavoritesReset(b, favoritesReset);
 
                 // Подсказка относится к содержимому списка: над шапкой окна её не показываем.
                 if (_lineTip != null
@@ -350,7 +424,7 @@ namespace NpcTrackerMod.UI
                     IClickableMenu.drawHoverText(b, _lineTip, Game1.smallFont);
 
                 // Превью карты рисуется поверх карточек и только при наведении на портрет.
-                if (_previewIndex >= 0 && _showMapPreview && _previewIndex < _npcData.Count)
+                if (_previewIndex >= 0 && _previewIndex < _npcData.Count)
                     DrawMapPreview(b);
 
                 drawMouse(b);
@@ -417,15 +491,41 @@ namespace NpcTrackerMod.UI
             _dataRevision = revision;
             _selectionSignature = selection;
             var owners = OwnersWithTile(_refreshOwners?.Invoke(_tile) ?? _owners);
+            string expandedName = CardNameAt(_expandedCard);
+            string detailName = CardNameAt(_detailCard);
+            string styleName = CardNameAt(_styleOpen);
+            string alertName = CardNameAt(_alertOpen);
+            string previewName = CardNameAt(_previewIndex);
+            int detailRow = _detailRow;
 
             _npcData.Clear();
             _npcData.AddRange(TileInspectProvider.Build(
                 _registry, _state, owners, _registry.GameNpcs, _state.SelectedNpcNames, _pinnedNpc));
 
-            if (_expandedCard >= _npcData.Count) _expandedCard = -1;
-            if (_detailCard >= _npcData.Count) ClearDetail();
-            if (_styleOpen >= _npcData.Count || !HasStyleButton(_styleOpen)) _styleOpen = -1;
-            if (_alertOpen >= _npcData.Count) _alertOpen = -1;
+            // Раскрытие и подсписок привязаны к имени: после пересборки индекс мог указать на другого NPC.
+            _expandedCard = ReindexCard(expandedName);
+            int newDetail = ReindexCard(detailName);
+            int newRow = newDetail >= 0
+                ? InspectCardStateRules.ValidRow(detailRow,
+                    _npcData[newDetail].Schedule?.Count ?? 0)
+                : -1;
+            if (newDetail >= 0 && newRow >= 0)
+            {
+                _detailCard = newDetail;
+                _detailRow = newRow;
+                _detailLines.Clear();
+                _detailLines.AddRange(BuildDetailLines(_npcData[newDetail], newRow));
+            }
+            else
+            {
+                ClearDetail();
+            }
+            _styleOpen = ReindexCard(styleName);
+            if (_styleOpen >= 0 && !HasStyleButton(_styleOpen)) _styleOpen = -1;
+            _alertOpen = ReindexCard(alertName);
+            // Плашка колокола не висит у жителя, которого сняли с избранного.
+            if (_alertOpen >= 0 && !IsFavourite(_npcData[_alertOpen].Name)) _alertOpen = -1;
+            _previewIndex = ReindexCard(previewName);
             RebuildInteractive();
             ClampScrollState();
         }
@@ -448,8 +548,20 @@ namespace NpcTrackerMod.UI
             return result;
         }
 
+        private string CardNameAt(int index) =>
+            index >= 0 && index < _npcData.Count ? _npcData[index].Name : null;
+
+        private int ReindexCard(string npcName)
+        {
+            if (string.IsNullOrEmpty(npcName) || _npcData.Count == 0) return -1;
+
+            var names = new string[_npcData.Count];
+            for (int i = 0; i < names.Length; i++) names[i] = _npcData[i].Name;
+            return InspectCardStateRules.Reindex(names, npcName);
+        }
+
         private string SelectionSignature() =>
-            string.Join("|", _state.SelectedNpcNames.OrderBy(n => n, StringComparer.Ordinal));
+            string.Join("|", _state.SelectedNpcNames.OrderBy(n => n, StringComparer.Ordinal).Select(KeyText.Format));
 
         private void DrawCentered(SpriteBatch b, string text, int y, Color color)
         {
@@ -471,8 +583,9 @@ namespace NpcTrackerMod.UI
             if (_interactiveCards[_snapIndex] >= 0
                 && (r.Y < ContentTop || r.Bottom > ContentBottom)) return;
 
-            UiTheme.DrawInkBox(b, new Rectangle(r.X - 4, r.Y - 4, r.Width + 8, r.Height + 8),
-                new Color(255, 236, 170));
+            // Рамка фокуса — только обводка: заливка закрывала подпись и рамку элемента.
+            UiTheme.DrawRowBorder(b, new Rectangle(r.X - 4, r.Y - 4, r.Width + 8, r.Height + 8),
+                UiColors.RowFrame, 3);
         }
 
         /// <summary>Пересобирает интерактивные регионы: кнопки всех карточек + закрытие.</summary>
@@ -489,6 +602,8 @@ namespace NpcTrackerMod.UI
                 _interactiveCards.Add(card);
             }
 
+            bool[] bells = BellFlags();
+
             // Регистрируются все карточки, включая прокрученные: иначе геймпад до них не доходит.
             for (int i = 0; i < _npcData.Count; i++)
             {
@@ -497,7 +612,8 @@ namespace NpcTrackerMod.UI
                 Add(StepsBtnRect(i), () => OpenInSteps(_npcData[idx].Name, playSound: true), i);
                 Add(MenuBtnRect(i), () => OpenInMenu(_npcData[idx].Name, playSound: true), i);
                 Add(SelectBtnRect(i), () => ToggleNpc(_npcData[idx].Name, playSound: true), i);
-                Add(AlertBtnRect(i), () => ToggleAlertPlate(idx), i);
+                if (bells[idx])
+                    Add(AlertBtnRect(i), () => ToggleAlertPlate(idx), i);
 
                 if (_alertOpen != i) continue;
                 Add(AlertPrevRect(i), () => StepAlertMinutes(idx, -1, playSound: true), i);
@@ -510,6 +626,10 @@ namespace NpcTrackerMod.UI
             }
 
             Add(new Rectangle(BX + BoxW - 50, BY + 8, 44, 44), CloseInspector, -1);
+
+            if (FavoritesResetButton() is InspectResetButton favoritesReset)
+                Add(new Rectangle(favoritesReset.X, favoritesReset.Y,
+                    favoritesReset.Width, favoritesReset.Height), ResetFavorites, -1);
 
             _snapIndex = _interactive.Count == 0 ? 0 : Math.Min(keep, _interactive.Count - 1);
         }
@@ -684,31 +804,52 @@ namespace NpcTrackerMod.UI
         private int SelectBtnW =>
             Math.Max(UiButton.Width(T("inspect.btn.select")), UiButton.Width(T("inspect.btn.deselect")));
 
+        private int StepsBtnW => UiButton.Width(T("inspect.btn.steps"));
+
+        private int CardButtonGap => Math.Max(8, UiMetrics.Gap + 1);
+
+        private int CardButtonInsetRight => Math.Max(16, PAD - 6);
+
+        /// <summary>Ширины кнопок нижнего ряда по доступному месту: в узком окне ряд сжимается.</summary>
+        private (int Bell, int Steps, int Menu, int Select) CardRowButtons(int index)
+        {
+            var card = CardRect(index);
+            int available = Math.Max(0, card.Width - CARD_INSET - CardButtonInsetRight);
+            if (BellVisibleFor(index))
+            {
+                var fit = InspectCardRowRules.Fit(available, CardButtonGap, 4,
+                    BTN_H, StepsBtnW, MenuBtnW, SelectBtnW);
+                return (fit.W0, fit.W1, fit.W2, fit.W3);
+            }
+
+            var row = InspectCardRowRules.Fit(available, CardButtonGap, 3,
+                StepsBtnW, MenuBtnW, SelectBtnW, 0);
+            return (0, row.W0, row.W1, row.W2);
+        }
+
         /// <summary>Кнопка «Выбрать/Снять» в нижнем ряду карточки.</summary>
         private Rectangle SelectBtnRect(int index)
         {
             var card = CardRect(index);
-            return new Rectangle(card.Right - Math.Max(16, PAD - 6) - SelectBtnW,
-                card.Bottom - Math.Max(12, UiMetrics.Gap + 5) - BTN_H, SelectBtnW, BTN_H);
+            int width = Math.Max(1, CardRowButtons(index).Select);
+            return new Rectangle(card.Right - CardButtonInsetRight - width,
+                card.Bottom - Math.Max(12, UiMetrics.Gap + 5) - BTN_H, width, BTN_H);
         }
 
         /// <summary>Кнопка «Меню» в нижнем ряду карточки, слева от кнопки выбора.</summary>
         private Rectangle MenuBtnRect(int index)
         {
-            var card = CardRect(index);
             var select = SelectBtnRect(index);
-            return new Rectangle(select.X - Math.Max(8, UiMetrics.Gap + 1) - MenuBtnW,
-                select.Y, MenuBtnW, BTN_H);
+            int width = Math.Max(1, CardRowButtons(index).Menu);
+            return new Rectangle(select.X - CardButtonGap - width, select.Y, width, BTN_H);
         }
-
-        private int StepsBtnW => UiButton.Width(T("inspect.btn.steps"));
 
         /// <summary>Кнопка «Шаги» в нижнем ряду карточки, слева от «Меню».</summary>
         private Rectangle StepsBtnRect(int index)
         {
             var menu = MenuBtnRect(index);
-            return new Rectangle(menu.X - Math.Max(8, UiMetrics.Gap + 1) - StepsBtnW,
-                menu.Y, StepsBtnW, BTN_H);
+            int width = Math.Max(1, CardRowButtons(index).Steps);
+            return new Rectangle(menu.X - CardButtonGap - width, menu.Y, width, BTN_H);
         }
 
         /// <summary>Превью строится в update: пока курсор на портрете карточки, SpriteBatch не активен.</summary>
@@ -717,8 +858,15 @@ namespace NpcTrackerMod.UI
             base.update(time);
             UpdateScrollAnimation(time);
 
-            _previewIndex = HoveredPortraitIndex();
-            if (_previewIndex < 0 || !_showMapPreview) return;
+            int hovered = HoveredPortraitIndex();
+            if (hovered != _previewIndex)
+            {
+                _previewIndex = hovered;
+                // Вход на портрет: содержимое локации проверяется один раз, даже без событий другого мода.
+                if (hovered >= 0) LocationMapPreview.BeginHover();
+            }
+
+            if (_previewIndex < 0) return;
 
             UpdatePreviewTarget(_npcData[_previewIndex]);
             LocationMapPreview.Ensure(_previewLocation, _monitor);

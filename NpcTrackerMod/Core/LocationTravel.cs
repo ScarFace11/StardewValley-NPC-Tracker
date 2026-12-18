@@ -24,7 +24,7 @@ namespace NpcTrackerMod.Core
             // Результаты BFS кэшируются вместе с графом, поэтому не устаревают.
             if (_paths == null) _paths = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 
-            string key = from + "|" + to;
+            string key = KeyText.Format(from) + "|" + KeyText.Format(to);
             if (_paths.TryGetValue(key, out var cached)) return cached;
 
             var path = LocationPath.ShortestPath(_edges, from, to);

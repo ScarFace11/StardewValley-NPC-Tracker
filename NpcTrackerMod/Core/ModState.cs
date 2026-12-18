@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 namespace NpcTrackerMod.Core
 {
     /// <summary>Единственное место хранения глобального состояния мода. Передаётся через конструкторы — никакого статического синглтона.</summary>
-    public class ModState
+    public class ModState : IStepTrackingState
     {
         // ── Состояние экрана (в сплитскрине у каждого игрока своё) ────────────────
 

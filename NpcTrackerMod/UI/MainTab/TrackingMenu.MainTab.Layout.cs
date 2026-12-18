@@ -20,13 +20,12 @@ namespace NpcTrackerMod.UI
         private int MainRight => MainTableOpen ? MainTablePanelRect().Right - 18 : Frame.Right;
         private int MainWidth => Math.Max(1, MainRight - MainLeft);
         private int MainTitleLeft => MainLeft;
-        // Справа в шапке стоят «сейчас» и кнопка возврата: ширину названия задаёт ближний из них.
+        // Справа в шапке стоит кнопка возврата: ширину названия задаёт её левый край.
         private int MainHeaderWidth
         {
             get
             {
                 if (!MainTableOpen) return Math.Max(1, MainWidth - (MainTitleLeft - MainLeft));
-                if (MainNowLabelRect() is Rectangle now) return Math.Max(1, now.X - MainGap - MainLeft);
 
                 return Math.Max(1, MainTableCollapseRect().X - MainGap * 2 - MainLeft);
             }
@@ -71,13 +70,14 @@ namespace NpcTrackerMod.UI
         private int MainScopeFieldH => Math.Max(36, UiMetrics.SmallH + 14);
         private static readonly string[] MainScopeKeys =
             { "main.scope.here", "main.scope.all", "main.scope.selected" };
-        private const int MAIN_SCROLLBAR_W = 20;
         // Просвет между соседними строками: он же отступ жёлоба от краёв списка.
         private const int MAIN_ROW_GAP = 4;
         // Малый отступ сверху: первая строка не липнет к деревянной плашке.
         private const int MAIN_TABLE_TOP_PAD = 6;
+        // Отступ полосы от деревянной рамки списка: бегунок стоит внутри плашки.
+        private const int MAIN_SCROLL_INSET = 8;
         // Жёлоб плюс просвет: строка не заходит под полосу прокрутки.
-        private const int MAIN_ROW_SCROLL_GAP = MAIN_SCROLLBAR_W + 8;
+        private const int MAIN_ROW_SCROLL_GAP = ScrollPane.Width + 12;
         private const int MAIN_LIST_MAX_ROWS = 14;
         private const int MAIN_TABLE_BUTTON = 32;
         private const int MAIN_TABLE_MAX_ROWS = 30;
@@ -95,10 +95,23 @@ namespace NpcTrackerMod.UI
         private int MainCardTop => MainTitleVisible
             ? MainModeTop + MainModeH + MainGap
             : MainContentTop;
+        // Карточка остаётся всегда, пока три строки помещаются вместе с ней: скрытие — крайний случай.
+        private bool MainCardShown => MainTabLayout.ShowsCard(MainTableOpen,
+            MainMode == MainViewMode.AtTime, MainThirdRowFits) && MainCardFits(MainMode);
+
+        // Карточка реально помещается в окно: иначе строка жителя должна остаться в списке.
+        private bool MainCardFits(MainViewMode viewMode)
+        {
+            var card = new Rectangle(MainLeft, MainCardTop, MainWidth, MainCardH);
+            return MainRowVisible(card) && card.Bottom <= MainListBottomFor(viewMode);
+        }
+
         // Сводка набора — отдельная строка над таблицей: кнопки режимов она больше не сжимает.
-        private int MainSummaryTop => MainTitleVisible
-            ? MainCardTop + MainCardH + MainGap
+        private int MainSummaryTopFor(int cardH) => MainTitleVisible
+            ? (cardH > 0 ? MainCardTop + cardH : MainModeTop + MainModeH) + MainGap
             : MainModeTop + MainModeH + MainGap;
+
+        private int MainSummaryTop => MainSummaryTopFor(MainCardShown ? MainCardH : 0);
         // Сброс избранных занимает строку сводки: слева кнопка, справа счётчик набора.
         private bool MainResetVisible => MainMode != MainViewMode.Location
             && MainScopeNow == MainScope.Selected && HasSelection;
@@ -137,11 +150,13 @@ namespace NpcTrackerMod.UI
             get => _state.MainTableExpanded;
             set => _state.MainTableExpanded = value;
         }
-        private List<MainPresenceRow> _mainAllRows;
-        private int _mainAllTime = -1;
-        private int _mainAllDay = -1;
-        private int _mainAllRevision = -1;
-        private int _mainAllVersion = -1;
+        private MainRowSource _mainRowSource;
+
+        // Отрисовка и тесты ходят через один и тот же MainRowSource: кеш шага живёт в нём.
+        private MainRowSource MainRowAccess => _mainRowSource ??= new MainRowSource(
+            () => Game1.timeOfDay, () => Game1.Date.TotalDays,
+            () => _registry.Store.Revision, () => _registry.TotalNpcListVersion,
+            _ => BuildMainAllRows(), BuildMainLocationRows);
         private bool _mainScopeDropdownOpen;
         private int _mainScopeDropdownIndex;
         private int _mainScopeDropdownScroll;
@@ -169,6 +184,20 @@ namespace NpcTrackerMod.UI
         private int MainWorldCount => BuildMainFrame().Rows.Count;
 
 
+        // Три строки с карточкой: список начинается под сводкой и заголовком, кончается над кроссбаром.
+        private bool MainThirdRowFits
+        {
+            get
+            {
+                if (!MainTableOpen || MainMode != MainViewMode.AtTime) return true;
+
+                int listTop = MainSummaryTopFor(MainCardH) + MainSummaryH + MainGap
+                    + MainListHeaderH + MAIN_TABLE_TOP_PAD;
+                int listBottom = MainTablePanelRect().Bottom - 12 - MainTimeBarH - MainGap * 2;
+                return MainTabLayout.ListRows(listTop, listBottom, MainRowH, 3) >= 3;
+            }
+        }
+
         // Отступ от нижней полосы со «Сейчас»: список не липнет к ней.
         private int MainListBottomFor(MainViewMode mode) =>
             (mode == MainViewMode.AtTime ? MainTimeBarTop - MainGap : MainBottom - MainGap)
@@ -195,14 +224,14 @@ namespace NpcTrackerMod.UI
         {
             int height = Math.Min(frame.ListBottom - frame.TableTop,
                 MAIN_TABLE_TOP_PAD + frame.Shown * MainRowH - MAIN_ROW_GAP);
-            int x = frame.ListLeft + frame.ListWidth - MAIN_SCROLLBAR_W;
-            return new Rectangle(x, frame.TableTop, MAIN_SCROLLBAR_W,
-                Math.Max(1, height));
+            int x = frame.ListLeft + frame.ListWidth - MAIN_SCROLL_INSET - ScrollPane.Width;
+            return new Rectangle(x, frame.TableTop + MAIN_SCROLL_INSET, ScrollPane.Width,
+                Math.Max(1, height - MAIN_SCROLL_INSET * 2));
         }
 
         private int MainWorldThumbH(MainFrame frame) =>
-            UiMath.ThumbHeight(MainWorldTrackRect(frame).Height,
-                Math.Max(1, frame.Rows.Count), frame.Shown, 28);
+            ScrollPane.ThumbHeight(MainWorldTrackRect(frame),
+                Math.Max(1, frame.Rows.Count), frame.Shown);
 
         private void ScrollMainWorld(MainFrame frame, int delta) =>
             _mainWorldScroll = UiMath.ClampScroll(_mainWorldScroll + delta,

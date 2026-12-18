@@ -34,7 +34,8 @@ namespace NpcTrackerMod
                 _pathStore, _registry,
                 RefreshAllScreens,
                 PopulateModSources,
-                CancelLocalRouteBuild);
+                CancelLocalRouteBuild,
+                SanitizeIncomingSnapshot);
 
             // Подписки на события, требующие инициализированного рендерера
             Helper.Events.Input.ButtonPressed += OnButtonPressed;
@@ -53,6 +54,10 @@ namespace NpcTrackerMod
             if (!Context.IsWorldReady) return;
 
             _departureAlertsShown.Clear();
+            _alertClock.Reset();
+            _hudNotice.Clear();
+            // Ночь меняет стадию деревьев и дни стройки: превью карты пересобирается.
+            LocationMapPreview.MarkChanged();
             _state.QuietToday = false;
 
             // Мир и маршруты общие: строим их один раз, на первом экране.
@@ -92,6 +97,7 @@ namespace NpcTrackerMod
             }
             else if (!Context.IsMultiplayer && TryApplyRouteCache())
             {
+                PrepareCustomSchedules();
                 _registry.BuildStatus.Begin();
                 _registry.BuildStatus.Finish();
                 PopulateModSources();
@@ -124,10 +130,13 @@ namespace NpcTrackerMod
             _broadcastAfterRoutePreload = false;
             _routeCacheSaved = false;
             _lastTransfer = null;
+            _festivalRoutesRebuildPending = false;
             _registry.BuildStatus.Clear();
             _routeSync?.OnDayEnding();
             _pathStore.ClearAll();
             _registry.ClearDay();
+            _alertClock.Reset();
+            _hudNotice.Clear();
             LocationMapPreview.ClearCache();
             LocationTravel.ClearCache();
 
@@ -153,9 +162,45 @@ namespace NpcTrackerMod
             _routeBuildPauseTicks = 0;
             _broadcastAfterRoutePreload = false;
             _lastTransfer = null;
+            _festivalRoutesRebuildPending = false;
             _registry.BuildStatus.Clear();
 
             _routeSync.OnDayEnding();
+        }
+
+        /// <summary>Имена NPC, которые есть в мире сейчас: по ним чистится кэш маршрутов.</summary>
+        private HashSet<string> KnownNpcNames()
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (_registry.GameNpcs == null) return names;
+
+            foreach (var npc in _registry.GameNpcs)
+            {
+                if (!string.IsNullOrEmpty(npc?.Name)) names.Add(npc.Name);
+            }
+
+            return names;
+        }
+
+        /// <summary>Имена локаций, которые есть в мире сейчас: по ним чистится кэш маршрутов.</summary>
+        private HashSet<string> KnownLocationNames()
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (Game1.locations == null) return names;
+
+            foreach (var location in Game1.locations)
+            {
+                if (location != null && !string.IsNullOrEmpty(location.Name)) names.Add(location.Name);
+            }
+
+            return names;
+        }
+
+        // Снимок хоста мог собраться с другим набором модов: чужие NPC и локации отбрасываются до применения.
+        private void SanitizeIncomingSnapshot(RouteSnapshot snapshot)
+        {
+            var known = KnownNpcNames();
+            if (known.Count > 0) snapshot.Sanitize(known, KnownLocationNames());
         }
 
         private bool TryApplyRouteCache()
@@ -167,6 +212,11 @@ namespace NpcTrackerMod
 
             try
             {
+                // NPC и локация, снятые другим модом, не должны тянуть строку и маршрут из кэша прошлой сборки.
+                var known = KnownNpcNames();
+                var knownLocations = KnownLocationNames();
+                if (known.Count > 0) snapshot.Sanitize(known, knownLocations);
+
                 snapshot.ApplyTo(_pathStore, _registry);
                 // Отмечаем только то, что реально пришло в снимке: остальное достроится.
                 foreach (string name in _registry.TotalNpcList)
@@ -191,6 +241,10 @@ namespace NpcTrackerMod
         private void OnSaveLoaded(object sender, SaveLoadedEventArgs e)
         {
             _departureAlertsShown.Clear();
+            _alertClock.Reset();
+            _hudNotice.Clear();
+            // Новое сохранение не должно взять карту прошлого, даже если сезон и локация совпали.
+            LocationMapPreview.ClearCache();
             EnsureMapPatch();
 
             // Кеши тайлов и выбор NPC у каждого экрана свои: сбрасываем их до общей проверки экрана.
@@ -229,9 +283,18 @@ namespace NpcTrackerMod
             _pathStore.ClearAll();
             _registry.ClearDay();
             PortraitDraw.ClearCache();
-            LocationMapPreview.ClearCache();
             LocationTravel.ClearCache();
         }
+
+        // Карта локации изменилась: предмет, дерево или здание добавили, убрали или сдвинули.
+        private void OnObjectListChanged(object sender, ObjectListChangedEventArgs e) =>
+            LocationMapPreview.MarkChanged();
+
+        private void OnTerrainFeatureListChanged(object sender, TerrainFeatureListChangedEventArgs e) =>
+            LocationMapPreview.MarkChanged();
+
+        private void OnBuildingListChanged(object sender, BuildingListChangedEventArgs e) =>
+            LocationMapPreview.MarkChanged();
 
         /// <summary>Receives the complete route snapshot sent by the host.</summary>
         private void OnModMessageReceived(object sender, ModMessageReceivedEventArgs e)
@@ -361,7 +424,6 @@ namespace NpcTrackerMod
                         locationName: Game1.currentLocation?.Name,
                         onOpenInMenu: OpenInspectorNpcInMenu,
                         onOpenSteps: OpenInspectorNpcInSteps,
-                        showMapPreview: _config.ShowMapPreview,
                         useGameFaces: _config.ShowGameFaces,
                         refreshOwners: GetTileOwners,
                         routeColor: _config.RouteColor,
@@ -373,7 +435,8 @@ namespace NpcTrackerMod
                             // Цвет и скрытие видны сразу: старые клетки без очистки не перекрасятся.
                             _tileRenderer.Clear();
                             _state.SwitchGetNpcPath = true;
-                        });
+                        },
+                        onResetSelection: ResetNpcSelection);
 
                     Helper.Input.Suppress(e.Button);
                     Game1.playSound("smallSelect");
@@ -450,6 +513,7 @@ namespace NpcTrackerMod
             try
             {
                 _npcCompass.Draw(e.SpriteBatch);
+                _hudNotice.Draw(e.SpriteBatch);
             }
             catch (Exception ex)
             {

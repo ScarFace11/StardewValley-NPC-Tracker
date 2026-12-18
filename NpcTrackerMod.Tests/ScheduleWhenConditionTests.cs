@@ -81,6 +81,10 @@ namespace NpcTrackerMod.Tests
             Assert.Equal(WhenVerdict.False, Eval("{\"DayOfWeek\":\"Tuesday\"}"));
 
         [Fact]
+        public void DayOfWeek_UnknownWordWithWeekdayPrefix_IsUnknown() =>
+            Assert.Equal(WhenVerdict.Unknown, Eval("{\"DayOfWeek\":\"monsoon\"}"));
+
+        [Fact]
         public void WeatherSunny_OnClearDay_IsTrue() =>
             Assert.Equal(WhenVerdict.True, Eval("{\"Weather\":\"Sunny\"}"));
 
@@ -221,6 +225,12 @@ namespace NpcTrackerMod.Tests
             Assert.NotEqual(
                 SpringMonday().CacheSignature(),
                 SpringMonday(spouse: "Lance").CacheSignature());
+
+        [Fact]
+        public void CacheSignature_KeepsCommaInsideAFlagApartFromTwoFlags() =>
+            Assert.NotEqual(
+                SpringMonday(mailFlags: new[] { "a,b" }).CacheSignature(),
+                SpringMonday(mailFlags: new[] { "a", "b" }).CacheSignature());
 
         [Fact]
         public void CacheSignature_IgnoresSetOrder() =>

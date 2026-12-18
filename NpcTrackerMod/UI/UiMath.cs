@@ -82,6 +82,62 @@ namespace NpcTrackerMod.UI
         public static int FocusIndex(int index, int count) =>
             Math.Max(0, Math.Min(index, count - 1));
 
+        /// <summary>Соседний регион для WASD: сначала в той же полосе/колонке, иначе ближайший в сторону.</summary>
+        public static int SpatialFocusIndex(IReadOnlyList<UiRect> rects, int current, int dx, int dy)
+        {
+            if (rects == null || rects.Count == 0) return 0;
+
+            int index = FocusIndex(current, rects.Count);
+            if (dx == 0 && dy == 0) return index;
+
+            bool horizontal = dx != 0;
+            int direction = Math.Sign(horizontal ? dx : dy);
+            var origin = rects[index];
+            long originAxis = horizontal
+                ? origin.X * 2L + origin.Width
+                : origin.Y * 2L + origin.Height;
+            long originCross = horizontal
+                ? origin.Y * 2L + origin.Height
+                : origin.X * 2L + origin.Width;
+
+            int best = index;
+            bool hasBest = false;
+            bool bestAligned = false;
+            long bestScore = long.MaxValue;
+
+            for (int i = 0; i < rects.Count; i++)
+            {
+                if (i == index) continue;
+
+                var candidate = rects[i];
+                long axis = horizontal
+                    ? candidate.X * 2L + candidate.Width
+                    : candidate.Y * 2L + candidate.Height;
+                long side = (axis - originAxis) * direction;
+                if (side <= 0) continue;
+
+                long cross = horizontal
+                    ? candidate.Y * 2L + candidate.Height
+                    : candidate.X * 2L + candidate.Width;
+                long crossDistance = Math.Abs(cross - originCross);
+                bool aligned = horizontal
+                    ? Math.Min(origin.Bottom, candidate.Bottom) > Math.Max(origin.Y, candidate.Y)
+                    : Math.Min(origin.Right, candidate.Right) > Math.Max(origin.X, candidate.X);
+                long score = side * 4 + crossDistance;
+
+                if (!hasBest || (aligned && !bestAligned)
+                    || (aligned == bestAligned && score < bestScore))
+                {
+                    best = i;
+                    hasBest = true;
+                    bestAligned = aligned;
+                    bestScore = score;
+                }
+            }
+
+            return best;
+        }
+
         /// <summary>Прокрутка окна, при которой элемент виден во вьюпорте целиком.</summary>
         public static int FocusScroll(int localTop, int localHeight, int scroll,
             int maxScroll, int viewportHeight)

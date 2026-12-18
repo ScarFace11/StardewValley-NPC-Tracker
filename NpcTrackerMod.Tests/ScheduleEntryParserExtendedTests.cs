@@ -19,6 +19,10 @@ namespace NpcTrackerMod.Tests
         public void IsValid_EdgeCases(string key, string raw, bool expected)
             => Assert.Equal(expected, ScheduleEntryParser.IsValid(key, raw));
 
+        [Fact]
+        public void IsValid_TabSeparatedRawData_ReturnsTrue()
+            => Assert.True(ScheduleEntryParser.IsValid("spring", "900\tTown\t5\t10"));
+
         // " " содержит пробел, но с точки зрения игровой логики это валидная запись,
         // поэтому тест ниже документирует РЕАЛЬНОЕ поведение (не баг):
         [Fact]

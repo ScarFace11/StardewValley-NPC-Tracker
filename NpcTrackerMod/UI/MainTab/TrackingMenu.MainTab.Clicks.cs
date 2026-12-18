@@ -54,8 +54,7 @@ namespace NpcTrackerMod.UI
         // Кроссбар, группы «По локации», фильтр расхождений и поле локации: общий код вкладки и панели.
         private bool ClickMainViewControl(int x, int y, MainFrame frame, bool playSound)
         {
-            if ((MainNowButtonVisible && MainNowButtonRect().Contains(x, y))
-                || (MainNowLabelRect() is Rectangle nowLabel && nowLabel.Contains(x, y)))
+            if (MainNowButtonVisible && MainNowButtonRect().Contains(x, y))
             {
                 SetMainViewTimeNow();
                 ClickSound(playSound);

@@ -133,6 +133,17 @@ namespace NpcTrackerMod.Tests
             Assert.Equal(new[] { "Abigail", "Marnie" }, Names(result));
         }
 
+        // Пустая строка в фильтре не должна оставлять только NPC без мода.
+        [Theory]
+        [InlineData("")]
+        [InlineData("   ")]
+        public void FilterAndSort_BlankModFilter_KeepsEveryRow(string filter)
+        {
+            var result = NpcListQuery.FilterAndSort(Sample(), null, filter, null, 0);
+
+            Assert.Equal(3, result.Count);
+        }
+
         [Fact]
         public void FilterAndSort_ModFilterWithUnknownSources_DropsRows()
         {
@@ -190,6 +201,77 @@ namespace NpcTrackerMod.Tests
                 Sample(), null, null, null, 0, selected, selectedFirst: true);
 
             Assert.Equal(new[] { "Marnie", "Abigail", "Gunther" }, Names(result));
+        }
+
+        // Строка показывает DisplayName: сортировка по внутреннему имени была бы невидимой игроку.
+        [Fact]
+        public void FilterAndSort_NoFilters_SortsByDisplayName()
+        {
+            var rows = new List<NpcRow>
+            {
+                new NpcRow("Zed", null, null, null, 0, "~", "Aaron"),
+                new NpcRow("Amy", null, null, null, 0, "~", "Zoe"),
+            };
+
+            var result = NpcListQuery.FilterAndSort(rows, null, null, null, 0);
+
+            Assert.Equal(new[] { "Zed", "Amy" }, Names(result));
+        }
+
+        [Fact]
+        public void FilterAndSort_SortByStatus_TieBreaksByDisplayName()
+        {
+            var rows = new List<NpcRow>
+            {
+                new NpcRow("Zed", null, null, null, 1, "~", "Aaron"),
+                new NpcRow("Amy", null, null, null, 1, "~", "Zoe"),
+            };
+
+            var result = NpcListQuery.FilterAndSort(rows, null, null, null, 1);
+
+            Assert.Equal(new[] { "Zed", "Amy" }, Names(result));
+        }
+
+        // Список NPC на вкладке Routes шёл по ordinal-сравнению подписей: строчные имена падали в конец.
+        [Fact]
+        public void SortByDisplayName_UsesShownTextAndTieBreaksByName()
+        {
+            var names = new List<string> { "Lower", "Upper", "Same1", "Same2" };
+
+            NpcListQuery.SortByDisplayName(names, name => name switch
+            {
+                "Lower" => "apple",   // ordinal поставил бы после «Banana»
+                "Upper" => "Banana",
+                _ => "Zoe",
+            });
+
+            // Равные подписи разводит внутреннее имя: Same1 раньше Same2.
+            Assert.Equal(new[] { "Lower", "Upper", "Same1", "Same2" }, names);
+        }
+
+        [Fact]
+        public void SortByDisplayName_NullLabelAndNullInput_DoNotThrow()
+        {
+            var names = new List<string> { "b", "A" };
+
+            NpcListQuery.SortByDisplayName(names, null);
+            Assert.Equal(new[] { "A", "b" }, names);
+
+            NpcListQuery.SortByDisplayName(null, null);
+            NpcListQuery.SortByDisplayName(new List<string> { "only" }, _ => null);
+        }
+
+        [Fact]
+        public void SortedLabels_UsesShownTextWithoutDuplicates()
+        {
+            var labels = new List<string>
+            {
+                "Villagers", "asgard", "Ridgeside Village", "Villagers", null, "  ",
+            };
+
+            Assert.Equal(new[] { "asgard", "Ridgeside Village", "Villagers" },
+                NpcListQuery.SortedLabels(labels));
+            Assert.Empty(NpcListQuery.SortedLabels(null));
         }
 
         [Fact]

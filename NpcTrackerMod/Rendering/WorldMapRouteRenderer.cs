@@ -5,7 +5,6 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using NpcTrackerMod.Core;
 using NpcTrackerMod.Tracking;
-using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Menus;
 using StardewValley.WorldMaps;
@@ -27,7 +26,6 @@ namespace NpcTrackerMod.Rendering
         private readonly NpcRegistry _registry;
         private readonly ModState _state;
         private readonly ModConfig _config;
-        private readonly IMonitor _monitor;
 
         private readonly List<Point> _points = new List<Point>();
         private readonly HashSet<Point> _seen = new HashSet<Point>();
@@ -42,18 +40,16 @@ namespace NpcTrackerMod.Rendering
             = new Dictionary<string, (Texture2D, int[])>(StringComparer.Ordinal);
         private readonly List<Point> _dashPoints = new List<Point>();
 
-        private string _cacheKey;
-        private string _loggedSeason;
+        private readonly RebuildGate _gate = new RebuildGate();
         private Texture2D _overlay;
 
         public WorldMapRouteRenderer(NpcPathStore store, NpcRegistry registry,
-            ModState state, ModConfig config, IMonitor monitor = null)
+            ModState state, ModConfig config)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _registry = registry ?? throw new ArgumentNullException(nameof(registry));
             _state = state ?? throw new ArgumentNullException(nameof(state));
             _config = config ?? throw new ArgumentNullException(nameof(config));
-            _monitor = monitor;
         }
 
         /// <summary>true, если дневной или общий маршрут NPC даёт хоть одну точку на этой карте.</summary>
@@ -96,12 +92,11 @@ namespace NpcTrackerMod.Rendering
             if (string.IsNullOrEmpty(page.mapRegion.Id)) return false;
 
             string key = CacheKey(page);
-            if (!string.Equals(key, _cacheKey, StringComparison.Ordinal))
+            if (_gate.NeedsRebuild(key))
             {
-                _cacheKey = key;
+                _gate.MarkBuilt(key);
                 Rebuild(page);
                 BuildOverlay(page, batch.GraphicsDevice);
-                LogSeasonIfChanged(page);
             }
 
             // Наведение приглушает карту сильнее избранного: маршрут одного NPC читается без помех.
@@ -144,38 +139,29 @@ namespace NpcTrackerMod.Rendering
         {
             var bounds = page.mapBounds;
 
-            return string.Join("|",
+            return MapOverlayKey.Build(
                 page.mapRegion.Id,
                 bounds.X, bounds.Y, bounds.Width, bounds.Height,
                 _store.Revision,
                 DisplayedNamesKey(),
                 _state.SwitchTargetNPC,
-                _state.StepNpc ?? string.Empty,
+                _state.StepNpc,
                 _state.SwitchGlobalNpcPath,
                 _state.RouteStepMode,
                 _state.RouteStepIndex,
                 _state.TimeFilter,
-                _state.SelectedVariantKey ?? string.Empty,
-                HoverNpc ?? string.Empty,
-                // Цвет общих точек зависит от текущего NPC: без него оверлей держал старый цвет.
-                _state.CurrentNpcName ?? string.Empty,
+                _state.SelectedVariantKey,
+                HoverNpc,
+                _state.CurrentNpcName,
                 _config.MapRoutesSingleColor,
                 _config.RouteColor,
                 _config.NpcRouteStylesVersion,
                 _registry.TotalNpcListVersion,
-                Game1.currentSeason);
-        }
-
-        /// <summary>Одна строка на сезон: по ней видно, что оверлей собран заново после смены сезона.</summary>
-        private void LogSeasonIfChanged(MapPage page)
-        {
-            string season = Game1.currentSeason;
-            if (string.Equals(season, _loggedSeason, StringComparison.Ordinal)) return;
-
-            _loggedSeason = season;
-            _monitor?.Log(
-                $"Карта маршрутов: сезон {season}, регион {page.mapRegion.Id}, точек {_points.Count}.",
-                LogLevel.Info);
+                // Сезон: после сброса путей Revision может повториться, сезон не даёт взять старый оверлей.
+                Game1.currentSeason,
+                // Ручной сдвиг меняет картинку без смены данных, поэтому он тоже вход ключа.
+                _config.MapRouteOffsetX,
+                _config.MapRouteOffsetY);
         }
 
         /// <summary>Короткий ключ набора NPC: версия меняется только при изменении состава.</summary>
@@ -424,10 +410,7 @@ namespace NpcTrackerMod.Rendering
             var tilePoint = new Point(tile.X, tile.Y);
             if (!TryGetMapPixel(page, location, tilePoint, out var mapPixel)) return;
             mapPixel = CenterMapPixel(mapPixel);
-            if (!WorldMapProjection.TryProject(mapPixel.X, mapPixel.Y,
-                page.mapBounds.X, page.mapBounds.Y, page.mapBounds.Width, page.mapBounds.Height,
-                out int screenX, out int screenY))
-                return;
+            if (!TryProjectOnPage(page, mapPixel, out int screenX, out int screenY)) return;
 
             var screen = new Point(screenX, screenY);
             if (_seen.Add(screen)) _points.Add(screen);
@@ -474,7 +457,7 @@ namespace NpcTrackerMod.Rendering
             segments.TryGetValue(location, out var tiles) && tiles != null && tiles.Contains(tile);
 
         /// <summary>Тайл локации в экранной точке карты; false — локация или тайл вне этой карты.</summary>
-        private static bool TryGetMapPoint(MapPage page, string locationName, TilePoint tile,
+        private bool TryGetMapPoint(MapPage page, string locationName, TilePoint tile,
             Dictionary<string, GameLocation> locations, out Point screen)
         {
             screen = default;
@@ -486,14 +469,18 @@ namespace NpcTrackerMod.Rendering
                 return false;
 
             mapPixel = CenterMapPixel(mapPixel);
-            if (!WorldMapProjection.TryProject(mapPixel.X, mapPixel.Y,
-                page.mapBounds.X, page.mapBounds.Y, page.mapBounds.Width, page.mapBounds.Height,
-                out int screenX, out int screenY))
-                return false;
+            if (!TryProjectOnPage(page, mapPixel, out int screenX, out int screenY)) return false;
 
             screen = new Point(screenX, screenY);
             return true;
         }
+
+        // Сдвиг входит в проекцию, поэтому граница карты проверяется уже после него.
+        private bool TryProjectOnPage(MapPage page, Vector2 mapPixel,
+            out int screenX, out int screenY) =>
+            WorldMapProjection.TryProject(mapPixel.X, mapPixel.Y,
+                page.mapBounds.X, page.mapBounds.Y, page.mapBounds.Width, page.mapBounds.Height,
+                out screenX, out screenY, _config.MapRouteOffsetX, _config.MapRouteOffsetY);
 
         /// <summary>Позиция из xTile — левый верхний угол пикселя карты; сдвиг на полпикселя ставит точку на дорогу.</summary>
         private static Vector2 CenterMapPixel(Vector2 pixel) => new Vector2(

@@ -51,12 +51,8 @@ namespace NpcTrackerMod.UI
         private static float ScheduleTimeColumnWidth =>
             Game1.smallFont.MeasureString("88:88–88:88").X + TimeColumnGap;
 
-        private bool IsCurrentSpan(ScheduleSpan span)
-        {
-            int now = ScheduleClock.Normalize(Game1.timeOfDay);
-            return now >= ScheduleClock.Normalize(span.Start)
-                && (now <= ScheduleClock.Normalize(span.End) || span.IsOpenEnded);
-        }
+        private static bool IsCurrentSpan(ScheduleSpan span) =>
+            ScheduleSpanPicker.IsCurrent(span, Game1.timeOfDay);
 
         private bool IsPastSpan(ScheduleSpan span) =>
             !span.IsOpenEnded

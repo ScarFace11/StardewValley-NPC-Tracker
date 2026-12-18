@@ -93,6 +93,103 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void CandidateKeys_NonMarriedPassiveFestival_PutsFestivalKeysBeforeGenderAndSeason()
+        {
+            var festivals = new[]
+            {
+                new ScheduleVariantSelector.PassiveFestivalState("NightMarket", 3)
+            };
+
+            var keys = Candidates(
+                season: "winter", day: 17, gender: "male",
+                passiveFestivals: festivals).ToList();
+
+            Assert.Equal("NightMarket_3", keys[0]);
+            Assert.Equal("NightMarket", keys[1]);
+            Assert.True(keys.IndexOf("NightMarket") < keys.IndexOf("male_winter_17"));
+        }
+
+        [Fact]
+        public void FindCandidateKey_NonMarriedNpcPrefersPassiveFestivalDateOverSeasonDay()
+        {
+            var available = new[] { "winter_17", "winter_Wed", "NightMarket", "NightMarket_3" }.ToHashSet();
+            var festivals = new[]
+            {
+                new ScheduleVariantSelector.PassiveFestivalState("NightMarket", 3)
+            };
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "winter", 17, "Wed", false, false, 0, "male", "Abigail",
+                passiveFestivals: festivals);
+
+            Assert.Equal("NightMarket_3", key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_NonMarriedNpcUsesPassiveFestivalFallback()
+        {
+            var available = new[] { "winter_17", "NightMarket" }.ToHashSet();
+            var festivals = new[]
+            {
+                new ScheduleVariantSelector.PassiveFestivalState("NightMarket", 3)
+            };
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "winter", 17, "Wed", false, false, 0, null, "Abigail",
+                passiveFestivals: festivals);
+
+            Assert.Equal("NightMarket", key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_NonMarriedNpcWithoutActiveFestivalIgnoresFestivalKeys()
+        {
+            var available = new[] { "NightMarket_3", "NightMarket", "winter_17" }.ToHashSet();
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "winter", 17, "Wed", false, false, 0, null, "Abigail");
+
+            Assert.Equal("winter_17", key);
+        }
+
+        [Theory]
+        [InlineData("NightMarket_3", true)]
+        [InlineData("NightMarket", true)]
+        [InlineData("DesertFestival", true)]
+        [InlineData("FestivalOfIce", true)]
+        [InlineData("TroutDerby_2", true)]
+        [InlineData("SquidFest", true)]
+        [InlineData("spring_1", false)]
+        [InlineData("winter_Wed", false)]
+        [InlineData(null, false)]
+        public void IsFestivalKey_DetectsFestivalScheduleKeys(string key, bool expected)
+        {
+            Assert.Equal(expected, ScheduleVariantSelector.IsFestivalKey(key));
+        }
+
+        [Theory]
+        [InlineData("MyFestival_2")]
+        [InlineData("MyFestival")]
+        [InlineData("marriage_MyFestival_1")]
+        [InlineData("roommate_MyFestival")]
+        public void IsFestivalKey_DetectsModFestivalByKnownId(string key)
+        {
+            Assert.True(ScheduleVariantSelector.IsFestivalKey(key, new[] { "MyFestival" }));
+        }
+
+        [Fact]
+        public void CandidateKeys_ModPassiveFestival_IsIncludedWithoutHardcoding()
+        {
+            var keys = Candidates(passiveFestivals: new[]
+            {
+                new ScheduleVariantSelector.PassiveFestivalState("MyFestival", 2),
+            });
+
+            Assert.Contains("MyFestival_2", keys);
+            Assert.Contains("MyFestival", keys);
+        }
+
+        [Fact]
         public void CandidateKeys_GreenRainInLaterYear_IsNotIncluded()
         {
             var keys = Candidates(greenRain: true, year: 2);
@@ -240,6 +337,29 @@ namespace NpcTrackerMod.Tests
                 available, "spring", 1, "Mon", false, false, 0);
 
             Assert.Equal("spring_Mon", key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_MatchesSeasonKeyInOtherCase()
+        {
+            // Мод может написать ключ как «Spring»: игра его принимает, трекер должен тоже.
+            var available = new[] { "Spring" }.ToHashSet();
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 1, "Mon", false, false, 0);
+
+            Assert.Equal("Spring", key);
+        }
+
+        [Fact]
+        public void FindCandidateKey_MatchesRainKeyInOtherCase()
+        {
+            var available = new[] { "Rain", "Summer" }.ToHashSet();
+
+            string key = ScheduleVariantSelector.FindCandidateKey(
+                available, "summer", 3, "Wed", false, true, 0);
+
+            Assert.Equal("Rain", key);
         }
 
         [Fact]
@@ -478,6 +598,22 @@ namespace NpcTrackerMod.Tests
         {
             Assert.Null(ScheduleVariantSelector.SelectFallback(new string[0]));
             Assert.Null(ScheduleVariantSelector.SelectFallback(null));
+        }
+
+        [Fact]
+        public void SelectFallback_PrefersSimpleDayKeyInAnotherCase()
+        {
+            Assert.Equal("tue", ScheduleVariantSelector.SelectFallback(new[] { "holiday", "tue" }));
+            Assert.Equal("Spring", ScheduleVariantSelector.SelectFallback(new[] { "holiday", "Spring" }));
+        }
+
+        [Fact]
+        public void FindCandidateKey_MarriageJobIgnoresDayCase()
+        {
+            var available = new[] { "marriageJob" }.ToHashSet();
+
+            Assert.Equal("marriageJob", ScheduleVariantSelector.FindCandidateKey(
+                available, "spring", 2, "tue", true, false, 0, null, "Harvey"));
         }
 
         private static string[] Candidates(

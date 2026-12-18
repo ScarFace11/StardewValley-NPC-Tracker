@@ -241,6 +241,15 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void ShowsCard_keeps_the_card_when_three_rows_fit()
+        {
+            Assert.True(MainTabLayout.ShowsCard(false, true, true));
+            Assert.True(MainTabLayout.ShowsCard(true, false, false));
+            Assert.True(MainTabLayout.ShowsCard(true, true, true));
+            Assert.False(MainTabLayout.ShowsCard(true, true, false));
+        }
+
+        [Fact]
         public void ListRows_is_zero_when_no_full_row_fits()
         {
             Assert.Equal(0, MainTabLayout.ListRows(0, 63, 64, 14));

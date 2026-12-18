@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using NpcTrackerMod.Core;
 using Newtonsoft.Json.Linq;
 
 namespace NpcTrackerMod.Scheduling
@@ -86,7 +87,7 @@ namespace NpcTrackerMod.Scheduling
         /// <summary>Стабильная подпись состояния дня для кэша маршрутов.</summary>
         public string CacheSignature() =>
             string.Join("|",
-                Season,
+                KeyText.Format(Season),
                 Day,
                 DayOfWeek,
                 IsRaining,
@@ -96,12 +97,13 @@ namespace NpcTrackerMod.Scheduling
                 IsGreenRain,
                 JoinForSignature(SeenEvents),
                 JoinForSignature(MailFlags),
-                Spouse ?? string.Empty);
+                KeyText.Format(Spouse));
 
         private static string JoinForSignature(IEnumerable<string> values) =>
             values == null
-                ? string.Empty
-                : string.Join(",", values.OrderBy(v => v, StringComparer.Ordinal));
+                ? "-"
+                : string.Join(",", values.OrderBy(v => v, StringComparer.Ordinal)
+                    .Select(KeyText.Format));
 
         private static HashSet<string> BuildSet(IEnumerable<string> values)
         {
@@ -363,19 +365,33 @@ namespace NpcTrackerMod.Scheduling
         {
             if (string.IsNullOrEmpty(name)) return null;
 
-            string trimmed = name.Trim().TrimEnd('.').ToLowerInvariant();
-            if (trimmed.Length < 3) return null;
-
-            switch (trimmed.Substring(0, 3))
+            switch (name.Trim().TrimEnd('.').ToLowerInvariant())
             {
                 case "mon":
+                case "monday":
+                    return "mon";
                 case "tue":
+                case "tues":
+                case "tuesday":
+                    return "tue";
                 case "wed":
+                case "weds":
+                case "wednesday":
+                    return "wed";
                 case "thu":
+                case "thur":
+                case "thurs":
+                case "thursday":
+                    return "thu";
                 case "fri":
+                case "friday":
+                    return "fri";
                 case "sat":
+                case "saturday":
+                    return "sat";
                 case "sun":
-                    return trimmed.Substring(0, 3);
+                case "sunday":
+                    return "sun";
                 default:
                     return null;
             }

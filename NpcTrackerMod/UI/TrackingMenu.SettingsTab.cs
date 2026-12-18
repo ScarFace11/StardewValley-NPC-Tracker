@@ -94,10 +94,10 @@ namespace NpcTrackerMod.UI
             public int VisualsHeaderY;
             public Rectangle Layer;
             public Rectangle WorldRoutes;
+            public Rectangle FestivalRoutes;
             public Rectangle Grid;
             public Rectangle MapRoutes;
             public Rectangle MapRouteColors;
-            public Rectangle Map;
             public int NetworkHeaderY;
             public Rectangle NetworkRow;
             public Rectangle Reset;
@@ -181,14 +181,14 @@ namespace NpcTrackerMod.UI
         private Rectangle CompassSelectedCheckRect() =>
             _settingsLayout?.CompassSelected ?? Rectangle.Empty;
 
-        private Rectangle MapCheckRect() =>
-            _settingsLayout?.Map ?? Rectangle.Empty;
-
         private Rectangle LayerCheckRect() =>
             _settingsLayout?.Layer ?? Rectangle.Empty;
 
         private Rectangle WorldRoutesCheckRect() =>
             _settingsLayout?.WorldRoutes ?? Rectangle.Empty;
+
+        private Rectangle FestivalRoutesCheckRect() =>
+            _settingsLayout?.FestivalRoutes ?? Rectangle.Empty;
 
         private Rectangle GridCheckRect() =>
             _settingsLayout?.Grid ?? Rectangle.Empty;
@@ -206,9 +206,9 @@ namespace NpcTrackerMod.UI
         private ClickableCheckbox _gameFaceCheck;
         private ClickableCheckbox _compassCheck;
         private ClickableCheckbox _compassSelectedCheck;
-        private ClickableCheckbox _mapCheck;
         private ClickableCheckbox _layerCheck;
         private ClickableCheckbox _worldRoutesCheck;
+        private ClickableCheckbox _festivalRoutesCheck;
         private ClickableCheckbox _gridCheck;
         private ClickableCheckbox _mapRoutesCheck;
         private ClickableCheckbox _mapRouteColorsCheck;

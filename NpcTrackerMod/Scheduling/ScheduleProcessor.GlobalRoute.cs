@@ -31,8 +31,11 @@ namespace NpcTrackerMod.Scheduling
                 return;
             }
 
-            bool hasCustom = _customSchedules.TryGetValue(npc.Name, out var custom)
+            bool hasTodayCustom = _customSchedules.TryGetValue(npc.Name, out var custom)
                 && custom.Count > 0;
+            bool hasAllCustom = _allCustomVariants.TryGetValue(npc.Name, out _)
+                && _allCustomVariants[npc.Name].Count > 0;
+            bool hasCustom = hasTodayCustom || hasAllCustom;
 
             // У кастомного NPC без npc.Schedule модовые расписания важнее возможного rawData.
             if (hasCustom && npc.Schedule?.Any() != true)
@@ -50,8 +53,10 @@ namespace NpcTrackerMod.Scheduling
 
             // Все записи файла, а не только активный вариант сегодняшнего дня.
             var masterSchedule = new Dictionary<string, string>(rawData.Count);
+            bool festivalAllowed = FestivalVariantsAllowed;
             foreach (var kvp in rawData)
             {
+                if (!FestivalRouteRules.KeyAllowed(kvp.Key, festivalAllowed, KnownFestivalIds)) continue;
                 string val = ResolveGoto(rawData, kvp.Value);
                 if (val != null)
                     masterSchedule[kvp.Key] = val;
@@ -63,18 +68,28 @@ namespace NpcTrackerMod.Scheduling
         /// <summary>Строит глобальный маршрут только из кастомных расписаний NPC.</summary>
         private void BuildGlobalRouteFromCustom(NPC npc, Dictionary<string, List<string>> custom)
         {
-            var fallback = new Dictionary<string, string>();
-            foreach (var key in custom.Keys)
+            var allRaw = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (custom != null)
             {
-                var values = custom[key];
-                if (values == null) continue;
-
-                for (int i = 0; i < values.Count; i++)
+                foreach (var key in custom.Keys)
                 {
-                    string resolved = ScheduleGotoResolver.Resolve(custom, values[i]);
-                    if (!string.IsNullOrEmpty(resolved))
-                        fallback[key + "#" + i] = resolved;
+                    var values = custom[key];
+                    if (values != null && values.Count > 0) allRaw[key] = values[values.Count - 1];
                 }
+            }
+            if (_allCustomVariants.TryGetValue(npc.Name, out var all))
+            {
+                foreach (var kvp in all) allRaw[kvp.Key] = kvp.Value;
+            }
+
+            bool festivalAllowed = FestivalVariantsAllowed;
+            var fallback = new Dictionary<string, string>();
+            foreach (var kvp in allRaw)
+            {
+                if (!FestivalRouteRules.KeyAllowed(kvp.Key, festivalAllowed, KnownFestivalIds)) continue;
+                string resolved = ScheduleGotoResolver.Resolve(allRaw, kvp.Value);
+                if (!string.IsNullOrEmpty(resolved))
+                    fallback[kvp.Key] = resolved;
             }
 
             BuildGlobalRouteCore(npc, fallback);
@@ -86,12 +101,14 @@ namespace NpcTrackerMod.Scheduling
             NPC npc = FindNpcByName(npcName);
             if (npc == null) return null;
 
+            bool festivalAllowed = FestivalVariantsAllowed;
             var rawData = npc.getMasterScheduleRawData();
             if (rawData != null && rawData.Count > 0)
             {
                 var entries = new List<KeyValuePair<string, string>>(rawData.Count);
                 foreach (var kvp in rawData)
                 {
+                    if (!FestivalRouteRules.KeyAllowed(kvp.Key, festivalAllowed, KnownFestivalIds)) continue;
                     string val = ResolveGoto(rawData, kvp.Value);
                     if (val != null)
                         entries.Add(new KeyValuePair<string, string>(kvp.Key, val));
@@ -99,13 +116,25 @@ namespace NpcTrackerMod.Scheduling
                 return entries;
             }
 
-            // Кастомный NPC без rawData: берём всё, что зарегистрировали моды.
+            // Кастомный NPC без rawData: берём все варианты модов, включая фестивальные.
+            if (_allCustomVariants.TryGetValue(npc.Name, out var all) && all.Count > 0)
+            {
+                var entries = new List<KeyValuePair<string, string>>(all.Count);
+                foreach (var kvp in all)
+                {
+                    if (!FestivalRouteRules.KeyAllowed(kvp.Key, festivalAllowed, KnownFestivalIds)) continue;
+                    entries.Add(new KeyValuePair<string, string>(kvp.Key, kvp.Value));
+                }
+                if (entries.Count > 0) return entries;
+            }
+
             if (!_customSchedules.TryGetValue(npc.Name, out var custom) || custom.Count == 0)
                 return null;
 
             var fallback = new List<KeyValuePair<string, string>>();
             foreach (var key in custom.Keys)
             {
+                if (!FestivalRouteRules.KeyAllowed(key, festivalAllowed, KnownFestivalIds)) continue;
                 var values = custom[key];
                 if (values == null) continue;
                 for (int i = 0; i < values.Count; i++)
@@ -121,7 +150,7 @@ namespace NpcTrackerMod.Scheduling
             if (npc == null || string.IsNullOrEmpty(key) || string.IsNullOrEmpty(raw)) return;
 
             // Кастомные расписания могут содержать GOTO в самом значении патча.
-            if (raw.StartsWith("GOTO ", StringComparison.Ordinal))
+            if (ScheduleGotoResolver.IsGoto(raw))
             {
                 raw = ResolveGotoForNpc(npc, raw);
                 if (string.IsNullOrEmpty(raw)) return;
@@ -162,8 +191,14 @@ namespace NpcTrackerMod.Scheduling
                 if (resolved != null) return resolved;
             }
 
-            return _customSchedules.TryGetValue(npc.Name, out var custom)
-                ? ScheduleGotoResolver.Resolve(custom, value)
+            if (_customSchedules.TryGetValue(npc.Name, out var custom))
+            {
+                string resolved = ScheduleGotoResolver.Resolve(custom, value);
+                if (resolved != null) return resolved;
+            }
+
+            return _allCustomVariants.TryGetValue(npc.Name, out var all)
+                ? ScheduleGotoResolver.Resolve(all, value)
                 : null;
         }
 
@@ -221,6 +256,7 @@ namespace NpcTrackerMod.Scheduling
         public void ClearCustomSchedules()
         {
             _customSchedules.Clear();
+            _allCustomVariants.Clear();
             _mapper.ClearReachabilityCache();
         }
 

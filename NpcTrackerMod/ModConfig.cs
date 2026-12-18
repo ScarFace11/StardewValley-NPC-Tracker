@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using NpcTrackerMod.Core;
 using StardewModdingAPI;
 
 namespace NpcTrackerMod
@@ -33,14 +34,20 @@ namespace NpcTrackerMod
         public bool PerfDiagnostics { get; set; } = false;
 #endif
 
-        /// <summary>Показывать карту локации при наведении на портрет NPC в инспекторе тайла.</summary>
-        public bool ShowMapPreview { get; set; } = true;
+        /// <summary>Показывать фестивальные расписания в глобальном маршруте и шагах в любой день; выключено — только в день фестиваля.</summary>
+        public bool FestivalRoutesGlobal { get; set; } = true;
 
         /// <summary>Показывать маршруты NPC на игровой карте в GameMenu.</summary>
         public bool ShowMapRoutes { get; set; } = true;
 
         /// <summary>Красить все маршруты на карте одним цветом RouteColor вместо цветов по NPC.</summary>
         public bool MapRoutesSingleColor { get; set; } = false;
+
+        /// <summary>Ручной сдвиг маршрутов на карте по X в пикселях: 0 — как считает игра.</summary>
+        public int MapRouteOffsetX { get; set; } = 0;
+
+        /// <summary>Ручной сдвиг маршрутов на карте по Y в пикселях: 0 — как считает игра.</summary>
+        public int MapRouteOffsetY { get; set; } = 0;
 
         /// <summary>Оформление маршрута по NPC: "unique" — свой цвет, "hidden" — не рисовать; без записи — по умолчанию.</summary>
         public Dictionary<string, string> NpcRouteStyles { get; set; }
@@ -52,8 +59,8 @@ namespace NpcTrackerMod
         /// <summary>Сообщает, что оформление маршрута изменилось.</summary>
         public void NotifyRouteStylesChanged() => NpcRouteStylesVersion++;
 
-        /// <summary>Рисовать аватары игровыми лицами из спрайта; выключено — обычными портретами.</summary>
-        public bool ShowGameFaces { get; set; } = true;
+        /// <summary>Рисовать аватары игровыми лицами из спрайта; по умолчанию — обычные портреты.</summary>
+        public bool ShowGameFaces { get; set; } = false;
 
         /// <summary>Показывать у края экрана головы и стрелки к NPC или входу в их локацию.</summary>
         public bool ShowNpcCompass { get; set; } = true;
@@ -61,8 +68,8 @@ namespace NpcTrackerMod
         /// <summary>Показывать на компасе только выбранных NPC; выключено — всех жителей.</summary>
         public bool NpcCompassSelectedOnly { get; set; } = true;
 
-        /// <summary>Рисовать клетки маршрута поверх мира. Выключено — клетки лежат на полу под NPC и передним планом.</summary>
-        public bool DrawRoutesOnTop { get; set; } = true;
+        /// <summary>Рисовать клетки маршрута поверх мира; по умолчанию клетки лежат на полу под NPC и передним планом.</summary>
+        public bool DrawRoutesOnTop { get; set; } = false;
 
         /// <summary>Помечать красным места, где дневной маршрут обрывается без перехода между локациями (отладка расписаний).</summary>
         public bool DebugRouteBreaks { get; set; } = false;
@@ -95,14 +102,8 @@ namespace NpcTrackerMod
         public static readonly int[] AlertMinuteSteps = { 30, 60, 90, 120 };
 
         /// <summary>Сводит ручное значение порога к ближайшему шагу.</summary>
-        public static int NearestAlertMinutes(int minutes)
-        {
-            int best = AlertMinuteSteps[0];
-            foreach (int step in AlertMinuteSteps)
-                if (Math.Abs(step - minutes) < Math.Abs(best - minutes)) best = step;
-
-            return best;
-        }
+        public static int NearestAlertMinutes(int minutes) =>
+            AlertLimits.Nearest(minutes, AlertMinuteSteps);
 
         /// <summary>За сколько игровых минут предупреждать об уходе NPC.</summary>
         public int DepartureAlertMinutes { get; set; } = 30;
@@ -116,12 +117,39 @@ namespace NpcTrackerMod
         /// <summary>Личный порог уведомлений по NPC: нет записи — действует общий.</summary>
         public Dictionary<string, int> NpcAlertMinutes { get; set; } = new Dictionary<string, int>();
 
-        /// <summary>Порог предупреждения для NPC: личный, иначе общий.</summary>
+        /// <summary>Порог предупреждения для NPC: личный в диапазоне 30–120, иначе общий.</summary>
         public int AlertMinutesFor(string npcName) =>
-            !string.IsNullOrEmpty(npcName) && NpcAlertMinutes != null
-            && NpcAlertMinutes.TryGetValue(npcName, out int minutes) && minutes > 0
-                ? minutes
-                : DepartureAlertMinutes;
+            AlertLimits.Resolve(
+                !string.IsNullOrEmpty(npcName) && NpcAlertMinutes != null
+                && NpcAlertMinutes.TryGetValue(npcName, out int minutes)
+                    ? minutes : 0,
+                DepartureAlertMinutes);
+
+        /// <summary>Сводит пороги из config.json к 30–120; записи ≤ 0 удаляются. Возвращает число исправленных.</summary>
+        public int NormalizeAlertMinutes()
+        {
+            if (NpcAlertMinutes == null) return 0;
+
+            int changed = 0;
+            foreach (string key in new List<string>(NpcAlertMinutes.Keys))
+            {
+                int value = NpcAlertMinutes[key];
+                if (value <= 0)
+                {
+                    NpcAlertMinutes.Remove(key);
+                    changed++;
+                    continue;
+                }
+
+                int clamped = AlertLimits.Clamp(value);
+                if (clamped == value) continue;
+
+                NpcAlertMinutes[key] = clamped;
+                changed++;
+            }
+
+            return changed;
+        }
 
         /// <summary>Уведомления об уходе выключены для этого NPC.</summary>
         public bool IsAlertMuted(string npcName) =>
@@ -138,15 +166,17 @@ namespace NpcTrackerMod
             SelectNpcKey = SButton.MouseMiddle;
             RouteColor    = "Green";
             PositionColor = "Blue";
-            ShowMapPreview = true;
+            FestivalRoutesGlobal = true;
             ShowMapRoutes = true;
             MapRoutesSingleColor = false;
+            MapRouteOffsetX = 0;
+            MapRouteOffsetY = 0;
             NpcRouteStyles?.Clear();
             NpcRouteStylesVersion++;
-            ShowGameFaces = true;
+            ShowGameFaces = false;
             ShowNpcCompass = true;
             NpcCompassSelectedOnly = true;
-            DrawRoutesOnTop = true;
+            DrawRoutesOnTop = false;
             DebugRouteBreaks = false;
             EnableRouteCache = false;
             ShowTechnicalNames = false;

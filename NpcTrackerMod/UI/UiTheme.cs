@@ -48,7 +48,7 @@ namespace NpcTrackerMod.UI
                 UiColors.Ink);
         }
 
-        /// <summary>Заголовок секции: нативный dialogueFont, деревянный тон и пиксельное утолщение вторым проходом.</summary>
+        /// <summary>Заголовок секции: нативный dialogueFont в один проход, деревянный тон, без тени и утолщения.</summary>
         public static void DrawSectionHeader(SpriteBatch b, string text, Rectangle area,
             Action<string> onTruncated)
         {
@@ -58,10 +58,7 @@ namespace NpcTrackerMod.UI
             var size = Game1.dialogueFont.MeasureString(shown);
             var pos = new Vector2(area.X, (int)Math.Round(area.Y + (area.Height - size.Y) / 2f));
 
-            // Второй проход на 1 px даёт пиксельное утолщение без изменения шрифта.
             b.DrawString(Game1.dialogueFont, shown, pos, UiColors.Wood,
-                0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
-            b.DrawString(Game1.dialogueFont, shown, pos + new Vector2(1f, 0f), UiColors.Wood,
                 0f, Vector2.Zero, 1f, SpriteEffects.None, 0.87f);
 
             if (shown != text && area.Contains(Game1.getMouseX(), Game1.getMouseY()))
@@ -307,13 +304,6 @@ namespace NpcTrackerMod.UI
                 b.Draw(Game1.menuTexture, new Rectangle(r.X + s, r.Y + s, midW, midH),
                     new Rectangle(src.X + 16, src.Y + 16, src.Width - 32, src.Height - 32), tint);
         }
-
-        // ── Рамки ────────────────────────────────────────────────────────────────────
-
-        /// <summary>Плоская рамка из Cursors: тонкая обводка без деревянного узора.</summary>
-        public static void DrawInkBox(SpriteBatch b, Rectangle r, Color tint, bool shadow = false) =>
-            IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(403, 383, 6, 6),
-                r.X, r.Y, r.Width, r.Height, tint, 4f, shadow);
 
         // ── Текст ────────────────────────────────────────────────────────────────────
 

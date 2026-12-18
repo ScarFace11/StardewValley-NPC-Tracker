@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using NpcTrackerMod.Core;
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Buildings;
@@ -26,8 +27,15 @@ namespace NpcTrackerMod.UI
             layer.Id == "Back" || layer.Id == "Buildings" || layer.Id == "Front";
 
         private static RenderTarget2D _target;
-        private static string _key;
-        private static string _failedKey;
+        private static readonly RebuildGate _gate = new RebuildGate();
+        // Версию поднимают события изменения мира: полный обход предметов в тик не нужен.
+        private static readonly MapPreviewRevision _revision = new MapPreviewRevision();
+        // Отпечаток содержимого считается один раз на наведение; в тике читаются только счётчики.
+        private static long _content;
+        private static string _contentLocation;
+        private static bool _verifyContent = true;
+        private static readonly List<(int X, int Y, int State)> _contentBuffer
+            = new List<(int X, int Y, int State)>();
         // Ошибка одного сломанного спрайта пишется в лог один раз, а не на каждый кадр.
         private static readonly HashSet<string> _spriteFailureKeys = new HashSet<string>(StringComparer.Ordinal);
 
@@ -39,11 +47,20 @@ namespace NpcTrackerMod.UI
         {
             _target?.Dispose();
             _target = null;
-            _key = null;
-            _failedKey = null;
+            _gate.Reset();
+            _revision.MarkChanged();
             _spriteFailureKeys.Clear();
+            _content = 0;
+            _contentLocation = null;
+            _verifyContent = true;
             BuiltLocation = null;
         }
+
+        /// <summary>Предметы, деревья или здания изменились: следующая проверка пересоберёт превью.</summary>
+        public static void MarkChanged() => _revision.MarkChanged();
+
+        /// <summary>Курсор вошёл на портрет: при следующей проверке содержимое пересчитается один раз.</summary>
+        public static void BeginHover() => _verifyContent = true;
 
         /// <summary>Локация, чья карта лежит в текстуре: по ней проверяется, что рисуется нужный участок.</summary>
         public static string BuiltLocation { get; private set; }
@@ -61,12 +78,23 @@ namespace NpcTrackerMod.UI
             var map = location?.map;
             if (map == null) return;
 
-            // Сезон и день в ключе: листы и предметы меняются, прежняя текстура уже неверна.
-            string key = locationName + "|" + map.GetHashCode() + "|" + Game1.currentSeason
-                + "|" + Game1.Date.TotalDays;
-            if (_target != null && _key == key) return;
-            // Неудачную карту не пересобираем каждый кадр: причина уже записана в лог.
-            if (_failedKey == key) return;
+            // Другой мод может менять коллекции напрямую, без событий SMAPI: отпечаток читаем на входе на портрет.
+            if (_verifyContent || !string.Equals(_contentLocation, locationName, StringComparison.Ordinal))
+            {
+                _content = ContentStamp(location);
+                _contentLocation = locationName;
+                _verifyContent = false;
+            }
+
+            // Счётчики читаются за O(1) каждый кадр: добавление и удаление видны и без событий.
+            long counts = MapPreviewKey.Counts(location.objects?.Length ?? 0,
+                location.terrainFeatures?.Length ?? 0, location.buildings?.Count ?? 0);
+
+            // Ключ: локация, карта, сезон, версия мира, счётчики и отпечаток. День не нужен.
+            string key = MapPreviewKey.Build(locationName, map.GetHashCode(), Game1.currentSeason,
+                _revision.Value, counts, _content);
+            // Сборка только при смене ключа; неудачный ключ не повторяем каждый кадр.
+            if (!_gate.NeedsRebuild(key)) return;
 
             int columns = 0, rows = 0;
             foreach (Layer layer in map.Layers)
@@ -117,8 +145,7 @@ namespace NpcTrackerMod.UI
                 _target?.Dispose();
                 _target        = target;
                 target         = null;
-                _key           = key;
-                _failedKey     = null;
+                _gate.MarkBuilt(key);
                 BuiltLocation  = locationName;
             }
             catch (Exception ex)
@@ -144,10 +171,49 @@ namespace NpcTrackerMod.UI
             }
         }
 
+        /// <summary>Отпечаток предметов, деревьев и зданий локации: клетка и состояние, без сеток и тайлов.</summary>
+        private static long ContentStamp(GameLocation location)
+        {
+            _contentBuffer.Clear();
+
+            if (location.objects != null)
+            {
+                foreach (var pair in location.objects.Pairs)
+                    _contentBuffer.Add(((int)pair.Key.X, (int)pair.Key.Y, pair.Value?.ParentSheetIndex ?? 0));
+            }
+
+            if (location.terrainFeatures != null)
+            {
+                foreach (var pair in location.terrainFeatures.Pairs)
+                {
+                    int state = pair.Value switch
+                    {
+                        Tree tree => tree.growthStage.Value
+                            + (tree.stump.Value ? 100 : 0)
+                            + (tree.tapped.Value ? 1000 : 0),
+                        _ => 0,
+                    };
+                    _contentBuffer.Add(((int)pair.Key.X, (int)pair.Key.Y, state));
+                }
+            }
+
+            if (location.buildings != null)
+            {
+                foreach (Building building in location.buildings)
+                {
+                    if (building == null) continue;
+                    _contentBuffer.Add((building.tileX.Value, building.tileY.Value,
+                        building.daysOfConstructionLeft.Value));
+                }
+            }
+
+            return MapPreviewKey.ContentStamp(_contentBuffer);
+        }
+
         /// <summary>Запоминает неудачную карту, чтобы ошибка попала в лог один раз.</summary>
         private static void Fail(string key, IMonitor monitor, string locationName, string reason)
         {
-            _failedKey = key;
+            _gate.MarkFailed(key);
             monitor.Log($"Превью «{locationName}»: карта не построена ({reason}).", LogLevel.Debug);
         }
 

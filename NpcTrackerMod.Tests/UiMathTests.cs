@@ -267,6 +267,57 @@ namespace NpcTrackerMod.Tests
         public void FocusIndex_StaysInsideTheList(int index, int count, int expected) =>
             Assert.Equal(expected, UiMath.FocusIndex(index, count));
 
+        // ── Пространственный фокус WASD ─────────────────────────────────────────────
+
+        private static List<UiRect> Grid2x2() => new List<UiRect>
+        {
+            new UiRect(10, 10, 100, 30),   // 0: левый верх
+            new UiRect(150, 10, 100, 30),  // 1: правый верх
+            new UiRect(10, 80, 100, 30),   // 2: левый низ
+            new UiRect(150, 80, 100, 30)   // 3: правый низ
+        };
+
+        [Fact]
+        public void SpatialFocus_MovesWithinRowsAndColumns()
+        {
+            var rects = Grid2x2();
+
+            Assert.Equal(1, UiMath.SpatialFocusIndex(rects, 0, +1, 0));
+            Assert.Equal(0, UiMath.SpatialFocusIndex(rects, 1, -1, 0));
+            Assert.Equal(2, UiMath.SpatialFocusIndex(rects, 0, 0, +1));
+            Assert.Equal(0, UiMath.SpatialFocusIndex(rects, 2, 0, -1));
+            Assert.Equal(3, UiMath.SpatialFocusIndex(rects, 2, +1, 0));
+            Assert.Equal(2, UiMath.SpatialFocusIndex(rects, 3, -1, 0));
+            Assert.Equal(3, UiMath.SpatialFocusIndex(rects, 1, 0, +1));
+            Assert.Equal(1, UiMath.SpatialFocusIndex(rects, 3, 0, -1));
+        }
+
+        [Fact]
+        public void SpatialFocus_PrefersSameRowOverCloserDiagonal()
+        {
+            var rects = new List<UiRect>
+            {
+                new UiRect(10, 100, 100, 30),
+                new UiRect(300, 100, 100, 30),
+                new UiRect(150, 60, 100, 30)
+            };
+
+            Assert.Equal(1, UiMath.SpatialFocusIndex(rects, 0, +1, 0));
+        }
+
+        [Fact]
+        public void SpatialFocus_StaysAtEdgeAndClampsInvalidIndex()
+        {
+            var rects = Grid2x2();
+
+            Assert.Equal(1, UiMath.SpatialFocusIndex(rects, 1, +1, 0));
+            Assert.Equal(0, UiMath.SpatialFocusIndex(rects, 0, -1, 0));
+            Assert.Equal(2, UiMath.SpatialFocusIndex(rects, -5, 0, +1));
+            Assert.Equal(3, UiMath.SpatialFocusIndex(rects, 99, 0, +1));
+            Assert.Equal(0, UiMath.SpatialFocusIndex(null, 0, +1, 0));
+            Assert.Equal(0, UiMath.SpatialFocusIndex(new List<UiRect>(), 0, +1, 0));
+        }
+
         [Theory]
         [InlineData(600, 40, 0, 400, 500, 164)]
         [InlineData(0, 40, 300, 400, 500, 0)]

@@ -288,7 +288,8 @@ namespace NpcTrackerMod.Tracking
 
         private static string DisplayOf(Func<string, string> displayNameOf, string name)
         {
-            string display = displayNameOf?.Invoke(name);
+            // «(no translation:key)» от мода — не отображаемое имя.
+            string display = Core.GameText.WithoutMissingTranslation(displayNameOf?.Invoke(name));
             return string.IsNullOrWhiteSpace(display) ? name : display;
         }
 

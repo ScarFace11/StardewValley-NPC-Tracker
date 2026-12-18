@@ -104,6 +104,15 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void DayOfWeekToken_UnknownWordWithWeekdayPrefix_RemainsUnresolved()
+        {
+            var context = Day("spring", 1, "monsoon");
+
+            Assert.False(ScheduleTokenResolver.TryResolve("{{DayOfWeek}}", context, out string value));
+            Assert.Equal("{{DayOfWeek}}", value);
+        }
+
+        [Fact]
         public void UnknownToken_RemainsUnresolved()
         {
             var context = Day("spring", 1, "Mon");

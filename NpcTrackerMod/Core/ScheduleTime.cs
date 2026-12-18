@@ -12,8 +12,9 @@ namespace NpcTrackerMod.Core
             var times = new List<int>();
             if (hops <= 0) return times;
 
-            int fromMinutes = ToMinutes(fromTime);
-            int toMinutes   = ToMinutes(toTime);
+            // «100» и «2500» — одна и та же 01:00: промежуток считается по часам расписания.
+            int fromMinutes = ScheduleClock.Normalize(fromTime);
+            int toMinutes   = ScheduleClock.Normalize(toTime);
             // Переход через полночь: 23:00 → 02:00 — это плюс сутки, а не отрицательный промежуток.
             if (toMinutes < fromMinutes) toMinutes += 1440;
             int span        = toMinutes - fromMinutes;
@@ -36,8 +37,8 @@ namespace NpcTrackerMod.Core
             var times = new List<int>();
             if (hops <= 0) return times;
 
-            int fromMinutes = ToMinutes(fromTime);
-            int toMinutes   = ToMinutes(toTime);
+            int fromMinutes = ScheduleClock.Normalize(fromTime);
+            int toMinutes   = ScheduleClock.Normalize(toTime);
             if (toMinutes < fromMinutes) toMinutes += 1440;
 
             int available = toMinutes - fromMinutes;
@@ -60,14 +61,20 @@ namespace NpcTrackerMod.Core
             return $"{display / 100:D2}:{display % 100:D2}";
         }
 
+        /// <summary>Время для фильтра без сворачивания после полуночи: 24:00–26:00.</summary>
+        public static string FormatOfDay(int gameTime)
+        {
+            return $"{gameTime / 100:D2}:{gameTime % 100:D2}";
+        }
+
         /// <summary>Игровое время (16:00 → 1600) в минуты от полуночи.</summary>
         public static int ToMinutes(int gameTime) => (gameTime / 100) * 60 + gameTime % 100;
 
         /// <summary>Минуты до следующего такого времени: 23:30 → 1:00 — 90, а не отрицательное число.</summary>
         public static int MinutesUntil(int fromTime, int toTime)
         {
-            int from = ToMinutes(fromTime);
-            int to = ToMinutes(toTime);
+            int from = ScheduleClock.Normalize(fromTime);
+            int to = ScheduleClock.Normalize(toTime);
             if (to < from) to += 1440;
             return to - from;
         }

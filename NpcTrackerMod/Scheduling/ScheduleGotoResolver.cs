@@ -14,7 +14,7 @@ namespace NpcTrackerMod.Scheduling
             if (rawData == null) return value;
 
             return ResolveCore(value, target =>
-                rawData.TryGetValue(target, out string next) ? next : null);
+                TryLookup(rawData, target, out string next) ? next : null);
         }
 
         /// <summary>Разрешает GOTO по кастомным расписаниям, беря последний патч.</summary>
@@ -24,11 +24,44 @@ namespace NpcTrackerMod.Scheduling
 
             return ResolveCore(value, target =>
             {
-                if (!custom.TryGetValue(target, out var values) || values == null || values.Count == 0)
+                if (!TryLookup(custom, target, out var values) || values == null || values.Count == 0)
                     return null;
 
                 return values[values.Count - 1];
             });
+        }
+
+        /// <summary>Строка — команда GOTO, даже если вокруг неё пробелы или переводы строк.</summary>
+        public static bool IsGoto(string value) => TryGetTarget(value, out _);
+
+        /// <summary>Цель команды GOTO без пробелов по краям; false — это не команда.</summary>
+        public static bool TryGetTarget(string value, out string target)
+        {
+            target = null;
+            string trimmed = value?.Trim();
+            if (string.IsNullOrEmpty(trimmed) || trimmed.Length <= 4
+                || !trimmed.StartsWith("GOTO", StringComparison.Ordinal)
+                || !char.IsWhiteSpace(trimmed[4]))
+                return false;
+
+            target = trimmed.Substring(4).Trim();
+            return target.Length > 0;
+        }
+
+        // Ключи расписаний игра сравнивает без учёта регистра, поэтому и GOTO ищет цель так же.
+        private static bool TryLookup<T>(Dictionary<string, T> map, string key, out T value)
+        {
+            if (map.TryGetValue(key, out value)) return true;
+
+            foreach (var pair in map)
+            {
+                if (!string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase)) continue;
+                value = pair.Value;
+                return true;
+            }
+
+            value = default;
+            return false;
         }
 
         private static string ResolveCore(string value, Func<string, string> lookup)
@@ -36,16 +69,14 @@ namespace NpcTrackerMod.Scheduling
             int redirects = 0;
 
             while (!string.IsNullOrEmpty(value)
-                   && value.StartsWith("GOTO ", StringComparison.Ordinal)
+                   && TryGetTarget(value, out string target)
                    && redirects < MaxRedirects)
             {
-                string target = value.Substring(5).Trim();
                 value = lookup(target);
                 redirects++;
             }
 
-            return string.IsNullOrEmpty(value)
-                   || value.StartsWith("GOTO ", StringComparison.Ordinal)
+            return string.IsNullOrEmpty(value) || IsGoto(value)
                 ? null
                 : value;
         }

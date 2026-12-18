@@ -107,6 +107,7 @@ namespace NpcTrackerMod.Core
             }
 
             int nextIndex = -1;
+            int nextStart = int.MaxValue;
             for (int i = 0; i < spans.Count; i++)
             {
                 var span = spans[i];
@@ -114,8 +115,12 @@ namespace NpcTrackerMod.Core
                 if (!string.IsNullOrEmpty(currentLocation)
                     && Same(span.Location, currentLocation)) continue;
 
+                int start = ScheduleClock.Normalize(span.Start);
+                if (start > nextStart) continue;
+
+                // При равном времени (варп) побеждает последний отрезок момента.
+                nextStart = start;
                 nextIndex = i;
-                break;
             }
 
             // Без текущей локации первая будущая запись остаётся одной строкой, а не прочерком.
@@ -174,12 +179,8 @@ namespace NpcTrackerMod.Core
             return -1;
         }
 
-        private static bool Contains(ScheduleSpan span, int time)
-        {
-            int normalized = ScheduleClock.Normalize(time);
-            return ScheduleClock.Normalize(span.Start) <= normalized
-                && (normalized <= ScheduleClock.Normalize(span.End) || span.IsOpenEnded);
-        }
+        private static bool Contains(ScheduleSpan span, int time) =>
+            ScheduleSpanPicker.IsCurrent(span, time);
 
         private static bool Same(string a, string b) =>
             string.Equals(a?.Trim(), b?.Trim(), StringComparison.OrdinalIgnoreCase);

@@ -22,6 +22,16 @@ namespace NpcTrackerMod.Scheduling
         private readonly Dictionary<string, Dictionary<string, List<string>>> _customSchedules
             = new Dictionary<string, Dictionary<string, List<string>>>();
 
+        // Все варианты кастомных расписаний без отбора по When: имя → ключ → сырой вариант.
+        private readonly Dictionary<string, Dictionary<string, string>> _allCustomVariants
+            = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Показывать фестивальные расписания в глобальном маршруте и шагах вне дня фестиваля.</summary>
+        public bool ShowFestivalRoutesGlobally { get; set; } = true;
+
+        /// <summary>ID праздников из данных игры и модов для распознавания их ключей.</summary>
+        public IReadOnlyCollection<string> KnownFestivalIds { get; set; } = Array.Empty<string>();
+
         public ScheduleProcessor(
             IMonitor monitor,
             NpcPathStore store,
@@ -134,8 +144,7 @@ namespace NpcTrackerMod.Scheduling
             if (!builtAny && !npc.isMarried()) BuildGlobalRoute(npc, npc.Name, null, null);
 
             // Ключи вариантов для чипов пошагового режима.
-            keys.Sort(StringComparer.OrdinalIgnoreCase);
-            _registry.NpcVariantKeys[npc.Name] = keys;
+            PopulateVariantKeys(npc);
         }
 
         /// <summary>Строит дневной маршрут из rawData для NPC, у которых npc.Schedule пуст.</summary>
@@ -144,13 +153,18 @@ namespace NpcTrackerMod.Scheduling
             if (npc == null) return;
 
             var rawData = npc.getMasterScheduleRawData();
-            if (rawData == null || rawData.Count == 0) return;
+            if (rawData == null || rawData.Count == 0)
+            {
+                PopulateVariantKeys(npc);
+                return;
+            }
 
             // Активный ключ выбирает тот же resolver, что и для обычного расписания.
             string activeKey = ScheduleVariantResolver.GetActiveKey(npc, _monitor);
             if (string.IsNullOrEmpty(activeKey)
                 || !rawData.TryGetValue(activeKey, out string rawValue))
             {
+                PopulateVariantKeys(npc);
                 _store.ActiveScheduleKeys.Remove(npc.Name);
                 if (!npc.isMarried()) BuildGlobalRoute(npc, npc.Name, null, null);
                 return;
@@ -159,6 +173,7 @@ namespace NpcTrackerMod.Scheduling
             rawValue = ResolveGoto(rawData, rawValue);
             if (string.IsNullOrEmpty(rawValue))
             {
+                PopulateVariantKeys(npc);
                 BuildGlobalRoute(npc, npc.Name, null, null);
                 return;
             }
@@ -191,9 +206,9 @@ namespace NpcTrackerMod.Scheduling
             // Разрешаем GOTO-редиректы верхнего уровня.
             string value = rawValue;
             int redirects = 0;
-            while (value != null && value.StartsWith("GOTO ") && redirects < 10)
+            while (value != null && ScheduleGotoResolver.TryGetTarget(value, out string targetKey)
+                && redirects < 10)
             {
-                string targetKey = value.Substring(5).Trim();
                 if (!TryGetVariantValue(npc.Name, targetKey, rawData, out value))
                 {
                     _monitor.Log($"[VariantRoute] {npc.Name}: GOTO цель '{targetKey}' не найдена.", LogLevel.Warn);
@@ -202,7 +217,7 @@ namespace NpcTrackerMod.Scheduling
                 redirects++;
             }
 
-            if (string.IsNullOrEmpty(value) || value.StartsWith("GOTO "))
+            if (string.IsNullOrEmpty(value) || ScheduleGotoResolver.IsGoto(value))
             {
                 _monitor.Log($"[VariantRoute] {npc.Name}: не удалось разрешить вариант '{variantKey}'.", LogLevel.Warn);
                 return;
@@ -271,6 +286,11 @@ namespace NpcTrackerMod.Scheduling
                 value = list[list.Count - 1]; // последний зарегистрированный патч
                 return true;
             }
+
+            // Вариант вне сегодняшнего When (например, фестиваль): берём из полного набора.
+            if (_allCustomVariants.TryGetValue(npcName, out var all)
+                && all.TryGetValue(key, out value))
+                return true;
 
             value = null;
             return false;
@@ -383,28 +403,55 @@ namespace NpcTrackerMod.Scheduling
 
         // ── Вспомогательные ──────────────────────────────────────────────────────
 
-        /// <summary>Заполняет NpcVariantKeys для данного NPC списком всех ключей его сырого расписания.</summary>
+        /// <summary>Заполняет NpcVariantKeys всеми доступными ключами: rawData, сегодняшние и полные кастомные варианты.</summary>
         private void PopulateVariantKeys(NPC npc)
         {
+            var keySet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             var rawData = npc.getMasterScheduleRawData();
-
-            List<string> keys;
-            if (rawData != null && rawData.Count > 0)
+            if (rawData != null)
             {
-                keys = new List<string>(rawData.Keys);
+                foreach (string key in rawData.Keys) keySet.Add(key);
             }
-            else if (_customSchedules.TryGetValue(npc.Name, out var custom))
+            if (_customSchedules.TryGetValue(npc.Name, out var custom))
             {
-                keys = new List<string>(custom.Keys);
+                foreach (string key in custom.Keys) keySet.Add(key);
             }
-            else
+            if (_allCustomVariants.TryGetValue(npc.Name, out var all))
             {
-                return;
+                foreach (string key in all.Keys) keySet.Add(key);
             }
 
+            if (keySet.Count == 0) return;
+
+            bool festivalAllowed = FestivalVariantsAllowed;
+            var keys = keySet.Where(key => FestivalRouteRules.KeyAllowed(key, festivalAllowed, KnownFestivalIds)).ToList();
             keys.Sort(StringComparer.OrdinalIgnoreCase);
             _registry.NpcVariantKeys[npc.Name] = keys;
         }
+
+        /// <summary>Запоминает полный набор кастомных вариантов (включая фестивальные вне их дня).</summary>
+        public void SetAllCustomVariants(Dictionary<string, List<(string Key, string Raw)>> variants)
+        {
+            _allCustomVariants.Clear();
+            if (variants == null) return;
+
+            foreach (var npcEntry in variants)
+            {
+                if (npcEntry.Value == null) continue;
+                var perKey = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (key, raw) in npcEntry.Value)
+                {
+                    if (!string.IsNullOrEmpty(key) && raw != null)
+                        perKey[key] = raw; // последний патч важнее
+                }
+                if (perKey.Count > 0) _allCustomVariants[npcEntry.Key] = perKey;
+            }
+        }
+
+        private bool FestivalVariantsAllowed =>
+            FestivalRouteRules.FestivalAllowed(ShowFestivalRoutesGlobally,
+                ScheduleVariantResolver.HasFestivalToday());
 
         /// <summary>Возвращает true, если имя локации является анимационным ключом SpaceCore (формат: буква 'a' + цифры, например a1000, a1200).</summary>
         private static bool IsAnimationLocation(string locationName)

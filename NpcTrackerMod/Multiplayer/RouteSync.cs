@@ -32,6 +32,7 @@ namespace NpcTrackerMod.Multiplayer
         private readonly Action _refreshScreenVisuals;
         private readonly Action _populateModSources;
         private readonly Action _cancelLocalBuild;
+        private readonly Action<RouteSnapshot> _sanitizeSnapshot;
 
         private RouteSnapshot _pendingSnapshot;
         private bool _awaitingSync;
@@ -48,10 +49,9 @@ namespace NpcTrackerMod.Multiplayer
         // Сборка частей одного снимка.
         private string _incomingTransferId;
         private string _incomingChecksum;
-        private int _incomingCount;
         private int _incomingTotalBytes;
-        private int _incomingSnapshotVersion;
         private byte[][] _incomingChunks;
+        private long _lastForeignWarningMs = -100000;
 
         public RouteSync(
             IMonitor monitor,
@@ -62,7 +62,8 @@ namespace NpcTrackerMod.Multiplayer
             NpcRegistry registry,
             Action refreshScreenVisuals,
             Action populateModSources,
-            Action cancelLocalBuild = null)
+            Action cancelLocalBuild = null,
+            Action<RouteSnapshot> sanitizeSnapshot = null)
         {
             _monitor = monitor;
             _helper = helper;
@@ -73,6 +74,7 @@ namespace NpcTrackerMod.Multiplayer
             _refreshScreenVisuals = refreshScreenVisuals;
             _populateModSources = populateModSources;
             _cancelLocalBuild = cancelLocalBuild;
+            _sanitizeSnapshot = sanitizeSnapshot;
         }
 
         /// <summary>Фарм-хэнд в мультиплеере не строит маршруты локально — ждёт снапшот хоста.</summary>
@@ -94,6 +96,10 @@ namespace NpcTrackerMod.Multiplayer
             {
                 var snapshot = _pendingSnapshot;
                 _pendingSnapshot = null;
+                // Сбой применения отложенного снимка должен включить локальный fallback.
+                _awaitingSync = true;
+                _fallbackTicksLeft = FallbackTicks;
+                State = RouteSyncState.WaitingForHost;
                 ApplySnapshot(snapshot);
                 return;
             }
@@ -151,7 +157,16 @@ namespace NpcTrackerMod.Multiplayer
 
             // Хост ещё не загружен (титульный экран, выход из сохранения): сравнивать не с чем,
             // а long? со значением null не равен ни одному отправителю.
-            if (Game1.MasterPlayer?.UniqueMultiplayerID != e.FromPlayerID) return;
+            long? hostId = Game1.MasterPlayer?.UniqueMultiplayerID;
+            if (hostId != e.FromPlayerID)
+            {
+                if (hostId != null && Environment.TickCount64 - _lastForeignWarningMs >= 10000)
+                {
+                    _lastForeignWarningMs = Environment.TickCount64;
+                    _monitor.Log("Снимок маршрутов получен не от хоста — игнорируется.", LogLevel.Warn);
+                }
+                return;
+            }
 
             if (e.Type == RouteSyncProtocol.HelloType)
             {
@@ -281,8 +296,8 @@ namespace NpcTrackerMod.Multiplayer
 
             bool incompatible = hello.ProtocolVersion != RouteSyncProtocol.Version
                 || hello.SnapshotVersion != RouteSnapshot.CurrentVersion
-                || (!string.IsNullOrEmpty(hello.ModVersion)
-                    && !string.Equals(hello.ModVersion, _modVersion, StringComparison.Ordinal))
+                || string.IsNullOrEmpty(hello.ModVersion)
+                || !string.Equals(hello.ModVersion, _modVersion, StringComparison.Ordinal)
                 || !HasCapability(hello.Capabilities, "chunked")
                 || !HasCapability(hello.Capabilities, "gzip");
 
@@ -353,24 +368,11 @@ namespace NpcTrackerMod.Multiplayer
                 return;
             }
 
-            if (chunk == null || chunk.ProtocolVersion != RouteSyncProtocol.Version)
+            var check = RouteSyncProtocol.CheckChunk(chunk);
+            if (check != RouteSyncProtocol.ChunkCheck.Ok)
             {
-                FailIncoming("version");
-                return;
-            }
-
-            if (chunk.SnapshotVersion != RouteSnapshot.CurrentVersion
-                || string.IsNullOrEmpty(chunk.TransferId)
-                || chunk.Count <= 0 || chunk.Count > RouteSyncProtocol.MaxChunks
-                || chunk.Index < 0 || chunk.Index >= chunk.Count
-                || chunk.TotalBytes <= 0
-                || chunk.TotalBytes > RouteSyncProtocol.MaxSnapshotBytes
-                || chunk.Data == null
-                || chunk.Data.Length == 0
-                || chunk.Data.Length > RouteSyncProtocol.ChunkBytes)
-            {
-                FailIncoming(chunk.TotalBytes > RouteSyncProtocol.MaxSnapshotBytes
-                    ? "too-large" : "version");
+                FailIncoming(check == RouteSyncProtocol.ChunkCheck.TooLarge ? "too-large"
+                    : check == RouteSyncProtocol.ChunkCheck.Corrupt ? "corrupt" : "version");
                 return;
             }
 
@@ -380,15 +382,12 @@ namespace NpcTrackerMod.Multiplayer
             {
                 _incomingTransferId = chunk.TransferId;
                 _incomingChecksum = chunk.Checksum;
-                _incomingCount = chunk.Count;
                 _incomingTotalBytes = chunk.TotalBytes;
-                _incomingSnapshotVersion = chunk.SnapshotVersion;
                 _incomingChunks = new byte[chunk.Count][];
             }
 
-            if (chunk.Count != _incomingCount
+            if (chunk.Count != _incomingChunks.Length
                 || chunk.TotalBytes != _incomingTotalBytes
-                || chunk.SnapshotVersion != _incomingSnapshotVersion
                 || chunk.Checksum != _incomingChecksum)
             {
                 ResetIncoming();
@@ -398,14 +397,7 @@ namespace NpcTrackerMod.Multiplayer
             _incomingChunks[chunk.Index] = chunk.Data;
             if (_incomingChunks.Any(part => part == null)) return;
 
-            int total = _incomingChunks.Sum(part => part.Length);
-            if (total != _incomingTotalBytes)
-            {
-                FailIncoming("corrupt");
-                return;
-            }
-
-            var data = new byte[total];
+            var data = new byte[_incomingTotalBytes];
             int offset = 0;
             foreach (var part in _incomingChunks)
             {
@@ -420,13 +412,12 @@ namespace NpcTrackerMod.Multiplayer
                 return;
             }
 
-            int snapshotVersion = _incomingSnapshotVersion;
             ResetIncoming();
 
             if (!RouteSyncEnvelope.TryUnpack(
                 new RouteSyncEnvelope
                 {
-                    Version = snapshotVersion,
+                    Version = RouteSnapshot.CurrentVersion,
                     Data = data
                 }, out var snapshot))
             {
@@ -507,6 +498,7 @@ namespace NpcTrackerMod.Multiplayer
 
             try
             {
+                _sanitizeSnapshot?.Invoke(snapshot);
                 snapshot.ApplyTo(_store, _registry);
                 _cancelLocalBuild?.Invoke();
                 _populateModSources?.Invoke();
@@ -558,9 +550,7 @@ namespace NpcTrackerMod.Multiplayer
         {
             _incomingTransferId = null;
             _incomingChecksum = null;
-            _incomingCount = 0;
             _incomingTotalBytes = 0;
-            _incomingSnapshotVersion = 0;
             _incomingChunks = null;
         }
 

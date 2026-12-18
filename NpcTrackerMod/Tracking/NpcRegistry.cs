@@ -274,7 +274,8 @@ namespace NpcTrackerMod.Tracking
         {
             if (string.IsNullOrEmpty(name)) return name;
 
-            string display = FindNpc(name)?.displayName;
+            // Мод без перевода отдаёт «(no translation:key)»: такое имя не показываем.
+            string display = Core.GameText.WithoutMissingTranslation(FindNpc(name)?.displayName);
             return string.IsNullOrWhiteSpace(display) ? name : display;
         }
 

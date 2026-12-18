@@ -147,7 +147,7 @@ namespace NpcTrackerMod.UI
             var track = DropdownLayout.ScrollTrack(list);
             if (track.Height <= 0) return;
 
-            int thumbH = UiMath.ThumbHeight(track.Height, _mainScopeDropdownValues.Count, rows, 20);
+            int thumbH = ScrollPane.ThumbHeight(track, _mainScopeDropdownValues.Count, rows);
             int thumbY = UiMath.ThumbY(track.Y, track.Height, thumbH,
                 _mainScopeDropdownScroll, MainScopeDropdownMaxScroll(frame));
             UiTheme.DrawScrollbar(b, track, thumbY, thumbH);
@@ -208,7 +208,7 @@ namespace NpcTrackerMod.UI
             var mouse = new Point(Game1.getMouseX(), Game1.getMouseY());
             bool hover = rect.Contains(mouse);
             UiTheme.DrawButton(b, rect, T("main.emptySelect.button"), hover,
-                hover ? UiColors.Gold : UiColors.Ink, style: UiTheme.ButtonStyle.Primary);
+                UiColors.Ink, style: UiTheme.ButtonStyle.Primary);
             if (hover) _hoverText = T("main.emptySelect.tip");
         }
 

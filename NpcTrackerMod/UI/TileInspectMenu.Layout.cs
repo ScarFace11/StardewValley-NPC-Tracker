@@ -20,8 +20,8 @@ namespace NpcTrackerMod.UI
         private int ContentTop => BY + HEADER_H;
 
         /// <summary>Высота списка внутри окна: нижний отступ оставляет место плашке счётчика.</summary>
-        private int ContentHeight => Math.Max(1,
-            Math.Min(VisibleSlotHeight, BoxH - HEADER_H - CounterFooter));
+        private int ContentHeight => InspectLayoutRules.ContentHeight(
+            VisibleSlotHeight, BoxH, HEADER_H, CounterFooter);
 
         private int ContentBottom => ContentTop + ContentHeight;
 

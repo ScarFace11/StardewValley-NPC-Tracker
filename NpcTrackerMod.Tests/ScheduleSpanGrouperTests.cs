@@ -76,6 +76,34 @@ namespace NpcTrackerMod.Tests
         }
 
         [Fact]
+        public void EmptyLocationEntry_DoesNotSplitOrGapTheStay()
+        {
+            var spans = ScheduleSpanGrouper.Group(new List<(int, string)>
+            {
+                (700, "Home"), (800, ""), (900, "Home")
+            });
+
+            var span = Assert.Single(spans);
+            Assert.Equal(700, span.Start);
+            Assert.Equal(900, span.End);
+            Assert.Equal("Home", span.Location);
+        }
+
+        [Fact]
+        public void EmptyLocationEntry_NextStayStartsAtItsOwnTime()
+        {
+            var spans = ScheduleSpanGrouper.Group(new List<(int, string)>
+            {
+                (700, "Home"), (800, null), (900, "Town")
+            });
+
+            Assert.Equal(2, spans.Count);
+            Assert.Equal(700, spans[0].Start);
+            Assert.Equal(900, spans[0].End);
+            Assert.Equal("Town", spans[1].Location);
+        }
+
+        [Fact]
         public void EmptyInput_ReturnsEmptyList()
         {
             Assert.Empty(ScheduleSpanGrouper.Group(new List<(int, string)>()));
@@ -136,6 +164,44 @@ namespace NpcTrackerMod.Tests
             Assert.Same(spans, ScheduleSpanGrouper.WithHomeStart(spans, "  "));
             Assert.Null(ScheduleSpanGrouper.WithHomeStart(null, "JoshuaHouse"));
             Assert.Empty(ScheduleSpanGrouper.WithHomeStart(new List<ScheduleSpan>(), "JoshuaHouse"));
+        }
+
+        [Fact]
+        public void WithHomeStart_FirstEntryAtHome_MergesIntoOneStay()
+        {
+            var spans = ScheduleSpanGrouper.Group(new List<(int, string)>
+            {
+                (900, "JoshuaHouse"), (1200, "Town")
+            });
+
+            var withHome = ScheduleSpanGrouper.WithHomeStart(spans, "JoshuaHouse");
+
+            Assert.Equal(2, withHome.Count);
+            Assert.Equal(600, withHome[0].Start);
+            Assert.Equal(1200, withHome[0].End);
+            Assert.Equal("JoshuaHouse", withHome[0].Location);
+            Assert.Equal("Town", withHome[1].Location);
+            Assert.Equal(2, spans.Count);
+        }
+
+        [Fact]
+        public void WithHomeStart_OpenEndedHomeEntry_StartsAtDayStart()
+        {
+            var spans = ScheduleSpanGrouper.Group(new List<(int, string)>
+            {
+                (900, "JoshuaHouse")
+            });
+
+            var withHome = ScheduleSpanGrouper.WithHomeStart(spans, "JoshuaHouse");
+
+            var span = Assert.Single(withHome);
+            Assert.Equal(600, span.Start);
+            Assert.True(span.IsOpenEnded);
+            Assert.True(ScheduleSpanPicker.TryGetStay(withHome, 700, out string location,
+                out int endTime, out string destination));
+            Assert.Equal("JoshuaHouse", location);
+            Assert.Equal(0, endTime);
+            Assert.Null(destination);
         }
 
         [Fact]

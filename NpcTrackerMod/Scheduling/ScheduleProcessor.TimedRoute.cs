@@ -105,10 +105,11 @@ namespace NpcTrackerMod.Scheduling
             foreach (string slot in rawData.Split('/'))
             {
                 if (ScheduleEntryParser.ShouldSkip(slot)) continue;
-                var parts = slot.Split(' ');
+                // Пустые куски от лишних пробелов ломали слот «TIME bed» и время слота.
+                var parts = ScheduleEntryParser.SplitSlot(slot);
 
                 // Слот "TIME bed": NPC возвращается домой спать.
-                if (parts.Length == 2 && parts[1] == "bed")
+                if (ScheduleEntryParser.IsBedSlot(parts))
                 {
                     string homeMap = npc.DefaultMap;
                     if (string.IsNullOrEmpty(homeMap)) continue;

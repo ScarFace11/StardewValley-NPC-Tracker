@@ -13,6 +13,9 @@ namespace NpcTrackerMod.UI
     /// <summary>Вкладка «Настройки»: раскладка секций, прокрутка и палитра.</summary>
     public partial class TrackingMenu
     {
+        // Подчинённый флажок встаёт ровно на отступ подписи: его квадрат стоит под подписью родителя.
+        private const int SettingsSubIndent = ClickableCheckbox.LabelOffset;
+
         /// <summary>
         /// Считает вертикальный поток секции по фактическим шрифтам. Панель не
         /// зависит от фиксированных Y: строки растут вместе с текстом и UI-масштабом.
@@ -61,8 +64,10 @@ namespace NpcTrackerMod.UI
                 SettingsContentLeft, y, contentWidth, checkRowH);
             y += checkRowH;
 
+            // Подчинённая строка компаса: отступ ставит её квадрат под подписью родителя.
             layout.CompassSelected = new Rectangle(
-                SettingsContentLeft, y, contentWidth, checkRowH);
+                SettingsContentLeft + SettingsSubIndent, y,
+                contentWidth - SettingsSubIndent, checkRowH);
             y += checkRowH + gap;
 
             layout.RouteHeaderY = y;
@@ -70,6 +75,11 @@ namespace NpcTrackerMod.UI
 
             // Показ маршрутов в мире — главный выключатель оверлея, поэтому он первый в своём разделе.
             layout.WorldRoutes = new Rectangle(
+                SettingsContentLeft, y, contentWidth, checkRowH);
+            y += checkRowH;
+
+            // Фестивальные расписания: в глобальном маршруте всегда или только в день фестиваля.
+            layout.FestivalRoutes = new Rectangle(
                 SettingsContentLeft, y, contentWidth, checkRowH);
             y += checkRowH;
 
@@ -96,12 +106,10 @@ namespace NpcTrackerMod.UI
                 SettingsContentLeft, y, contentWidth, checkRowH);
             y += checkRowH;
 
+            // Подчинённая строка маршрутов карты: тот же отступ, что у строки компаса.
             layout.MapRouteColors = new Rectangle(
-                SettingsContentLeft, y, contentWidth, checkRowH);
-            y += checkRowH;
-
-            layout.Map = new Rectangle(
-                SettingsContentLeft, y, contentWidth, checkRowH);
+                SettingsContentLeft + SettingsSubIndent, y,
+                contentWidth - SettingsSubIndent, checkRowH);
             y += checkRowH + gap;
 
             // Сеть есть только в мультиплеере; в одиночной игре секции нет.
@@ -182,7 +190,7 @@ namespace NpcTrackerMod.UI
 
             _gameFaceCheck = new ClickableCheckbox(
                 GameFaceCheckRect(), T("settings.gameFaces"),
-                !_config.ShowGameFaces,
+                () => !_config.ShowGameFaces,
                 v =>
                 {
                     _config.ShowGameFaces = !v;
@@ -208,20 +216,10 @@ namespace NpcTrackerMod.UI
                 },
                 () => _config.ShowNpcCompass);
 
-            _mapCheck = new ClickableCheckbox(
-                MapCheckRect(),
-                T("settings.mapPreview"),
-                _config.ShowMapPreview,
-                v =>
-                {
-                    _config.ShowMapPreview = v;
-                    _saveConfig();
-                });
-
             _layerCheck = new ClickableCheckbox(
                 LayerCheckRect(),
                 T("settings.routeLayer"),
-                _config.DrawRoutesOnTop,
+                () => _config.DrawRoutesOnTop,
                 v =>
                 {
                     _config.DrawRoutesOnTop = v;
@@ -241,6 +239,16 @@ namespace NpcTrackerMod.UI
                     _state.SwitchGetNpcPath = true;
                 });
 
+            _festivalRoutesCheck = new ClickableCheckbox(
+                FestivalRoutesCheckRect(),
+                T("settings.festivalRoutes"),
+                () => _config.FestivalRoutesGlobal,
+                v =>
+                {
+                    _config.FestivalRoutesGlobal = v;
+                    _saveConfig();
+                });
+
             _gridCheck = new ClickableCheckbox(
                 GridCheckRect(),
                 T("settings.grid"),
@@ -255,7 +263,7 @@ namespace NpcTrackerMod.UI
             _mapRoutesCheck = new ClickableCheckbox(
                 MapRoutesCheckRect(),
                 T("settings.mapRoutes"),
-                _config.ShowMapRoutes,
+                () => _config.ShowMapRoutes,
                 v =>
                 {
                     _config.ShowMapRoutes = v;

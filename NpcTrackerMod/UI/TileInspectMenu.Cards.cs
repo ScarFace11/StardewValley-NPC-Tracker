@@ -161,7 +161,7 @@ namespace NpcTrackerMod.UI
 
                 // Та же ванильная деревянная кнопка, что «Шаги»/«Меню»/«Выбрать», с подписью по центру.
                 UiTheme.DrawButton(b, link, MoreLabel(index), linkHover,
-                    linkHover ? UiColors.Gold : UiColors.Ink);
+                    UiColors.Ink);
             }
 
             // ── Нижний ряд: кнопки ──
@@ -174,11 +174,11 @@ namespace NpcTrackerMod.UI
             bool selectHover = selectBtn.Contains(mouse);
 
             UiTheme.DrawButton(b, stepsBtn, T("inspect.btn.steps"), stepsHover,
-                stepsHover ? UiColors.Gold : UiColors.Ink,
+                UiColors.Ink,
                 style: UiTheme.ButtonStyle.Primary);
 
             UiTheme.DrawButton(b, menuBtn, T("inspect.btn.menu"), menuHover,
-                menuHover ? UiColors.Gold : UiColors.Ink);
+                UiColors.Ink);
 
             // Ванильная деревянная кнопка: тёмный текст читается на пергаменте.
             UiTheme.DrawButton(b, selectBtn, SelectLabel(selected), selectHover,

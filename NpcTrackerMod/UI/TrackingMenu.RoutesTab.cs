@@ -561,7 +561,7 @@ namespace NpcTrackerMod.UI
             ? T("settings.timeFilter.all")
             : T("settings.timeFilter.until", new
             {
-                time = DisplayText.Time(_state.TimeFilter)
+                time = DisplayText.TimeOfDay(_state.TimeFilter)
             });
 
         // Место слова «Сброс» — между подписью группы и значением фильтра.
